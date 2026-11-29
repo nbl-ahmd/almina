@@ -8,5 +8,5 @@ export default function robots(): MetadataRoute.Robots {
   // Crawlers may read other excluded HTML so they can see its noindex directive; robots disallow alone cannot prevent
   // URL-only indexing. Search results are the exception: each one runs a live search, so every crawler is asked to stay away.
   // No `Allow: /` line: a crawler that takes the first matching line would then ignore the exclusions below it.
-  return { rules: [{ userAgent: '*', disallow: ['/api/', '/search'] }, { userAgent: refusedCrawlerTokens, disallow: '/' }], sitemap: `${env.WEB_ORIGIN}/sitemap.xml` };
+  return { rules: [{ userAgent: '*', disallow: ['/api/', '/search'] }, { userAgent: refusedCrawlerTokens, allow: ['/feeds/'], disallow: '/' }], sitemap: `${env.WEB_ORIGIN}/sitemap.xml` };
 }

@@ -34,9 +34,9 @@ pages, read on 29 November. GB means 10^9 bytes.
   30-day figure is 3.85 h.
 - Image cache writes and reads have no observability metric. Estimated from that billing day's cost at list price:
   about 400 writes and 140 reads a day (limits 100,000 and 300,000 a month). Incremental cache cost was negligible.
-- The 30 days include a gap (4–5 November, almost no traffic), a crawler surge on `/search` (18–25 November) and image
-  review polling (22–24 November). Both causes were already fixed by earlier merged work; the fall in usage after
-  26 November is **not** a result of this branch.
+- The 30 days include a gap (4–5 November, almost no traffic), a crawler surge on `/search` (18–25 November, stopped by
+  earlier merged work) and bursts of image review list reads (22–24 November, see the risks below). The fall in usage
+  after 26 November is **not** a result of this branch.
 - Function memory peaked at about 20 GB-h a day on 18–23 November, which would be roughly 600 GB-h a month (over the
   limit). It has been under 1.3 GB-h a day since 26 November.
 - Builds: deployments are built in GitHub Actions and uploaded prebuilt. The billing day below still shows
@@ -68,7 +68,7 @@ PetalBot about 330, Googlebot about 300, Amazonbot about 220, AhrefsBot at least
 
 | Change | Effect | Files |
 | --- | --- | --- |
-| `meta-externalagent` is disallowed in `robots.txt` and refused with 403 on pages | No render, no API read | `app/robots.ts`, `lib/security/search-bots.ts`, `proxy.ts` |
+| `meta-externalagent` is disallowed in `robots.txt` (product feeds stay allowed) and refused with 403 on pages | No render, no API read | `app/robots.ts`, `lib/security/search-bots.ts`, `proxy.ts` |
 | Proxy matcher skips `/media/`, `dirham.svg`, `favicon-16x16.png`, maskable icons and the admin manifest | About 29% fewer proxy runs | `proxy.ts` |
 | Fixed public files: `public, max-age=86400, stale-while-revalidate=604800` | Browsers stop re-asking; `dirham.svg` was `private, no-store` and downloaded on every visit | `next.config.ts` |
 | Offer popup reads campaigns once per language and page load (5 minute reuse) | Fewer `/api/growth/campaigns` calls | `components/offer-popup.tsx` |
@@ -101,13 +101,25 @@ Behaviour to know about:
 - **Serving images straight from Cloudinary, or rewriting `/media` to it.** It would remove the image function (about 9% of
   CPU, a fifth of origin transfer) but moves bandwidth to Cloudinary or drops the handler's checks. Owner decision.
 - **Longer sitemap or image optimiser cache.** Negligible at current volumes.
-- **Staff order relay.** If a staff browser cannot reach the API directly, it stays on the relay route until reload, which
-  is what costs function memory. Current use is close to zero, and order alerts are sensitive, so it was left alone.
+- **Staff order relay** and **image review reads:** see the risks below. Order alerts are sensitive and the image review
+  caller is unknown, so neither was changed.
+
+## Risks that can return
+
+- **Image review list reads.** `GET /api/admin/image-review` was called 6,649, 8,575 and 4,163 times on 22, 23 and
+  24 November, in daytime bursts of up to about 1,300 an hour, almost all answered 200. They stopped after 14:00 UTC on
+  24 November, before the next day's image review change was committed, so no fix can be credited. The screen's own code
+  does not explain the volume (that Tuesday had 61 saved decisions and 74 publication reads), so it may be a script or
+  automation paging through the queue; **the caller was not identified**. At about 38 ms of CPU a call (estimate), 4,000
+  to 8,500 calls every day would add about 1.3–2.7 CPU-hours and, at the low end, about 1.2 GB of origin transfer a month.
+- **Staff order relay.** The memory spike coincides with live order updates going through the website's relay route (about
+  230 s of CPU on 23 November, under 1 s on 24 November, after the direct stream was introduced). A staff browser that
+  cannot reach the API directly falls back to the relay and stays there until the page is reloaded.
 
 ## Projected monthly use
 
 Daily figure × 30. "Weekend" is **measured** on 27–28 November. "Weekday" is **estimated** from Tuesday 24 November after
-removing `/search` (since fixed), the image review polling loop (since fixed) and the old order relay. "After" is
+removing `/search` (since stopped), the image review list reads (cause unknown, see above) and the order relay. "After" is
 **estimated** for both; nothing here was measured on Vercel with this branch.
 
 | Meter (limit) | Weekend now | Weekend after | Weekday now (est.) | Weekday after (est.) |
@@ -130,8 +142,9 @@ How "after" was worked out (per day, weekend):
 - CDN requests assume about half of repeat public-file requests are now answered by the browser. The popup saving is not
   counted.
 
-CPU is the tightest meter. Traffic growth of about a third on weekdays, or another crawler surge, would take it past the
-Hobby figure even after these changes.
+CPU is the tightest meter. Traffic growth of about a third on weekdays, another crawler surge, or image review reads at
+the 22–24 November rate (weekday estimate 4.3–5.7 h) would take it past the Hobby figure even after these changes. The
+analytics branch is not included in these figures.
 
 ## Local before and after
 
@@ -146,10 +159,15 @@ access.
 | `meta-externalagent` on a product page | 200, 92,923 bytes uncompressed, 3 catalogue reads | 403, 44 bytes, no reads |
 | Campaign reads while visiting five storefront pages in one tab | 5 | 1 |
 | Invalid `/media` variant | 404 `no-store` | 404 `no-store` (from the route handler) |
+| 23 image and dot-segment paths (`/media/../admin`, encoded forms) | status, CSP and cache headers recorded | identical |
 
-Checks on this branch: `npm run typecheck`, `npm run lint`, `npm run test:unit` (379 tests: 376 passed, 3 skipped),
+Paths that normalise to a page still run the proxy and carry the nonce CSP. The local server does not tell host names
+apart, so the media host's isolation is covered by the unit and matcher tests only; check it after deploy.
+
+Checks on this branch: `npm run typecheck`, `npm run lint`, `npm run test:unit` (379 tests: 376 passed, 3 skipped), `npm run test:release`,
 `npm run build:foundation`, `smoke:foundation`, `smoke:api`, `smoke:storefront`, `smoke:seo`, `smoke:catalog-cache`, and the
-whole Playwright suite (261 passed). A trial merge with the analytics branch (`claude/analytics-posthog`, pull request 134,
+whole Playwright suite (261 passed). The suite ran before the last change, a `robots.txt` line allowing product
+feeds; after it the build, the other checks and 44 storefront, campaign, admin and search browser tests were run again. A trial merge with the analytics branch (`claude/analytics-posthog`, pull request 134,
 at `538f1ed`) had no conflicts; the combined result was not built or tested. `test:api` and `test:integration` were not run
 (no API code changed).
 
@@ -181,7 +199,8 @@ None of these were changed.
 2. A product page returns 403 to `curl -A meta-externalagent/1.1`, and 200 to `facebookexternalhit/1.1` and a browser.
    `robots.txt` lists the new rule. Share a product link in WhatsApp and check the preview.
 3. A product image on `cdn.alminapharmacy.com` loads twice with `x-vercel-cache: HIT` the second time;
-   `https://cdn.alminapharmacy.com/admin` is still 404.
+   `https://cdn.alminapharmacy.com/admin` is still 404, and so is
+   `curl --path-as-is https://cdn.alminapharmacy.com/media/../admin`.
 4. Staff console installs and shows notifications as before.
 5. After one full weekday and one weekend day, compare Active CPU, proxy runs, origin transfer and requests by
    `meta-externalagent` with the tables above.
@@ -194,4 +213,4 @@ Revert the branch's commit and deploy the previous build. No data, schema, envir
 
 Production behaviour of any change, whether Meta's crawler obeys the new rule quickly, how Vercel's meter counts proxy CPU
 and runs against Hobby, image cache reads and writes beyond one billing day, the cause of the high homepage CPU in
-production, and the Render API's region.
+production, what made the image review reads, and the Render API's region.

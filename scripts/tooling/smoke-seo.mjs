@@ -157,8 +157,8 @@ try {
   assert.ok(robots.includes(`Sitemap: ${canonical}/sitemap.xml`));
   // Every crawler is asked to stay off the search page. Only the AI training crawler is closed out of other public pages.
   assert.deepEqual([...robots.matchAll(/^User-Agent: (.+)$/gm)].map(match => match[1]), ['*', 'meta-externalagent']);
-  assert.deepEqual([...robots.matchAll(/^(?:Allow|Disallow): .+$/gm)].map(match => match[0]), ['Disallow: /api/', 'Disallow: /search', 'Disallow: /']);
-  assert.match(robots, /User-Agent: meta-externalagent\nDisallow: \/\n/);
+  assert.deepEqual([...robots.matchAll(/^(?:Allow|Disallow): .+$/gm)].map(match => match[0]), ['Disallow: /api/', 'Disallow: /search', 'Allow: /feeds/', 'Disallow: /']);
+  assert.match(robots, /User-Agent: meta-externalagent\nAllow: \/feeds\/\nDisallow: \/\n/);
   // One that comes anyway is refused before a search runs; shoppers, link previews and other pages are unaffected.
   const searches = () => requests.filter(request => request.pathname === '/api/v1/search').length;
   const before = searches();
