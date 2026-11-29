@@ -4,9 +4,9 @@ Measured: over 30 October–28 November the website used 4.65 hours of Active CP
 were within it. **Vercel's terms do not permit Hobby for a commercial shop**, so the paid plan stays. The branch refuses
 Meta's AI training crawler (`meta-externalagent`) on pages and disallows it in `robots.txt`, stops the proxy running for
 product images and fixed public files, lets browsers keep those files for a day, and reads popup campaigns once per page load.
-Estimated, not measured: about 3.0 CPU-hours a month at weekday volume and 1.9 at weekend volume. Unexplained image review
-list reads (22–24 November) would push it past 4 hours if they returned daily. No data, price, stock, checkout, API or
-environment change. Dashboard settings are listed for the owner. See
+Estimated, not measured: about 3.0 CPU-hours a month at weekday volume and 1.9 at weekend volume. The finished image review
+pipeline is **retired** (console, gateway, API routes, worker, scripts); all its data and product photos are kept, and the
+API change needs a Render deployment. No price, stock, checkout or data change. Dashboard settings are listed for the owner. See
 [Vercel efficiency](VERCEL_EFFICIENCY_2026-11-29.md).
 
 ## 2026-11-26 — Production API moved to a separate Render account

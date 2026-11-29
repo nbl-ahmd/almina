@@ -101,8 +101,7 @@ Behaviour to know about:
 - **Serving images straight from Cloudinary, or rewriting `/media` to it.** It would remove the image function (about 9% of
   CPU, a fifth of origin transfer) but moves bandwidth to Cloudinary or drops the handler's checks. Owner decision.
 - **Longer sitemap or image optimiser cache.** Negligible at current volumes.
-- **Staff order relay** and **image review reads:** see the risks below. Order alerts are sensitive and the image review
-  caller is unknown, so neither was changed.
+- **Staff order relay:** see the risks below. Order alerts are sensitive, so it was left alone.
 
 ## Risks that can return
 
@@ -112,6 +111,7 @@ Behaviour to know about:
   does not explain the volume (that Tuesday had 61 saved decisions and 74 publication reads), so it may be a script or
   automation paging through the queue; **the caller was not identified**. At about 38 ms of CPU a call (estimate), 4,000
   to 8,500 calls every day would add about 1.3–2.7 CPU-hours and, at the low end, about 1.2 GB of origin transfer a month.
+  **Removed by retiring the pipeline** (below): the website now refuses these paths without calling the API.
 - **Staff order relay.** The memory spike coincides with live order updates going through the website's relay route (about
   230 s of CPU on 23 November, under 1 s on 24 November, after the direct stream was introduced). A staff browser that
   cannot reach the API directly falls back to the relay and stays there until the page is reloaded.
@@ -142,9 +142,54 @@ How "after" was worked out (per day, weekend):
 - CDN requests assume about half of repeat public-file requests are now answered by the browser. The popup saving is not
   counted.
 
-CPU is the tightest meter. Traffic growth of about a third on weekdays, another crawler surge, or image review reads at
-the 22–24 November rate (weekday estimate 4.3–5.7 h) would take it past the Hobby figure even after these changes. The
-analytics branch is not included in these figures.
+CPU is the tightest meter. Traffic growth of about a third on weekdays or another crawler surge would take it past the
+Hobby figure even after these changes. The analytics branch is not included in these figures.
+
+## Staying under 4 CPU-hours
+
+- **The 4.65 hours is history.** It is the 30 days to 28 November and includes the crawler surge on `/search` and heavy
+  days before the earlier fixes. Measured since: 292 s of CPU on 27 November and 305 s on 28 November (about 2.5 hours a
+  month), and about 110 s in the first ten hours of 29 November. At about 300 s a day the rolling 30-day figure would fall
+  under 4 hours around 13 December without any change, and some days sooner with this branch (estimate).
+- **Image review was not the current cause.** About 19,400 list reads on 22–24 November are an estimated 0.2 of the 4.65
+  hours; from 25 to 29 November there were about 50 image review requests.
+- **What is left is mostly automation.** The owner reports no customers yet. On 27–28 November, of the page requests on
+  `/`, products, brands and categories that carried no bot name, only 115 of about 860 in the largest 15 countries came
+  from the United Arab Emirates (United States 335, Finland 75, China 67, France 66, Singapore 64, Brazil 46). Country is
+  not proof of a bot. Each such render costs CPU because pages cannot be cached under the per-request nonce.
+
+Further options, none applied (estimates, on top of this branch):
+
+| Option | About, per month | Cost or risk |
+| --- | --- | --- |
+| Challenge non-browser traffic on page routes (Bot Protection or a firewall rule, dashboard) | 0.6 h | A challenge breaks anything automated that it reaches. See the exclusions below |
+| Also refuse PetalBot, Amazonbot, AhrefsBot and SERanking (code) | 0.25 h | Loses Huawei search, Amazon and SEO tool coverage |
+
+With both, the estimate is about 1.0 hour at weekend volume and 2.1 at weekday volume.
+
+Any challenge must be limited to page routes. Exclude `/media/` and `/cdn/` (WhatsApp fetches poster and product images,
+and Merchant fetches images), `/feeds/`, `/robots.txt`, the sitemaps, and the deploy workflow's
+`smoke-production.mjs` check, which requests pages without a browser and would fail the deployment. Vercel says verified
+bots such as Googlebot are not challenged by its managed ruleset; whether every link preview and feed fetcher counts as
+verified was not checked. Run in log mode first and read what it would have challenged.
+
+## Image review pipeline retired
+
+At the owner's request, because its work (linking existing Cloudinary photos to catalogue products) is finished.
+
+- Removed: the console screen and menu entry, the website gateway rules, the API routes, domain modules, publication
+  worker and wake-up, shared contracts, the `media:review:*` and `dev:image-review` scripts, and their tests.
+  `/admin/image-review` is now a 404. A regression test covers the refusal in the console, gateway and API.
+- **Kept: all data.** No collection, record, index or image was deleted or changed. Products keep their photos and
+  photo credits. The five `image_review_*` index definitions were dropped from the index plan; applying the plan never
+  drops an existing index. Approvals that were never published stay in the database and are no longer reachable in the
+  console. Whether any existed was not checked.
+- This part changes the API, so it takes effect there only after a Render deployment. Either side can deploy first.
+  `IMAGE_REVIEW_ENABLED` and `IMAGE_REVIEW_HOSTED_PUBLICATION` on Render are no longer read and can be removed.
+- To restore, revert the retirement commit and deploy both.
+- Checked locally after removal: typecheck, lint, build, unit (370 tests: 367 passed, 3 skipped), release tests, the five
+  smoke checks, API tests (166 passed), database integration tests (240 passed) and the whole Playwright suite (258
+  passed). The production index tool only creates indexes and never drops one.
 
 ## Local before and after
 
@@ -182,8 +227,8 @@ None of these were changed.
 3. **Other crawlers, your decision.** The same rule (or `robots.txt`) can cover AhrefsBot and SERanking (SEO tools),
    Amazonbot, or PetalBot (Huawei's search engine, which may bring Gulf shoppers). Do not block Googlebot, Bingbot,
    Applebot or AI search crawlers if you want to be found there.
-4. **AI Bots and Bot Protection managed rulesets:** use "log" first. Denying all AI bots would also block AI search
-   crawlers.
+4. **AI Bots and Bot Protection managed rulesets:** use "log" first, with the exclusions under "Staying under 4
+   CPU-hours". Denying all AI bots would also block AI search crawlers.
 5. **Spend management:** set a budget and alert.
 6. **Observability Plus:** it billed about USD 0.08 on the 25–26 November billing day. Turn it off if you do not use it; note that it provides
    the 30-day history used here.
@@ -207,10 +252,12 @@ None of these were changed.
 
 ## Rollback
 
-Revert the branch's commit and deploy the previous build. No data, schema, environment variable or API change.
+Revert the branch's commits and deploy the previous builds. No data or schema change. The image review retirement is its
+own commit and is the only part that changes the API; it can be reverted alone.
 
 ## Not verified
 
 Production behaviour of any change, whether Meta's crawler obeys the new rule quickly, how Vercel's meter counts proxy CPU
 and runs against Hobby, image cache reads and writes beyond one billing day, the cause of the high homepage CPU in
-production, what made the image review reads, and the Render API's region.
+production, what made the image review reads, whether unpublished image approvals remained, the effect of any further option, and the
+Render API's region.
