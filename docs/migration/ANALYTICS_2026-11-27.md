@@ -1,6 +1,6 @@
 # Storefront analytics (PostHog) — 27 November 2026
 
-Branch `claude/analytics-posthog`. Not deployed. No database, API, checkout calculation or order change.
+Deployed 29 November 2026 ([pull request 134](https://github.com/nbl-ahmd/almina/pull/134)), switched off: no project key is set. No database, API, checkout calculation or order change.
 
 ## What it is for
 

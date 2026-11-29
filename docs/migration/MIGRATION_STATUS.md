@@ -1,4 +1,20 @@
-## 2026-11-29 — Vercel usage reductions (branch `claude/vercel-efficiency`, not deployed)
+## 2026-11-29 — Release: analytics, Vercel usage and order source (deployed)
+
+Pull requests 134, 135 and 136 were merged in that order and each deployed to the website and the API. Production runs
+`f291ffe`. PostHog analytics and order source recording are **off**: neither `POSTHOG_PROJECT_KEY` nor
+`ORDER_ATTRIBUTION_ENABLED` is set. No migration, backfill or index.
+
+- Before merging: the combined code passed typecheck, lint, builds, unit, release, smoke, API, database integration
+  (249) and Playwright (267) checks locally and CI on each pull request. Each merged tree equalled its tested head.
+- On the live site, from outside the UAE: deploy checks passed; pages, cached public files, direct picture addresses,
+  the new `robots.txt` entries, media-host refusals and retired API routes (404) behaved as expected; a real browser
+  loaded the product list, cart and checkout; an empty quote request was refused (400); no API error log lines in the
+  first minutes.
+- Not verified: placing an order, a signed-in staff session, a visit from inside the UAE, the refusal of
+  `meta-externalagent` (the firewall challenges it first), Active CPU and Cloudinary usage.
+- Rollback: the previous release is `13f0c99`. Revert the later merge first.
+
+## 2026-11-29 — Vercel usage reductions (deployed)
 
 Measured: over 30 October–28 November the website used 4.65 hours of Active CPU against the Hobby figure of 4; other meters
 were within it. **Vercel's terms do not permit Hobby for a commercial shop**, so the paid plan stays. The branch refuses
@@ -6,7 +22,7 @@ Meta's AI training crawler (`meta-externalagent`) on pages and disallows it in `
 product images and fixed public files, lets browsers keep those files for a day, and reads popup campaigns once per page load.
 Estimated, not measured: about 3.0 CPU-hours a month at weekday volume and 1.9 at weekend volume. The finished image review
 pipeline is **retired** (console, gateway, API routes, worker, scripts); all its data and product photos are kept, and the
-API change needs a Render deployment. A second round refuses more crawlers that bring no shoppers, loads shop pictures straight from Cloudinary, makes renders
+API change was deployed to Render with this release. A second round refuses more crawlers that bring no shoppers, loads shop pictures straight from Cloudinary, makes renders
 slightly cheaper, and **reuses browse lists for up to 5 minutes**, purged at once by staff saves and website orders
 (product pages, cart and checkout stay live). A firewall challenge for non-UAE page visits is **live** (added in the dashboard, checked 29 November).
 See also the [page caching plan](PAGE_CACHING_PLAN_2026-11-29.md) (proposal only). No checkout, pricing or data change.
@@ -20,7 +36,7 @@ returned 500. The owner started the API on a separate Render account at `https:/
 `API_ORIGIN` to it. The frontend deploy guard (`scripts/tooling/production-vercel-config.mts`) pins the approved origin, so it now
 names the new host; both `API_ORIGIN` and `LEGACY_API_ORIGIN` must point there for a production deploy to run.
 
-## 2026-11-27 — Storefront analytics with PostHog (branch `claude/analytics-posthog`, not deployed)
+## 2026-11-27 — Storefront analytics with PostHog (deployed 29 November, switched off)
 
 Consent-aware PostHog EU analytics for the storefront: first-visit Allow/Decline bar, purchase funnel, checkout refusal reasons,
 general-sale product interest, contact taps, campaign tags and web vitals. Medicines, search words, contact and order details are
@@ -861,7 +877,7 @@ cart (former prices, savings strip, steppers, pay bar), checkout, product detail
 add-to-cart now have motion. No commerce logic changed; cart lines gained a display-only `formerPrice`. See
 [Quick Commerce redesign](STOREFRONT_QUICK_COMMERCE_2026-11-24.md).
 
-## 2026-11-27 — Marketing source on orders (branch `claude/order-attribution`, on the analytics branch, not deployed)
+## 2026-11-27 — Marketing source on orders (deployed 29 November, switched off)
 
 Retail orders can carry an optional, validated `utm_source`, `utm_medium`, `utm_campaign` and referring domain, recorded only with
 the shopper's permission and outside pricing, stock and idempotency. Administrators get orders and order value by source in the

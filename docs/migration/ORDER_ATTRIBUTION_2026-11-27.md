@@ -1,7 +1,7 @@
 # Marketing source on orders — 27 November 2026
 
-Branch `claude/order-attribution`, on top of `claude/analytics-posthog` at `538f1ed`
-([pull request 134](https://github.com/nbl-ahmd/almina/pull/134)); merge after it. Not deployed. Additive only: no migration,
+Deployed 29 November 2026 ([pull request 136](https://github.com/nbl-ahmd/almina/pull/136)), switched off:
+`ORDER_ATTRIBUTION_ENABLED` is not set. Additive only: no migration,
 backfill or index.
 
 ## What it is for
