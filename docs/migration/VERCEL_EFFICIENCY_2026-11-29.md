@@ -251,8 +251,10 @@ told to cache regardless.
 
 ### Firewall challenge: approved, not yet applied
 
-The Vercel connector refused the change (403, no permission) and the in-app browser is not signed in to Vercel. Add it at
-Project → Firewall → Rules → New rule, action **Challenge**, with all four conditions (AND):
+Tried on 29 November 2026; the project still had no custom firewall configuration. The Vercel connector refused the
+change twice (403, no permission), the Chrome profile connected to the browser extension could not open the project, and
+the in-app browser is not signed in to Vercel. Add it with an account that can edit this project's firewall: Project →
+Firewall → Rules → New rule, action **Challenge**, with all four conditions (AND), then publish the change:
 
 1. Environment equals `production`
 2. Country does not equal `United Arab Emirates`
@@ -261,8 +263,10 @@ Project → Firewall → Rules → New rule, action **Challenge**, with all four
 4. User agent does **not** match expression:
    `(?i)(?:googlebot|google-inspectiontool|storebot-google|adsbot-google|mediapartners-google|googleother|apis-google|google-read-aloud|google-pagerenderer|feedfetcher-google|google-site-verification|chrome-lighthouse|bingbot|bingpreview|adidxbot|applebot|duckduckbot|duckassistbot|oai-searchbot|chatgpt-user|claude-searchbot|claude-user|perplexitybot|perplexity-user|meta-webindexer|meta-externalfetcher|facebookexternalhit|facebookcatalog|whatsapp|twitterbot|telegrambot|slackbot|linkedinbot|discordbot|skypeuripreview|pinterestbot)|^node$`
 
-The patterns were checked against 29 sample requests. `^node$` lets the deploy workflow's check through. Anyone copying one
-of the listed names gets the behaviour of today. After publishing, from outside the UAE:
+The patterns were checked against 29 sample requests in JavaScript only; check that Vercel accepts them, including the
+`(?i)` flag. `^node$` lets the deploy workflow's check through: Node 24.21.0 sends exactly that user agent. A search of the
+repository found no server code that requests website pages. Anyone copying one of the listed names gets the behaviour of
+today. After publishing, from outside the UAE:
 `curl -sI https://alminapharmacy.com/` should show `x-vercel-mitigated: challenge`, while `/robots.txt`, a `/media/` image,
 `/api/customer/options`, and `/` with a Googlebot or `node` user agent should answer normally. A browser passes the check
 by itself. To undo, disable the rule.
