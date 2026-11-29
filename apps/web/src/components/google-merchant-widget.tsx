@@ -3,16 +3,20 @@ import Script from 'next/script';
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import type { GoogleCommerceConfiguration } from '../lib/google/commerce';
+import { merchantWidgetAllowed } from '../lib/google/widget';
 
 // Mounted by the storefront layout on every page, so it imports only types: the survey helpers (and zod)
 // stay with GoogleCustomerReviews on the order-complete screens.
 type MerchantWindow = Window & { merchantwidget?: { start: (options: Record<string, string | number>) => void } };
 
+// This module loads with the first storefront page, before any navigation inside the app.
+const openedPath = typeof window === 'undefined' ? null : window.location.pathname;
+
 /** Public discovery pages only; never load a rating widget in account or purchase flows. */
 export function GoogleMerchantWidget({ config, nonce }: { config: GoogleCommerceConfiguration; nonce?: string | undefined }) {
   const pathname = usePathname();
   const started = useRef(false);
-  const allowed = config.widget && ['/', '/categories', '/brands'].includes(pathname);
+  const allowed = merchantWidgetAllowed(config.widget, openedPath, pathname);
   useEffect(() => () => {
     if (started.current) {
       // This wrapper ID is owned by Google's published merchantwidget.js.
@@ -23,7 +27,7 @@ export function GoogleMerchantWidget({ config, nonce }: { config: GoogleCommerce
   }, [allowed]);
   if (!allowed) return null;
   function start() {
-    if (started.current || !['/', '/categories', '/brands'].includes(window.location.pathname)) return;
+    if (started.current || !merchantWidgetAllowed(config.widget, openedPath, window.location.pathname)) return;
     try {
       const widget = (window as MerchantWindow).merchantwidget;
       if (!widget) return;

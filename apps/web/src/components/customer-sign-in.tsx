@@ -12,6 +12,7 @@ import { signInPath } from '../lib/account/signin-path';
 import Script from 'next/script';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeftIcon, ArrowRightIcon, ArrowPathIcon, CheckCircleIcon, PencilSquareIcon, TruckIcon, StarIcon, MapPinIcon } from './storefront-icons';
+import CheckoutLink from './checkout-link';
 
 export class AccountRequestError extends Error {
   constructor(readonly status: number, message: string) { super(message); }
@@ -155,7 +156,7 @@ export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?
         {notice ? <p role="status" className="mb-0 mt-3 flex items-start justify-center gap-1.5 text-xs leading-5"><CheckCircleIcon className="mt-0.5 size-4 shrink-0" />{a(notice)}</p> : null}
         {!challenge ? <p className="mb-0 mt-5 text-center text-xs leading-5">{options?.emailEnabled || options?.googleClientId ? <>{a("Your email connects your account and purchases.")}<br />{a("Marketing is always optional. ")}</> : null}<Link href="/privacy" aria-label={a("account privacy notice")}>{a("Read our privacy notice")}</Link>.</p> : null}
       </div>
-      {purpose==='retail'?<div className="border-t px-5 py-2 text-center"><Link href="/checkout" className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium transition-colors hover:bg-white">{a("Continue as a guest")}<ArrowRightIcon className="size-4" /></Link></div>:null}
+      {purpose==='retail'?<div className="border-t px-5 py-2 text-center"><CheckoutLink className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium transition-colors hover:bg-white">{a("Continue as a guest")}<ArrowRightIcon className="size-4" /></CheckoutLink></div>:null}
     </section>
   </div>;
 }

@@ -1,3 +1,11 @@
+## 2026-11-29 — Google widgets after in-app navigation (branch `claude/google-frames-fix`, not deployed)
+
+The security policy is fixed when a page first loads, and only `/`, `/categories`, `/brands` and checkout may frame
+Google. The owner chose to keep the policy unchanged. Links into checkout now load a new page, so the Google Customer
+Reviews invitation is allowed there (it was likely blocked after in-app navigation; not reproduced, as it needs a real
+order). The store badge now loads only when the page was first opened on one of its three pages, so it no longer fails
+there, and does not appear after arriving from another page. See [reviews](GOOGLE_CUSTOMER_REVIEWS_2026-10-29.md).
+
 ## 2026-11-29 — Release: analytics, Vercel usage and order source (deployed)
 
 Pull requests 134, 135 and 136 were merged in that order and each deployed to the website and the API. Production runs
@@ -12,9 +20,8 @@ Pull requests 134, 135 and 136 were merged in that order and each deployed to th
   first minutes.
 - Not verified: placing an order, a signed-in staff session, a visit from inside the UAE, the refusal of
   `meta-externalagent` (the firewall challenges it first), Active CPU and Cloudinary usage.
-- Found, older than this release and not fixed: the Google rating badge is blocked when a visitor loads another page and
-  then moves to `/`, `/categories` or `/brands` without a reload, because the first page's policy allows no Google
-  frame. Reproduced from `/products`; the widget and that page rule are unchanged since `13f0c99`.
+- Found, older than this release: the Google rating badge was blocked when a visitor loaded another page and then
+  moved to `/`, `/categories` or `/brands` without a reload. Reproduced from `/products`. Fixed in the entry above.
 - Rollback: the previous release is `13f0c99`. Revert the later merge first.
 
 ## 2026-11-29 — Vercel usage reductions (deployed)

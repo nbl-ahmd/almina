@@ -90,6 +90,24 @@ for (const [path, content] of [['/', 'Your everyday essentials'], ['/search?q=Da
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   });
 }
+test('every way into checkout loads a new document, so the checkout security policy applies', async ({ page }) => {
+  await page.goto('/products/daily-care--PD0001');
+  await page.locator('.pdp-purchase').getByRole('button', { name: 'Add to cart: Daily Care', exact: true }).click();
+  const mark = () => page.evaluate(() => { (window as Window & { sameDocument?: boolean }).sameDocument = true; });
+  const marked = () => page.evaluate(() => (window as Window & { sameDocument?: boolean }).sameDocument === true);
+  await mark();
+  await page.locator('.pdp-purchase').getByRole('link', { name: 'Checkout', exact: true }).click();
+  await expect(page).toHaveURL(/\/checkout$/);
+  await expect(page.locator('main')).toContainText('Ordering is not available in this preview.');
+  expect(await marked()).toBeFalsy();
+  await page.goto('/cart');
+  await mark();
+  await page.locator('a.checkout-link').locator('visible=true').first().click();
+  await expect(page).toHaveURL(/\/checkout$/);
+  await expect(page.locator('main')).toContainText('Ordering is not available in this preview.');
+  expect(await marked()).toBeFalsy();
+});
+
 test('add to cart, authoritative price, stock limit and persistence work on desktop and mobile', async ({ page }) => {
   await page.goto('/products/daily-care--PD0001');
   await page.locator('.pdp-purchase').getByRole('button', { name: 'Add to cart: Daily Care', exact: true }).click();
