@@ -1,5 +1,6 @@
 import { deliveryPointSchema, zoneDeliverySchema } from './delivery-zones';
 import {searchAttributionSchema} from './search';
+import { marketingAttribution } from './marketing-attribution';
 import { z } from 'zod';
 import { couponCodeSchema, appliedCouponSchema } from './coupons';
 
@@ -18,7 +19,7 @@ const items = z.array(z.object({ productId: id, quantity: z.number().int().min(1
 export const couponPreviewInputSchema = z.object({ items, couponCode: couponCodeSchema }).strict();
 export const quoteInputSchema = z.object({ customer: customerInputSchema, items, couponCode: couponCodeSchema.optional(), voucherCode:z.string().regex(/^AM-[A-F0-9]{24}$/).optional() }).strict();
 // Optional only for retained legacy clients; the Next gateway requires acknowledgment.
-export const checkoutInputSchema = quoteInputSchema.extend({ idempotencyKey: z.uuid(), searchAttribution:searchAttributionSchema.optional(), acceptedQuoteHash: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict();
+export const checkoutInputSchema = quoteInputSchema.extend({ idempotencyKey: z.uuid(), searchAttribution:searchAttributionSchema.optional(), marketingAttribution: z.unknown().transform(marketingAttribution).optional(), acceptedQuoteHash: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict();
 export const statusInputSchema = z.object({ status: orderStatusSchema,
   billno: z.string().regex(/^\d{5,30}$/).optional(), billamount: z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER / 100).refine(value => /^\d+(\.\d{1,2})?$/.test(String(value))).optional(),
 }).strict();

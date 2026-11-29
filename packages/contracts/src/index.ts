@@ -80,3 +80,4 @@ export * from './staff-notifications';
 
 export * from './image-review-identity';
 export * from './home-layout';
+export * from './marketing-attribution';

@@ -65,6 +65,8 @@ export function readWebEnvironment(source: EnvironmentSource) {
     CATALOG_FEEDS_ENABLED: z.enum(['true','false']).default('false').transform(value=>value==='true'),
     STRIPE_TEST_ENABLED: z.enum(['true','false']).default('false').transform(value=>value==='true'),
     CHECKOUT_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
+    // Switch on only after the API that accepts the field is deployed.
+    ORDER_ATTRIBUTION_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
     COMMERCE_TELEMETRY_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
     LEGACY_MEDIA_FALLBACK_ENABLED: z.enum(['true','false']).default('true').transform(value=>value==='true'),
     LEGACY_API_ORIGIN: originSchema,
@@ -85,6 +87,7 @@ export function readWebEnvironment(source: EnvironmentSource) {
     CATALOG_FEEDS_ENABLED: source.CATALOG_FEEDS_ENABLED,
     STRIPE_TEST_ENABLED: shared.APP_ENV === 'production' ? 'false' : source.STRIPE_TEST_ENABLED,
     CHECKOUT_ENABLED: source.CHECKOUT_ENABLED,
+    ORDER_ATTRIBUTION_ENABLED: source.ORDER_ATTRIBUTION_ENABLED,
     COMMERCE_TELEMETRY_ENABLED: source.COMMERCE_TELEMETRY_ENABLED,
     CLOUDINARY_CLOUD_NAME: source.CLOUDINARY_CLOUD_NAME,
     POSTHOG_PROJECT_KEY: source.POSTHOG_PROJECT_KEY,

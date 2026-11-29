@@ -1,5 +1,7 @@
 /** What may leave the shop for the analytics provider. Pure, so every rule is testable without a browser or SDK.
  *  The sanitizer denies by default: a property or event that is not listed here is never sent. */
+import { validCampaignTag as campaignTag } from '@almina/contracts/marketing-attribution';
+
 export type AnalyticsConfig = { key: string; host: string; cookieless: boolean };
 export type AnalyticsMode = 'full' | 'anonymous' | 'off';
 
@@ -30,12 +32,8 @@ export function safePath(pathname: string): string | null {
   return '/other';
 }
 
+/** `utm_term` is excluded because paid search fills it with the shopper's search words. */
 const campaignKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'] as const;
-/** Campaign tags are typed by whoever builds a link: anything shaped like an address, phone number or free text is dropped.
- *  `utm_term` is excluded because paid search fills it with the shopper's search words. */
-function campaignTag(value: unknown): string | undefined {
-  return typeof value === 'string' && /^[A-Za-z0-9 _.~+-]{1,100}$/.test(value) && !/\d{7,}/.test(value) ? value : undefined;
-}
 
 function parseUrl(value: unknown): URL | null {
   if (typeof value !== 'string') return null;

@@ -101,7 +101,9 @@ Name campaign links with lowercase `utm_source`, `utm_medium` and `utm_campaign`
 ## Not included
 
 - Google Analytics 4, Meta Pixel and Google Ads tags (not requested; health-related advertising rules apply).
-- Server-side purchase events, and storing campaign attribution on orders. Both touch order creation and need regression tests.
+- Server-side purchase events. They touch order creation and need regression tests.
+- Storing campaign attribution on orders is a separate change: [order attribution](ORDER_ATTRIBUTION_2026-11-27.md). While it is
+  switched on, the first-visit question carries one more sentence and earlier permission is asked again.
 - Session recording and feature flags.
 
 ## Verification

@@ -1,5 +1,12 @@
 import type { Locale } from '../i18n';
 
+/** Shown by every consent control while orders record their marketing source. It must stay true to the privacy page. */
+export function orderSourceCopy(locale: Locale) {
+  return locale === 'ar'
+    ? 'إذا سمحت، نحفظ أيضاً مع الطلب الذي تقدّمه خلال هذه الزيارة وسوم الحملة في الرابط الذي اتبعته واسم الموقع الذي أحالك إلينا، لنعرف الحملات التي تؤدي إلى مبيعات.'
+    : 'If you allow this, the campaign tags in the link you followed and the website that sent you here are also saved with an order you place during this visit, so we can see which campaigns lead to sales.';
+}
+
 /** Shopper-facing wording for the analytics choice. It must stay true to `policy.ts` and the privacy page. */
 export function consentCopy(locale: Locale, cookieless: boolean) {
   const ar = locale === 'ar';

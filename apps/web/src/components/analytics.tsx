@@ -4,7 +4,8 @@ import { usePathname } from 'next/navigation';
 import { useReportWebVitals } from 'next/web-vitals';
 import Link from './app-link';
 import { configureAnalytics, track } from '../lib/analytics/client';
-import { consentCopy } from '../lib/analytics/copy';
+import { consentCopy, orderSourceCopy } from '../lib/analytics/copy';
+import { chooseOrderSource, orderSourceConsentKey, shownChoice } from '../lib/attribution/order-source';
 import { analyticsMode, contactChannel, type AnalyticsConfig } from '../lib/analytics/policy';
 import { chooseUsage, consentKey, privacyBlocked, usageChoice } from '../lib/telemetry/browser';
 import type { Locale } from '../lib/i18n';
@@ -15,7 +16,7 @@ function reportVital(metric: { name: string; value: number }) {
 }
 
 /** Storefront measurement and the first-visit choice. Mounted only by the storefront layout, never on staff or wholesale screens. */
-export function Analytics({ config, locale = 'en' }: { config: AnalyticsConfig; locale?: Locale }) {
+export function Analytics({ config, locale = 'en', orderSource = false }: { config: AnalyticsConfig; locale?: Locale; orderSource?: boolean }) {
   const pathname = usePathname();
   const [ask, setAsk] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -26,14 +27,14 @@ export function Analytics({ config, locale = 'en' }: { config: AnalyticsConfig; 
     const synchronize = () => {
       const choice = usageChoice(), blocked = privacyBlocked();
       configureAnalytics({ key, host, cookieless }, analyticsMode(choice, blocked, cookieless));
-      setAsk(choice === 'unset' && !blocked);
+      setAsk(!blocked && shownChoice(orderSource) === 'unset');
     };
-    const storage = (event: StorageEvent) => { if (event.key === consentKey || event.key === null) synchronize(); };
+    const storage = (event: StorageEvent) => { if (event.key === consentKey || event.key === orderSourceConsentKey || event.key === null) synchronize(); };
     synchronize();
     window.addEventListener('storage', storage);
     window.addEventListener('almina-usage-change', synchronize);
     return () => { window.removeEventListener('storage', storage); window.removeEventListener('almina-usage-change', synchronize); };
-  }, [key, host, cookieless]);
+  }, [key, host, cookieless, orderSource]);
   useEffect(() => {
     if (counted.current === pathname) return;
     counted.current = pathname;
@@ -52,11 +53,14 @@ export function Analytics({ config, locale = 'en' }: { config: AnalyticsConfig; 
   // The question never interrupts a purchase; the same controls stay in the footer.
   if (!ask || pathname.startsWith('/checkout')) return null;
   const copy = consentCopy(locale, cookieless);
-  const choose = (value: 'allowed' | 'declined') => { if (!chooseUsage(value)) { setFailed(true); setAsk(false); } };
+  const choose = (value: 'allowed' | 'declined') => {
+    if (!chooseUsage(value)) { setFailed(true); setAsk(false); return; }
+    if (orderSource) chooseOrderSource(value === 'allowed');
+  };
   return <section className="consent-banner" aria-label={copy.region}>
     <div className="consent-banner-text">
       <h2>{copy.title}</h2>
-      <p>{copy.body} {copy.without} <Link href="/privacy">{copy.privacy}</Link></p>
+      <p>{copy.body} {orderSource ? `${orderSourceCopy(locale)} ` : ''}{copy.without} <Link href="/privacy">{copy.privacy}</Link></p>
       {failed ? <p role="alert">{copy.failed}</p> : null}
     </div>
     <div className="consent-banner-actions">

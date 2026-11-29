@@ -16,14 +16,14 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 
 export default function PrivacyPage() {
-  const { WEB_ORIGIN: origin, POSTHOG_PROJECT_KEY: analytics, POSTHOG_COOKIELESS_ENABLED: cookieless } = getWebEnvironment();
+  const { WEB_ORIGIN: origin, POSTHOG_PROJECT_KEY: analytics, POSTHOG_COOKIELESS_ENABLED: cookieless, ORDER_ATTRIBUTION_ENABLED: orderSource } = getWebEnvironment();
   return <>
     <StructuredData data={breadcrumbData(origin, [{ name: 'Home', path: '/' }, { name: 'Privacy policy', path: policyPaths.privacy }])} />
     <Breadcrumb title="Privacy policy" />
     <article className="policy-page mx-auto max-w-3xl rounded-2xl border bg-white p-6 md:p-9">
       <p className="mb-2 text-xs font-semibold tracking-wide uppercase">Store policy</p>
       <h1 className="mb-3 text-3xl font-semibold tracking-[-0.03em] md:text-4xl">Privacy policy</h1>
-      <p className="text-sm leading-7">Last updated {analytics ? '2026-11-27' : '2026-11-06'}. This policy explains what information Al Mina Pharmacy collects when you use this website, create an account or place an order, why we use it and the choices you have. You can shop and check out as a guest without creating an account.</p>
+      <p className="text-sm leading-7">Last updated {analytics || orderSource ? '2026-11-27' : '2026-11-06'}. This policy explains what information Al Mina Pharmacy collects when you use this website, create an account or place an order, why we use it and the choices you have. You can shop and check out as a guest without creating an account.</p>
 
       <h2 className="mt-8 text-xl font-semibold">Delivery location and maps</h2>
       <p className="mt-2 text-sm leading-7">When you choose a delivery pin, we use its latitude and longitude to check delivery coverage, select a pharmacy with available stock and fulfil your order. The pin is stored with your order and with an address you choose to save. Device location is requested only when you select “Use my current location”; you may instead place a pin manually. Where location-based delivery is enabled, a delivery pin is required to check coverage.</p>
@@ -58,6 +58,12 @@ export default function PrivacyPage() {
         <p className="mt-2 text-sm leading-7">We use PostHog, an analytics service that stores data in the European Union, to understand how the shop is used and to improve it. If you allow analytics{cookieless ? ', and in the anonymous form described below if you do not' : ''}, your browser sends PostHog the type of page you visit (not its full address), the website that referred you, campaign tags in the link you followed, device and browser details, page speed, cart and checkout steps, the reason a checkout was refused, order value, item count and payment method, and whether you tapped our phone, WhatsApp or email links. For general-sale products only, it also sends the product name, category, brand and price when you view the product or add it to your cart. PostHog receives your network address when your browser connects to it.</p>
         <p className="mt-2 text-sm leading-7">We do not send PostHog the names of medicines or unclassified products, your search words, name, contact details, delivery address or order number, and we do not record your screen.</p>
         <p className="mt-2 text-sm leading-7">If you allow analytics, a random identifier is stored in your browser so that return visits can be recognised, and it is removed when you withdraw permission. {cookieless ? 'If you decline or have not chosen, nothing is stored on your device for analytics; PostHog counts visits using a privacy-preserving code calculated on its servers.' : 'If you decline or have not chosen, nothing is sent to PostHog.'} Your browser’s Do Not Track or Global Privacy Control setting turns analytics off completely. You can change your choice at any time in the usage preferences at the bottom of any page.</p>
+      </> : null}
+
+      {orderSource ? <>
+        <h2 className="mt-8 text-xl font-semibold">Where your order came from</h2>
+        <p className="mt-2 text-sm leading-7">If you give permission when we ask, or in the usage preferences at the bottom of a page, we save with your order the source, medium and campaign name carried by the link you followed to our website, and the domain name of the website that referred you (not the page address). We use this to see which marketing leads to sales. It is kept as part of the order record for as long as the order is kept. We do not save the words you searched for, full web addresses or advertising identifiers for this purpose.</p>
+        <p className="mt-2 text-sm leading-7">These details stay in your browser tab for up to 24 hours, or until you close it. Without your permission, or when your browser sends Do Not Track or Global Privacy Control, they are neither stored on your device nor saved with an order. Withdrawing permission removes them from your browser and stops them being added to later orders; to ask about orders already placed, contact us using the details below. Ordering works the same whichever you choose.</p>
       </> : null}
 
       <h2 className="mt-8 text-xl font-semibold">Optional search improvement reports</h2>
