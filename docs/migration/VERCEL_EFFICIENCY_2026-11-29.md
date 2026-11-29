@@ -177,7 +177,7 @@ None of these were changed.
 
 1. **Plan:** stay on a paid plan (see the terms above).
 2. **Firewall custom rule** (Project → Firewall): deny when the user agent contains `meta-externalagent` and the path is
-   not `/robots.txt`. Vercel documents that denied traffic incurs no CDN requests or data transfer, so this removes the
+   not `/robots.txt` and does not start with `/feeds/`. Vercel documents that denied traffic incurs no CDN requests or data transfer, so this removes the
    remaining proxy run. Add it after the deployment is verified.
 3. **Other crawlers, your decision.** The same rule (or `robots.txt`) can cover AhrefsBot and SERanking (SEO tools),
    Amazonbot, or PetalBot (Huawei's search engine, which may bring Gulf shoppers). Do not block Googlebot, Bingbot,
