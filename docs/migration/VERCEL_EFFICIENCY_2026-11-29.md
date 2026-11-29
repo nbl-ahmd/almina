@@ -261,12 +261,13 @@ Firewall → Rules → New rule, action **Challenge**, with all four conditions 
 3. Request path does **not** match expression:
    `^/(?:api|_next|_vercel|\.well-known|admin|media|cdn|feeds|sitemaps)(?:/|$)|\.(?:png|jpe?g|webp|avif|svg|ico|js|css|json|webmanifest|txt|xml|xlsx|woff2?|map)$`
 4. User agent does **not** match expression:
-   `(?i)(?:googlebot|google-inspectiontool|storebot-google|adsbot-google|mediapartners-google|googleother|apis-google|google-read-aloud|google-pagerenderer|feedfetcher-google|google-site-verification|chrome-lighthouse|bingbot|bingpreview|adidxbot|applebot|duckduckbot|duckassistbot|oai-searchbot|chatgpt-user|claude-searchbot|claude-user|perplexitybot|perplexity-user|meta-webindexer|meta-externalfetcher|facebookexternalhit|facebookcatalog|whatsapp|twitterbot|telegrambot|slackbot|linkedinbot|discordbot|skypeuripreview|pinterestbot)|^node$`
+   `(?:Googlebot|Google-InspectionTool|Storebot-Google|AdsBot-Google|Mediapartners-Google|GoogleOther|APIs-Google|Google-Read-Aloud|Google-PageRenderer|FeedFetcher-Google|Google-Site-Verification|Chrome-Lighthouse|bingbot|BingPreview|adidxbot|Applebot|DuckDuckBot|DuckAssistBot|OAI-SearchBot|ChatGPT-User|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User|meta-webindexer|meta-externalfetcher|facebookexternalhit|facebookcatalog|WhatsApp|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|SkypeUriPreview|Pinterestbot)|^node$`
 
-The patterns were checked against 29 sample requests in JavaScript only; check that Vercel accepts them, including the
-`(?i)` flag. `^node$` lets the deploy workflow's check through: Node 24.21.0 sends exactly that user agent. A search of the
-repository found no server code that requests website pages. Anyone copying one of the listed names gets the behaviour of
-today. After publishing, from outside the UAE:
+The dashboard rejected an earlier user agent pattern that began with `(?i)`, so names are now matched with their exact
+capitals. Both patterns were checked in JavaScript only (38 user agents to let through, 11 to challenge, 13 paths).
+`^node$` lets the deploy workflow's check through: Node 24.21.0 sends exactly that user agent. A search of the repository
+found no server code that requests website pages. Anyone copying one of the listed names gets the behaviour of today.
+After publishing, from outside the UAE:
 `curl -sI https://alminapharmacy.com/` should show `x-vercel-mitigated: challenge`, while `/robots.txt`, a `/media/` image,
 `/api/customer/options`, and `/` with a Googlebot or `node` user agent should answer normally. A browser passes the check
 by itself. To undo, disable the rule.
