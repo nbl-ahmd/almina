@@ -1,5 +1,4 @@
 import type { APIRequestContext, Page } from '@playwright/test';
-import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { test, expect, reset, login, streamSettled, confirmClick, adminOrigin, commerceOrigin, productId, customer } from './fixtures';
 test.beforeEach(async ({ request }) => { await reset(request); });
@@ -197,37 +196,6 @@ test('keeping publish on never classifies or publishes a product whose type nobo
   expect([published.disabled, published.productType]).toEqual([false, 'otc']);
 });
 
-test('Publish all approved images runs a saved publication from the admin', async ({ page, request }) => {
-  await login(page);
-  await page.route('https://res.cloudinary.com/**', route => route.fulfill({ contentType: 'image/png', body: png }));
-  const rows = await seed(request, 3);
-  const sourceSha256 = createHash('sha256').update(png).digest('hex');
-  const identity = (name: string) => ({ name, brand: 'Acme', line: '', strength: '', form: '', size: '50 g', quantity: '', multipack: '', flavour: '', shadeModel: '', variantSize: '', ageStage: '', barcode: '', gtin: '' });
-  const items = rows.map((row, index) => ({ assetId: `asset-${index}`, sourceSha256, publicId: `products/asset-${index}`, imageUrl: `https://res.cloudinary.com/synthetic/image/upload/v1/products/asset-${index}.webp`,
-    identity: identity(row.name), labelText: [row.name], flags: [], candidateProductIds: [row.product_id], priorDecision: 'approved', sourceNote: 'Synthetic', extractionReference: 'synthetic' }));
-  const staged = await page.request.post(adminOrigin + '/api/admin/image-review/stage', { headers, data: { schemaVersion: 'image-review-package-v1', sourceRun: 'synthetic', catalogueChecksum: 'b'.repeat(64), withdrawals: [], items } });
-  expect(staged.ok(), await staged.text()).toBe(true);
-  const queue = await (await page.request.get(adminOrigin + '/api/admin/image-review?status=pending')).json() as { items: { itemId: string; revision: number; selectedProductId: string | null }[] };
-  for (const item of queue.items) {
-    const chosen = rows[Number((await (await page.request.get(`${adminOrigin}/api/admin/image-review/${item.itemId}`)).json()).item.source.assetId.split('-')[1])]!;
-    const detail = await (await page.request.post(adminOrigin + '/api/admin/image-review/select', { headers, data: { itemId: item.itemId, productId: chosen.product_id } })).json() as { item: { revision: number }; product: { revision: string } };
-    const decided = await page.request.post(adminOrigin + '/api/admin/image-review/decide', { headers, data: { itemId: item.itemId, expectedRevision: detail.item.revision, productId: chosen.product_id, productRevision: detail.product.revision,
-      decision: 'approved', originalViewed: true, sharedIdentifierConfirmed: false, checks: [], note: '', requestId: crypto.randomUUID() } });
-    expect(decided.ok(), await decided.text()).toBe(true);
-  }
-  await page.goto(adminOrigin + '/admin/image-review'); await streamSettled(page);
-  await expect(page.getByText(/approved images are not on their products yet/)).toBeVisible();
-  await confirmClick(page, page.getByRole('button', { name: 'Publish all approved images' }));
-  await expect(page.getByText(/Image publication · (Preparing|Publishing)/)).toBeVisible();
-  expect((await request.post(commerceOrigin + '/__fixture/publication-drain', { data: { image: png.toString('base64') } })).ok()).toBe(true);
-  await page.getByRole('button', { name: 'Refresh progress' }).click();
-  await expect(page.getByText('Image publication · Finished')).toBeVisible();
-  await expect(page.getByText('3 published · 0 returned for review')).toBeVisible();
-  for (const row of rows) { const saved = await product(page, row._id); expect([saved.cloudinaryImages?.length, saved.disabled]).toEqual([1, true]); }
-  await page.getByRole('link', { name: 'make hidden products with photos live' }).click();
-  await expect(page.getByRole('button', { name: 'Make all 3 live', exact: true })).toBeVisible();
-});
-
 test('staff see the product list without any way to change it', async ({ page }) => {
   await login(page, 'synthetic-staff');
   await page.goto(adminOrigin + '/admin/products'); await streamSettled(page);
@@ -238,7 +206,7 @@ test('staff see the product list without any way to change it', async ({ page })
   expect((await page.request.get(`${adminOrigin}/api/admin/products/queue?id=${productId}`)).status()).toBe(403);
 });
 
-const screens = ['', '/products', '/products?view=hidden&filter=missing-photo', `/products/${productId}`, '/orders', '/categories', '/banners', '/image-review', '/catalog-import',
+const screens = ['', '/products', '/products?view=hidden&filter=missing-photo', `/products/${productId}`, '/orders', '/categories', '/banners', '/catalog-import',
   '/growth', '/marketing', '/whatsapp', '/search', '/wholesale', '/branches', '/users', '/notifications', '/settings', '/operations', '/batch'];
 for (const width of [360, 390, 768, 1440]) test(`every administration screen fits without sideways scrolling at ${width}px`, async ({ page, request }) => {
   test.setTimeout(150000);

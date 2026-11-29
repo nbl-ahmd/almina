@@ -1,5 +1,9 @@
 # Temporary pharmacist image review
 
+> **Retired on 29 November 2026.** The work was finished and the console, API, worker and scripts described here were
+> removed. Database records, product photos and indexes were kept. This document is history; see
+> [Vercel efficiency](VERCEL_EFFICIENCY_2026-11-29.md).
+
 The administration console has an additive `/admin/image-review` module. It consumes saved pipeline extraction and proposed associations, retains pharmacist decisions in MongoDB, exports current approvals, and lets an administrator publish all approved associations across every queue page in one click. Preview remains optional. It does not run a model or require an AI API key. No production service was changed during implementation.
 
 ## Workflow

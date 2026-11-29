@@ -74,6 +74,8 @@ try {
       if (index === 0) {
         assert.deepEqual(schema.image, ['https://cdn.alminapharmacy.com/media/w1200/v1/recovery-example.webp']);
         assert.ok(head.includes('https://cdn.alminapharmacy.com/media/w1200/v1/recovery-example.webp'));
+        // Shoppers' browsers load the picture straight from the image provider; shared and indexed addresses stay branded.
+        assert.ok(visible.includes('https://res.cloudinary.com/synthetic/image/upload/c_limit,w_640/q_auto/f_webp/v1/recovery-example.webp'));
       }
     }
     for (const source of [`/productdetails/${recovered.product_id}?utm_source=recovery`, `/products/old-name--${recovered.product_id}?utm_source=recovery`]) {
@@ -155,17 +157,19 @@ try {
   const robots = await (await fetch(`${origin}/robots.txt`)).text();
   assert.ok(!robots.includes('Disallow: /_next/'));
   assert.ok(robots.includes(`Sitemap: ${canonical}/sitemap.xml`));
-  // Every crawler is asked to stay off the search page, and nothing else public is closed to them.
-  assert.deepEqual([...robots.matchAll(/^User-Agent: (.+)$/gm)].map(match => match[1]), ['*']);
-  assert.deepEqual([...robots.matchAll(/^(?:Allow|Disallow): .+$/gm)].map(match => match[0]), ['Disallow: /api/', 'Disallow: /search']);
-  // One that comes anyway is refused before a search runs; shoppers, link previews and other pages are unaffected.
+  // Every crawler is asked to stay off the search page. Only the listed crawlers that bring no shoppers are closed out of other public pages.
+  assert.deepEqual([...robots.matchAll(/^User-Agent: (.+)$/gm)].map(match => match[1]), ['*', 'meta-externalagent', 'GPTBot', 'ClaudeBot', 'CCBot', 'Bytespider', 'PetalBot', 'Amazonbot', 'AhrefsBot', 'SemrushBot', 'MJ12bot', 'DotBot', 'SERankingBacklinksBot', 'DataForSeoBot', 'BLEXBot']);
+  assert.deepEqual([...robots.matchAll(/^(?:Allow|Disallow): .+$/gm)].map(match => match[0]), ['Disallow: /api/', 'Disallow: /search', 'Allow: /feeds/', 'Disallow: /']);
+  assert.match(robots, /User-Agent: BLEXBot\nAllow: \/feeds\/\nDisallow: \/\n/);
+  // One that comes anyway is refused before a search runs; shoppers and link previews are unaffected.
   const searches = () => requests.filter(request => request.pathname === '/api/v1/search').length;
   const before = searches();
   for (const userAgent of ['Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Mozilla/5.0 (compatible; MJ12bot/v1.4.8; http://mj12bot.com/)', 'curl/8.7.1', '']) {
     const response = await fetch(`${origin}/search?q=Daily`, { headers: { 'User-Agent': userAgent } });
     assert.equal(response.status, 403, userAgent);
     assert.equal(response.headers.get('cache-control'), 'private, no-store');
-    assert.equal((await fetch(`${origin}/products/daily-care--PD0001`, { headers: { 'User-Agent': userAgent } })).status, 200, userAgent);
+    // A crawler that brings no shoppers is refused on other pages too; search engines and ordinary tools are not.
+    assert.equal((await fetch(`${origin}/products/daily-care--PD0001`, { headers: { 'User-Agent': userAgent } })).status, userAgent.includes('MJ12bot') ? 403 : 200, userAgent);
   }
   assert.equal(searches(), before, 'a refused client never reaches the search service');
   for (const userAgent of ['Mozilla/5.0', 'WhatsApp/2.23.20 A', 'facebookexternalhit/1.1'])

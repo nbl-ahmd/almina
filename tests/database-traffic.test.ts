@@ -41,9 +41,10 @@ test('the production database client asks for compressed traffic', () => {
 
 test('storefront caching is bounded by its window, can be switched off and never covers commerce reads', async () => {
   const { catalogReadPolicy, storefrontCacheSeconds, windowedReadPolicy, catalogContentTags } = await import('../apps/web/src/lib/catalog/cache-policy');
-  assert.equal(storefrontCacheSeconds(undefined), 60);
+  assert.equal(storefrontCacheSeconds(undefined), 300);
   assert.equal(storefrontCacheSeconds('0'), 0);
-  for (const invalid of ['-1', '301', 'soon', '1.5']) assert.equal(storefrontCacheSeconds(invalid), 60);
+  for (const invalid of ['-1', '301', 'soon', '1.5']) assert.equal(storefrontCacheSeconds(invalid), 300);
+  assert.equal(storefrontCacheSeconds('60'), 60);
   assert.deepEqual(windowedReadPolicy(catalogContentTags.products, 0), { cache: 'no-store' });
   const first = windowedReadPolicy(catalogContentTags.products, 60, 120_000), later = windowedReadPolicy(catalogContentTags.products, 60, 179_999), next = windowedReadPolicy(catalogContentTags.products, 60, 180_000);
   assert.deepEqual(first, { cache: 'force-cache', next: { revalidate: 60, tags: ['catalog:products'] }, headers: { 'x-almina-cache-window': '2' } });
@@ -56,11 +57,14 @@ test('storefront caching is bounded by its window, can be switched off and never
 test('staff changes purge the storefront caches they affect', async () => {
   const { catalogMutationTags } = await import('../apps/web/src/lib/admin/gateway-policy');
   const id = 'a'.repeat(24);
-  for (const path of ['products', `products/${id}`, `products/publish/${id}`, 'products/visibility', 'products/type', `media/products/${id}/commit`, 'catalog-import/commit', 'image-review/publish'])
+  for (const path of ['products', `products/${id}`, `products/publish/${id}`, 'products/visibility', 'products/type', `media/products/${id}/commit`, 'catalog-import/commit'])
     assert.ok(catalogMutationTags('POST', path).includes('catalog:products'), path);
   assert.deepEqual(catalogMutationTags('GET', 'products'), []);
   assert.deepEqual(catalogMutationTags('POST', `media/products/${id}/sign`), []);
   assert.deepEqual(catalogMutationTags('POST', 'orders'), []);
+  // Cancelling or editing an order moves stock shown on browse cards; confirming or packing does not.
+  for (const path of [`orders/${id}`, `orders/cancel/${id}`, `orders/edit/${id}`]) assert.deepEqual(catalogMutationTags('PUT', path), ['catalog:products'], path);
+  for (const path of [`orders/${id}/confirm`, `orders/${id}/pack`, `orders/${id}/routing`]) assert.deepEqual(catalogMutationTags('PUT', path), [], path);
 });
 
 test('traffic is labelled with route patterns, never with identifiers, phone numbers or query strings', async () => {

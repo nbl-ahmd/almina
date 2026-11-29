@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NextRequest } from 'next/server';
-import { cloudinaryDelivery, mediaOrigin, mediaRequestHeaders, mediaTarget, mediaWidths, publicImage } from '../apps/web/src/lib/catalog/image-delivery';
+import { cloudinaryDelivery, mediaOrigin, mediaRequestHeaders, mediaTarget, mediaWidths, publicImage, storefrontImage } from '../apps/web/src/lib/catalog/image-delivery';
 import { mediaResponse } from '../apps/web/src/lib/catalog/media-response';
 import { proxy } from '../apps/web/src/proxy';
 
@@ -22,6 +22,16 @@ test('versioned Cloudinary uploads produce branded, finite responsive image vari
   const unversioned = 'https://res.cloudinary.com/example/image/upload/older.webp';
   assert.equal(publicImage(unversioned, 'example', true), unversioned);
   assert.equal(publicImage(source.replace('v1792264725', 'v1792264726'), 'example', true)?.includes('v1792264726'), true);
+});
+
+test('shop pages load approved pictures straight from the image provider, with the same transformation', () => {
+  for (const value of [source, `/media/w1200/${asset}`, `${mediaOrigin}/media/w640/${asset}`])
+    for (const width of mediaWidths) assert.equal(storefrontImage(value, 'example', width), mediaTarget(`/media/w${width}/${asset}`, 'example')?.href, `${value} ${width}`);
+  for (const value of [source.replace('/example/', '/other/'), source + '?token=private', '/product-placeholder.svg', 'https://other.invalid/media/w640/' + asset,
+    '/media/w640/' + asset.replace('/products/', '/../products/')]) assert.equal(storefrontImage(value, 'example', 640), null, value);
+  assert.equal(storefrontImage(source, 'example', 641), null);
+  assert.equal(storefrontImage(`/media/w640/${asset}`, undefined, 640), null);
+  assert.equal(storefrontImage(`/media/w640/${asset}`, 'cloud/other', 640), null);
 });
 
 test('image delivery rejects other accounts, URLs, encoded traversal and arbitrary transformations', () => {
@@ -58,6 +68,18 @@ test('public media routes avoid HTML private caching and confine the CDN hostnam
   } finally { process.env = previous; }
 });
 
+
+// The proxy matcher skips /media/ in deployments, so the route handler alone must refuse everything else.
+test('the media handler itself refuses queries, unapproved sizes, other methods and other paths without calling upstream', async () => {
+  const transport: typeof fetch = async () => assert.fail('a refused request must not reach upstream');
+  const ok = `${mediaOrigin}/media/w640/${asset}`;
+  for (const [url, method, status] of [[ok + '?url=https://other.invalid', 'GET', 404], [`${mediaOrigin}/media/w641/${asset}`, 'GET', 404],
+    [`${mediaOrigin}/media/w640/${asset.replace('.webp', '.svg')}`, 'GET', 404], [`${mediaOrigin}/media/robots.txt`, 'GET', 404], [ok, 'POST', 405]] as const) {
+    const response = await mediaResponse(new Request(url, { method }), 'example', transport);
+    assert.equal(response.status, status, `${method} ${url}`);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+  }
+});
 
 test('only successful public raster responses receive immutable CDN caching; credentials stay local', async () => {
   let calls = 0;

@@ -1,5 +1,9 @@
 # Image review and publishing: one-step flow (2026-11-23)
 
+> **Retired on 29 November 2026.** The work was finished and the console, API, worker and scripts described here were
+> removed. Database records, product photos and indexes were kept. This document is history; see
+> [Vercel efficiency](VERCEL_EFFICIENCY_2026-11-29.md).
+
 ## What changed
 
 **Going live from the Products table.** The toggle no longer asks for content, stock and image-rights reviews. Store publication

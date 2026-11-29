@@ -80,6 +80,32 @@ try {
   // The empty result is the shared ProductGrid state (search results stream after the shell).
   assert.ok(/<h2[^>]*>No products found\.<\/h2>/.test(await literalSearch.text()),
     "Literal search containing a bracket should render the empty-result heading");
+  // Fixed public files skip the proxy and stay in the browser for a day; service workers are always revalidated.
+  for (const path of ['/logo.png', '/favicon.ico', '/currency/dirham.svg', '/manifest.json', '/android-chrome-192x192.png', '/maskable-192x192.png', '/favicon-16x16.png', '/admin/manifest.webmanifest', '/design/campaigns/family-en.webp']) {
+    const response = await fetch(`${origin}${path}`);
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get('cache-control'), 'public, max-age=86400, stale-while-revalidate=604800', path);
+    assert.equal(response.headers.get('content-security-policy'), null, path);
+    assert.equal(response.headers.get('x-content-type-options'), 'nosniff', path);
+    await response.arrayBuffer();
+  }
+  for (const path of ['/service-worker.js', '/admin/worker.js']) assert.ok(!(await fetch(`${origin}${path}`)).headers.get('cache-control').includes('max-age=86400'), path);
+  // Without the proxy, a product image request that is not an approved variant is still refused by its handler.
+  for (const [path, method, status] of [['/media/w641/v1/photo.webp', 'GET', 404], ['/media/w640/v1/photo.webp?x=1', 'GET', 404], ['/media/w640/v1/photo.webp', 'POST', 405]]) {
+    assert.equal((await fetch(`${origin}${path}`, { method })).status, status, `${method} ${path}`);
+  }
+  const quiet = requests.length;
+  for (const path of ['/wp-login.php', '/.env', '/wp-admin/setup-config.php']) {
+    const response = await fetch(`${origin}${path}`);
+    assert.equal(response.status, 404, path); assert.equal(response.headers.get('content-type'), 'text/plain; charset=utf-8', path); await response.arrayBuffer();
+  }
+  assert.equal(requests.length, quiet, 'A scanner path must not reach the catalog API');
+  const before = requests.length;
+  const crawler = { 'user-agent': 'meta-externalagent/1.1' };
+  assert.equal((await fetch(`${origin}/products/daily-care--PD0001`, { headers: crawler })).status, 403);
+  assert.equal(requests.length, before, 'A refused crawler must not reach the catalog API');
+  assert.equal((await fetch(`${origin}/robots.txt`, { headers: crawler })).status, 200);
+  assert.equal((await fetch(`${origin}/products/daily-care--PD0001`, { headers: { 'user-agent': 'facebookexternalhit/1.1' } })).status, 200);
   for (const path of ['/missing', '/products/missing', '/categories/missing', '/categories/cccccccccccccccccccccccc', '/productdetails/PD9999', '/_next/mcp', '/api/orders']) {
     assert.equal((await fetch(`${origin}${path}`)).status, 404, path);
   }

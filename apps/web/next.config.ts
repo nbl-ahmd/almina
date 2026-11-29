@@ -12,6 +12,14 @@ const catalogApiUrl = new URL(catalogApiOrigin);
 const verificationTag = process.env.AL_MINA_VERIFICATION_TAG;
 if (verificationTag && !/^[a-z0-9-]{1,40}$/.test(verificationTag)) throw new Error('Invalid verification build tag');
 
+// Fixed public files without a content hash. Browsers reuse them for a day instead of asking again on every visit; a
+// replaced file can take that long to appear. Service workers and downloadable templates are deliberately not listed.
+const publicAssetSources = [
+  '/:file(logo\\.png|favicon\\.ico|favicon-16x16\\.png|favicon-32x32\\.png|apple-touch-icon\\.png|android-chrome-192x192\\.png|android-chrome-512x512\\.png|maskable-192x192\\.png|maskable-512x512\\.png|manifest\\.json|product-placeholder\\.svg)',
+  '/currency/dirham.svg', '/admin/manifest.webmanifest', '/design/:path*',
+];
+const publicAssetCache = 'public, max-age=86400, stale-while-revalidate=604800';
+
 const config: NextConfig = {
   // Isolate visual verification/build output from a running developer session.
   distDir: process.env.ALMINA_LOCAL_DEMO === '1' ? '.next-demo' : process.env.AL_MINA_ISOLATED_DEV === '1' ? '.next-admin-dev' : process.env.AL_MINA_ISOLATED_BUILD === '1' ? (verificationTag ? `.next-verification-${verificationTag}` : '.next-verification') : '.next',
@@ -24,8 +32,10 @@ const config: NextConfig = {
   // Resolve metadata/404/redirect decisions before committing HTTP headers for every UA.
   htmlLimitedBots: /.*/,
   images: {
-    deviceSizes: [640, 750, 828, 1080, 1200, 1920],
-    imageSizes: [96, 160, 256, 320, 384],
+    // Fewer responsive sizes: smaller pages and fewer distinct pictures to fetch and cache. /media/ still serves the
+    // older widths already shared outside the site.
+    deviceSizes: [640, 828, 1200, 1920],
+    imageSizes: [96, 160, 256, 384],
     remotePatterns: [
       ...(environment.CLOUDINARY_CLOUD_NAME ? [{ protocol: 'https' as const, hostname: 'res.cloudinary.com', pathname: `/${environment.CLOUDINARY_CLOUD_NAME}/image/upload/**`, search: '' }] : []),
       { protocol: 'https', hostname: 'cdn.alminapharmacy.com', pathname: '/media/**', search: '' },
@@ -51,7 +61,7 @@ const config: NextConfig = {
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
     ] }, ...['/', '/products/:path*', '/categories/:path*', '/search', '/offers', '/cart', '/checkout', '/about', '/contact', '/map', '/account', '/account/orders', '/account/orders/:orderId', '/wholesale', '/ar/account', '/ar/wholesale', '/ar/checkout'].map(source => ({ source, headers: [
       { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self), payment=()' },
-    ] }))];
+    ] })), ...publicAssetSources.map(source => ({ source, headers: [{ key: 'Cache-Control', value: publicAssetCache }] }))];
   },
 };
 

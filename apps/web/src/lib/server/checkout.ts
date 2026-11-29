@@ -6,6 +6,8 @@ import { checkoutInputSchema, quoteInputSchema, quoteDtoSchema, checkoutDtoSchem
 import { reverseLocationInputSchema, reverseLocationDtoSchema, deliveryCoverageDtoSchema } from '@almina/contracts';
 import { getWebEnvironment } from './env';
 import { orderSourcePermitted, sendCheckout } from '../attribution/gateway';
+import { revalidateTag } from 'next/cache';
+import { catalogContentTags } from '../catalog/cache-policy';
 
 const headers = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' };
 const checkout = checkoutInputSchema.extend({ acceptedQuoteHash: z.string().regex(/^[a-f0-9]{64}$/) });
@@ -56,6 +58,11 @@ export async function checkoutRequest(request: Request, quoteOnly: boolean | 'lo
     const envelope = z.object({ data: stripeAction ? stripeCheckoutDtoSchema : locationOnly ? (coverageOnly ? deliveryCoverageDtoSchema : reverseLocationDtoSchema) : quoteRequest ? quoteDtoSchema : checkoutDtoSchema, requestId: z.uuid() }).strict().safeParse(body);
     if (!envelope.success) return failure(502, 'SERVICE_UNAVAILABLE');
     const data = envelope.data.data;
+    // Placing an order, or reserving and releasing stock for a card payment, changes what browse cards should show. A
+    // cache failure never turns a committed order into an error.
+    if (quoteOnly === false || stripeAction === 'start' || stripeAction === 'cancel') {
+      try { revalidateTag(catalogContentTags.products, { expire: 0 }); } catch { console.error('Storefront stock cache refresh failed'); }
+    }
     return Response.json(quoteRequest ? { quote: data, quoteHash: createHash('sha256').update(JSON.stringify(data)).digest('hex') } : data,
       { status: result.status, headers });
   } catch { return failure(502, 'SERVICE_UNAVAILABLE'); }

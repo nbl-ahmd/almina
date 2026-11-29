@@ -67,7 +67,6 @@ export * from "./wholesale";
 export * from './reporting';
 
 export * from "./marketing";
-export * from './image-review';
 
 export * from './order-routing';
 
@@ -78,6 +77,5 @@ export * from './branch-management';
 export * from './staff-access';
 export * from './staff-notifications';
 
-export * from './image-review-identity';
 export * from './home-layout';
 export * from './marketing-attribution';

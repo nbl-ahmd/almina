@@ -3,12 +3,6 @@ export type RetainedAccess = 'admin' | 'staff' | 'public' | 'orders' | 'login' |
 export const routePolicies = [
   ['GET','/api/orders/notifications','staff'],['POST','/api/orders/notifications/read','staff'],['GET','/api/orders/notifications/preferences','staff'],['PUT','/api/orders/notifications/preferences','staff'],['POST','/api/orders/notifications/test','staff'],['GET','/api/orders/notifications/rules','admin'],['PUT','/api/orders/notifications/rules','admin'],
   ['POST','/api/auth/delivery-place-search','admin'],
-  ['GET', '/api/image-review/publication', 'admin'],
-  ['POST', '/api/image-review/publication/start', 'admin'], ['POST', '/api/image-review/publication/resume', 'admin'], ['POST', '/api/image-review/publication/pause', 'admin'],
-  ['GET', '/api/image-review/uploads/:uploadId', 'admin'],
-  ['GET', '/api/image-review', 'staff'], ['GET', '/api/image-review/export', 'staff'], ['GET', '/api/image-review/:reviewId', 'staff'],
-  ['POST', '/api/image-review/select', 'staff'], ['POST', '/api/image-review/decide', 'staff'],
-  ...['stage', 'preview', 'import', 'publish', 'draft'].map(action => ['POST', `/api/image-review/${action}`, 'admin'] as [string, string, RetainedAccess]),
   ['GET', '/api/products/needs-action', 'admin'],
   // Listed before '/api/products/:id' so these names are never read as an identifier.
   ['GET', '/api/products/catalogue', 'staff'], ['GET', '/api/products/queue', 'admin'], ['POST', '/api/products/visibility', 'admin'], ['POST', '/api/products/type', 'admin'],
