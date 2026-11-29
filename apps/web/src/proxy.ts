@@ -1,5 +1,5 @@
 import { isDataRequest, dataContentSecurityPolicy } from './lib/security/request-work';
-import { isCrawlerRefusalPath, isSearchPage, refusedAsCrawler, refusedOnSearch } from './lib/security/search-bots';
+import { isCrawlerRefusalPath, isScannerPath, isSearchPage, refusedAsCrawler, refusedOnSearch } from './lib/security/search-bots';
 import {googleCommerceConfiguration} from './lib/google/commerce';
 import { readWebEnvironment } from '@almina/config/env';
 import { randomBytes } from 'node:crypto';
@@ -26,6 +26,9 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
   if (legacyMediaTarget(request.nextUrl.pathname)) return NextResponse.next();
+  if (isScannerPath(request.nextUrl.pathname)) {
+    return new NextResponse('Not found\n', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff' } });
+  }
   const refuse = (message: string) => new NextResponse(message, { status: 403, headers: {
     'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff' } });
   // robots.txt asks crawlers to stay away; this refuses the ones that come anyway, before any page renders or search runs.

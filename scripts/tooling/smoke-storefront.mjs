@@ -94,6 +94,12 @@ try {
   for (const [path, method, status] of [['/media/w641/v1/photo.webp', 'GET', 404], ['/media/w640/v1/photo.webp?x=1', 'GET', 404], ['/media/w640/v1/photo.webp', 'POST', 405]]) {
     assert.equal((await fetch(`${origin}${path}`, { method })).status, status, `${method} ${path}`);
   }
+  const quiet = requests.length;
+  for (const path of ['/wp-login.php', '/.env', '/wp-admin/setup-config.php']) {
+    const response = await fetch(`${origin}${path}`);
+    assert.equal(response.status, 404, path); assert.equal(response.headers.get('content-type'), 'text/plain; charset=utf-8', path); await response.arrayBuffer();
+  }
+  assert.equal(requests.length, quiet, 'A scanner path must not reach the catalog API');
   const before = requests.length;
   const crawler = { 'user-agent': 'meta-externalagent/1.1' };
   assert.equal((await fetch(`${origin}/products/daily-care--PD0001`, { headers: crawler })).status, 403);

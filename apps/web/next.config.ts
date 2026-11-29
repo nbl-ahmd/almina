@@ -32,8 +32,10 @@ const config: NextConfig = {
   // Resolve metadata/404/redirect decisions before committing HTTP headers for every UA.
   htmlLimitedBots: /.*/,
   images: {
-    deviceSizes: [640, 750, 828, 1080, 1200, 1920],
-    imageSizes: [96, 160, 256, 320, 384],
+    // Fewer responsive sizes: smaller pages and fewer distinct pictures to fetch and cache. /media/ still serves the
+    // older widths already shared outside the site.
+    deviceSizes: [640, 828, 1200, 1920],
+    imageSizes: [96, 160, 256, 384],
     remotePatterns: [
       ...(environment.CLOUDINARY_CLOUD_NAME ? [{ protocol: 'https' as const, hostname: 'res.cloudinary.com', pathname: `/${environment.CLOUDINARY_CLOUD_NAME}/image/upload/**`, search: '' }] : []),
       { protocol: 'https', hostname: 'cdn.alminapharmacy.com', pathname: '/media/**', search: '' },

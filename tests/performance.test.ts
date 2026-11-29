@@ -52,8 +52,8 @@ test('persistent cache is restricted to category/banner presentation; commerce a
     assert.deepEqual(catalogReadPolicy(path, true), { cache: 'no-store' });
   }
   assert.deepEqual(catalogReadPolicy('/api/category'), { cache: 'no-store' });
-  assert.deepEqual(catalogReadPolicy('/api/category', true), { cache: 'force-cache', next: { revalidate: 60, tags: ['catalog:categories'] } });
-  assert.deepEqual(catalogReadPolicy('/api/banners', true), { cache: 'force-cache', next: { revalidate: 60, tags: ['catalog:banners'] } });
+  assert.deepEqual(catalogReadPolicy('/api/category', true), { cache: 'force-cache', next: { revalidate: 600, tags: ['catalog:categories'] } });
+  assert.deepEqual(catalogReadPolicy('/api/banners', true), { cache: 'force-cache', next: { revalidate: 600, tags: ['catalog:banners'] } });
 });
 const environment = { WEB_ORIGIN: 'https://web.example.invalid', API_ORIGIN: 'https://api.example.invalid' };
 function request(patch: Record<string, string> = {}, body = '{"kind":"categories"}') {

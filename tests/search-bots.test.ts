@@ -5,7 +5,7 @@ import test from 'node:test';
 import { fileURLToPath, URL } from 'node:url';
 import { NextRequest } from 'next/server';
 import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server';
-import { isSearchPage, refusedAsCrawler, refusedOnSearch } from '../apps/web/src/lib/security/search-bots';
+import { isScannerPath, isSearchPage, refusedAsCrawler, refusedOnSearch } from '../apps/web/src/lib/security/search-bots';
 import { config, proxy } from '../apps/web/src/proxy';
 
 test('clients that say they are automated are refused on the search page', () => {
@@ -52,15 +52,33 @@ test('only the search page is covered', () => {
   for (const path of ['/', '/products', '/searching', '/search/x', '/api/search/suggest', '/products/search--PD1']) assert.equal(isSearchPage(path), false, path);
 });
 
-test('only the AI training crawler is refused on every page', () => {
-  assert.equal(refusedAsCrawler('Mozilla/5.0 (compatible; meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))'), true);
-  assert.equal(refusedAsCrawler('Meta-ExternalAgent/1.1'), true);
+test('crawlers that bring no shoppers are refused on every page, and search, previews and shoppers are not', () => {
+  for (const agent of [
+    'Mozilla/5.0 (compatible; meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))', 'Meta-ExternalAgent/1.1',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.4; +https://openai.com/gptbot)',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)', 'CCBot/2.0 (https://commoncrawl.org/faq/)',
+    'Mozilla/5.0 (Linux; Android 5.0) Mobile Safari/537.36 (compatible; Bytespider; spider-feedback@bytedance.com)',
+    'Mozilla/5.0 (Linux; Android 7.0;) Mobile Safari/537.36 (compatible; PetalBot;+https://webmaster.petalsearch.com/site/petalbot)',
+    'Mozilla/5.0 (compatible; Amazonbot/0.1; +https://developer.amazon.com/support/amazonbot)', 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)',
+    'Mozilla/5.0 (compatible; SemrushBot/7~bl; +http://www.semrush.com/bot.html)', 'Mozilla/5.0 (compatible; MJ12bot/v1.4.8; http://mj12bot.com/)',
+    'Mozilla/5.0 (compatible; DotBot/1.2; +https://opensiteexplorer.org/dotbot)', 'Mozilla/5.0 (compatible; SERankingBacklinksBot/1.0; +https://seranking.com/backlinks-crawler)',
+    'Mozilla/5.0 (compatible; DataForSeoBot/1.0; +https://dataforseo.com/dataforseo-bot)', 'Mozilla/5.0 (compatible; BLEXBot/1.0; +http://webmeup-crawler.com/)',
+  ]) assert.equal(refusedAsCrawler(agent), true, agent);
   for (const agent of [null, '', 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)', 'WhatsApp/2.23.20.0 A',
     'meta-externalfetcher/1.1', 'meta-webindexer/1.1', 'meta-externalads/1.1',
-    'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Mozilla/5.0 (compatible; bingbot/2.0)', 'OAI-SearchBot/1.4',
-    'Mozilla/5.0 (Linux; Android 7.0;) Mobile Safari/537.36 (compatible; PetalBot)', 'Mozilla/5.0 (compatible; Amazonbot/0.1)',
+    'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Mozilla/5.0 (compatible; bingbot/2.0)', 'GoogleOther', 'AdsBot-Google (+http://www.google.com/adsbot.html)', 'Storebot-Google/1.0',
+    'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko) Applebot/0.1', 'DuckDuckBot/1.1',
+    'OAI-SearchBot/1.4', 'ChatGPT-User/1.0', 'Claude-SearchBot/1.0', 'Claude-User/1.0', 'PerplexityBot/1.0', 'Mozilla/5.0 (compatible; AhrefsSiteAudit/6.1; +http://ahrefs.com/robot/site-audit)',
+    'Mozilla/5.0 (Linux; Android 11; CUBOT NOTE 20) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
     'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/480.0]',
   ]) assert.equal(refusedAsCrawler(agent), false, String(agent));
+});
+
+test('scanner paths are answered without rendering, and shop addresses are not mistaken for them', () => {
+  for (const path of ['/wp-login.php', '/wp-admin/', '/blog/wp-includes/wlwmanifest.xml', '/.env', '/.env.production', '/.git/config', '/index.php', '/phpmyadmin', '/a/b.aspx'])
+    assert.equal(isScannerPath(path), true, path);
+  for (const path of ['/', '/products/php-cream--PD0001', '/products/daily-care--PD0001', '/categories/environment--aaaaaaaaaaaaaaaaaaaaaaaa', '/brands/gitti', '/search', '/admin', '/api/checkout', '/robots.txt', '/sitemap.xml', '/.well-known/security.txt', '/feeds/google.xml'])
+    assert.equal(isScannerPath(path), false, path);
 });
 
 test('the proxy refuses that crawler on pages but leaves crawl rules, sitemaps and feeds readable', () => {
