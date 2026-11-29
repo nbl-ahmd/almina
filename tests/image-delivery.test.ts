@@ -59,6 +59,18 @@ test('public media routes avoid HTML private caching and confine the CDN hostnam
 });
 
 
+// The proxy matcher skips /media/ in deployments, so the route handler alone must refuse everything else.
+test('the media handler itself refuses queries, unapproved sizes, other methods and other paths without calling upstream', async () => {
+  const transport: typeof fetch = async () => assert.fail('a refused request must not reach upstream');
+  const ok = `${mediaOrigin}/media/w640/${asset}`;
+  for (const [url, method, status] of [[ok + '?url=https://other.invalid', 'GET', 404], [`${mediaOrigin}/media/w641/${asset}`, 'GET', 404],
+    [`${mediaOrigin}/media/w640/${asset.replace('.webp', '.svg')}`, 'GET', 404], [`${mediaOrigin}/media/robots.txt`, 'GET', 404], [ok, 'POST', 405]] as const) {
+    const response = await mediaResponse(new Request(url, { method }), 'example', transport);
+    assert.equal(response.status, status, `${method} ${url}`);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+  }
+});
+
 test('only successful public raster responses receive immutable CDN caching; credentials stay local', async () => {
   let calls = 0;
   const request = new Request(`${mediaOrigin}/media/w640/${asset}`, { headers: { cookie: 'synthetic=session', authorization: 'Bearer synthetic' } });

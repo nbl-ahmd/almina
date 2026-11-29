@@ -1,5 +1,5 @@
 import { isDataRequest, dataContentSecurityPolicy } from './lib/security/request-work';
-import { isSearchPage, refusedOnSearch } from './lib/security/search-bots';
+import { isCrawlerRefusalPath, isSearchPage, refusedAsCrawler, refusedOnSearch } from './lib/security/search-bots';
 import {googleCommerceConfiguration} from './lib/google/commerce';
 import { readWebEnvironment } from '@almina/config/env';
 import { randomBytes } from 'node:crypto';
@@ -26,11 +26,12 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
   if (legacyMediaTarget(request.nextUrl.pathname)) return NextResponse.next();
-  // robots.txt asks crawlers to stay away; this refuses the ones that come anyway, before any search runs.
-  if (isSearchPage(request.nextUrl.pathname) && refusedOnSearch(request.headers.get('user-agent'))) {
-    return new NextResponse('Search is not available to automated clients.\n', { status: 403, headers: {
-      'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff' } });
-  }
+  const refuse = (message: string) => new NextResponse(message, { status: 403, headers: {
+    'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff' } });
+  // robots.txt asks crawlers to stay away; this refuses the ones that come anyway, before any page renders or search runs.
+  const userAgent = request.headers.get('user-agent');
+  if (refusedAsCrawler(userAgent) && isCrawlerRefusalPath(request.nextUrl.pathname)) return refuse('This site is not available to this crawler.\n');
+  if (isSearchPage(request.nextUrl.pathname) && refusedOnSearch(userAgent)) return refuse('Search is not available to automated clients.\n');
   const destination = legacyAdminDestination(request.nextUrl.pathname);
   if (destination) {
     const target = new URL(destination, request.url);
@@ -87,4 +88,6 @@ export function proxy(request: NextRequest) {
   if(request.nextUrl.pathname.startsWith('/wholesale'))response.headers.set('X-Robots-Tag','noindex, nofollow');
   return response;
 }
-export const config = { matcher: ['/((?!_next/static|_next/image|favicon\\.ico$|design/.*\\.(?:png|jpe?g|webp|svg|avif)$|logo\\.png$|product-placeholder\\.svg$|manifest\\.json$|service-worker\\.js$|android-chrome-(?:192x192|512x512)\\.png$|apple-touch-icon\\.png$|favicon-32x32\\.png$|admin/worker\\.js$|templates/recovery-products\\.xlsx$).*)'] };
+// Every excluded path saves a proxy run. Product images (/media/) are validated by their own route handler, including
+// on the media host; the rest are fixed public files that need no nonce. The media host's other paths still run here.
+export const config = { matcher: ['/((?!_next/static|_next/image|media/|currency/dirham\\.svg$|favicon-16x16\\.png$|maskable-(?:192x192|512x512)\\.png$|admin/manifest\\.webmanifest$|favicon\\.ico$|design/.*\\.(?:png|jpe?g|webp|svg|avif)$|logo\\.png$|product-placeholder\\.svg$|manifest\\.json$|service-worker\\.js$|android-chrome-(?:192x192|512x512)\\.png$|apple-touch-icon\\.png$|favicon-32x32\\.png$|admin/worker\\.js$|templates/recovery-products\\.xlsx$).*)'] };

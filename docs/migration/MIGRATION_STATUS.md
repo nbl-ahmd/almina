@@ -1,3 +1,13 @@
+## 2026-11-29 — Vercel usage reductions (branch `claude/vercel-efficiency`, not deployed)
+
+Measured: over 30 October–28 November the website used 4.65 hours of Active CPU against the Hobby figure of 4; other meters
+were within it. **Vercel's terms do not permit Hobby for a commercial shop**, so the paid plan stays. The branch refuses
+Meta's AI training crawler (`meta-externalagent`) on pages and disallows it in `robots.txt`, stops the proxy running for
+product images and fixed public files, lets browsers keep those files for a day, and reads popup campaigns once per page load.
+Estimated, not measured: about 3.0 CPU-hours a month at weekday volume and 1.9 at weekend volume. No data, price, stock,
+checkout, API or environment change. Dashboard settings are listed for the owner. See
+[Vercel efficiency](VERCEL_EFFICIENCY_2026-11-29.md).
+
 ## 2026-11-26 — Production API moved to a separate Render account
 
 The original Render service (`almina-5tse`) was suspended for billing at about 12:07 UTC, so storefront product and category pages
