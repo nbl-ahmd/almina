@@ -12,6 +12,9 @@ Pull requests 134, 135 and 136 were merged in that order and each deployed to th
   first minutes.
 - Not verified: placing an order, a signed-in staff session, a visit from inside the UAE, the refusal of
   `meta-externalagent` (the firewall challenges it first), Active CPU and Cloudinary usage.
+- Found, older than this release and not fixed: the Google rating badge is blocked when a visitor loads another page and
+  then moves to `/`, `/categories` or `/brands` without a reload, because the first page's policy allows no Google
+  frame. Reproduced from `/products`; the widget and that page rule are unchanged since `13f0c99`.
 - Rollback: the previous release is `13f0c99`. Revert the later merge first.
 
 ## 2026-11-29 — Vercel usage reductions (deployed)
