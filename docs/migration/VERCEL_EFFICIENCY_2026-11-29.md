@@ -87,8 +87,9 @@ Behaviour to know about:
   appear. Service workers and the recovery spreadsheet are not cached.
 - A popup published or ended by staff reaches an already open tab within five minutes on its next navigation, or at once on
   reload.
-- No price, stock, cart, checkout, account or staff response changed. Product pages stay rendered per request. The nonce
-  CSP, CSRF checks and cache policies for catalogue reads are unchanged. Nothing new is asked of the Render API.
+- The first round changed no price, stock, cart, checkout, account or staff response and no catalogue cache policy (the
+  second round changes browse caching, below). Product pages stay rendered per request; the nonce CSP and CSRF checks are
+  unchanged; nothing new is asked of the Render API.
 
 ## Considered and not changed
 
@@ -98,8 +99,8 @@ Behaviour to know about:
   that was not confirmed. A saving here needs a larger redesign.
 - **Caching HTML.** Ruled out: every page carries a per-request nonce, and stock must stay fresh.
 - **Environment parsing in the proxy.** About 0.2 ms per call locally; not worth a change.
-- **Serving images straight from Cloudinary, or rewriting `/media` to it.** It would remove the image function (about 9% of
-  CPU, a fifth of origin transfer) but moves bandwidth to Cloudinary or drops the handler's checks. Owner decision.
+- **Rewriting `/media` to Cloudinary at the CDN.** Rejected: such a rewrite forwards the visitor's request headers, including
+  cookies, to Cloudinary. Direct picture loading was chosen instead (second round).
 - **Longer sitemap or image optimiser cache.** Negligible at current volumes.
 - **Staff order relay:** see the risks below. Order alerts are sensitive, so it was left alone.
 
@@ -158,7 +159,7 @@ Hobby figure even after these changes. The analytics branch is not included in t
   from the United Arab Emirates (United States 335, Finland 75, China 67, France 66, Singapore 64, Brazil 46). Country is
   not proof of a bot. Each such render costs CPU because pages cannot be cached under the per-request nonce.
 
-Further options, none applied (estimates, on top of this branch):
+Further options at the time (estimates, on top of the first round; both were then taken up in the second round below):
 
 | Option | About, per month | Cost or risk |
 | --- | --- | --- |
@@ -190,6 +191,98 @@ At the owner's request, because its work (linking existing Cloudinary photos to 
 - Checked locally after removal: typecheck, lint, build, unit (370 tests: 367 passed, 3 skipped), release tests, the five
   smoke checks, API tests (166 passed), database integration tests (240 passed) and the whole Playwright suite (258
   passed). The production index tool only creates indexes and never drops one.
+
+## Second round (29 November, owner's instructions)
+
+The owner asked for further optimisation and caching, said customers are only in the United Arab Emirates, asked to block
+unnecessary heavy crawlers and to move heavy website functions to Render, and answered: challenge non-UAE page visits now;
+put Cloudflare in front of images, or load them directly from Cloudinary for now; and write a page-caching plan.
+
+### Changes
+
+| Change | Effect | Files |
+| --- | --- | --- |
+| Crawlers also refused: GPTBot, ClaudeBot, CCBot, Bytespider, PetalBot, Amazonbot, AhrefsBot, SemrushBot, MJ12bot, DotBot, SERankingBacklinksBot, DataForSeoBot, BLEXBot (with `meta-externalagent`) | No renders for them. Google, Bing, Apple, DuckDuckGo, AI search and user fetches, and link previews are unaffected | `search-bots.ts`, `robots.ts` |
+| Vulnerability-scanner paths (`/wp-login.php`, `/.env` …) get a short 404 from the proxy | No not-found page render | `search-bots.ts`, `proxy.ts` |
+| Shop pages load product pictures from `res.cloudinary.com` | Those requests no longer reach Vercel | `image-delivery.ts`, `product-image.tsx` |
+| Fewer responsive picture sizes (8 instead of 11) | Fewer distinct variants | `next.config.ts` |
+| Price formatters created once; product records without family fields parsed once | Less render CPU | `money.ts`, `currency-amount.tsx`, `model.ts` |
+| Browse lists, shared searches and published content reused for 5 minutes (was 1) | Fewer API calls | `cache-policy.ts` |
+| Categories and banners reused for 10 minutes (was 1) | Fewer background refreshes | `cache-policy.ts` |
+| Website orders, card payment start and cancel, and staff order edits or cancellations purge browse lists at once | Stock on cards follows orders | `checkout.ts`, `gateway-policy.ts` |
+
+**Caching of price and stock, explicitly:** browse cards and shared searches may be up to **5 minutes** old for changes that
+do not pass through the website (for example an expired card payment released by the API). Staff product saves, imports,
+order edits and cancellations, and website orders purge them at once. Scheduled campaigns can start or end up to 5 minutes
+late. Product pages, cart, quote, checkout, store status, account and staff reads are **never** cached.
+`CATALOG_CACHE_SECONDS` would override the 5 minutes; it was not set in Vercel when checked on 29 November.
+
+Pictures: `/media/` on `alminapharmacy.com` and `cdn.alminapharmacy.com` keeps working, and metadata, structured data,
+sitemaps, feeds and messages keep those branded addresses. Only the `<img>` addresses on shop pages changed, which may
+affect image search ranking for a while. Cloudinary now serves what Vercel's cache used to (about 0.6 GB a month at most,
+estimate); **check the Cloudinary plan's allowance**. `/media/` already missed the Vercel cache 91% of the time, so
+Cloudinary was serving most of these.
+
+Checked on 29 November: each of the eight widths returns a WebP picture from Cloudinary; in pages rendered from recorded
+catalogue data no picture address pointed at `/media`. Campaign and banner artwork and the logo still go through Vercel's
+image optimiser, which reads Cloudinary directly (its transformations were 484 of 5,000 in 30 days).
+
+**Cloudflare was not set up.** The domain's DNS is on Vercel (`ns1.vercel-dns.com`) and no Cloudflare account is
+connected. To add it later, create a Cloudflare Worker or move the DNS, then change `storefrontImageBase` and allow that
+address in the proxy's `img-src` and `next.config.ts`. Cloudinary sends `Cache-Control: private`, so Cloudflare must be
+told to cache regardless.
+
+### Measured and considered
+
+- Local render CPU with recorded public catalogue data (400 renders a page, same machine): homepage 33.7 → 29.6 ms,
+  category 22.2 → 21.1 ms, product 14.2 → 13.8 ms, brand 10.2 → 10.0 ms. Small differences are within run-to-run noise.
+  Page HTML grew 1–2% because picture addresses are longer. Most render time is inside React and Next.js.
+- **Moving website functions to Render: not done.** All `/api/*` gateways together were about 15 s of CPU a day, against
+  about 165 s for page renders. They are the sign-in and CSRF boundary; moving them would need cross-site cookies and a new
+  CORS design. The Render service is on the **free plan** (Singapore), which sleeps when idle and has limited bandwidth.
+  The one heavy function, `/media`, is mostly avoided by the Cloudinary change instead. The free plan is a production risk
+  worth reviewing on its own.
+- **Caching product details: not done.** Each product is visited less than once a day on average, so a short cache would
+  almost never be hit, and a long one would show stale stock. Delivery policy, reviews and other shared reads were already
+  cached.
+- **Longer caching of public API responses and sitemaps: not done.** Under 0.05 CPU-hours a month at this volume.
+- Function region: Vercel `sin1` matches the Render API's Singapore region; left unchanged.
+- Cached whole pages: see [the plan](PAGE_CACHING_PLAN_2026-11-29.md). Not implemented.
+
+### Firewall challenge: approved, not yet applied
+
+The Vercel connector refused the change (403, no permission) and the in-app browser is not signed in to Vercel. Add it at
+Project → Firewall → Rules → New rule, action **Challenge**, with all four conditions (AND):
+
+1. Environment equals `production`
+2. Country does not equal `United Arab Emirates`
+3. Request path does **not** match expression:
+   `^/(?:api|_next|_vercel|\.well-known|admin|media|cdn|feeds|sitemaps)(?:/|$)|\.(?:png|jpe?g|webp|avif|svg|ico|js|css|json|webmanifest|txt|xml|xlsx|woff2?|map)$`
+4. User agent does **not** match expression:
+   `(?i)(?:googlebot|google-inspectiontool|storebot-google|adsbot-google|mediapartners-google|googleother|apis-google|google-read-aloud|google-pagerenderer|feedfetcher-google|google-site-verification|chrome-lighthouse|bingbot|bingpreview|adidxbot|applebot|duckduckbot|duckassistbot|oai-searchbot|chatgpt-user|claude-searchbot|claude-user|perplexitybot|perplexity-user|meta-webindexer|meta-externalfetcher|facebookexternalhit|facebookcatalog|whatsapp|twitterbot|telegrambot|slackbot|linkedinbot|discordbot|skypeuripreview|pinterestbot)|^node$`
+
+The patterns were checked against 29 sample requests. `^node$` lets the deploy workflow's check through. Anyone copying one
+of the listed names gets the behaviour of today. After publishing, from outside the UAE:
+`curl -sI https://alminapharmacy.com/` should show `x-vercel-mitigated: challenge`, while `/robots.txt`, a `/media/` image,
+`/api/customer/options`, and `/` with a Googlebot or `node` user agent should answer normally. A browser passes the check
+by itself. To undo, disable the rule.
+
+### Projected after both rounds (estimates, per month)
+
+| | Weekend volume | Weekday volume |
+| --- | --- | --- |
+| Today (measured weekend, estimated weekday) | 2.5 h | 3.6 h |
+| This branch deployed | about 1.4 h | about 2.4 h |
+| With the firewall challenge as well | about 0.9 h | about 1.9 h |
+
+Assumes about 31 s of CPU a day from the extra crawlers and their proxy runs, about 22 s a day from pictures leaving
+`/media`, about 5% of page render CPU from the code changes, and about 0.5 h a month from challenged visits. Pictures also
+remove about 0.45 GB of origin transfer and 0.5 GB of data transfer a month. None of this is measured on Vercel.
+
+Checked locally after the second round: typecheck, lint, build, unit (372 tests: 369 passed, 3 skipped), release tests,
+the five smoke checks (now covering the direct picture address, scanner paths and the cache purge after a website order),
+API tests (166 passed) and the whole Playwright suite (258 passed). The database integration tests were not rerun; no API
+code changed in this round. The browser tests replace external pictures with placeholders.
 
 ## Local before and after
 
@@ -224,9 +317,8 @@ None of these were changed.
 2. **Firewall custom rule** (Project → Firewall): deny when the user agent contains `meta-externalagent` and the path is
    not `/robots.txt` and does not start with `/feeds/`. Vercel documents that denied traffic incurs no CDN requests or data transfer, so this removes the
    remaining proxy run. Add it after the deployment is verified.
-3. **Other crawlers, your decision.** The same rule (or `robots.txt`) can cover AhrefsBot and SERanking (SEO tools),
-   Amazonbot, or PetalBot (Huawei's search engine, which may bring Gulf shoppers). Do not block Googlebot, Bingbot,
-   Applebot or AI search crawlers if you want to be found there.
+3. **Other crawlers:** AhrefsBot, SERanking, Amazonbot, PetalBot and others are now refused in code (second round). To
+   allow one again, remove its name from `refusedCrawlerTokens`.
 4. **AI Bots and Bot Protection managed rulesets:** use "log" first, with the exclusions under "Staying under 4
    CPU-hours". Denying all AI bots would also block AI search crawlers.
 5. **Spend management:** set a budget and alert.
