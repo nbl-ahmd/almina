@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { checkoutInputSchema, quoteInputSchema, quoteDtoSchema, checkoutDtoSchema, apiErrorSchema, stripeCheckoutDtoSchema, stripeStatusInputSchema } from '@almina/contracts';
 import { reverseLocationInputSchema, reverseLocationDtoSchema, deliveryCoverageDtoSchema } from '@almina/contracts';
 import { getWebEnvironment } from './env';
+import { orderSourcePermitted, sendCheckout } from '../attribution/gateway';
 import { revalidateTag } from 'next/cache';
 import { catalogContentTags } from '../catalog/cache-policy';
 
@@ -38,14 +39,17 @@ export async function checkoutRequest(request: Request, quoteOnly: boolean | 'lo
     const parsed = (stripeAction && stripeAction !== 'start' ? stripeStatusInputSchema : locationOnly ? reverseLocationInputSchema : quoteRequest ? quoteInputSchema : checkout).safeParse(raw);
     if (!parsed.success) return failure(400, 'INVALID_REQUEST');
     if(!quoteOnly&&'searchAttribution' in parsed.data&&(request.headers.get('x-search-consent')!=='1'||request.headers.get('sec-gpc')==='1'||request.headers.get('dnt')==='1'))delete parsed.data.searchAttribution;
+    // Applies to cash/card-on-delivery and card checkout alike; quote and location requests never carry the field.
+    if('marketingAttribution' in parsed.data&&!orderSourcePermitted(request.headers,env.ORDER_ATTRIBUTION_ENABLED))delete parsed.data.marketingAttribution;
     const customerName=env.APP_ENV==='development'?'almina_customer':'__Host-almina_customer';
     const customerCookies=(await cookies()).getAll(customerName);
     const customerToken=customerCookies.length===1&&/^[A-Za-z0-9_-]{43}$/.test(customerCookies[0]!.value)?customerCookies[0]!.value:null;
-    const result = await fetch(new URL(stripeAction ? '/api/v1/payments/stripe/'+stripeAction : locationOnly ? (coverageOnly ? '/api/v1/checkout/coverage' : '/api/v1/checkout/location') : quoteRequest ? '/api/v1/checkout/quote' : '/api/v1/checkout', env.API_ORIGIN), {
+    const target = new URL(stripeAction ? '/api/v1/payments/stripe/'+stripeAction : locationOnly ? (coverageOnly ? '/api/v1/checkout/coverage' : '/api/v1/checkout/location') : quoteRequest ? '/api/v1/checkout/quote' : '/api/v1/checkout', env.API_ORIGIN);
+    const result = await sendCheckout(parsed.data, data => fetch(target, {
       method: 'POST', cache: 'no-store', redirect: 'error', credentials: 'omit',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json', Origin: env.WEB_ORIGIN, 'X-CSRF-Protection': '1', ...(customerToken?{Cookie:customerName+'='+customerToken}:{}) },
-      body: JSON.stringify(parsed.data), signal: AbortSignal.timeout(15000),
-    });
+      body: JSON.stringify(data), signal: AbortSignal.timeout(15000),
+    }));
     const body: unknown = await result.json();
     if (!result.ok) {
       const error = apiErrorSchema.safeParse(body);

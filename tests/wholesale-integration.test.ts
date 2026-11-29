@@ -151,11 +151,11 @@ test('private wholesale invitations, pricing and shared inventory',{skip:!uri},a
    assert.equal(await db.collection('orders').countDocuments(),0);
   });
   await t.test('atomic order snapshots, retries, retail/wholesale key separation and cancellation',async()=>{
-   const base=intent(),input={...base,acceptedQuoteHash:quoteHash(await quote(base,principal.id,principal))};
+   const base=intent(),input={...base,acceptedQuoteHash:quoteHash(await quote(base,principal.id,principal)),marketingAttribution:{source:'google'}};
    const results=await Promise.all(Array.from({length:5},()=>commerce.checkout(input,principal.id,principal)));
    assert.equal(new Set(results.map(result=>result.id)).size,1);
    assert.equal((await db.collection('products').findOne())!.stock,18);
-   const row=(await db.collection('orders').findOne())!;assert.equal(row.channel,'wholesale');assert.equal(row.wholesale.businessName,'Fixture Salon');
+   const row=(await db.collection('orders').findOne())!;assert.equal(row.channel,'wholesale');assert.equal(row.marketingAttribution,undefined,'trade orders carry no marketing source');assert.equal(row.wholesale.businessName,'Fixture Salon');
    assert.equal(orderDetailDto(row).wholesale!.typeId,'salon');
    assert.equal(row.wholesale.tradeLicense,'TEST-LICENCE');assert.equal(orderDetailDto(row).wholesale!.taxRegistrationNumber,'100000000000003');
    await assert.rejects(commerce.checkout(input,principal.id),{code:'IDEMPOTENCY_CONFLICT'});

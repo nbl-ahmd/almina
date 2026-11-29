@@ -78,3 +78,4 @@ export * from './staff-access';
 export * from './staff-notifications';
 
 export * from './home-layout';
+export * from './marketing-attribution';

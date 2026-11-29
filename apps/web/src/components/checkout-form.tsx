@@ -6,6 +6,7 @@ import { couponError, readCoupon, saveCoupon } from '../lib/checkout/coupon';
 import { DeliveryPinPicker } from './delivery-pin-picker';
 import type { DeliveryPoint } from '@almina/contracts';
 import {searchAttributions,searchUsageAllowed,reportSearchEvent} from '../lib/search/attribution';
+import { orderSource, orderSourceAllowed } from '../lib/attribution/order-source';
 import { Input } from './ui/input';
 import { GoogleCustomerReviews } from './google-customer-reviews';
 import type { GoogleCommerceConfiguration, ReviewReceipt } from '../lib/google/commerce';
@@ -70,7 +71,7 @@ class InputError extends Error {
 }
 async function send(path: string, body: unknown) {
   let response: Response;
-  try { response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1',...(searchUsageAllowed()?{'X-Search-Consent':'1'}:{}) },
+  try { response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1',...(searchUsageAllowed()?{'X-Search-Consent':'1'}:{}),...(orderSourceAllowed()?{'X-Order-Source-Consent':'1'}:{}) },
     credentials: 'same-origin', cache: 'no-store', body: JSON.stringify(body), signal: AbortSignal.timeout(20000) }); }
   catch { throw new CheckoutFailure('SERVICE_UNAVAILABLE', false); }
   let data: unknown;
@@ -362,7 +363,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
           setReviewed(null); throw new InputError('CART_CHANGED');
         }
         const attribution=searchAttributions().filter(row=>current.items.some(item=>item.productId===row.productId));
-        input = { ...current,...(attribution.length?{searchAttribution:attribution}:{}), acceptedQuoteHash: reviewed!.quoteHash, idempotencyKey: crypto.randomUUID() };
+        const marketingAttribution = orderSource();
+        input = { ...current,...(attribution.length?{searchAttribution:attribution}:{}),...(marketingAttribution?{marketingAttribution}:{}), acceptedQuoteHash: reviewed!.quoteHash, idempotencyKey: crypto.randomUUID() };
         // Persist exact intent before any submission. Failed storage means no order request.
         sessionStorage.setItem(pendingKey, JSON.stringify(input));
         setAttempt(input);

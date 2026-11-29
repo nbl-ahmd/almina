@@ -860,3 +860,10 @@ and a single visual layer (`storefront-skin.css`) cover product tiles with "Add"
 cart (former prices, savings strip, steppers, pay bar), checkout, product detail, account, categories and 404. Sheets, popovers and
 add-to-cart now have motion. No commerce logic changed; cart lines gained a display-only `formerPrice`. See
 [Quick Commerce redesign](STOREFRONT_QUICK_COMMERCE_2026-11-24.md).
+
+## 2026-11-27 — Marketing source on orders (branch `claude/order-attribution`, on the analytics branch, not deployed)
+
+Retail orders can carry an optional, validated `utm_source`, `utm_medium`, `utm_campaign` and referring domain, recorded only with
+the shopper's permission and outside pricing, stock and idempotency. Administrators get orders and order value by source in the
+growth report. Additive, no migration; off until the web variable `ORDER_ATTRIBUTION_ENABLED=true`, set after the API is deployed.
+See [order attribution](ORDER_ATTRIBUTION_2026-11-27.md) for rollback and coverage limits.

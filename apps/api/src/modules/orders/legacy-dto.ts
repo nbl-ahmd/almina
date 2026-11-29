@@ -15,8 +15,9 @@ export function legacyOrderDto(order: Document): Document {
     _id: item._id && typeof item._id.name === 'string' ? { ...item._id, category: item._id.category ?? { name: '' } } : {
       _id: item._id ?? null, name: 'Historical product unavailable', category: { name: '' }, price: null, salePrice: null, image: null,
     } }));
-  const { statusHistory: _history, commerceMigration: _migration, ...view } = order;
-  void _history; void _migration;
+  // Campaign source is reported in aggregate only; individual staff order views do not carry it.
+  const { statusHistory: _history, commerceMigration: _migration, marketingAttribution: _marketing, ...view } = order;
+  void _history; void _migration; void _marketing;
   const coupon = appliedCouponSchema.safeParse(snapshotAvailable ? order.totals?.coupon : null);
   return { ...view, ...(coupon.success ? { couponCode: coupon.data.code, couponDiscountMinor: coupon.data.discountMinor } : {}), ...(order.payment?.provider==='stripe'?{payment:paymentSummary(order)}:{}), status: historicalStatus(order), snapshotAvailable, cartItems };
 }
