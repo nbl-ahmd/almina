@@ -56,7 +56,7 @@ test('storefront caching is bounded by its window, can be switched off and never
 test('staff changes purge the storefront caches they affect', async () => {
   const { catalogMutationTags } = await import('../apps/web/src/lib/admin/gateway-policy');
   const id = 'a'.repeat(24);
-  for (const path of ['products', `products/${id}`, `products/publish/${id}`, 'products/visibility', 'products/type', `media/products/${id}/commit`, 'catalog-import/commit', 'image-review/publish'])
+  for (const path of ['products', `products/${id}`, `products/publish/${id}`, 'products/visibility', 'products/type', `media/products/${id}/commit`, 'catalog-import/commit'])
     assert.ok(catalogMutationTags('POST', path).includes('catalog:products'), path);
   assert.deepEqual(catalogMutationTags('GET', 'products'), []);
   assert.deepEqual(catalogMutationTags('POST', `media/products/${id}/sign`), []);

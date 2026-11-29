@@ -12,7 +12,6 @@ import type { Express } from 'express';
 import { migrateCommerce } from '../migrations/commerce.js';
 import { requestEmailCode } from '../../apps/api/src/modules/growth/customers.js';
 import { cloudinarySignature } from '../../apps/api/src/modules/media/cloudinary.js';
-import { processImagePublication } from '../../apps/api/src/modules/media/image-review-publication.js';
 
 const require = createRequire(import.meta.url);
 const express = require('../../backend/node_modules/express');
@@ -68,15 +67,6 @@ app.post('/__fixture/products', async (req, res) => {
   if (docs.length > 200) return res.status(400).end();
   await db.collection('products').insertMany(docs);
   res.json({ productIds: docs.map(doc => doc.product_id) });
-});
-// Runs a server publication an administrator started, standing in for the API worker. The original image bytes come from the test.
-app.post('/__fixture/publication-drain', async (req, res, next) => {
-  try {
-    const bytes = Buffer.from(String(req.body?.image ?? ''), 'base64');
-    let steps = 0;
-    while (steps < 200 && await processImagePublication(db, 'synthetic', async () => new Response(bytes), undefined, true)) steps++;
-    res.json({ steps });
-  } catch (error) { next(error); }
 });
 app.get('/__fixture/health', (_req, res) => res.send(fixtureHealth('almina-verification-commerce', process.env.AL_MINA_FIXTURE_RUN_ID)));
 // Stands in for a browser-direct Cloudinary upload: the test records that the asset now exists, as Cloudinary would.
@@ -167,7 +157,7 @@ const mediaTransport: typeof fetch = async (url, options) => {
   mediaAssets.set(publicId, asset); return Response.json({ ...asset, signature: cloudinarySignature({ public_id: publicId, version: '1' }, 'synthetic-not-a-secret') });
 };
 const location = { enabled: true, endpoint: 'https://geocoder.example.invalid/reverse', userAgent: 'AlMinaSyntheticTest/1', dailyLimit: 100, fetch: async () => Response.json({ display_name: 'Synthetic street, Synthetic area, Ras Al Khaimah, United Arab Emirates', address: { country_code: 'ae', state: 'Ras Al Khaimah Emirate', suburb: 'Synthetic area', city: 'Ras Al Khaimah', road: 'Synthetic street' } }) };
-const legacy = createLegacyApp({ stripePayments, location, commerceTelemetryEnabled: process.env.COMMERCE_TELEMETRY_ENABLED === 'true', getCommerceDb: () => db, whatsappSender: async () => { whatsappSends++; if (whatsappFailure) throw new Error('Synthetic uncertain send'); return { providerId: `synthetic-message-${whatsappSends}` }; }, mediaTransport, cloudinaryUploads: { cloudName: 'synthetic', apiKey: '1234', apiSecret: 'synthetic-not-a-secret' }, trustProxy: ['127.0.0.1'], recoveryAllowed: true, recoveryCloudName: 'synthetic', imageReviewEnabled: true, origins: [origin, 'http://127.0.0.1:4720', 'http://127.0.0.1:4740', 'http://127.0.0.1:4760'], development: true });
+const legacy = createLegacyApp({ stripePayments, location, commerceTelemetryEnabled: process.env.COMMERCE_TELEMETRY_ENABLED === 'true', getCommerceDb: () => db, whatsappSender: async () => { whatsappSends++; if (whatsappFailure) throw new Error('Synthetic uncertain send'); return { providerId: `synthetic-message-${whatsappSends}` }; }, mediaTransport, cloudinaryUploads: { cloudName: 'synthetic', apiKey: '1234', apiSecret: 'synthetic-not-a-secret' }, trustProxy: ['127.0.0.1'], recoveryAllowed: true, recoveryCloudName: 'synthetic', origins: [origin, 'http://127.0.0.1:4720', 'http://127.0.0.1:4740', 'http://127.0.0.1:4760'], development: true });
 app.use('/api', (req, res, next) => {
   // Preserve the full path expected by the actual authorization boundary.
   req.url = '/api' + req.url; legacy(req, res, next);

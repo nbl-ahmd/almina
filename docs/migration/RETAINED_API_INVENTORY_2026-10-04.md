@@ -4,19 +4,10 @@ Inspected at master `d912a269`, 2026-10-04. Every mounted route is independently
 
 Current ownership reviewed on 2026-10-05 after #41 and the consent telemetry candidate. All retained domain/provider/session/read operations below have maintained owners and local regression evidence; the CommonJS adapters preserve production URL, upload, cookie, realtime and notification contracts. [Local verification and owner hosting handoff](LOCAL_VERIFICATION_2026-10-05.md) supersedes the original baseline. No live field/media contraction occurred. The additional anonymous POST `/api/v1/commerce-events` uses maintained bounded validation/metrics (feature disabled by default); Next `/api/commerce-events` is a fixed-origin, consent/privacy-aware gateway. Readiness/drain ownership is maintained in operations/lifecycle.ts and database/persistent.ts.
 
+The temporary `/api/image-review` routes were retired on 29 November 2026 (see [Vercel efficiency](VERCEL_EFFICIENCY_2026-11-29.md)).
+
 | Method | Retained URL | Boundary | Current owner/effects |
 | --- | --- | --- | --- |
-| GET | /api/image-review | staff | temporary media/image-review.ts; bounded persistent review queue and counts; feature disabled by default |
-| GET | /api/image-review/export | staff | current verified approvals only; stale/withdrawn associations excluded |
-| GET | /api/image-review/uploads/:uploadId | admin | authoritative server upload checkpoint; resume across browsers or sessions |
-| GET | /api/image-review/:reviewId | staff | original extraction, live identity, bounded candidates and review history |
-| POST | /api/image-review/select | staff | read-only candidate selection against live identity; no product mutation |
-| POST | /api/image-review/decide | staff | Revision-bound human decision with field evidence. An administrator can save verified product identity changes in the same transaction. |
-| POST | /api/image-review/draft | admin | Creates and selects one unpublished product draft per review item. The receipt makes retries safe. |
-| POST | /api/image-review/stage | admin | bounded idempotent pipeline map staging, source versions and withdrawal barriers |
-| POST | /api/image-review/preview | admin | immutable import manifest for up to five currently verified approvals |
-| POST | /api/image-review/import | admin | original-byte verification and transactional additive gallery links, media history and replay receipts |
-| POST | /api/image-review/publish | admin | one-click selected-batch publication; automatic immutable preflight/import with request replay protection; existing assets are linked only |
 | GET | /api/catalog-export/state | public | maintained catalog/export.ts; store/policy availability context, no customer data |
 | GET | /api/catalog-export/products | public | maintained catalog/export.ts; bounded cursor page of channel-approved public products and visible categories |
 | GET | /api/catalog-import/template | admin | maintained catalog/import.ts; prepared CSV headers |
@@ -160,10 +151,6 @@ Marketing artwork (2026-10-23): staff may upload a bounded, decoded raster throu
 
 | Method | Route | Access |
 | --- | --- | --- |
-| GET | /api/image-review/publication | admin |
-| POST | /api/image-review/publication/start | admin |
-| POST | /api/image-review/publication/resume | admin |
-| POST | /api/image-review/publication/pause | admin |
 
 ## Branch order routing additions (2026-11-06)
 
