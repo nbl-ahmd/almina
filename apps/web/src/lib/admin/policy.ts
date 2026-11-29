@@ -1,7 +1,7 @@
 import { artworkResultSchema, artworkTicketSchema, qualityReportSchema, enrichmentQueueSchema, enrichmentQuerySchema, enrichmentExportQuerySchema, barcodeGtinResultSchema, enrichmentPreviewResultSchema, enrichmentApplyResultSchema } from '@almina/contracts';
 import { staffAlertQuerySchema,staffAlertFeedSchema,staffAlertPreferencesSchema,staffAlertRulesSchema } from '@almina/contracts';
 import {searchQuerySchema,searchAdminSchema,searchTestSchema} from '@almina/contracts/search';
-import { catalogueListQuerySchema, catalogueQueueQuerySchema, catalogueListSchema, catalogueQueueSchema, catalogueVisibilityResultSchema, productContentNames, imageReviewListQuerySchema, imageReviewExportQuerySchema, projectImageReviewResponse } from '@almina/contracts';
+import { catalogueListQuerySchema, catalogueQueueQuerySchema, catalogueListSchema, catalogueQueueSchema, catalogueVisibilityResultSchema, productContentNames } from '@almina/contracts';
 import { z } from "zod";
 import { branchLoginAvailabilitySchema,branchLoginAvailabilityQuerySchema,storeAccountRouteAllowed, operationsSnapshotSchema,branchWorkspaceSchema } from '@almina/contracts';
 export const identitySchema = z.object({
@@ -31,7 +31,6 @@ export const sections = [
   "settings",
   "batch",
   "catalog-import",
-  "image-review",
   "catalogue-quality",
   "growth",
   "search",
@@ -43,7 +42,7 @@ export function canVisit(role: Identity["role"], section: string, accountType?: 
   if (accountType === "branch") return ["orders", "notifications"].includes(section);
   return (
     role === "admin" ||
-    ["dashboard", "products", "orders", "notifications", "marketing", "image-review"].includes(section)
+    ["dashboard", "products", "orders", "notifications", "marketing"].includes(section)
   );
 }
 const id = "[a-fA-F0-9]{24}";
@@ -58,12 +57,6 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ['POST', `orders/${id}/confirm`, 'staff'], ['POST', `orders/${id}/pack`, 'staff'],
   ['GET', 'orders/notification-settings', 'staff'], ['GET', 'orders/receiving', 'staff'], ['PUT', `orders/${id}/routing`, 'admin'],
   ['GET','search','admin'],['GET','search/test','admin'],...['synonyms','rules','enrichment','query'].map(kind=>['POST','search/'+kind,'admin'] as [string,string,'admin']),
-  ['GET', 'image-review/publication', 'admin'],
-  ['POST', 'image-review/publication/start', 'admin'], ['POST', 'image-review/publication/resume', 'admin'], ['POST', 'image-review/publication/pause', 'admin'],
-  ['GET', 'image-review/uploads/[a-f0-9]{64}', 'admin'],
-  ['GET', 'image-review', 'staff'], ['GET', 'image-review/export', 'staff'], ['GET', 'image-review/[a-f0-9]{64}', 'staff'],
-  ['POST', 'image-review/select', 'staff'], ['POST', 'image-review/decide', 'staff'],
-  ...['stage', 'preview', 'import', 'publish', 'draft'].map(action => ['POST', `image-review/${action}`, 'admin'] as [string, string, 'admin']),
   ['GET', 'products/needs-action', 'admin'],
   ['GET', 'products/catalogue', 'staff'], ['GET', 'products/queue', 'admin'], ['POST', 'products/visibility', 'admin'], ['POST', 'products/type', 'admin'],
   ['GET', 'products/quality', 'admin'], ['GET', 'products/enrichment', 'admin'], ['GET', 'products/enrichment/export', 'admin'],
@@ -142,10 +135,6 @@ export function upstreamQuery(path: string, input: URLSearchParams): string {
   if(path==='orders/notifications')return new URLSearchParams(Object.entries(staffAlertQuerySchema.parse(values)).filter((entry):entry is [string,string]=>typeof entry[1]==='string')).toString();
   if(path==='auth/branch-login-availability')return new URLSearchParams(branchLoginAvailabilityQuerySchema.parse(values)).toString();
   if(path==='search/test'){const query=searchQuerySchema.parse(values);return new URLSearchParams(Object.entries(query).filter(([,value])=>value!==undefined).map(([key,value])=>[key,String(value)])).toString();}
-  if (path === 'image-review' || path === 'image-review/export') {
-    const parsed = (path.endsWith('/export') ? imageReviewExportQuerySchema : imageReviewListQuerySchema).parse(values);
-    return new URLSearchParams(Object.entries(parsed).map(([key, value]) => [key, String(value)])).toString();
-  }
   if (path === 'products/enrichment' || path === 'products/enrichment/export') {
     const parsed = (path.endsWith('/export') ? enrichmentExportQuerySchema : enrichmentQuerySchema).parse(values);
     return new URLSearchParams(Object.entries(parsed).map(([key, value]) => [key, String(value)])).toString();
@@ -377,7 +366,6 @@ export function projectAdminResponse(path: string, value: unknown): unknown {
   if(path==='auth/branches'||path==='auth/branch-login')return branchWorkspaceSchema.parse(value);
   if(path==='search'||path==='search/test'){const body=z.object({data:path==='search'?searchAdminSchema:searchTestSchema,requestId:z.uuid()}).strict().parse(value);return body.data;}
   if(/^search\/(synonyms|rules|enrichment|query)$/.test(path))return z.object({data:z.object({saved:z.literal(true)}).strict(),requestId:z.uuid()}).strict().parse(value).data;
-  if (path === 'image-review' || path.startsWith('image-review/')) return projectImageReviewResponse(path, value);
   if (path === 'products/catalogue') return catalogueListSchema.parse(value);
   if (path === 'products/queue') return catalogueQueueSchema.parse(value);
   if (path === 'products/visibility' || path === 'products/type') return catalogueVisibilityResultSchema.parse(value);

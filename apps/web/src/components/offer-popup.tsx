@@ -14,6 +14,20 @@ import { XMarkIcon } from './storefront-icons';
 const quiet = /^\/(cart|checkout|account|admin)(\/|$)/;
 const seenKey = (page: GrowthPage) => `almina.popup.${page.locale}.${page.slug}.${page.revision}`;
 
+// One campaigns read per language is reused while the shopper moves between pages, so each navigation does not call the
+// server again. A full page load always reads fresh; a failed read is retried on the next navigation.
+const reuseMs = 5 * 60 * 1000;
+const campaignReads = new Map<Locale, { at: number; body: Promise<unknown> }>();
+function readCampaigns(locale: Locale): Promise<unknown> {
+  const held = campaignReads.get(locale);
+  if (held && Date.now() - held.at < reuseMs) return held.body;
+  const body = fetch('/api/growth/campaigns?' + new URLSearchParams({ locale }), { signal: AbortSignal.timeout(8000) })
+    .then(response => { if (!response.ok) throw new Error('Campaigns unavailable'); return response.json() as Promise<unknown>; })
+    .catch(() => { campaignReads.delete(locale); return null; });
+  campaignReads.set(locale, { at: Date.now(), body });
+  return body;
+}
+
 export function OfferPopup({ locale, cloudName }: { locale: Locale; cloudName?: string | undefined }) {
   const path = usePathname() ?? '/';
   const [page, setPage] = useState<GrowthPage | null>(null);
@@ -21,12 +35,10 @@ export function OfferPopup({ locale, cloudName }: { locale: Locale; cloudName?: 
   useEffect(() => {
     if (quiet.test(path)) return;
     let active = true, timer: ReturnType<typeof setTimeout> | undefined;
-    const controller = new AbortController();
     const start = setTimeout(() => {
-      void fetch('/api/growth/campaigns?' + new URLSearchParams({ locale }), { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(8000)]) })
-        .then(response => response.ok ? response.json() : null)
+      void readCampaigns(locale)
         .then(body => {
-          const parsed = z.array(growthPageSchema).safeParse(body?.data);
+          const parsed = z.array(growthPageSchema).safeParse((body as { data?: unknown } | null)?.data);
           if (!active || !parsed.success) return;
           const next = parsed.data.find(item => item.homepagePlacement === 'popup' && (() => { try { return localStorage.getItem(seenKey(item)) !== '1'; } catch { return false; } })());
           if (!next) return;
@@ -40,7 +52,7 @@ export function OfferPopup({ locale, cloudName }: { locale: Locale; cloudName?: 
           attempt();
         }).catch(() => undefined);
     }, 2200);
-    return () => { active = false; controller.abort(); clearTimeout(start); if (timer) clearTimeout(timer); };
+    return () => { active = false; clearTimeout(start); if (timer) clearTimeout(timer); };
   }, [path, locale]);
   useEffect(() => { if (page && dialog.current && !dialog.current.open) dialog.current.showModal(); }, [page]);
   if (!page) return null;

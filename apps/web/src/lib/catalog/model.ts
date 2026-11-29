@@ -14,14 +14,17 @@ const productSchema = z.object({ ...productFamilyFields, ...productContentFields
   description: z.string().optional(), saleBadge: z.string().optional() });
 export type Category = z.infer<typeof categorySchema>;
 export type Product = z.infer<typeof productSchema>;
+const familyKeys = Object.keys(productFamilyFields);
 export function readCategory(value: unknown): Category | null {
   const result = categorySchema.safeParse(value);
   return result.success && result.data.disabled !== true ? result.data : null;
 }
 export function readProduct(value: unknown): Product | null {
   const raw = value && typeof value === 'object' ? value as Record<string,unknown> : {};
-  const core = Object.fromEntries(Object.entries(raw).filter(([key])=>!(key in productFamilyFields)));
-  const result = productSchema.safeParse({...core,...(familyProfile(raw)??{})});
+  // Family fields are replaced by their validated profile. Most products have none, so skip the copy and second parse.
+  const hasFamily = familyKeys.some(key => key in raw);
+  const input = hasFamily ? { ...Object.fromEntries(Object.entries(raw).filter(([key])=>!(key in productFamilyFields))), ...(familyProfile(raw)??{}) } : raw;
+  const result = productSchema.safeParse(input);
   return result.success && result.data.disabled !== true && result.data.category.disabled !== true ? result.data : null;
 }
 function nameSlug(name: string) {

@@ -53,7 +53,7 @@ function Merchant({ report }: { report: QualityReport }) {
     description={`Live products the UAE Google feed would accept today, checked with the same rules as the feed.`}>
     <p className="m-0 flex items-baseline gap-2 text-3xl font-semibold tabular-nums">{number(merchant.ready)}<span className="text-sm font-medium text-mute">of {number(eligible)} eligible live products ready</span></p>
     <p className="mb-4 mt-1 text-xs text-mute">{number(merchant.medicines)} live {merchant.medicines === 1 ? 'medicine is' : 'medicines are'} excluded from Google in the UAE by policy.</p>
-    {merchant.legacyPhotoOnly ? <Note tone="info" icon={<CheckBadgeIcon />}><p>{number(merchant.legacyPhotoOnly)} live {merchant.legacyPhotoOnly === 1 ? 'product shows' : 'products show'} an older photo that the feed cannot use. Publish its reviewed image from <Link href="/admin/image-review">Image review</Link> or upload a new one.</p></Note> : null}
+    {merchant.legacyPhotoOnly ? <Note tone="info" icon={<CheckBadgeIcon />}><p>{number(merchant.legacyPhotoOnly)} live {merchant.legacyPhotoOnly === 1 ? 'product shows' : 'products show'} an older photo that the feed cannot use. Upload a new photo in the product editor.</p></Note> : null}
     <div className="mt-3 grid gap-4 md:grid-cols-2">
       <div><h3 className="mb-2 mt-0 text-[13px] font-semibold">Missing details</h3>{merchant.dataGaps.length ? list(merchant.dataGaps) : <p className="m-0 text-[13px] text-mute">None.</p>}</div>
       <div><h3 className="mb-2 mt-0 text-[13px] font-semibold">Needs a person’s review</h3>{merchant.reviewSteps.length ? list(merchant.reviewSteps) : <p className="m-0 text-[13px] text-mute">None.</p>}

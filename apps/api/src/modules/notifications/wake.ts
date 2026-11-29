@@ -20,7 +20,7 @@ export type Wake = {
 
 /** Collections whose committed writes are reported to the workers. Everything else is ignored by the driver hook. */
 const WATCHED = new Set(['orders', 'order_outbox', 'staff_alerts', 'products', 'categories', 'stores', 'customer_reminders', 'marketing_jobs',
-  'image_review_publications', 'notification_controls']);
+  'notification_controls']);
 const WRITES = new Set(['insert', 'update', 'findAndModify', 'delete']);
 export type LocalWriteSignal = {
   attach(client: Pick<MongoClient, 'on'>): void;

@@ -2,7 +2,7 @@
 import { ShoppingBagIcon } from "./storefront-icons";
 import { useState } from "react";
 import Image, { type ImageProps, type ImageLoaderProps } from "next/image";
-import { cloudinaryDelivery } from "../lib/catalog/image-delivery";
+import { storefrontImage } from "../lib/catalog/image-delivery";
 
 type Props = Omit<ImageProps, "loader"> & { cloudName?: string | undefined; locale?: "en" | "ar" };
 
@@ -13,16 +13,16 @@ export function ProductImage({ cloudName, alt, locale = "en", ...props }: Props)
     return <span className={`${props.className ?? ""} product-image-fallback`} role="img" aria-label={alt || label}><ShoppingBagIcon aria-hidden="true" /><span>{label}</span></span>;
   }
   const source = props.src;
-  const useCdn = cloudinaryDelivery(source, cloudName, 640) !== null;
+  const direct = storefrontImage(source, cloudName, 640) !== null;
   const loader = ({ src, width }: ImageLoaderProps) =>
-    cloudinaryDelivery(src, cloudName, width) ?? src;
+    storefrontImage(src, cloudName, width) ?? src;
   // Local artwork/placeholders retain Next's optimizer; product photos avoid double encoding.
   return (
     <Image
       {...props}
       src={source}
       alt={alt}
-      {...(useCdn ? { loader } : {})}
+      {...(direct ? { loader } : {})}
       onError={(event) => {
         if (source !== "/product-placeholder.svg") setFailed(props.src);
         props.onError?.(event);

@@ -31,6 +31,11 @@ const fixture = createServer((req, res) => {
       id: 'aaaaaaaaaaaaaaaaaaaaaaaa', username: 'synthetic', name: 'Synthetic', role: 'admin', cities: [],
     } })); return;
   }
+  if (req.method === 'POST' && url.pathname === '/api/v1/checkout') {
+    const money = { currency: 'AED', policyVersion: 'synthetic', vatMode: 'inclusive', lines: [], subtotalMinor: 0, discountMinor: 0, taxMinor: 0, deliveryFeeMinor: 0, minimumOrderMinor: 0, totalMinor: 0 };
+    res.writeHead(201, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ requestId: '00000000-0000-4000-8000-000000000000', data: { id: 'f'.repeat(24), orderId: 'SYNTHETIC-1', status: 'pending', totals: money, replayed: false } })); return;
+  }
   handler(req, res);
 });
 let web;
@@ -44,7 +49,7 @@ try {
     cwd: fileURLToPath(new URL('apps/web/', root)), stdio: 'ignore',
     env: { PATH: process.env.PATH, AL_MINA_ISOLATED_BUILD: process.env.AL_MINA_ISOLATED_BUILD, AL_MINA_VERIFICATION_TAG: process.env.AL_MINA_VERIFICATION_TAG, APP_ENV: 'development', NODE_ENV: 'production', WEB_ORIGIN: origin, API_ORIGIN: `http://127.0.0.1:${fixture.address().port}`, NEXT_TELEMETRY_DISABLED: '1',
       // A long window so this check never straddles a boundary.
-      CATALOG_CACHE_SECONDS: '300' },
+      CATALOG_CACHE_SECONDS: '300', CHECKOUT_ENABLED: 'true' },
   });
   for (let i = 0; i < 100; i++) {
     if (web.exitCode !== null) throw new Error('Compiled cache verification did not start');
@@ -84,6 +89,14 @@ try {
   degradedTerm = ''; searches.length = 0;
   await read('/');
   assert.deepEqual(searches, ['cerave'], 'Only the degraded search is retried, so recovery does not wait for the window.');
+  // An order placed through the website refreshes browse cards without waiting for the window.
+  product.salePrice = 15;
+  assert.match(await read('/'), /AED 17\.00/);
+  const order = await fetch(origin + '/api/checkout', { method: 'POST', headers: { Origin: origin, 'X-CSRF-Protection': '1', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ customer: { name: 'Synthetic', mobile: '0501234567', email: 'synthetic@example.invalid', emirate: 'Ras al-Khaimah', city: 'City A', address: 'Synthetic address', payment: 'cash' },
+      items: [{ productId: product._id, quantity: 1 }], idempotencyKey: '00000000-0000-4000-8000-000000000001', acceptedQuoteHash: 'a'.repeat(64) }) });
+  assert.equal(order.status, 201, await order.text());
+  assert.match(await read('/'), /AED 15\.00/, 'A website order expires the shared browse lists.');
   product.stock = 0;
   assert.match(await read(`/products/daily-care--${product.product_id}`), /out of stock|unavailable/i, 'The product page always reads the current stock.');
   category.name = 'Renamed synthetic category';
@@ -98,7 +111,7 @@ try {
   const hidden = await fetch(`${origin}/categories/renamed-synthetic-category--${category._id}`);
   assert.equal(hidden.status, 404, 'Identity visibility must bypass the presentation cache.');
   assert.ok(count('/api/category') >= 3);
-  console.log('Compiled cache checks passed: reuse, admin-only tagged purge, shared browse lists and page searches, live shopper searches and product pages and fresh category visibility.');
+  console.log('Compiled cache checks passed: reuse, admin-only tagged purge, shared browse lists and page searches, refresh after a website order, live shopper searches and product pages and fresh category visibility.');
 } finally {
   Object.assign(category, { name: original.name, disabled: original.disabled });
   Object.assign(product, { stock: original.stock, salePrice: original.salePrice });
