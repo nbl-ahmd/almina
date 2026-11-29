@@ -249,12 +249,11 @@ told to cache regardless.
 - Function region: Vercel `sin1` matches the Render API's Singapore region; left unchanged.
 - Cached whole pages: see [the plan](PAGE_CACHING_PLAN_2026-11-29.md). Not implemented.
 
-### Firewall challenge: approved, not yet applied
+### Firewall challenge: applied and checked
 
-Tried on 29 November 2026; the project still had no custom firewall configuration. The Vercel connector refused the
-change twice (403, no permission), the Chrome profile connected to the browser extension could not open the project, and
-the in-app browser is not signed in to Vercel. Add it with an account that can edit this project's firewall: Project →
-Firewall → Rules → New rule, action **Challenge**, with all four conditions (AND), then publish the change:
+Live since 29 November 2026, 15:15 UTC, added by the owner in the dashboard as the custom rule `bot blocker` (the
+Vercel connector could not: 403, no permission). It does not depend on this branch being deployed. Action
+**Challenge**, with all four conditions (AND):
 
 1. Environment equals `production`
 2. Country does not equal `United Arab Emirates`
@@ -265,12 +264,26 @@ Firewall → Rules → New rule, action **Challenge**, with all four conditions 
 
 The dashboard rejected an earlier user agent pattern that began with `(?i)`, so names are now matched with their exact
 capitals. Both patterns were checked in JavaScript only (38 user agents to let through, 11 to challenge, 13 paths).
-`^node$` lets the deploy workflow's check through: Node 24.21.0 sends exactly that user agent. A search of the repository
-found no server code that requests website pages. Anyone copying one of the listed names gets the behaviour of today.
-After publishing, from outside the UAE:
-`curl -sI https://alminapharmacy.com/` should show `x-vercel-mitigated: challenge`, while `/robots.txt`, a `/media/` image,
-`/api/customer/options`, and `/` with a Googlebot or `node` user agent should answer normally. A browser passes the check
-by itself. To undo, disable the rule.
+`^node$` lets the deploy workflow's check through: Node 24.21.0 sends exactly that user agent. A search of the
+repository found no server code that requests website pages. Anyone copying one of the listed names gets the behaviour of
+today. To undo, disable the rule.
+
+**Checked on the live site from outside the UAE** (read-only), after reading the active configuration back:
+
+- Challenged (429, `x-vercel-mitigated: challenge`): home page with a browser or `curl` user agent, the product list and
+  one product page with a browser user agent, and home with `meta-externalagent`, GPTBot or `node-fetch`.
+- Answered normally: home with Googlebot, bingbot, Storebot-Google, Google-InspectionTool, AdsBot-Google, Applebot,
+  OAI-SearchBot, facebookexternalhit, WhatsApp, TelegramBot, Slackbot, LinkedInBot and `node`; one product page with
+  WhatsApp.
+- Not challenged for `curl`: `/robots.txt`, `/sitemap.xml`, a product sitemap, `/api/customer/options`, a product image
+  on both hosts, a script file, favicon, logo, manifest, service worker, the currency symbol, `/admin`, and the feed path
+  `/feeds/google.xml` (it answered 404; whether feeds are meant to be on was not checked).
+- `smoke-production.mjs` passed.
+- A real browser passed the check by itself within a few seconds, then loaded the product list and moved to a product page
+  without another check or console errors.
+
+Not checked: that a visitor inside the UAE sees no check (the live condition reads "country does not equal AE"), what
+happens when the browser's pass expires mid-visit, and the effect on Active CPU.
 
 ### Projected after both rounds (estimates, per month)
 
@@ -336,6 +349,9 @@ None of these were changed.
 9. **Function region:** the deployment runs in `sin1`. Check it matches the Render API's region (not checked).
 
 ## Verify after deploy
+
+With the firewall challenge live, requests from outside the UAE to pages are challenged (429) before they reach the
+app, unless the user agent is one the rule lets through.
 
 1. `curl -I https://alminapharmacy.com/currency/dirham.svg` shows `max-age=86400` and no `content-security-policy`.
 2. A product page returns 403 to `curl -A meta-externalagent/1.1`, and 200 to `facebookexternalhit/1.1` and a browser.

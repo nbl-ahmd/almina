@@ -8,7 +8,7 @@ Estimated, not measured: about 3.0 CPU-hours a month at weekday volume and 1.9 a
 pipeline is **retired** (console, gateway, API routes, worker, scripts); all its data and product photos are kept, and the
 API change needs a Render deployment. A second round refuses more crawlers that bring no shoppers, loads shop pictures straight from Cloudinary, makes renders
 slightly cheaper, and **reuses browse lists for up to 5 minutes**, purged at once by staff saves and website orders
-(product pages, cart and checkout stay live). A firewall challenge for non-UAE page visits is approved but **not applied**.
+(product pages, cart and checkout stay live). A firewall challenge for non-UAE page visits is **live** (added in the dashboard, checked 29 November).
 See also the [page caching plan](PAGE_CACHING_PLAN_2026-11-29.md) (proposal only). No checkout, pricing or data change.
 Dashboard settings are listed for the owner. See
 [Vercel efficiency](VERCEL_EFFICIENCY_2026-11-29.md).
