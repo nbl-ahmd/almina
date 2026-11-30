@@ -265,6 +265,27 @@ for any client. Limiting how fast one address may search needs a web-host firewa
 has not been made. The refusal still costs one small proxy run on the
 web host. Crawlers may take about a day to re-read `robots.txt`.
 
+## First readings on the replacement service (26 November, 15:00–15:45 UTC)
+
+The API moved to a new Render account (see `MIGRATION_STATUS.md`). The website has used it since about 15:18 UTC, so there is
+no whole-day figure yet. `net_usage` outbound per 10 minutes: 0.62 and 0.67 MB (startup windows), 2.20 MB (switch-over and
+release checks), then 0.97 MB (ending 15:38, no restart, includes verification requests). Of the 0.97 MB, 0.64 MB went to the
+database and 0.33 MB to HTTP clients; by route, database bytes were search 0.26, staff order screens 0.19, product pages 0.08.
+Lines are logged only for windows that move at least 1,000,000 bytes in either direction. Render's hourly `bandwidth_usage`
+read lower than these windows for the current hour (1.28 MB at 15:45); the cause (reporting delay or a different measure) is
+not confirmed.
+
+- `/search` refusal: 35 requests refused and 1 served from 10:00 to about 15:30 UTC (12,051 requests on 25 November). Part of
+  this period was the outage.
+- Shared page searches are reused: two homepage loads within one cache minute repeated no search at the origin (inferred from
+  the web host's call records, which also count data-cache reads and writes, and consistent with the API's command counts).
+  The homepage made 339 of 351 search calls recorded in the 15:00 hour.
+- Order check about 22 KB; a 30-product card list 38.4 KB against 61.9 KB full (4.4 against 7.4 KB gzipped).
+- Database compression still not agreed or offered.
+- `GET /api/v1/growth/home-layout` answers 404 while no layout is published, so the website cannot cache it and asks again on
+  every homepage render.
+- Stock recheck saving still unmeasured. Product photos did not pass through the API.
+
 ## Verify after deploy
 
 1. Compare `net_usage` totals for similar periods before and after, and the `GET /api/v1/search` and
