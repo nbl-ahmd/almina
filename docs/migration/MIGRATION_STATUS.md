@@ -1,10 +1,14 @@
-## 2026-11-29 — Google widgets after in-app navigation (branch `claude/google-frames-fix`, not deployed)
+## 2026-11-29 — Google widgets after in-app navigation (deployed 30 November)
 
 The security policy is fixed when a page first loads, and only `/`, `/categories`, `/brands` and checkout may frame
 Google. The owner chose to keep the policy unchanged. Links into checkout now load a new page, so the Google Customer
 Reviews invitation is allowed there (it was likely blocked after in-app navigation; not reproduced, as it needs a real
 order). The store badge now loads only when the page was first opened on one of its three pages, so it no longer fails
 there, and does not appear after arriving from another page. See [reviews](GOOGLE_CUSTOMER_REVIEWS_2026-10-29.md).
+
+Released as pull request 138 (`2c4edbc`). On the live site the frame was no longer blocked after in-app navigation, loaded
+on a direct home page visit (zero width, no visible badge; cause not confirmed), and checkout opened as a new page. The
+review invitation on a genuine order is still unverified.
 
 ## 2026-11-29 — Release: analytics, Vercel usage and order source (deployed)
 
