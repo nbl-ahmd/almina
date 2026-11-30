@@ -69,14 +69,16 @@ export function StripeReturn({locale,cancelled,returned=false,testMode=true,goog
   async function payAgain(){
     setWorking(true);setNotice('');
     try{
-      // An open payment page is reused, so there is never a second one for the same order.
+      const pending=pendingCard();if(!pending)throw new CheckoutFailure('NO_PAYMENT',true);
+      const changed=!basketMatches(pending.items);
+      // An open payment page is reused, so there is never a second one for the same order. If the basket has changed since,
+      // that payment is for the old basket: it is closed and confirmed unpaid before checkout starts again.
       if(payment?.state==='awaiting_payment'){
-        const latest=await check(false);
-        if(latest.state==='awaiting_payment'&&latest.checkoutUrl){window.location.assign(latest.checkoutUrl);return;}
+        const latest=await check(changed);
+        if(!changed&&latest.state==='awaiting_payment'&&latest.checkoutUrl){window.location.assign(latest.checkoutUrl);return;}
         if(latest.state!=='expired'){setWorking(false);return;}
       }
-      const pending=pendingCard();if(!pending)throw new CheckoutFailure('NO_PAYMENT',true);
-      if(!basketMatches(pending.items)){toCheckout('stripe');return;}
+      if(changed){toCheckout('stripe');return;}
       // A payment that never started keeps its key; an ended one needs a new key. Saved before sending, as at checkout.
       const next=problem==='not_started'?pending:{...pending,idempotencyKey:crypto.randomUUID()};
       savePending(next);

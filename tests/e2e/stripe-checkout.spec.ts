@@ -101,6 +101,17 @@ test('choosing cash after an open card payment closes it first, then places one 
   await expect(page.getByRole('heading',{name:'Order received'})).toBeVisible();
   const result=await state(request);expect(result.stock).toBe(2);expect(result.orders).toHaveLength(2);
 });
+test('a changed basket closes the old card payment before paying again',async({page,request})=>{
+  await nextCheckoutPage(page);await page.getByRole('radio',{name:/Credit or debit card/}).check();
+  await page.route('https://checkout.stripe.com/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Synthetic Stripe Checkout</h1>'}));
+  await page.getByRole('button',{name:'Continue to test payment'}).click();await expect(page.getByRole('heading',{name:'Synthetic Stripe Checkout'})).toBeVisible();
+  await page.goBack();await expect(page.getByRole('heading',{name:'Payment not completed'})).toBeVisible();expect((await state(request)).stock).toBe(2);
+  await page.evaluate(()=>localStorage.setItem('almina.cart.v1',JSON.stringify([{id:'bbbbbbbbbbbbbbbbbbbbbbbb',quantity:1}])));
+  await page.getByRole('button',{name:'Try payment again'}).click();
+  await expect(page).toHaveURL(checkoutOrigin+'/checkout');await expect(page.locator('input[name="payment"][value="stripe"]')).toBeChecked();
+  expect((await state(request)).stock).toBe(4);
+  expect(await page.evaluate(()=>sessionStorage.getItem('almina.checkout.pending.v1'))).toBeNull();
+});
 test('a payment that cannot be verified is never shown as failed or offered as cash',async({page})=>{
   await nextCheckoutPage(page);await page.getByRole('radio',{name:/Credit or debit card/}).check();
   await page.route('https://checkout.stripe.com/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Synthetic Stripe Checkout</h1>'}));
