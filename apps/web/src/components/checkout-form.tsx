@@ -5,8 +5,10 @@ import { CouponField } from './coupon-field';
 import { couponError, readCoupon, saveCoupon } from '../lib/checkout/coupon';
 import { DeliveryPinPicker } from './delivery-pin-picker';
 import type { DeliveryPoint } from '@almina/contracts';
-import {searchAttributions,searchUsageAllowed,reportSearchEvent} from '../lib/search/attribution';
-import { orderSource, orderSourceAllowed } from '../lib/attribution/order-source';
+import {searchAttributions,reportSearchEvent} from '../lib/search/attribution';
+import { orderSource } from '../lib/attribution/order-source';
+import { clearPending, readPending, savePending, takeDraft, wasPaid } from '../lib/checkout/pending';
+import { CheckoutFailure, sendCheckoutRequest as send } from '../lib/checkout/send';
 import { Input } from './ui/input';
 import { GoogleCustomerReviews } from './google-customer-reviews';
 import type { GoogleCommerceConfiguration, ReviewReceipt } from '../lib/google/commerce';
@@ -24,7 +26,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { OrderPlacedCelebration } from './order-celebration';
 import { primeAudio } from '../lib/ui/celebration';
 import Link from './app-link';
-import { checkoutInputSchema, customerInputSchema, checkoutDtoSchema, stripeCheckoutDtoSchema, quoteDtoSchema, type CheckoutInput, type Quote } from '@almina/contracts';
+import { customerInputSchema, checkoutDtoSchema, stripeCheckoutDtoSchema, quoteDtoSchema, type CheckoutInput, type Quote } from '@almina/contracts';
 import { Icon } from './storefront-icon';
 import { areaEvent, openDeliveryEvent, savedArea, savedPoint } from '../lib/location/browser';
 import { browserEnvironment, guidanceFor, type Guidance } from '../lib/location/access';
@@ -35,7 +37,6 @@ import { purchaseDetails } from '../lib/analytics/purchase';
 import { deliveryEmirates, reverseLocationDtoSchema } from '@almina/contracts';
 import { t, tf, itemCountText, type Locale } from '../lib/i18n';
 
-const pendingKey = 'almina.checkout.pending.v1';
 const emirates = deliveryEmirates;
 function errorMessages(locale: Locale): Record<string, string> {
   return {
@@ -63,24 +64,8 @@ const acknowledgment = z.object({ quote: quoteDtoSchema, quoteHash: z.string().r
 type Reviewed = z.infer<typeof acknowledgment> & { customer: CheckoutInput['customer']; items: CheckoutInput['items'];voucherCode?:string; couponCode?:string };
 type SavedDeliveryAddress={coordinates?:DeliveryPoint;id:string;label:string;name:string;mobile:string;emirate:string;city:string;address:string;buildingname:string;flatno:string;note:string;maplink:string;isDefault:boolean};
 type InputCode = 'CART_EMPTY' | 'CART_CHANGED';
-class CheckoutFailure extends Error {
-  constructor(readonly code: string, readonly definite: boolean) { super(code); }
-}
 class InputError extends Error {
   constructor(readonly code: InputCode) { super(code); }
-}
-async function send(path: string, body: unknown) {
-  let response: Response;
-  try { response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1',...(searchUsageAllowed()?{'X-Search-Consent':'1'}:{}),...(orderSourceAllowed()?{'X-Order-Source-Consent':'1'}:{}) },
-    credentials: 'same-origin', cache: 'no-store', body: JSON.stringify(body), signal: AbortSignal.timeout(20000) }); }
-  catch { throw new CheckoutFailure('SERVICE_UNAVAILABLE', false); }
-  let data: unknown;
-  try { data = await response.json(); } catch { throw new CheckoutFailure('SERVICE_UNAVAILABLE', false); }
-  if (!response.ok) {
-    const code = z.object({ error: z.object({ code: z.string() }) }).safeParse(data);
-    throw new CheckoutFailure(code.success ? code.data.error.code : 'SERVICE_UNAVAILABLE', response.status >= 400 && response.status < 500);
-  }
-  return data;
 }
 /** Analytics receives the refusal reason only, never what was typed. */
 const failureDetails = (failure: unknown) => failure instanceof CheckoutFailure ? { error_code: failure.code } : {};
@@ -138,6 +123,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   const [error, setError] = useState('');
   const [reviewed, setReviewed] = useState<Reviewed | null>(null);
   const [attempt, setAttempt] = useState<CheckoutInput | null>(null);
+  // Details brought back from a card payment that did not go through; they only pre-fill the form.
+  const [draft, setDraft] = useState<CheckoutInput['customer'] | null>(null);
   const [result, setResult] = useState<z.infer<typeof checkoutDtoSchema> | null>(null);
   type Receipt = { lines: { productId: string; name: string; variantLabel?: string | null | undefined; quantity: number; lineTotalMinor: number; image: string }[]; address: string; payment: string; minutes?: number | undefined; customerName: string };
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -203,11 +190,16 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
         const area = savedArea();
         if (area) setDelivery(previous => ({ ...previous, city: area.city, emirate: area.emirate }));
         applySavedPoint(false);
-        const raw = sessionStorage.getItem(pendingKey);
-        if (raw) {
-          const value = checkoutInputSchema.parse(JSON.parse(raw));
+        let value = readPending();
+        if (value && wasPaid(value)) { clearPending(); value = null; }
+        if (value) {
           if (!value.acceptedQuoteHash) throw new Error('Missing acknowledgment');
+          // A card order exists only once payment is confirmed, so its outcome is shown on the payment screen, never here.
+          if (value.customer.payment === 'stripe') { window.location.replace('/checkout/stripe'); return; }
           setAttempt(value); setStage('payment'); setPaymentMethod(value.customer.payment); setDelivery({address:value.customer.address,emirate:value.customer.emirate,city:value.customer.city});setMaplink(value.customer.maplink);setCoordinates(value.customer.coordinates??null);
+        } else {
+          const kept = takeDraft();
+          if (kept) { setDraft(kept); setPaymentMethod(kept.payment); setDelivery({address:kept.address,emirate:kept.emirate,city:kept.city});setMaplink(kept.maplink);setCoordinates(kept.coordinates??null); }
         }
       } catch { setError(t(locale, 'checkoutRecoverError')); }
       setReady(true);
@@ -219,6 +211,15 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
     };
   // One-shot recovery: re-running on a language switch would reset typed delivery details.
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // The browser's Back button can restore this page from memory after leaving for the card provider.
+  useEffect(() => {
+    function restored(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      try { const value = readPending(); if (value && value.customer.payment === 'stripe' && !wasPaid(value)) window.location.replace('/checkout/stripe'); }
+      catch { window.location.reload(); }
+    }
+    window.addEventListener('pageshow', restored); return () => window.removeEventListener('pageshow', restored);
+  }, []);
   useEffect(() => { const onChange = () => applySavedPoint(true); window.addEventListener(areaEvent, onChange); return () => window.removeEventListener(areaEvent, onChange); }, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{let active=true;
     void customerRead('/api/customer/me').then(async response=>{if(!response.ok)return;const payload=await response.json() as {data?:{email?:string}};if(active&&typeof payload.data?.email==='string')setAccount({email:payload.data.email});}).catch(()=>{}).finally(()=>{if(active)setAccountChecked(true);});
@@ -230,7 +231,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   // A signed-in customer is not asked again for what we already hold: their e-mail comes from the account, name and mobile from their default
   // saved address, and that address is used unless they picked a different spot on this device.
   useEffect(()=>{
-    if(!account||!addressesLoaded||!ready||attempt)return;
+    if(!account||!addressesLoaded||!ready||attempt||draft)return;
     const timer=setTimeout(()=>{
       setField('email',account.email,true);
       const preferred=savedAddresses.find(item=>item.isDefault)??savedAddresses[0];
@@ -366,7 +367,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
         const marketingAttribution = orderSource();
         input = { ...current,...(attribution.length?{searchAttribution:attribution}:{}),...(marketingAttribution?{marketingAttribution}:{}), acceptedQuoteHash: reviewed!.quoteHash, idempotencyKey: crypto.randomUUID() };
         // Persist exact intent before any submission. Failed storage means no order request.
-        sessionStorage.setItem(pendingKey, JSON.stringify(input));
+        savePending(input);
         setAttempt(input);
       }
       for(const row of input.searchAttribution??[])reportSearchEvent({searchId:row.searchId,event:'search_checkout',items:[{productId:row.productId,position:row.position}]});
@@ -384,7 +385,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
         address: `${input.customer.address}, ${input.customer.city}`, payment: input.customer.payment, minutes: reviewed?.quote.delivery?.estimatedMinutes, customerName: input.customer.name });
       setResult(committed); setCelebrating(true); setAttempt(null); setReviewed(null);
       recordCommerceEvent('checkout_confirmed',undefined,purchaseDetails(committed.totals,input.customer.payment));
-      try { sessionStorage.removeItem(pendingKey); } catch { /* A replay is safe if storage fails. */ }
+      clearPending();
       try {
         const purchased = new Map(input.items.map(item => [item.productId, item.quantity]));
         saveCart(storedCart().map(line => ({ id: line.id, quantity: Math.max(0, line.quantity - (purchased.get(line.id) ?? 0)) })).filter(line => line.quantity > 0));
@@ -392,7 +393,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
     } catch (failure) {
       recordCommerceEvent('checkout_failed',undefined,failureDetails(failure));
       if (failure instanceof CheckoutFailure && failure.definite && (!stripeSubmission||['COUPON_UNAVAILABLE','COUPON_NOT_APPLICABLE','COUPON_MINIMUM','COUPON_COMBINATION','COUPON_PAYMENT_MINIMUM','PRICE_CHANGED','INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','MINIMUM_ORDER','INVALID_TRANSITION','COMMERCE_UNAVAILABLE'].includes(failure.code))) {
-        try { sessionStorage.removeItem(pendingKey); } catch { /* Same key still cannot duplicate a committed order. */ }
+        clearPending();
         setAttempt(null); setReviewed(null);
         setError(couponError(failure.code, locale) || errors[failure.code] || t(locale, 'checkoutErrorRejected'));
       } else setError(submitted ? t(locale, 'checkoutErrorUncertain')
@@ -505,18 +506,18 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
               <input type="hidden" name="maplink" value={maplink}/>
               {!hasPlace?<div className="checkout-manual mb-5"><p className="checkout-or" aria-hidden="true"><span />{ar?'أو اكتب العنوان':'or type the address'}<span /></p>{manualFields}</div>:null}
               <div className="grid grid-cols-2 gap-4">
-                <Field><FieldLabel htmlFor="checkout-form-field-8">{t(locale,'checkoutBuilding')}</FieldLabel><Input id="checkout-form-field-8" name="buildingname" defaultValue={attempt?.customer.buildingname} maxLength={200} autoComplete="address-line2" placeholder={t(locale,'checkoutBuildingPlaceholder')}/></Field>
-                <Field><FieldLabel htmlFor="checkout-form-field-9">{t(locale,'checkoutFlat')}</FieldLabel><Input id="checkout-form-field-9" name="flatno" defaultValue={attempt?.customer.flatno} maxLength={200} placeholder={t(locale,'checkoutFlatPlaceholder')}/></Field>
-                <Field className="col-span-2"><FieldLabel htmlFor="checkout-form-field-10">{t(locale,'checkoutNote')}</FieldLabel><Input id="checkout-form-field-10" name="note" defaultValue={attempt?.customer.note} maxLength={1000} placeholder={t(locale,'checkoutNotePlaceholder')}/></Field>
+                <Field><FieldLabel htmlFor="checkout-form-field-8">{t(locale,'checkoutBuilding')}</FieldLabel><Input id="checkout-form-field-8" name="buildingname" defaultValue={attempt?.customer.buildingname??draft?.buildingname} maxLength={200} autoComplete="address-line2" placeholder={t(locale,'checkoutBuildingPlaceholder')}/></Field>
+                <Field><FieldLabel htmlFor="checkout-form-field-9">{t(locale,'checkoutFlat')}</FieldLabel><Input id="checkout-form-field-9" name="flatno" defaultValue={attempt?.customer.flatno??draft?.flatno} maxLength={200} placeholder={t(locale,'checkoutFlatPlaceholder')}/></Field>
+                <Field className="col-span-2"><FieldLabel htmlFor="checkout-form-field-10">{t(locale,'checkoutNote')}</FieldLabel><Input id="checkout-form-field-10" name="note" defaultValue={attempt?.customer.note??draft?.note} maxLength={1000} placeholder={t(locale,'checkoutNotePlaceholder')}/></Field>
               </div>
               {hasPlace?<details className="checkout-optional mt-4" open={manualVisible}><summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium" onClick={event=>{event.preventDefault();if(hasPlace&&!addressErrors)setManualOpen(value=>!value);}}>{hasPlace?(ar?'تعديل تفاصيل العنوان':'Edit address details'):(ar?'أدخل العنوان يدوياً':'Enter address manually')}<ChevronDownIcon className="size-4" aria-hidden="true"/></summary>{manualFields}</details>:null}
             </section>
             <section className="checkout-form-section" aria-labelledby="contact-details-heading"><h3 id="contact-details-heading" className="mb-3 text-base font-semibold">{t(locale,'checkoutContactDetails')}</h3>
               {showContactRow?<div className="pf-contact"><span className="pf-icon" aria-hidden="true"><UserCircleIcon className="size-5"/></span><div className="pf-contact-text"><strong>{contact.name}</strong><span className="pf-muted block">{contact.mobile} · {contact.email}</span></div><button type="button" className="pf-link-button" disabled={working||!!attempt} onClick={()=>setContactEditing(true)}>{ar?'تعديل':'Edit'}</button></div>:null}
               <div className={showContactRow?'hidden':'grid gap-5 sm:grid-cols-2'}>
-                <Field><FieldLabel htmlFor={fieldIds.name}>{labels.name}</FieldLabel><Input id={fieldIds.name} name="name" defaultValue={attempt?.customer.name} required maxLength={200} autoComplete="name" placeholder={t(locale,'checkoutNamePlaceholder')} {...fieldState('name')}/>{fieldIssue('name')}</Field>
-                <Field><FieldLabel htmlFor={fieldIds.mobile}>{labels.mobile}</FieldLabel><Input id={fieldIds.mobile} name="mobile" defaultValue={attempt?.customer.mobile} required type="tel" inputMode="tel" pattern="\+?[0-9]{9,15}" autoComplete="tel" maxLength={32} placeholder={t(locale,'checkoutMobilePlaceholder')} {...fieldState('mobile')}/>{fieldIssue('mobile')}</Field>
-                <Field className="sm:col-span-2"><FieldLabel htmlFor={fieldIds.email}>{labels.email}</FieldLabel><Input id={fieldIds.email} name="email" defaultValue={attempt?.customer.email} required type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" maxLength={254} autoComplete="email" placeholder={t(locale,'checkoutEmailPlaceholder')} {...fieldState('email')}/>{fieldIssue('email')}</Field>
+                <Field><FieldLabel htmlFor={fieldIds.name}>{labels.name}</FieldLabel><Input id={fieldIds.name} name="name" defaultValue={attempt?.customer.name??draft?.name} required maxLength={200} autoComplete="name" placeholder={t(locale,'checkoutNamePlaceholder')} {...fieldState('name')}/>{fieldIssue('name')}</Field>
+                <Field><FieldLabel htmlFor={fieldIds.mobile}>{labels.mobile}</FieldLabel><Input id={fieldIds.mobile} name="mobile" defaultValue={attempt?.customer.mobile??draft?.mobile} required type="tel" inputMode="tel" pattern="\+?[0-9]{9,15}" autoComplete="tel" maxLength={32} placeholder={t(locale,'checkoutMobilePlaceholder')} {...fieldState('mobile')}/>{fieldIssue('mobile')}</Field>
+                <Field className="sm:col-span-2"><FieldLabel htmlFor={fieldIds.email}>{labels.email}</FieldLabel><Input id={fieldIds.email} name="email" defaultValue={attempt?.customer.email??draft?.email} required type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" maxLength={254} autoComplete="email" placeholder={t(locale,'checkoutEmailPlaceholder')} {...fieldState('email')}/>{fieldIssue('email')}</Field>
                 {account&&contactEditing?<div className="sm:col-span-2"><Button type="button" variant="outline" onClick={()=>{readContact();setContactEditing(false);}}>{ar?'تم':'Done'}</Button></div>:null}
               </div>
               {accountChecked&&!account?<p className="pf-muted mt-3"><Link className="font-bold text-ink underline underline-offset-4" href="/account">{ar?'سجّل الدخول':'Sign in'}</Link> {ar?'لاستخدام تفاصيلك وعناوينك المحفوظة وإتمام الطلب أسرع.':'to use your saved details and addresses and check out faster.'}</p>:null}

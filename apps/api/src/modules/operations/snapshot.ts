@@ -2,6 +2,7 @@ import type { Db, Document } from 'mongodb';
 import { HttpError } from '../../errors.js';
 import { bounded } from './lifecycle.js';
 import type { OperationalMetrics } from './metrics.js';
+import { placedOrderFilter } from '../orders/visibility.js';
 export async function operationsSnapshot(db: Db, metrics: OperationalMetrics) {
   try {
     const query = { maxTimeMS: 3000 };
@@ -16,7 +17,7 @@ export async function operationsSnapshot(db: Db, metrics: OperationalMetrics) {
       db.collection('orders').aggregate([{ $match: { schemaVersion: 2 } },
         { $lookup: { from: 'checkout_requests', localField: '_id', foreignField: 'orderId', as: 'receipt' } },
         { $match: { 'receipt.0': { $exists: false } } }, { $count: 'count' }], query).toArray(),
-      db.collection('orders').aggregate([{ $match: { schemaVersion: 2 } },
+      db.collection('orders').aggregate([{ $match: { ...placedOrderFilter, schemaVersion: 2 } },
         { $addFields: { confirmationId: { $concat: ['confirmation:', { $toString: '$_id' }] } } },
         { $lookup: { from: 'order_outbox', localField: 'confirmationId', foreignField: '_id', as: 'job' } },
         { $match: { 'job.0': { $exists: false } } }, { $count: 'count' }], query).toArray(),

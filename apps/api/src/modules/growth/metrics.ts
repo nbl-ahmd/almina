@@ -3,6 +3,7 @@ import { orderSources } from './order-sources.js';
 import type { Db,Document } from 'mongodb';
 import { z } from 'zod';
 import { HttpError } from '../../errors.js';
+import { placedOrderFilter } from '../orders/visibility.js';
 
 const querySchema=z.object({days:z.coerce.number().int().refine(value=>[7,30,90].includes(value))}).strict();
 const emptySummary=()=>({orders:0,revenueMinor:0,averageOrderMinor:0,completed:0,cancelled:0});
@@ -11,8 +12,8 @@ const emptySummary=()=>({orders:0,revenueMinor:0,averageOrderMinor:0,completed:0
 export async function growthMetrics(db:Db,raw:unknown,now=new Date()){
  const parsed=querySchema.safeParse(raw);if(!parsed.success)throw new HttpError(400,'INVALID_REQUEST');
  const days=parsed.data.days,period=days*86400000,end=new Date(now),start=new Date(end.getTime()-period),previousStart=new Date(start.getTime()-period);
- const base={schemaVersion:2,createdAt:{$gte:start,$lt:end}};
- const previous={schemaVersion:2,createdAt:{$gte:previousStart,$lt:start}};
+ const base={...placedOrderFilter,schemaVersion:2,createdAt:{$gte:start,$lt:end}};
+ const previous={...placedOrderFilter,schemaVersion:2,createdAt:{$gte:previousStart,$lt:start}};
  const aggregate=(filter:Record<string,unknown>)=>db.collection('orders').aggregate<Document>([
   {$match:filter},{$group:{_id:null,orders:{$sum:1},revenueMinor:{$sum:{$ifNull:['$totals.totalMinor',0]}},completed:{$sum:{$cond:[{$eq:['$status','dispatched']},1,0]}},cancelled:{$sum:{$cond:[{$eq:['$status','cancelled']},1,0]}}}},
  ],{maxTimeMS:5000}).toArray();

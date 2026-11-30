@@ -7,6 +7,13 @@ import {createStripePayments,prepareStripeStorage,type StripeTransport,type Refu
 import {createCommerceService,quoteHash} from '../apps/api/src/modules/orders/commerce.js';
 import {migrateCommerce} from '../scripts/migrations/commerce.js';
 import {orderOutbox} from '../apps/api/src/modules/notifications/outbox.js';
+import {createOrderRepository} from '../apps/api/src/modules/orders/repository.js';
+import {retainedOrderList,retainedOrderDetail} from '../apps/api/src/modules/orders/compatibility-reads.js';
+import {orderReceiving} from '../apps/api/src/modules/orders/receiving.js';
+import {growthMetrics} from '../apps/api/src/modules/growth/metrics.js';
+import {demandUnits} from '../apps/api/src/modules/catalog/quality.js';
+import {operationsSnapshot} from '../apps/api/src/modules/operations/snapshot.js';
+import {createOperationalMetrics} from '../apps/api/src/modules/operations/metrics.js';
 const uri=process.env.COMMERCE_TEST_URI;assert.ok(uri||process.env.REQUIRE_DATABASE_TESTS!=='1');
 test('live-mode state machine with simulated provider and real isolated replica set', {skip:!uri},async t=>{
   assert.match(uri!,/^mongodb:\/\/127\.0\.0\.1:\d+\/\?replicaSet=almina_test$/);
@@ -63,6 +70,40 @@ test('live-mode state machine with simulated provider and real isolated replica 
       assert.equal((await payments.status({idempotencyKey:input.idempotencyKey})).paymentReceived,true);
       await commerce.transition(String(doc._id),{status:'confirmed'},admin);await commerce.transition(String(doc._id),{status:'packed'},admin);await commerce.transition(String(doc._id),{status:'dispatched',billno:'12345',billamount:20},admin);
       assert.equal(await stock(input),4);assert.equal((await order(started.orderId)).status,'dispatched');
+    });
+    await t.test('an unpaid card checkout never reaches staff or sales figures; it appears only once payment is confirmed',async()=>{
+      const repository=createOrderRepository(async()=>db);
+      async function staffView(orderId:string,productId:string){
+        const doc=await order(orderId),id=String(doc._id);
+        const found=(read:Promise<unknown>)=>read.then(()=>true,error=>{assert.equal(error.code,'NOT_FOUND');return false;});
+        return {list:(await repository.list({limit:100},admin)).items.some(row=>row.orderId===orderId),
+          retainedList:(await retainedOrderList(db,{limit:'100'},admin)).some(row=>row.orderId===orderId),
+          detail:await found(repository.detail(id,admin)),retainedDetail:await found(retainedOrderDetail(db,id,{},admin)),
+          demand:(await demandUnits(db,new Date(Date.now()+1000))).units.has(productId)};
+      }
+      const nowhere={list:false,retainedList:false,detail:false,retainedDetail:false,demand:false};
+      const everywhere={list:true,retainedList:true,detail:true,retainedDetail:true,demand:true};
+      const sales=async()=>(await growthMetrics(db,{days:'30'},new Date(Date.now()+1000))).current.orders;
+      const missingJobs=async()=>(await operationsSnapshot(db,createOperationalMetrics('api'))).database.ordersMissingConfirmationJobs;
+      const before={sales:await sales(),signature:(await orderReceiving(db,admin)).signature,missingJobs:await missingJobs()};
+      const unpaid=await intent(),abandoned=await payments.start(unpaid);
+      assert.equal(abandoned.state,'awaiting_payment');
+      assert.deepEqual(await staffView(abandoned.orderId,unpaid.items[0]!.productId),nowhere);
+      assert.deepEqual({sales:await sales(),signature:(await orderReceiving(db,admin)).signature,missingJobs:await missingJobs()},before);
+      // Coming back without paying, then cancelling or letting the session expire, never turns it into a staff order.
+      assert.equal((await payments.status({idempotencyKey:unpaid.idempotencyKey})).paymentReceived,false);
+      assert.deepEqual(await staffView(abandoned.orderId,unpaid.items[0]!.productId),nowhere);
+      assert.equal((await payments.status({idempotencyKey:unpaid.idempotencyKey},true)).state,'expired');
+      assert.equal(await stock(unpaid),5);
+      assert.deepEqual(await staffView(abandoned.orderId,unpaid.items[0]!.productId),nowhere);
+      assert.equal(await sales(),before.sales);
+      assert.equal(await db.collection('order_outbox').countDocuments({orderId:(await order(abandoned.orderId))._id}),0);
+      const input=await intent(),started=await payments.start(input);
+      pay(await remoteFor(started.orderId));await payments.status({idempotencyKey:input.idempotencyKey});
+      assert.deepEqual(await staffView(started.orderId,input.items[0]!.productId),everywhere);
+      assert.equal(await sales(),before.sales+1);
+      assert.notEqual((await orderReceiving(db,admin)).signature,before.signature);
+      assert.equal(await db.collection('order_outbox').countDocuments({orderId:(await order(started.orderId))._id}),1);
     });
     await t.test('under-capture or mismatched charge currency cannot mark an order paid',async()=>{
       const input=await intent(),started=await payments.start(input),doc=await order(started.orderId),remote=await remoteFor(started.orderId);pay(remote);

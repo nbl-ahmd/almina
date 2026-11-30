@@ -1,3 +1,19 @@
+## 2026-11-30 — Card payments reach staff only once confirmed (branch `claude/card-payment-confirmation`, not deployed)
+
+Reported: leaving the card page without paying looked like a confirmed order and showed it to staff. Cause: the order
+record is created, to hold stock, before the customer pays, and the staff order list, order pages, dashboard, retained
+order endpoints, sales figures and catalogue demand did not exclude it. Staff e-mail, push, alerts and pending counts
+already required payment. Those screens and figures now include an online card order only once Stripe has confirmed the
+money (`modules/orders/visibility.ts`); unpaid, abandoned and expired payments stay internal and release stock as before.
+
+The shopper now sees **Payment not completed** (after cancelling, pressing Back or reopening checkout) with *Try payment
+again* first and *Pay cash on delivery* second; the card payment is closed and confirmed unpaid before switching. An
+outcome that cannot be verified is never called failed and offers no second way to pay. No data change or migration.
+Customer account history still lists an unfinished card payment as awaiting payment or expired.
+
+Production needs: the Stripe webhook must send `checkout.session.completed` and `checkout.session.expired`; on the free
+Render plan an abandoned payment's stock is released only when the service is awake. Neither was checked.
+
 ## 2026-11-29 — Google widgets after in-app navigation (deployed 30 November)
 
 The security policy is fixed when a page first loads, and only `/`, `/categories`, `/brands` and checkout may frame

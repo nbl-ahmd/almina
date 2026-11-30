@@ -7,5 +7,6 @@ import {getLocale} from '../../../../lib/server/i18n';
 export const metadata={title:'Payment confirmation',robots:{index:false,follow:false}};
 export default async function StripeReturnPage({searchParams}:{searchParams:Promise<{result?:string}>}){
   if(!getWebEnvironment().CHECKOUT_ENABLED||(!getWebEnvironment().STRIPE_TEST_ENABLED&&getWebEnvironment().APP_ENV!=='production'))notFound();
-  return <StripeReturn googleReviews={googleCommerceConfiguration(process.env)} nonce={(await headers()).get('x-nonce')??undefined} testMode={getWebEnvironment().APP_ENV!=='production'} locale={await getLocale()} cancelled={(await searchParams).result==='cancelled'}/>;
+  const {result}=await searchParams;
+  return <StripeReturn googleReviews={googleCommerceConfiguration(process.env)} nonce={(await headers()).get('x-nonce')??undefined} testMode={getWebEnvironment().APP_ENV!=='production'} locale={await getLocale()} cancelled={result==='cancelled'} returned={result==='returned'}/>;
 }
