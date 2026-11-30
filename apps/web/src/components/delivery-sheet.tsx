@@ -1,5 +1,5 @@
 'use client';
-import { customerRead } from '../lib/account/session-hint';
+import { customerRead, customerSessionEvent } from '../lib/account/session-hint';
 import { Button } from './ui/button';
 import { NativeSelect } from './ui/native-select';
 import { Input } from './ui/input';
@@ -52,7 +52,7 @@ const copy = (ar: boolean) => ({
 });
 type Coverage = DeliveryCoverage;
 /** A signed-in customer's saved address that carries a pin. Guests get a 401 and simply see no list. */
-type BookAddress = { id: string; label: string; emirate: SavedPoint['emirate']; city: string; address: string; latitude: number; longitude: number; isDefault: boolean };
+type BookAddress = { id: string; label: string; emirate: SavedPoint['emirate']; city: string; address: string; latitude: number; longitude: number; isDefault: boolean; building?:string; flat?:string; note?:string };
 function bookFrom(raw: unknown): BookAddress[] {
   const rows = (raw as { data?: unknown[] } | null)?.data;
   if (!Array.isArray(rows)) return [];
@@ -61,7 +61,7 @@ function bookFrom(raw: unknown): BookAddress[] {
     const pin = row.coordinates as { latitude?: unknown; longitude?: unknown } | undefined;
     const emirate = deliveryEmirates.find(name => name === row.emirate);
     if (!emirate || typeof pin?.latitude !== 'number' || typeof pin.longitude !== 'number' || typeof row.id !== 'string' || typeof row.city !== 'string' || typeof row.address !== 'string') continue;
-    found.push({ id: row.id, label: typeof row.label === 'string' && row.label ? row.label : 'Saved', emirate, city: row.city, address: row.address, latitude: pin.latitude, longitude: pin.longitude, isDefault: row.isDefault === true });
+    found.push({ id: row.id, label: typeof row.label === 'string' && row.label ? row.label : 'Saved', emirate, city: row.city, address: row.address, latitude: pin.latitude, longitude: pin.longitude, isDefault: row.isDefault === true,building:typeof row.buildingname==='string'?row.buildingname:'',flat:typeof row.flatno==='string'?row.flatno:'',note:typeof row.note==='string'?row.note:'' });
   }
   return found.sort((a, b) => Number(b.isDefault) - Number(a.isDefault)).slice(0, 3);
 }
@@ -71,6 +71,7 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
   const ar = locale === 'ar', c = copy(ar);
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef(0);
+  const addressRequest=useRef(0);
   const [area, setArea] = useState<DeliveryArea | null>(null);
   const [point, setPoint] = useState<SavedPoint | null>(null);
   const [view, setView] = useState<'choose' | 'map' | 'details'>('choose');
@@ -89,16 +90,18 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
   const [pending, setPending] = useState<SavedPoint | null>(null);
   const [book, setBook] = useState<BookAddress[]>([]);
   function open() {
+    const current=++addressRequest.current;setBook([]);
     const saved = savedArea(); setEmirate(saved?.emirate ?? 'Ras al-Khaimah'); setCity(saved?.city ?? '');
     setMessage(''); setGuidance(null); setView('choose'); setLookup({ state: 'idle' }); setDraft({ label: 'Home', building: '', flat: '', note: '' }); setPending(null); dialog.current?.showModal();
-    void customerRead('/api/customer/addresses').then(async response => { setBook(response.ok ? bookFrom(await response.json()) : []); }).catch(() => setBook([]));
+    void customerRead('/api/customer/addresses').then(async response => { const rows=response.ok?bookFrom(await response.json()):[];if(current===addressRequest.current&&dialog.current?.open)setBook(rows); }).catch(() => {if(current===addressRequest.current)setBook([]);});
   }
   useEffect(() => {
-    const requestState = request;
+    const requestState = request, addressState=addressRequest;
     const sync = () => { setArea(savedArea()); setPoint(savedPoint()); };
     queueMicrotask(sync); window.addEventListener(areaEvent, sync); window.addEventListener('storage', sync);
-    return () => { requestState.current++; window.removeEventListener(areaEvent, sync); window.removeEventListener('storage', sync); };
+    return () => { addressState.current++;requestState.current++; window.removeEventListener(areaEvent, sync); window.removeEventListener('storage', sync); };
   }, []);
+  useEffect(()=>{const changed=()=>{addressRequest.current++;setBook([]);};window.addEventListener(customerSessionEvent,changed);return()=>window.removeEventListener(customerSessionEvent,changed);},[]);
   // Each new signal from the header chip (or the first-visit prompt) opens the sheet once.
   useEffect(() => { if (openSignal > 0) queueMicrotask(open); }, [openSignal]);
   // Address lookup for whatever sits under the pin, once the map has been still for a moment (the lookup service allows one request a second).
@@ -136,7 +139,7 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
     }, 400);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [view, center]);
-  function close() { request.current++; setWorking(false); dialog.current?.close(); }
+  function close() { addressRequest.current++;setBook([]);request.current++; setWorking(false); dialog.current?.close(); }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try { clearPoint(); saveArea({ emirate, city }); close(); } catch { setMessage(t(locale, 'areaSaveError')); }
@@ -162,7 +165,7 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
     setCenter(null); setLookup({ state: point ? 'loading' : 'zoom' }); setView('map');
   }
   function chooseBookAddress(item: BookAddress) {
-    try { savePoint({ latitude: item.latitude, longitude: item.longitude, address: item.address, emirate: item.emirate, city: item.city }); close(); } catch { setMessage(t(locale, 'areaSaveError')); }
+    try { savePoint({ latitude: item.latitude, longitude: item.longitude, address: item.address, emirate: item.emirate, city: item.city,building:item.building??'',flat:item.flat??'',note:item.note??'' }); close(); } catch { setMessage(t(locale, 'areaSaveError')); }
   }
   function confirm() {
     if (!center || lookup.state !== 'ok' || !lookup.result) return;
@@ -171,7 +174,8 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
   }
   function saveDetails(withDetails: boolean) {
     if (!pending) return;
-    const extra = withDetails ? { label: draft.label, ...(draft.building.trim() ? { building: draft.building } : {}), ...(draft.flat.trim() ? { flat: draft.flat } : {}), ...(draft.note.trim() ? { note: draft.note } : {}) } : {};
+    // Empty values deliberately replace old details when editing the current point.
+    const extra = withDetails ? { label: draft.label, building: draft.building.trim(), flat: draft.flat.trim(), note: draft.note.trim() } : {};
     try { savePoint({ ...pending, ...extra }); close(); } catch { setMessage(t(locale, 'areaSaveError')); }
   }
   const sheetClass = view === 'map'
@@ -194,9 +198,9 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
         <div role="radiogroup" aria-label={c.labelAs} className="flex gap-2">{(['Home', 'Work', 'Other'] as const).map(name => <button key={name} type="button" role="radio" aria-checked={draft.label === name} onClick={() => setDraft(current => ({ ...current, label: name }))}
           className={`min-h-11 flex-1 rounded-full border px-3 text-sm font-medium ${draft.label === name ? 'border-action bg-tint text-action-text' : 'bg-white'}`}>{c.labels[name]}</button>)}</div>
         <FieldGroup>
-          <Field><FieldLabel htmlFor="dl-building">{c.building}</FieldLabel><Input id="dl-building" value={draft.building} maxLength={120} autoComplete="off" onChange={event => setDraft(current => ({ ...current, building: event.target.value }))} /></Field>
-          <Field><FieldLabel htmlFor="dl-flat">{c.flat}</FieldLabel><Input id="dl-flat" value={draft.flat} maxLength={60} autoComplete="off" onChange={event => setDraft(current => ({ ...current, flat: event.target.value }))} /></Field>
-          <Field><FieldLabel htmlFor="dl-note">{c.note}</FieldLabel><Input id="dl-note" value={draft.note} maxLength={300} autoComplete="off" onChange={event => setDraft(current => ({ ...current, note: event.target.value }))} /></Field>
+          <Field><FieldLabel htmlFor="dl-building">{c.building}</FieldLabel><Input id="dl-building" value={draft.building} maxLength={200} autoComplete="off" onChange={event => setDraft(current => ({ ...current, building: event.target.value }))} /></Field>
+          <Field><FieldLabel htmlFor="dl-flat">{c.flat}</FieldLabel><Input id="dl-flat" value={draft.flat} maxLength={200} autoComplete="off" onChange={event => setDraft(current => ({ ...current, flat: event.target.value }))} /></Field>
+          <Field><FieldLabel htmlFor="dl-note">{c.note}</FieldLabel><Input id="dl-note" value={draft.note} maxLength={1000} autoComplete="off" onChange={event => setDraft(current => ({ ...current, note: event.target.value }))} /></Field>
         </FieldGroup>
         {message ? <p role="status" className="m-0 text-sm">{message}</p> : null}
         <div className="grid gap-2"><Button type="button" className="min-h-12 w-full rounded-xl" onClick={() => saveDetails(true)}>{c.saveAddress}</Button>
@@ -232,7 +236,7 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
         <div aria-hidden="true" className="qc-sheet-grabber" />
         <h2 id="delivery-area-heading" className="qc-sheet-title">{t(locale,'areaHeading')}</h2>
         <p className="mt-0 text-sm">{c.lede}</p>
-        {point ? <div className="qc-place qc-sheet-current"><MapPinIcon className="qc-place-icon" aria-hidden="true" /><span className="min-w-0"><span className="block text-xs text-muted">{c.saved}</span><strong className="block">{point.label ? `${c.labels[point.label]} · ` : ''}{point.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{[point.building, point.flat].filter(Boolean).join(', ')}{point.building || point.flat ? ' · ' : ''}{point.address}</span></span><span /></div> : null}
+        {point ? <div className="qc-place qc-sheet-current"><MapPinIcon className="qc-place-icon" aria-hidden="true" /><span className="min-w-0"><span className="block text-xs text-muted">{c.saved}</span><strong className="block">{point.label ? `${c.labels[point.label]} · ` : ''}{point.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{[point.building, point.flat].filter(Boolean).join(', ')}{point.building || point.flat ? ' · ' : ''}{point.address}</span></span><Button type="button" variant="ghost" size="sm" onClick={()=>{setPending(point);setDraft({label:point.label??'Home',building:point.building??'',flat:point.flat??'',note:point.note??''});setView('details');}}>{ar?'تعديل':'Edit'}</Button></div> : null}
         {book.length ? <div className="mb-4 grid gap-2" role="group" aria-label={c.myAddresses}>
           <span className="text-xs font-semibold text-muted">{c.myAddresses}</span>
           {book.map(item => <button key={item.id} type="button" onClick={() => chooseBookAddress(item)} className="flex min-h-12 w-full items-start gap-3 rounded-xl border bg-white p-3 text-start text-sm">

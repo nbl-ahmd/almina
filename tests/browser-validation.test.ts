@@ -33,7 +33,7 @@ test('delivery area and saved point readers match their schemas', () => {
   agrees('point', savedPointFrom, pointSchema, [
     point, { ...point, label: 'Home', building: ' Villa 4 ', flat: '', note: 'Gate' }, { ...point, label: 'Office' }, { ...point, latitude: 91 },
     { ...point, longitude: -181 }, { ...point, latitude: '25' }, { ...point, address: '' }, { ...point, extra: 1 }, { ...point, emirate: 'Gotham' },
-    { ...point, building: 'x'.repeat(121) }, { ...point, flat: 'x'.repeat(61) }, { ...point, note: 'x'.repeat(301) }, { ...point, note: 3 },
+    { ...point, building: 'x'.repeat(200),flat:'x'.repeat(200),note:'x'.repeat(1000) }, { ...point, building: 'x'.repeat(201) }, { ...point, flat: 'x'.repeat(201) }, { ...point, note: 'x'.repeat(1001) }, { ...point, note: 3 },
   ]);
 });
 

@@ -308,3 +308,22 @@ test('making a managed product live needs only a complete name and a sellable ty
     }
   } finally { await db.dropDatabase(); await client.close(); }
 });
+
+test('category artwork uses only public, available retail products and exposes only artwork', {skip:!uri}, async()=>{
+ const {categoryArtwork}=await import('../apps/api/src/modules/catalog/compatibility-reads');
+ const client=await new MongoClient(uri!).connect(),db=client.db('artwork_'+randomUUID().replaceAll('-',''));
+ try{
+  const visible=new ObjectId(),hidden=new ObjectId();
+  await db.collection('categories').insertMany([{_id:visible,name:'Care'},{_id:hidden,name:'Private',disabled:true}]);
+  await db.collection('products').insertMany([
+   {category:visible,stock:5,image:'disabled.jpg',disabled:true},
+   {category:visible,stock:0,image:'empty.jpg'},
+   {category:visible,stock:5,image:'wholesale.jpg',audience:'wholesale'},
+   {category:visible,stock:5,image:'archived.jpg',archivedAt:new Date()},
+   {category:visible,stock:5,image:'public.jpg',name:'Public product',price:12,description:'Not for artwork response'},
+   {category:hidden,stock:5,image:'hidden-category.jpg'},
+  ]);
+  const rows=await categoryArtwork(db);assert.equal(rows.length,1);assert.equal(String(rows[0]!._id),String(visible));assert.equal(rows[0]!.image,'public.jpg');
+  assert.equal('price' in rows[0]!,false);assert.equal('name' in rows[0]!,false);
+ }finally{await db.dropDatabase();await client.close();}
+});

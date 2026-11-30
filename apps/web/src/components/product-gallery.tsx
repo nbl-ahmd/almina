@@ -27,7 +27,7 @@ export function ProductGallery({ images, name, cloudName, actions, locale = 'en'
 
   if (!images.length) return <div className="gallery-image product-image-fallback">{locale === 'ar' ? 'الصورة غير متاحة' : 'Image unavailable'}</div>;
 
-  return <div className={images.length > 1 ? "gallery grid gap-2 md:grid-cols-[64px_minmax(0,1fr)]" : "gallery"} ref={setContainer}>
+  return <div className={images.length > 1 ? "gallery grid gap-2 md:grid-cols-[64px_minmax(0,1fr)]" : "gallery w-full"} ref={setContainer}>
     <div className="gallery-stage relative isolate h-[clamp(220px,58vw,340px)] overflow-hidden rounded-2xl bg-subtle [touch-action:pan-y_pinch-zoom] md:col-start-2 md:row-start-1 md:h-[clamp(340px,34vw,500px)]" onPointerDown={event => { start.current = { x: event.clientX, y: event.clientY }; }} onPointerCancel={() => { start.current = null; }} onPointerUp={event => {
       const origin = start.current;
       start.current = null;

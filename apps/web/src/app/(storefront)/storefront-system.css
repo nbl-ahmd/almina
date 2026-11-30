@@ -223,7 +223,7 @@
   .product-card-buy-row .product-price del { font-size: var(--qc-fs-12); font-weight: 500; color: var(--qc-muted); }
   /* The add control floats over the photo's bottom corner. The well is square, so its bottom edge is 100cqi minus padding. */
   .product-card .tile-controls .purchase-control-row, .product-card .tile-stepper {
-    position: absolute; inset-inline-end: 14px; inset-block-start: calc(100cqi - 16px - 44px);
+    position: absolute; inset-inline-end: 14px; inset-block-start: calc(100cqi - 16px - 36px);
     z-index: 1;
   }
   .product-card .tile-controls .status:not(:empty) { margin-block-start: 6px; font-size: var(--qc-fs-12); color: var(--qc-danger); }
@@ -819,7 +819,7 @@
 }
 @scope (.storefront-shell) {
   /* Basket bar (Talabat): slides up once, the count pops on every change. Phones only; desktop has the header cart. */
-  .qc-cart-bar { position: fixed; inset-inline: 12px; inset-block-end: calc(64px + env(safe-area-inset-bottom)); z-index: var(--qc-z-sticky); animation: qc-bar-in var(--qc-t-base) var(--qc-ease-out); }
+  .qc-cart-bar { position: fixed; inset-inline: 24px; max-inline-size: 420px; margin-inline: auto; inset-block-end: calc(80px + env(safe-area-inset-bottom)); z-index: var(--qc-z-sticky); animation: qc-bar-in var(--qc-t-base) var(--qc-ease-out); }
   .qc-cart-bar-link {
     display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-block-size: 52px; padding: 8px 16px 8px 10px;
     border-radius: var(--qc-r-pill); color: var(--qc-on-action); background: var(--qc-action); box-shadow: 0 8px 24px color-mix(in srgb, var(--qc-action) 30%, transparent), var(--qc-e-2);
@@ -832,7 +832,7 @@
   .qc-cart-bar-text { font-size: var(--qc-fs-14); font-weight: 700; }
   .qc-cart-bar-action { display: inline-flex; align-items: center; gap: 4px; font-size: var(--qc-fs-15); font-weight: 800; white-space: nowrap; }
   .qc-cart-bar-action svg { inline-size: 16px; block-size: 16px; }
-  :scope:has(.qc-cart-bar) main { padding-block-end: 72px; }
+  :scope:has(.qc-cart-bar) main { padding-block-end: 88px; }
 }
 @media (min-width: 900px) { @scope (.storefront-shell) { .qc-cart-bar { display: none; } :scope:has(.qc-cart-bar) main { padding-block-end: 0; } } }
 @scope (.storefront-shell) {
@@ -878,7 +878,8 @@
   .home-routine h3 { font-size: var(--qc-fs-14) !important; font-weight: 600 !important; }
   .home-routine h3 a { color: var(--qc-ink); }
   /* Product photo fills its well (1mg / Talabat item page). */
-  .gallery-stage { block-size: auto !important; aspect-ratio: 1 / 1; max-block-size: 520px; }
+  .gallery { inline-size: 100%; min-inline-size: 0; }
+  .gallery-stage { inline-size: 100%; block-size: auto !important; aspect-ratio: 1 / 1; max-block-size: 520px; }
   .gallery-frame img { mix-blend-mode: multiply; }
   .pdp-page section:has(> .product-grid) .product-grid, .pdp-page .product-grid { gap: 10px; }
 }
@@ -1010,7 +1011,7 @@
     :scope:has(.checkout-completion) main { padding-block-start: 0 !important; }
     .checkout-completion { padding-block-start: 16px; }
     :scope:has(.account-page) main { padding-block-start: 0 !important; }
-    .account-page .customer-sign-in, .account-page > section, .account-page > article { margin-inline: calc(var(--qc-gutter) * -1); border-radius: 0 !important; }
+    .account-page .customer-sign-in { margin-inline: auto; border-radius: var(--qc-r-lg) !important; }
   }
 }
 @scope (.storefront-shell) {
@@ -1139,7 +1140,7 @@ html:has(.storefront-shell) { scroll-padding-block-start: 84px; }
   .qc-whatsapp:hover { color: var(--qc-surface); background: var(--qc-whatsapp-hover); }
   .qc-whatsapp:active { transform: scale(.95); }
   .qc-whatsapp svg { inline-size: 30px; block-size: 30px; }
-  :scope:has(.qc-cart-bar) .qc-whatsapp { inset-block-end: calc(136px + env(safe-area-inset-bottom)); }
+  :scope:has(.qc-cart-bar) .qc-whatsapp { inset-block-end: calc(152px + env(safe-area-inset-bottom)); }
   /* The page ends above the button, so it never covers the last row's controls. */
   .home-page { padding-block-end: 72px !important; }
 }
@@ -1300,7 +1301,7 @@ html:has(.storefront-shell) { scroll-padding-block-start: 84px; }
     color: var(--qc-ink); background: var(--qc-surface); font-size: var(--qc-fs-14); font-weight: 800; cursor: pointer;
   }
   .consent-banner-actions button:hover { background: var(--qc-well); }
-  :scope:has(.qc-cart-bar) .consent-banner { inset-block-end: calc(136px + env(safe-area-inset-bottom)); }
+  :scope:has(.qc-cart-bar) .consent-banner { inset-block-end: calc(152px + env(safe-area-inset-bottom)); }
   /* One question at a time: wait while the delivery sheet or any other dialog is open. */
   :scope:has(dialog[open], [role="dialog"][data-state="open"]) .consent-banner { display: none; }
 }

@@ -1,3 +1,4 @@
+import { categoryArtwork } from '../modules/catalog/compatibility-reads.js';
 import { adminHomeLayout, catalogueBrandNames, publicBrandNames, publishedHomeLayout, saveHomeLayout } from '../modules/growth/home-layout.js';
 import { homeLayoutAdminSchema, homeLayoutSchema } from '@almina/contracts';
 import { appliedCouponSchema, couponListQuerySchema, couponListSchema, couponRecordSchema, publicCouponListSchema } from '@almina/contracts';
@@ -25,7 +26,7 @@ import { branchDirectory,saveBranchDirectory,readServiceability,saveServiceabili
 import { branchDirectorySchema, serviceabilityPolicySchema } from '@almina/contracts';
 import { commercePolicySchema, customerOrderDtoSchema } from '@almina/contracts';
 import { indexSearchBatch,suggestProducts } from '../modules/growth/search.js';
-import { customerAuthOptions,customerCookie,customerToken,requestEmailCode,verifyEmailCode,googleSignIn,customerIdentity,customerLogout,customerOrders,saveCustomerPreferences,customerAddresses,updateCustomerAddresses } from '../modules/growth/customers.js';
+import { saveCustomerProfile,customerAuthOptions,customerCookie,customerToken,requestEmailCode,verifyEmailCode,googleSignIn,customerIdentity,customerLogout,customerOrders,saveCustomerPreferences,customerAddresses,updateCustomerAddresses } from '../modules/growth/customers.js';
 import { growthPageSchema, pharmacyProfileSchema, growthKinds, growthSlug } from '@almina/contracts';
 import { growthPages, growthPage, saveGrowthPage, saveLegacyGrowthPage, pharmacyProfile, savePharmacyProfile } from '../modules/growth/repository.js';
 import { z as growthZ } from 'zod';
@@ -256,7 +257,10 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
   router.get('/admin/growth/retention',async(req,res)=>{noBody(req);validate(emptyQuerySchema,req.query);await identity(req,true);send(res,retentionPolicySchema.extend({deliveryReady:growthZ.boolean()}),{...await retentionPolicy(await getDb()),deliveryReady:retentionProviderReady()});});
   router.post('/admin/growth/retention',async(req,res)=>{verifyBrowserMutation(req,origins);validate(emptyQuerySchema,req.query);const user=await identity(req,true);send(res,retentionPolicySchema,await saveRetentionPolicy(await getDb(),req.body,user.id));});
   router.all('/admin/growth/retention',(_req,res,next)=>{res.set('Allow','GET, HEAD, POST');next(new HttpError(405,'METHOD_NOT_ALLOWED'));});
-  const customerSchema=growthZ.object({id:growthZ.string(),email:growthZ.email(),marketingEmail:growthZ.boolean().optional(),marketingWhatsapp:growthZ.boolean().optional()});
+  const customerSchema=growthZ.object({id:growthZ.string(),email:growthZ.email(),name:growthZ.string().optional(),mobile:growthZ.string().optional(),marketingEmail:growthZ.boolean().optional(),marketingWhatsapp:growthZ.boolean().optional()});
+  router.post('/customers/profile',async(req,res)=>{verifyBrowserMutation(req,origins);validate(emptyQuerySchema,req.query);const customer=await limitedCustomer(req);send(res,growthZ.object({name:growthZ.string(),mobile:growthZ.string()}),await saveCustomerProfile(await getDb(),customer.id,req.body));});
+  router.all('/customers/profile',(_req,res,next)=>{res.set('Allow','POST');next(new HttpError(405,'METHOD_NOT_ALLOWED'));});
+  read('/catalog/category-artwork',async(req,res)=>{validate(emptyQuerySchema,req.query);send(res,growthZ.array(growthZ.object({_id:growthZ.unknown(),image:growthZ.unknown().optional(),images:growthZ.unknown().optional(),cloudinaryImages:growthZ.unknown().optional()})),await categoryArtwork(await getDb()));});
   read('/customers/options',async(req,res)=>{validate(emptyQuerySchema,req.query);send(res,growthZ.object({googleClientId:growthZ.string().nullable(),emailEnabled:growthZ.boolean()}),customerAuthOptions());});
   read('/customers/me',async(req,res)=>{validate(emptyQuerySchema,req.query);send(res,customerSchema,await sessionCustomer(req));});
   read('/customers/orders',async(req,res)=>{validate(emptyQuerySchema,req.query);const customer=await sessionCustomer(req);send(res,growthZ.array(customerOrderDtoSchema),await customerOrders(await getDb(),customer));});

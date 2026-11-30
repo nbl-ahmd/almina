@@ -1,4 +1,6 @@
 'use client';
+import type { Customer } from './account/account-session';
+import { CustomerContactForm, type CustomerContact } from './customer-contact';
 import { useAccountCopy } from "./account-locale";
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -6,34 +8,14 @@ import { Field, FieldLabel, FieldDescription, FieldGroup } from './ui/field';
 
 
 import Link from './app-link';
-import { accountErrorMessage } from '../lib/account/errors';
-import { setSessionHint } from '../lib/account/session-hint';
+import { accountRequest, AccountRequestError } from '../lib/account/request';
+export { accountRequest, AccountRequestError } from '../lib/account/request';
 import { signInPath } from '../lib/account/signin-path';
 import Script from 'next/script';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeftIcon, ArrowRightIcon, ArrowPathIcon, CheckCircleIcon, PencilSquareIcon, TruckIcon, StarIcon, MapPinIcon } from './storefront-icons';
 import CheckoutLink from './checkout-link';
 
-export class AccountRequestError extends Error {
-  constructor(readonly status: number, message: string) { super(message); }
-}
-export async function accountRequest(action: string, body?: unknown) {
-  const response = await fetch('/api/customer/' + action, {
-    method: body ? 'POST' : 'GET', cache: 'no-store', signal: AbortSignal.timeout(15000),
-    headers: body ? { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1' } : {},
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  if (!response.ok) {
-    let code: string | undefined;
-    try { const value: unknown = await response.json();
-      if (value && typeof value === 'object' && 'error' in value && value.error && typeof value.error === 'object' && 'code' in value.error && typeof value.error.code === 'string') code = value.error.code;
-    } catch { /* Gateway errors may be plain responses; use a safe local message. */ }
-    throw new AccountRequestError(response.status, accountErrorMessage(response.status, action, code));
-  }
-  if (action === 'verify' || action === 'google') setSessionHint(true);
-  if (action === 'logout') setSessionHint(false);
-  return response.status === 204 ? null : (await response.json() as { data: unknown }).data;
-}
 type Options = { googleClientId: string | null; emailEnabled: boolean };
 type GoogleApi = { accounts: { id: {
   initialize(options: { client_id: string; callback: (value: { credential: string }) => void; auto_select: boolean }): void;
@@ -84,9 +66,18 @@ function GoogleSignIn({ clientId, nonce, onCredential, onUnavailable, busy }: { 
   </div>;
 }
 
-export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?: string | undefined; onSignedIn: () => Promise<void>; purpose?:'retail'|'wholesale' }) {
+export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?: string | undefined; onSignedIn: (customer?: Customer) => Promise<void>; purpose?:'retail'|'wholesale' }) {
  const {a}=useAccountCopy();
 
+  const [profile, setProfile] = useState<CustomerContact | null>(null);
+  async function completeSignIn() {
+    if(purpose==='retail') {
+      const customer = await accountRequest('me') as Customer;
+      if(!customer.name?.trim() || !customer.mobile?.trim()) { setProfile(customer); return; }
+      await onSignedIn(customer);return;
+    }
+    await onSignedIn();
+  }
   const [options, setOptions] = useState<Options | null>(null), [optionsFailed, setOptionsFailed] = useState(false);
   const [email, setEmail] = useState(''), [code, setCode] = useState(''), [challenge, setChallenge] = useState('');
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState(''), [cooldown, setCooldown] = useState(0);
@@ -120,10 +111,11 @@ export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?
   function submit(event: FormEvent) {
     event.preventDefault();
     void perform(async () => {
-      if (challenge) { await accountRequest('verify', { challenge, code }); await onSignedIn(); }
+      if (challenge) { await accountRequest('verify', { challenge, code }); await completeSignIn(); }
       else await sendCode();
     });
   }
+  if(profile)return <CustomerContactForm customer={profile} onSaved={async()=>{await onSignedIn();}} />;
   return <div className="customer-sign-in mx-auto w-full max-w-[440px] pb-3 sm:pt-2">
     <Link href="/products" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm transition-colors"><ArrowLeftIcon className="size-4" />{a("Back to shopping")}</Link>
     <section aria-labelledby="sign-in-heading" className="m-0 overflow-hidden rounded-2xl border bg-white ">
@@ -132,6 +124,7 @@ export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?
           <h1 id="sign-in-heading" className="mb-2 text-[28px] font-semibold leading-tight tracking-[-0.025em]">{challenge ? a("Check your email") : purpose === 'wholesale' ? a("Business sign-in") : a("Welcome to Al Mina")}</h1>
           <p className="m-0 text-sm leading-6">{challenge ? a("Enter your six-digit sign-in code.") : purpose === 'wholesale' ? a("Use the email address on your pharmacy invitation.") : optionsFailed || (options && !options.emailEnabled && !options.googleClientId) ? a("Continue as a guest") : a("Sign in or create your account.")}</p>
         </div>
+      {purpose==='retail'?<div className="mb-5 text-center"><CheckoutLink guest className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium transition-colors hover:bg-white">{a("Continue as a guest")}<ArrowRightIcon className="size-4" /></CheckoutLink></div>:null}
         {!challenge && purpose === 'retail' && (options?.emailEnabled || options?.googleClientId) ? <ul className="signin-benefits" aria-label={a("With an account")}>
           <li><TruckIcon aria-hidden="true" /><span>{a("Follow every order")}</span></li>
           <li><StarIcon aria-hidden="true" /><span>{a("Rate what you bought")}</span></li>
@@ -141,7 +134,7 @@ export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?
         {!options && !optionsFailed ? <div role="status" className="grid min-h-40 content-center gap-3 text-sm"><div className="h-12 rounded-full motion-safe:animate-pulse" /><span className="text-center">{a("Loading sign-in options…")}</span></div> : null}
         {optionsFailed ? <div role="alert" className="mb-4 rounded-xl p-4 text-sm"><p>{a("Sign-in is temporarily unavailable.")}</p><Button variant="outline" type="button" onClick={() => { setOptionsFailed(false); void loadOptions(); }}>{a("Try again")}</Button></div> : null}
         {!challenge && options?.googleClientId ? <>
-          <GoogleSignIn clientId={options.googleClientId} nonce={nonce} busy={busy} onUnavailable={() => setGoogleFailed(true)} onCredential={credential => { void perform(async () => { await accountRequest('google', { idToken: credential }); await onSignedIn(); }); }} />
+          <GoogleSignIn clientId={options.googleClientId} nonce={nonce} busy={busy} onUnavailable={() => setGoogleFailed(true)} onCredential={credential => { void perform(async () => { await accountRequest('google', { idToken: credential }); await completeSignIn(); }); }} />
           {googleFailed
             ? <p role="status" className="mt-4 rounded-xl border p-4 text-sm leading-6">{a("Google sign-in could not load. ")}{options.emailEnabled ? a("Continue with an email code below.") : a("Refresh this page to try again, or contact the pharmacy for help.")}</p>
             : options.emailEnabled ? <div className="my-5 flex items-center gap-3 text-xs"><span className="h-px flex-1" />{a("or continue with email")}<span className="h-px flex-1" /></div> : null}
@@ -156,7 +149,7 @@ export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?
         {notice ? <p role="status" className="mb-0 mt-3 flex items-start justify-center gap-1.5 text-xs leading-5"><CheckCircleIcon className="mt-0.5 size-4 shrink-0" />{a(notice)}</p> : null}
         {!challenge ? <p className="mb-0 mt-5 text-center text-xs leading-5">{options?.emailEnabled || options?.googleClientId ? <>{a("Your email connects your account and purchases.")}<br />{a("Marketing is always optional. ")}</> : null}<Link href="/privacy" aria-label={a("account privacy notice")}>{a("Read our privacy notice")}</Link>.</p> : null}
       </div>
-      {purpose==='retail'?<div className="border-t px-5 py-2 text-center"><CheckoutLink className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium transition-colors hover:bg-white">{a("Continue as a guest")}<ArrowRightIcon className="size-4" /></CheckoutLink></div>:null}
+
     </section>
   </div>;
 }

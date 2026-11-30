@@ -7,7 +7,7 @@ import { resetSavedAccount, loadSavedAccount } from '../../lib/catalog/saved-acc
 import type { AccountOrder } from '../../lib/account/orders';
 import CheckoutLink from '../checkout-link';
 
-export type Customer = { id: string; email: string; marketingEmail?: boolean; marketingWhatsapp?: boolean };
+export type Customer = { id: string; email: string; name?: string; mobile?: string; marketingEmail?: boolean; marketingWhatsapp?: boolean };
 export type AccountState = {
   user: Customer; setUser: (update: (current: Customer | null) => Customer | null) => void;
   /** null while loading. */
@@ -18,20 +18,21 @@ export type AccountState = {
 
 /** Shared by every account screen: reads the session and loads the shopper's orders. An order outage never signs the shopper
  *  out, and a late response never repopulates a signed-out screen. Render AccountGate while `account` is null. */
-export function useAccountSession() {
+export function useAccountSession({history=true}:{history?:boolean}={}) {
   const [user, setUser] = useState<Customer | null>(null), [orders, setOrders] = useState<AccountOrder[] | null>(null);
   const [loading, setLoading] = useState(true), [loadFailed, setLoadFailed] = useState(false), [ordersFailed, setOrdersFailed] = useState(false);
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
   const generation = useRef(0);
 
   const loadOrders = useCallback(async (current: number) => {
+    if(!history)return;
     try { const rows = await accountRequest('orders') as AccountOrder[]; if (current === generation.current) setOrders(rows); }
     catch { if (current === generation.current) { setOrders([]); setOrdersFailed(true); } }
-  }, []);
+  }, [history]);
 
-  async function signedIn() {
+  async function signedIn(verified?: Customer) {
     const current = ++generation.current;
-    const me = await accountRequest('me') as Customer; if (current !== generation.current) return;
+    const me = verified ?? await accountRequest('me') as Customer; if (current !== generation.current) return;
     setUser(me); setOrders(null); setOrdersFailed(false); setLoadFailed(false); setMessage(''); resetSavedAccount(); void loadSavedAccount();
     await loadOrders(current);
   }
@@ -60,6 +61,6 @@ export function useAccountSession() {
 export function AccountGate({ loading, loadFailed, signedIn, nonce }: Pick<ReturnType<typeof useAccountSession>, 'loading' | 'loadFailed' | 'signedIn'> & { nonce?: string | undefined }) {
   const { a } = useAccountCopy();
   if (loading) return <div role="status" className="account-card mx-auto max-w-3xl text-sm">{a('Loading your account…')}</div>;
-  if (loadFailed) return <div className="account-card mx-auto max-w-xl"><h1 className="text-2xl">{a('We could not load your account')}</h1><p className="text-sm">{a('Your connection may have been interrupted. Please try again.')}</p><Button variant="outline" size="default" type="button" onClick={() => window.location.reload()}>{a('Try again')}</Button><CheckoutLink className="ms-4 text-sm">{a('Guest checkout')}</CheckoutLink></div>;
+  if (loadFailed) return <div className="account-card mx-auto max-w-xl"><h1 className="text-2xl">{a('We could not load your account')}</h1><p className="text-sm">{a('Your connection may have been interrupted. Please try again.')}</p><Button variant="outline" size="default" type="button" onClick={() => window.location.reload()}>{a('Try again')}</Button><CheckoutLink guest className="ms-4 text-sm">{a('Guest checkout')}</CheckoutLink></div>;
   return <CustomerSignIn nonce={nonce} onSignedIn={signedIn} />;
 }

@@ -65,7 +65,7 @@ export function savedPointFrom(value: unknown): SavedPoint | null {
     if (!(pointLabels as readonly unknown[]).includes(value.label)) return null;
     point.label = value.label as typeof pointLabels[number];
   }
-  for (const [key, max] of [['building', 120], ['flat', 60], ['note', 300]] as const) {
+  for (const [key, max] of [['building', 200], ['flat', 200], ['note', 1000]] as const) {
     if (value[key] === undefined) continue;
     const detail = text(value[key], 0, max);
     if (detail === null) return null;
