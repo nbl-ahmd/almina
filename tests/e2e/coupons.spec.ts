@@ -38,6 +38,8 @@ test('admin configures a coupon, guest sees it in cart and checkout, and the ord
   await page.context().addCookies([{ name: 'almina_lang', value: 'en', url: checkoutOrigin }]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(checkoutOrigin+'/checkout');
+  await page.getByRole('link', { name: 'Continue as a guest', exact: true }).click();
+  await expect(page).toHaveURL(checkoutOrigin+'/checkout?guest=1');
   for (const [name, value] of Object.entries(customer)) {
     if (name === 'payment') continue;
     const field = page.locator(`[name="${name}"]`);

@@ -45,9 +45,9 @@ test('Arabic catalogue and PDP localize controls while retaining product identit
   await page.goto('/products/daily-care--PD0001');
   // The product page's delivery and returns rows (1mg) are localized.
   await expect(page.getByRole('list', { name: 'التوصيل والإرجاع', exact: true }).getByRole('link')).toHaveCount(2);
-  await expect(page.getByText('التوصيل في رأس الخيمة', { exact: true })).toBeVisible();
+  await expect(page.getByText('توصيل مجاني في رأس الخيمة', { exact: true })).toBeVisible();
   await expect(page.locator('main').getByRole('link', { name: 'Skin Care', exact: true }).first()).toBeVisible();
-  await expect(page.getByText('تُؤكَّد رسوم التوصيل والإجمالي النهائي عند الدفع.', { exact: true })).toBeVisible();
+  await expect(page.getByText('يتم تأكيد الإجمالي النهائي عند إتمام الطلب.', { exact: true })).toBeVisible();
   await page.screenshot({ path: 'outputs/coral-redesign-2026-10-21/product-ar-390.png', fullPage: true });
   await page.getByRole('list', { name: 'التوصيل والإرجاع', exact: true }).evaluate(el => el.scrollIntoView({ block: 'center' }));
   await page.screenshot({ path: 'outputs/coral-redesign-2026-10-21/product-ar-delivery-390.png' });
@@ -90,7 +90,7 @@ test('Arabic server stock messages reject excessive additions without mutating t
 test('Arabic checkout displays translated emirates while submitting canonical contract values', async ({ page, context, request }) => {
   await reset(request);
   await context.addCookies([{ name: 'almina_lang', value: 'ar', url: checkoutOrigin }]);
-  await page.goto(checkoutOrigin + '/checkout');
+  await page.goto(checkoutOrigin + '/checkout?guest=1');
   await page.evaluate(id => localStorage.setItem('almina.cart.v1', JSON.stringify([{ id, quantity: 2 }])), productId);
   await page.reload();
   for (const [name, value] of Object.entries(customer)) {
