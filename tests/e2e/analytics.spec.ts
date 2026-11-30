@@ -104,7 +104,7 @@ test('a browser privacy signal and staff screens send nothing', async ({ page })
 test('a confirmed order reports value and size without customer or order details', async ({ page }) => {
   const sent = await provider(page);
   await page.addInitScript(storageKey => localStorage.setItem(storageKey, 'allowed'), key);
-  await page.goto(origin + '/checkout');
+  await page.goto(origin + '/checkout?guest=1');
   await page.evaluate(id => localStorage.setItem('almina.cart.v1', JSON.stringify([{ id, quantity: 2 }])), productId);
   await page.reload();
   for (const [name, value] of Object.entries(customer)) {
