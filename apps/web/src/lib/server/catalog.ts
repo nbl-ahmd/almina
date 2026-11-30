@@ -8,6 +8,7 @@ import { catalogContentTags, catalogReadPolicy, windowedReadPolicy } from '../ca
 import { bannerDestination } from '../catalog/merchandising';
 import { publicImage } from '../catalog/image-delivery';
 import { CatalogUnavailable, catalogArray, readCatalogResponse } from './catalog-response';
+import { fetchRead } from './api-read';
 
 export async function legacyRead(path: string, content = false, allowMissing = false, browse = false, view?: 'card'): Promise<unknown> {
   const env = getWebEnvironment();
@@ -15,10 +16,10 @@ export async function legacyRead(path: string, content = false, allowMissing = f
   let response: Response;
   try {
     const { headers: cacheHeaders, ...policy } = { headers: {}, ...(browse ? windowedReadPolicy(catalogContentTags.products) : catalogReadPolicy(path, content)) };
-    response = await fetch(new URL(path, env.LEGACY_API_ORIGIN), {
-      ...policy, signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json', ...(view ? { 'x-catalog-view': view } : {}), ...cacheHeaders },
+    response = await fetchRead(new URL(path, env.LEGACY_API_ORIGIN), {
+      ...policy, headers: { Accept: 'application/json', ...(view ? { 'x-catalog-view': view } : {}), ...cacheHeaders },
       redirect: 'error',
-    });
+    }, 8000);
   } catch { throw new CatalogUnavailable('connection', development); }
   return readCatalogResponse(response, allowMissing, development);
 }

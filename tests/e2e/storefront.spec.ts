@@ -78,6 +78,39 @@ test('Next catalog outage renders its error boundary and keyboard retry recovers
   await page.getByRole('button', { name: 'Try again', exact: true }).focus(); await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Synthetic paged product 34', exact: true })).toBeVisible();
 });
+test('a failed page asks the server again by itself once the catalog is back', async ({ page, request }) => {
+  const fixture = 'http://127.0.0.1:4711';
+  await page.clock.install();
+  expect((await request.get(fixture + '/__fixture/failure')).status()).toBe(200);
+  try {
+    await page.goto('/products?page=2');
+    await expect(page.getByRole('status').filter({ hasText: 'Reconnecting' })).toBeVisible();
+  } finally { expect((await request.get(fixture + '/__fixture/failure')).status()).toBe(200); }
+  await page.clock.fastForward(26_000);
+  await expect(page.getByRole('heading', { name: 'Synthetic paged product 34', exact: true })).toBeVisible();
+});
+test('a continuing outage is retried only once', async ({ page, request }) => {
+  const fixture = 'http://127.0.0.1:4711';
+  let refreshes = 0;
+  page.on('request', sent => {
+    const headers = sent.headers();
+    if (new URL(sent.url()).pathname === '/products' && headers.rsc === '1' && !headers['next-router-prefetch']) refreshes++;
+  });
+  await page.clock.install();
+  expect((await request.get(fixture + '/__fixture/failure')).status()).toBe(200);
+  try {
+    await page.goto('/products?page=2');
+    const reconnecting = page.getByRole('status').filter({ hasText: 'Reconnecting' });
+    await expect(reconnecting).toBeVisible();
+    await page.clock.fastForward(26_000);
+    await expect.poll(() => refreshes).toBe(1);
+    await expect(page.getByRole('heading', { name: 'Unable to load this page', exact: true })).toBeVisible();
+    await expect(reconnecting).toHaveCount(0);
+    await page.clock.fastForward(60_000);
+    await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeEnabled();
+    expect(refreshes).toBe(1);
+  } finally { expect((await request.get(fixture + '/__fixture/failure')).status()).toBe(200); }
+});
 });
 
 for (const [path, content] of [['/', 'Your everyday essentials'], ['/search?q=Daily', 'Daily Care'],
