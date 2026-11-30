@@ -11,8 +11,12 @@ again* first and *Pay cash on delivery* second; the card payment is closed and c
 outcome that cannot be verified is never called failed and offers no second way to pay. No data change or migration.
 Customer account history still lists an unfinished card payment as awaiting payment or expired.
 
-Production needs: the Stripe webhook must send `checkout.session.completed` and `checkout.session.expired`; on the free
-Render plan an abandoned payment's stock is released only when the service is awake. Neither was checked.
+On 30 November the owner found the Stripe webhook destination still pointing at the suspended Render service and changed
+it to `https://almina-yhxk.onrender.com/api/v1/payments/stripe/webhook`. Delivery, the selected events and the signing
+secret match are not yet verified. Events sent while it pointed at the old server may need resending, especially refunds:
+settled paid orders are not rechecked automatically. Needed events: `checkout.session.completed`,
+`checkout.session.expired`, `charge.refunded`, `refund.updated`, `refund.failed`, `charge.dispute.created`,
+`charge.dispute.closed`. On the free Render plan an abandoned payment's stock is released only when the service is awake.
 
 ## 2026-11-29 — Google widgets after in-app navigation (deployed 30 November)
 

@@ -190,8 +190,9 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
         const area = savedArea();
         if (area) setDelivery(previous => ({ ...previous, city: area.city, emirate: area.emirate }));
         applySavedPoint(false);
-        let value = readPending();
-        if (value && wasPaid(value)) { clearPending(); value = null; }
+        const stored = readPending();
+        // A confirmed payment keeps its receipt in this tab but no longer holds checkout.
+        const value = stored && wasPaid(stored) ? null : stored;
         if (value) {
           if (!value.acceptedQuoteHash) throw new Error('Missing acknowledgment');
           // A card order exists only once payment is confirmed, so its outcome is shown on the payment screen, never here.

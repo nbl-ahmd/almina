@@ -139,9 +139,9 @@ test('verified live receipt clears purchased quantities once and preserves later
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('almina.cart.v1')!))).toEqual([{id:'bbbbbbbbbbbbbbbbbbbbbbbb',quantity:1}]);
   // A confirmed payment never holds checkout back: the next order starts normally.
   const receiptUrl=page.url();await page.goto(checkoutOrigin+'/checkout');
-  await expect(page.getByRole('heading',{name:'Delivery address'}).or(page.locator('#checkout-details'))).toBeVisible();
-  await expect(page).toHaveURL(checkoutOrigin+'/checkout');await page.goto(receiptUrl);
-  await page.evaluate(()=>sessionStorage.removeItem('almina.checkout.paid.v1'));
+  await expect(page.locator('#checkout-details')).toBeVisible();
+  await expect(page).toHaveURL(checkoutOrigin+'/checkout');
+  await page.goto(receiptUrl);await expect(page.getByRole('heading',{name:'Payment received',exact:true})).toBeVisible();
   await request.post(commerceOrigin+'/__fixture/stripe-refunded');await page.reload();await expect(page.getByRole('heading',{name:'Payment refunded',exact:true})).toBeVisible();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('almina.cart.v1')!))).toEqual([{id:'bbbbbbbbbbbbbbbbbbbbbbbb',quantity:1}]);
 });

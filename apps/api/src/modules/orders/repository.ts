@@ -5,7 +5,7 @@ import { HttpError } from '../../errors.js';
 import { cursorScope, decodeCursor, encodeCursor } from '../../http/cursor.js';
 import { queryOptions, type GetDb } from '../../database.js';
 import { orderSummaryDto, orderDetailDto, orderSummaryProjection, orderDetailProjection } from './dto.js';
-import { placedOrderFilter } from './visibility.js';
+import { placedOnly } from './visibility.js';
 
 export function orderFilter(query: OrderQuery, user: Staff): Filter<Document> {
   const filter: Filter<Document> = {};
@@ -31,14 +31,14 @@ export function createOrderRepository(getDb: GetDb) {
       const { ['customer.city']: _city, ...other } = filter; void _city;
       const access = await branchOrderFilter(db, user, orderFilter({ limit: 1 }, user));
       filter = query.city ? { $and: [access, other, { 'customer.city': query.city }] } : { ...other, ...access };
-      const docs = await db.collection('orders').find({ $and: [filter, placedOrderFilter] }, { ...queryOptions, projection: orderSummaryProjection })
+      const docs = await db.collection('orders').find(placedOnly(filter), { ...queryOptions, projection: orderSummaryProjection })
         .sort({ _id: -1 }).limit(limit + 1).toArray();
       const items = docs.slice(0, limit);
       return { items: items.map(orderSummaryDto), nextCursor: docs.length > limit ? encodeCursor(items.at(-1)!._id, scope) : null };
     },
     async detail(value: string, user: Staff) {
       const db = await getDb();
-      const doc = await db.collection('orders').findOne({ $and: [{ ...await branchOrderFilter(db, user, orderFilter({ limit: 1 }, user)), _id: new ObjectId(value) }, placedOrderFilter] },
+      const doc = await db.collection('orders').findOne(placedOnly({ ...await branchOrderFilter(db, user, orderFilter({ limit: 1 }, user)), _id: new ObjectId(value) }),
         { ...queryOptions, projection: orderDetailProjection });
       if (!doc) throw new HttpError(404, 'NOT_FOUND'); // Conceal orders outside the staff member's assignment.
       return orderDetailDto(doc);
