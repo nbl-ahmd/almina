@@ -1,8 +1,10 @@
 # Vercel usage: measurement and first reductions (29 November 2026)
 
-Branch `claude/vercel-efficiency`, from `master` at `13f0c99` (the commit production runs). Not deployed, not merged.
-No Vercel setting or plan was changed. All Vercel reads were read-only (project, deployments, observability queries,
-one day of billing charges, published documentation).
+Branch `claude/vercel-efficiency`, from `master` at `13f0c99`. Merged and deployed on 29 November 2026
+([pull request 135](https://github.com/nbl-ahmd/almina/pull/135)); see the release entry in
+[migration status](MIGRATION_STATUS.md). Apart from the firewall rule recorded below, no Vercel setting or plan was
+changed. The measurement reads were read-only (project, deployments, observability queries, one day of billing charges,
+published documentation).
 
 ## The Hobby plan is not permitted for this shop
 
@@ -282,8 +284,11 @@ today. To undo, disable the rule.
 - A real browser passed the check by itself within a few seconds, then loaded the product list and moved to a product page
   without another check or console errors.
 
-Not checked: that a visitor inside the UAE sees no check (the live condition reads "country does not equal AE"), what
-happens when the browser's pass expires mid-visit, and the effect on Active CPU.
+After the release, the in-app browser was challenged again during a later visit: a page change answered 429, the full
+page then passed the check and loaded.
+
+Not checked: that a visitor inside the UAE sees no check (the live condition reads "country does not equal AE"), and the
+effect on Active CPU.
 
 ### Projected after both rounds (estimates, per month)
 

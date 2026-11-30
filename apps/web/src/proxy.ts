@@ -1,6 +1,7 @@
 import { isDataRequest, dataContentSecurityPolicy } from './lib/security/request-work';
 import { isCrawlerRefusalPath, isScannerPath, isSearchPage, refusedAsCrawler, refusedOnSearch } from './lib/security/search-bots';
 import {googleCommerceConfiguration} from './lib/google/commerce';
+import { merchantWidgetPaths } from './lib/google/widget';
 import { readWebEnvironment } from '@almina/config/env';
 import { randomBytes } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
@@ -61,7 +62,7 @@ export function proxy(request: NextRequest) {
   const nonce = randomBytes(16).toString('base64');
   const development = process.env.NODE_ENV === 'development';
   const googleCommerce = googleCommerceConfiguration(process.env);
-  const googlePage = googleCommerce.survey && ['/checkout','/checkout/stripe'].includes(request.nextUrl.pathname) || googleCommerce.widget && ['/','/categories','/brands'].includes(request.nextUrl.pathname);
+  const googlePage = googleCommerce.survey && ['/checkout','/checkout/stripe'].includes(request.nextUrl.pathname) || googleCommerce.widget && merchantWidgetPaths.includes(request.nextUrl.pathname);
   const googleConnections = googlePage ? ' https://apis.google.com https://www.google.com https://www.gstatic.com' : '';
   const signInPage = signInPath.test(request.nextUrl.pathname);
   // Analytics is a storefront connection only; staff and wholesale screens cannot reach the provider.

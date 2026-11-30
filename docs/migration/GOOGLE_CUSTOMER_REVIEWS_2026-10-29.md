@@ -12,6 +12,13 @@ The new Merchant store widget replaces the legacy badge and loads only on homepa
 
 All flags default off. Production activation requires APP_ENV=production, canonical WEB_ORIGIN, GOOGLE_CUSTOMER_REVIEWS_ELIGIBILITY_CONFIRMED=true and individually GOOGLE_CUSTOMER_REVIEWS_ENABLED=true / GOOGLE_MERCHANT_WIDGET_ENABLED=true. Merchant ID is 5884188879; GOOGLE_REVIEWS_DELIVERY_BUSINESS_DAYS=6. Deploy API timestamps before activation. Rollback: turn feature flags off and redeploy; no data migration or credential is required. CSP adds exact Google origins only on enabled integration routes.
 
+### In-app navigation (29 November 2026)
+
+A page keeps the security policy it was first loaded with, so a Google frame is blocked after in-app navigation from a
+page that does not allow it. Links into checkout therefore load a new page (`components/checkout-link.tsx`; use it for
+any new link to `/checkout`), and the store widget loads only when the page was first opened on `/`, `/categories` or
+`/brands`. The policy itself was not widened. Still to verify with a genuine eligible order: that the invitation appears.
+
 ## Account changes and measured findings
 
 Enabled and verified automatic image improvement, automatic delivery-policy updates, 40% product deletion protection and Merchant auto-tagging. Product sources remain free listings only. Linked the existing Analytics property al-mina-ba5a8 (414471023) to Merchant Center after specific owner approval; Google confirmed success. This does not itself install new purchase instrumentation. No paid campaign was started.

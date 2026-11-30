@@ -12,6 +12,7 @@ import {useRouter} from 'next/navigation';
 import Link from './app-link';
 import {Button} from './ui/button';
 import type {Locale} from '../lib/i18n';
+import CheckoutLink from './checkout-link';
 const pendingKey='almina.checkout.pending.v1';
 type Payment=z.infer<typeof stripeCheckoutDtoSchema>;
 export function StripeReturn({locale,cancelled,testMode=true,googleReviews,nonce}:{locale:Locale;cancelled:boolean;testMode?:boolean;googleReviews?:GoogleCommerceConfiguration;nonce?:string | undefined}){
@@ -54,7 +55,7 @@ export function StripeReturn({locale,cancelled,testMode=true,googleReviews,nonce
         {payment?<Button variant="outline" disabled={working} onClick={()=>{void refresh(true);}}>{isTest?(ar?'إلغاء الاختبار':'Cancel test checkout'):(ar?'إلغاء الدفع':'Cancel checkout')}</Button>:null}
       </>:<Button onClick={()=>{try{sessionStorage.removeItem(pendingKey);}catch{/* Retrying the original key remains safe. */}router.push(isTest?'/checkout':'/products');}}>{isTest?(ar?'العودة للدفع':'Back to checkout'):(ar?'متابعة التسوق':'Continue shopping')}</Button>}
       {!isTest?<Link className="button button-secondary" href="/contact">{ar?'تواصل مع الصيدلية':'Contact pharmacy'}</Link>:null}
-      {error?<Link className="button button-secondary" href="/checkout">{ar?'العودة للدفع':'Back to checkout'}</Link>:null}
+      {error?<CheckoutLink className="button button-secondary">{ar?'العودة للدفع':'Back to checkout'}</CheckoutLink>:null}
     </div>
   </section></>;
 }
