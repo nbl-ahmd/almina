@@ -10,10 +10,10 @@ export function SearchBox({ locale = 'en' }: { locale?: Locale }){
  const ref=useRef<HTMLDivElement>(null),id=useId(),ar=locale==='ar',trimmed=query.trim(),searching=trimmed.length>=2;
  useEffect(()=>{const outside=(event:PointerEvent)=>{if(!ref.current?.contains(event.target as Node))setOpen(false);};document.addEventListener('pointerdown',outside);return()=>document.removeEventListener('pointerdown',outside);},[]);
  useEffect(()=>{
-  const controller=new AbortController();if(trimmed.length<2)return()=>controller.abort();
+  const controller=new AbortController();if(!open||trimmed.length<2)return()=>controller.abort();
   const timer=setTimeout(()=>{void fetch('/api/search/suggest?'+new URLSearchParams({q:trimmed,locale}),{signal:controller.signal,cache:'no-store'}).then(response=>{if(!response.ok)throw new Error('Search unavailable');return response.json();}).then((data:{products:Suggestion[];categories:Suggestion[];brands?:Suggestion[];collections?:Suggestion[];popular?:Suggestion[];related?:Suggestion[];unavailable?:boolean})=>{if(controller.signal.aborted)return;setFailed(Boolean(data.unavailable));setItems([...(data.popular??[]).slice(0,1).map(item=>({...item,kind:'popular' as const})),...(data.brands??[]).slice(0,1).map(item=>({...item,kind:'brand' as const})),...(data.collections??[]).slice(0,1).map(item=>({...item,kind:'collection' as const})),...data.categories.slice(0,2).map(item=>({...item,kind:'category' as const})),...data.products.slice(0,4).map(item=>({...item,kind:'product' as const})),...(data.related??[]).slice(0,1).map(item=>({...item,kind:'related' as const}))].slice(0,8));setLoading(false);}).catch(()=>{if(!controller.signal.aborted){setLoading(false);setFailed(true);}});},220);
   return()=>{clearTimeout(timer);controller.abort();};
- },[trimmed,locale]);
+ },[trimmed,locale,open]);
  const browse=[{name:ar?'العناية بالبشرة':'Skincare essentials',href:'/collections/skin-essentials'},{name:ar?'العناية بالأطفال':'Baby & family care',href:'/collections/baby-care'},{name:ar?'العناية اليومية':'Everyday personal care',href:'/collections/daily-care'},{name:ar?'٥٠ درهماً وأقل':'AED 50 & under',href:'/collections/under-50'}];
  useEffect(()=>{if(open&&active>=0)document.getElementById(id+'-'+active)?.scrollIntoView({block:'nearest'});},[active,open,id]);
  const showBrowse=!trimmed&&!recent.length,showRecent=!trimmed&&recent.length>0;

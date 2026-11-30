@@ -1,4 +1,5 @@
 'use client';
+import type { Customer } from './account/account-session';
 import { CustomerContactForm, type CustomerContact } from './customer-contact';
 import { useAccountCopy } from "./account-locale";
 import { Button } from './ui/button';
@@ -65,14 +66,15 @@ function GoogleSignIn({ clientId, nonce, onCredential, onUnavailable, busy }: { 
   </div>;
 }
 
-export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?: string | undefined; onSignedIn: () => Promise<void>; purpose?:'retail'|'wholesale' }) {
+export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?: string | undefined; onSignedIn: (customer?: Customer) => Promise<void>; purpose?:'retail'|'wholesale' }) {
  const {a}=useAccountCopy();
 
   const [profile, setProfile] = useState<CustomerContact | null>(null);
   async function completeSignIn() {
     if(purpose==='retail') {
-      const customer = await accountRequest('me') as CustomerContact;
+      const customer = await accountRequest('me') as Customer;
       if(!customer.name?.trim() || !customer.mobile?.trim()) { setProfile(customer); return; }
+      await onSignedIn(customer);return;
     }
     await onSignedIn();
   }

@@ -1,5 +1,5 @@
 'use client';
-import { customerRead } from '../lib/account/session-hint';
+import { customerRead, customerSessionEvent } from '../lib/account/session-hint';
 import { Button } from './ui/button';
 import { NativeSelect } from './ui/native-select';
 import { Input } from './ui/input';
@@ -71,6 +71,7 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
   const ar = locale === 'ar', c = copy(ar);
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef(0);
+  const addressRequest=useRef(0);
   const [area, setArea] = useState<DeliveryArea | null>(null);
   const [point, setPoint] = useState<SavedPoint | null>(null);
   const [view, setView] = useState<'choose' | 'map' | 'details'>('choose');
@@ -89,16 +90,18 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
   const [pending, setPending] = useState<SavedPoint | null>(null);
   const [book, setBook] = useState<BookAddress[]>([]);
   function open() {
+    const current=++addressRequest.current;setBook([]);
     const saved = savedArea(); setEmirate(saved?.emirate ?? 'Ras al-Khaimah'); setCity(saved?.city ?? '');
     setMessage(''); setGuidance(null); setView('choose'); setLookup({ state: 'idle' }); setDraft({ label: 'Home', building: '', flat: '', note: '' }); setPending(null); dialog.current?.showModal();
-    void customerRead('/api/customer/addresses').then(async response => { setBook(response.ok ? bookFrom(await response.json()) : []); }).catch(() => setBook([]));
+    void customerRead('/api/customer/addresses').then(async response => { const rows=response.ok?bookFrom(await response.json()):[];if(current===addressRequest.current&&dialog.current?.open)setBook(rows); }).catch(() => {if(current===addressRequest.current)setBook([]);});
   }
   useEffect(() => {
-    const requestState = request;
+    const requestState = request, addressState=addressRequest;
     const sync = () => { setArea(savedArea()); setPoint(savedPoint()); };
     queueMicrotask(sync); window.addEventListener(areaEvent, sync); window.addEventListener('storage', sync);
-    return () => { requestState.current++; window.removeEventListener(areaEvent, sync); window.removeEventListener('storage', sync); };
+    return () => { addressState.current++;requestState.current++; window.removeEventListener(areaEvent, sync); window.removeEventListener('storage', sync); };
   }, []);
+  useEffect(()=>{const changed=()=>{addressRequest.current++;setBook([]);};window.addEventListener(customerSessionEvent,changed);return()=>window.removeEventListener(customerSessionEvent,changed);},[]);
   // Each new signal from the header chip (or the first-visit prompt) opens the sheet once.
   useEffect(() => { if (openSignal > 0) queueMicrotask(open); }, [openSignal]);
   // Address lookup for whatever sits under the pin, once the map has been still for a moment (the lookup service allows one request a second).
@@ -136,7 +139,7 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
     }, 400);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [view, center]);
-  function close() { request.current++; setWorking(false); dialog.current?.close(); }
+  function close() { addressRequest.current++;setBook([]);request.current++; setWorking(false); dialog.current?.close(); }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     try { clearPoint(); saveArea({ emirate, city }); close(); } catch { setMessage(t(locale, 'areaSaveError')); }

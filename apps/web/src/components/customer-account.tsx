@@ -55,7 +55,7 @@ function AccountHome({ user, setUser, orders, ordersFailed, signOut, busy, messa
 }
 export function CustomerAccount({ nonce, cloudName, checkout = false }: { checkout?: boolean; nonce?: string | undefined; cloudName?: string | undefined }) {
   const { locale } = useAccountCopy();
-  const { account, ...session } = useAccountSession();
+  const { account, ...session } = useAccountSession({history:!checkout});
   const canCheckout=!!account?.user.name?.trim()&&!!account?.user.mobile?.trim();
   useEffect(()=>{if(checkout&&canCheckout)window.location.replace('/checkout');},[checkout,canCheckout]);
   if(checkout&&canCheckout)return <p role="status">{locale==='ar'?'جارٍ فتح إتمام الطلب…':'Opening checkout…'}</p>;

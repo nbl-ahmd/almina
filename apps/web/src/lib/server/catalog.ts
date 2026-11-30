@@ -106,7 +106,7 @@ export function categoryImage(image: string | undefined, stored?: string) {
   if (direct) return direct;
   const name = fileName(image);
   if (process.env.ALMINA_LOCAL_DEMO === '1' && name?.startsWith('demo-catalog-')) return `/demo-catalog/${name}`;
-  return name ? `https://cdn.alminapharmacy.com/cdn/categories/${name}` : '/product-placeholder.svg';
+  return name && name!=='305dd291-e32e-4d7f-9abb-aae212c434a4.webp' ? `https://cdn.alminapharmacy.com/cdn/categories/${name}` : '/product-placeholder.svg';
 }
 /** Homepage banners for a language: ones saved for it, and ones saved without a language. */
 export async function getBanners(locale?: 'en' | 'ar') {

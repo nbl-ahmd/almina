@@ -18,20 +18,21 @@ export type AccountState = {
 
 /** Shared by every account screen: reads the session and loads the shopper's orders. An order outage never signs the shopper
  *  out, and a late response never repopulates a signed-out screen. Render AccountGate while `account` is null. */
-export function useAccountSession() {
+export function useAccountSession({history=true}:{history?:boolean}={}) {
   const [user, setUser] = useState<Customer | null>(null), [orders, setOrders] = useState<AccountOrder[] | null>(null);
   const [loading, setLoading] = useState(true), [loadFailed, setLoadFailed] = useState(false), [ordersFailed, setOrdersFailed] = useState(false);
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
   const generation = useRef(0);
 
   const loadOrders = useCallback(async (current: number) => {
+    if(!history)return;
     try { const rows = await accountRequest('orders') as AccountOrder[]; if (current === generation.current) setOrders(rows); }
     catch { if (current === generation.current) { setOrders([]); setOrdersFailed(true); } }
-  }, []);
+  }, [history]);
 
-  async function signedIn() {
+  async function signedIn(verified?: Customer) {
     const current = ++generation.current;
-    const me = await accountRequest('me') as Customer; if (current !== generation.current) return;
+    const me = verified ?? await accountRequest('me') as Customer; if (current !== generation.current) return;
     setUser(me); setOrders(null); setOrdersFailed(false); setLoadFailed(false); setMessage(''); resetSavedAccount(); void loadSavedAccount();
     await loadOrders(current);
   }

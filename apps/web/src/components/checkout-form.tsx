@@ -70,6 +70,14 @@ class InputError extends Error {
 /** Analytics receives the refusal reason only, never what was typed. */
 const failureDetails = (failure: unknown) => failure instanceof CheckoutFailure ? { error_code: failure.code } : {};
 
+/** Only presentation fields: the server still validates the submitted address and coverage. */
+function fillPointFields(form:HTMLFormElement,saved:NonNullable<ReturnType<typeof savedPoint>>,announce:boolean){
+  for(const [name,value] of Object.entries({buildingname:saved.building,flatno:saved.flat,note:saved.note})){
+    const field=form.elements.namedItem(name);
+    if(field instanceof HTMLInputElement&&(announce||!field.value))field.value=value??'';
+  }
+}
+
 export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=true, googleReviews, nonce }: { locale?: Locale; stripeMode?:'off'|'test'|'live';stripeTestMode?:boolean; googleReviews?: GoogleCommerceConfiguration; nonce?: string | undefined }) {
   const stripeEnabled=stripeMode!=='off';
   const ar=locale==='ar';
@@ -89,7 +97,9 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   const amount = (minor: number) => <CurrencyAmount value={minor / 100} locale={locale} />;
   const errors = errorMessages(locale);
   const inputs = inputMessages(locale);
-  const form = useRef<HTMLFormElement>(null);
+  const form = useRef<HTMLFormElement|null>(null);
+  const deferredPoint=useRef<{saved:NonNullable<ReturnType<typeof savedPoint>>;announce:boolean}|null>(null);
+  const attachForm=useCallback((node:HTMLFormElement|null)=>{form.current=node;if(node&&deferredPoint.current){const {saved,announce}=deferredPoint.current;deferredPoint.current=null;fillPointFields(node,saved,announce);}},[]);
   const confirmation = useRef<HTMLHeadingElement>(null);
   const summary = useRef<HTMLHeadingElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
@@ -118,6 +128,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   const [contact,setContact]=useState({name:'',mobile:'',email:''});
   const [manualOpen,setManualOpen]=useState(false);
   const [addressDetails,setAddressDetails]=useState('');
+  const [recoveryBlocked,setRecoveryBlocked]=useState(false);
   const [ready, setReady] = useState(false);
   const [working, setWorking] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
@@ -162,21 +173,17 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   }, [reviewFocusRequest, stage]);
   /** The spot confirmed in the "Where are we delivering?" sheet becomes the checkout address, so nobody types it twice. Typed values are
    *  only replaced when the customer chose a new place in the sheet (announce), never silently on page load over their own edits. */
-  /** Building, flat and note are plain inputs; the form may not be mounted yet on first load, so retry once it is. */
-  function fillPointDetails(saved: NonNullable<ReturnType<typeof savedPoint>>, announce: boolean, triesLeft = 20) {
-    const form_ = form.current;
-    if (!form_) { if (triesLeft > 0) setTimeout(() => fillPointDetails(saved, announce, triesLeft - 1), 50); return; }
-    for (const [name, value] of Object.entries({ buildingname: saved.building, flatno: saved.flat, note: saved.note })) {
-      const field = form_.elements.namedItem(name);
-      if (field instanceof HTMLInputElement && (announce || !field.value)) field.value = value??'';
-    }
+  /** Queue presentation fields until the form mounts; a slow account read must not lose or overwrite them. */
+  function fillPointDetails(saved:NonNullable<ReturnType<typeof savedPoint>>,announce:boolean){
     setAddressDetails([saved.building,saved.flat,saved.note].filter(Boolean).join(', '));
+    if(form.current)fillPointFields(form.current,saved,announce);
+    else deferredPoint.current={saved,announce};
   }
   function applySavedPoint(announce: boolean) {
     const saved = savedPoint();
     if(attempt)return;
     if(!saved){
-      if(announce){const area=savedArea();setDelivery({address:'',emirate:area?.emirate??'Ras al-Khaimah',city:area?.city??''});setCoordinates(null);setMaplink('');setSelectedSaved('');setReviewed(null);setAddressDetails('');for(const name of ['buildingname','flatno','note'])setField(name,'');}
+      if(announce){deferredPoint.current=null;const area=savedArea();setDelivery({address:'',emirate:area?.emirate??'Ras al-Khaimah',city:area?.city??''});setCoordinates(null);setMaplink('');setSelectedSaved('');setReviewed(null);setAddressDetails('');for(const name of ['buildingname','flatno','note'])setField(name,'');}
       return;
     }
     setManualOpen(false);
@@ -198,7 +205,6 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       try {
         const area = savedArea();
         if (area) setDelivery(previous => ({ ...previous, city: area.city, emirate: area.emirate }));
-        applySavedPoint(false);
         const stored = readPending();
         // A confirmed payment keeps its receipt in this tab but no longer holds checkout.
         const value = stored && wasPaid(stored) ? null : stored;
@@ -209,9 +215,10 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
           setAttempt(value); setStage('payment'); setPaymentMethod(value.customer.payment); setDelivery({address:value.customer.address,emirate:value.customer.emirate,city:value.customer.city});setMaplink(value.customer.maplink);setCoordinates(value.customer.coordinates??null);
         } else {
           const kept = takeDraft();
-          if (kept) { setDraft(kept); setPaymentMethod(kept.payment); setDelivery({address:kept.address,emirate:kept.emirate,city:kept.city});setMaplink(kept.maplink);setCoordinates(kept.coordinates??null); }
+          if (!kept) applySavedPoint(false);
+          if (kept) { setAddressDetails([kept.buildingname,kept.flatno,kept.note].filter(Boolean).join(', '));setDraft(kept); setPaymentMethod(kept.payment); setDelivery({address:kept.address,emirate:kept.emirate,city:kept.city});setMaplink(kept.maplink);setCoordinates(kept.coordinates??null); }
         }
-      } catch { setError(t(locale, 'checkoutRecoverError')); }
+      } catch { setRecoveryBlocked(true);setError(t(locale, 'checkoutRecoverError')); }
       setReady(true);
     });
     return () => {
@@ -236,10 +243,10 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
     void customerRead('/api/customer/addresses').then(async response=>{if(!response.ok)return;const payload=await response.json() as {data?:SavedDeliveryAddress[]};if(active&&Array.isArray(payload.data))setSavedAddresses(payload.data);}).catch(()=>{}).finally(()=>{if(active)setAddressesLoaded(true);});
     return()=>{active=false;};},[]);
   useEffect(()=>{
-    if(!ready||!accountChecked||attempt||draft)return;
+    if(!ready||!accountChecked||attempt||draft||recoveryBlocked)return;
     if(!account&&!guest)window.location.replace('/account?checkout=1');
     else if(account&&(!account.name?.trim()||!account.mobile?.trim()))window.location.replace('/account?checkout=1');
-  },[ready,accountChecked,account,guest,attempt,draft]);
+  },[ready,accountChecked,account,guest,attempt,draft,recoveryBlocked]);
   function setField(name:string,value:string,onlyIfEmpty=false){const field=form.current?.elements.namedItem(name);if(field instanceof HTMLInputElement&&(!onlyIfEmpty||!field.value))field.value=value;}
   function readContact(){const f=form.current;const get=(name:string)=>{const field=f?.elements.namedItem(name);return field instanceof HTMLInputElement?field.value.trim():'';};setContact({name:get('name'),mobile:get('mobile'),email:get('email')});}
   function applySavedAddress(id:string,quiet=false){const saved=savedAddresses.find(item=>item.id===id);if(!saved||!form.current)return;setSelectedSaved(id);setDelivery({address:saved.address,emirate:saved.emirate,city:saved.city});setMaplink(saved.coordinates?`https://www.google.com/maps/search/?api=1&query=${saved.coordinates.latitude},${saved.coordinates.longitude}`:saved.maplink);setCoordinates(saved.coordinates??null);if(!quiet)say(t(locale, 'checkoutSavedApplied'), 'success');for(const [name,value] of Object.entries({name:saved.name,mobile:saved.mobile,buildingname:saved.buildingname,flatno:saved.flatno,note:saved.note}))setField(name,value);setReviewed(null);readContact();setAddressDetails([saved.buildingname,saved.flatno,saved.note].filter(Boolean).join(', '));setManualOpen(false);}
@@ -469,6 +476,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       {item.price!==null?<span className="text-sm font-medium tabular-nums"><CurrencyAmount value={item.price} locale={locale} /><span className="block text-end text-xs font-normal">{ar?'للقطعة':'each'}</span></span>:null}
     </li>)}</ul>;
   }
+  if(ready&&recoveryBlocked)return <section className="checkout-flow mx-auto max-w-xl rounded-2xl bg-white" aria-labelledby="checkout-recovery-heading"><div className="p-6"><h1 id="checkout-recovery-heading" className="text-2xl">{ar?'تحقق من طلبك السابق':'Check your previous order'}</h1><p role="alert">{error}</p><div className="flex flex-wrap gap-3"><Button type="button" onClick={()=>window.location.reload()}>{ar?'تحقق مجدداً':'Check again'}</Button><Link href="/contact" className="button button-secondary">{t(locale,'checkoutContactPharmacyShort')}</Link></div></div></section>;
   if(!ready||!accountChecked||(!attempt&&!draft&&(!account&&!guest||account&&(!account.name?.trim()||!account.mobile?.trim()))))return <div className="checkout-flow purchase-loading" role="status"><h1 className="sr-only">{t(locale,'checkoutTitle')}</h1><div className="skeleton h-10 w-48" /><p>{t(locale,'checkoutLoading')}</p></div>;
   if(result)return <>{celebrating?<OrderPlacedCelebration locale={locale} orderId={result.orderId} onDone={endCelebration}/>:null}<GoogleCustomerReviews config={googleReviews??{merchantId:5884188879,deliveryBusinessDays:6,survey:false,widget:false}} receipt={reviewReceipt} locale={locale} nonce={nonce}/><section className="checkout-flow checkout-completion mx-auto max-w-2xl" aria-labelledby="order-confirmation">
     <CheckoutProgress stage="complete" locale={locale}/><div className="checkout-confirmation-panel grid gap-6">
@@ -508,7 +516,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       {!basketReady?<div className="pf-bill" aria-hidden="true"><span className="skeleton skeleton-line m-0"/><span className="skeleton skeleton-line m-0"/></div>:null}{itemsEstimateMinor!==null?<dl className="pf-bill"><dt>{ar?'إجمالي المنتجات':'Item total'}</dt><dd>{amount(itemsEstimateMinor)}</dd><dt>{t(locale,'checkoutDelivery')}</dt><dd className="pf-muted">{ar?'عند المراجعة':'Shown at review'}</dd></dl>:null}
     </section>:null}
     <div className="checkout-grid grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10">
-      <form id="checkout-details" ref={form} noValidate aria-busy={working} onSubmit={review} onBlurCapture={event=>validateField(event.target)} onChange={()=>{if(!attempt)setReviewed(null);}} className="checkout-form min-w-0 rounded-2xl lg:border">
+      <form id="checkout-details" ref={attachForm} noValidate aria-busy={working} onSubmit={review} onBlurCapture={event=>validateField(event.target)} onChange={()=>{if(!attempt)setReviewed(null);}} className="checkout-form min-w-0 rounded-2xl lg:border">
         {error?<div ref={feedback} tabIndex={-1} role="alert" className="checkout-notice outline-none"><ExclamationTriangleIcon className="size-5 shrink-0" aria-hidden="true"/><span>{error}</span></div>:null}
         <fieldset disabled={working||!!attempt} className="m-0 min-w-0 border-0 p-0">
           <legend className="sr-only">{t(locale,'checkoutLegend')}</legend>

@@ -5,7 +5,7 @@ import { fixtureHealth } from './e2e-ownership.mjs';
 import { createServer as createSecureServer } from 'node:https';
 import { pathToFileURL } from 'node:url';
 // Synthetic compatibility API only. No database, credentials or customer data.
-export const category = { _id: 'aaaaaaaaaaaaaaaaaaaaaaaa', name: 'Skin Care', disabled: false };
+export const category = { _id: 'aaaaaaaaaaaaaaaaaaaaaaaa', name: 'Skin Care', disabled: false, image:'305dd291-e32e-4d7f-9abb-aae212c434a4.webp' };
 /** Opt-in: a visible category with no products, for soft-404 indexing checks. */
 export const emptyCategory = { _id: 'eeeeeeeeeeeeeeeeeeeeeeee', name: 'Empty Shelf', disabled: false };
 export const product = { _id: 'bbbbbbbbbbbbbbbbbbbbbbbb', product_id: 'PD0001', name: 'Daily Care',
