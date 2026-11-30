@@ -1,5 +1,5 @@
 import {stripeFixture} from './stripe-fixture.js';
-import {createStripePayments,prepareStripeStorage} from '../../apps/api/src/modules/payments/stripe.js';
+import {prepareStripeStorage,type createStripePayments} from '../../apps/api/src/modules/payments/stripe.js';
 // Real legacy HTTP/driver stack, restricted to a new disposable loopback replica set.
 import { createRequire } from 'node:module';
 import { fixtureHealth } from './e2e-ownership.mjs';
@@ -33,7 +33,9 @@ let fixtureCase = 0;
 let whatsappSends = 0, whatsappFailure = false;
 const mediaAssets = new Map<string, object>();
 const stripe=stripeFixture();
-const stripePayments=createStripePayments(async()=>db,{origin:'http://127.0.0.1:4740',transport:stripe.transport});
+// Built by the same bundle as the app, as in production, so refusals keep their status codes.
+const buildStripePayments=require('../../backend/commerce/dist/service.cjs').createStripePayments as typeof createStripePayments;
+const stripePayments=buildStripePayments(async()=>db,{origin:'http://127.0.0.1:4740',transport:stripe.transport});
 const timers = new Set<ReturnType<typeof setTimeout>>();
 async function reset() {
   if (!/^almina_e2e_test_[a-f0-9]{32}$/.test(dbName)) throw new Error('Unsafe fixture database');

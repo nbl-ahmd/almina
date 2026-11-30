@@ -10,6 +10,7 @@ import { readProduct } from '../../../../web/src/lib/catalog/model.js';
 import { feedIssues } from '../../../../web/src/lib/catalog/feed.js';
 import { merchantImages, merchantInput } from './merchant.js';
 import { compatibilityProductProjection } from './compatibility-reads.js';
+import { placedOrderFilter } from '../orders/visibility.js';
 import { HttpError } from '../../errors.js';
 import { retailAudienceFilter } from './audience.js';
 
@@ -39,7 +40,7 @@ const scopeMatch = (scope: EnrichmentQuery['scope']): Document => scope === 'liv
 export async function demandUnits(db: Db, now = new Date()): Promise<{ units: Map<string, number>; since: Date }> {
   const since = new Date(now.getTime() - demandDays * 86400000);
   const rows = await db.collection('orders').aggregate<Document>([
-    { $match: { schemaVersion: 2, createdAt: { $gte: since, $lt: now }, status: { $ne: 'cancelled' } } },
+    { $match: { ...placedOrderFilter, schemaVersion: 2, createdAt: { $gte: since, $lt: now }, status: { $ne: 'cancelled' } } },
     { $set: { _lines: { $ifNull: ['$lines', '$totals.lines'] } } },
     { $unwind: '$_lines' },
     { $group: { _id: { $toString: '$_lines.productId' }, units: { $sum: { $ifNull: ['$_lines.quantity', 0] } } } },

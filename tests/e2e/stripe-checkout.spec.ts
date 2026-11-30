@@ -18,13 +18,29 @@ for(const width of [360,390,768,1440])test(`card payment and cash on delivery ha
   await expect(page.getByRole('heading',{name:'Synthetic Stripe Checkout'})).toBeVisible();
   expect((await state(request)).stock).toBe(2);
   await page.goto(checkoutOrigin+'/checkout/stripe?result=cancelled');
-  await expect(page.getByRole('heading',{name:'Test checkout ended — stock released'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Payment not completed'})).toBeVisible();
+  await expect(page.locator('main')).toContainText('your order has not been placed');
+  await expect(page.locator('main')).not.toContainText('Test reference');
+  await expect(page.getByRole('button',{name:'Try payment again'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Pay cash on delivery'})).toBeVisible();
   expect((await state(request)).stock).toBe(4);
-  await page.reload();await expect(page.getByRole('heading',{name:'Test checkout ended — stock released'})).toBeVisible();
+  await page.reload();await expect(page.getByRole('heading',{name:'Payment not completed'})).toBeVisible();
   expect((await state(request)).stock).toBe(4);
-  await page.getByRole('button',{name:'Back to checkout'}).click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await page.screenshot({path:`outputs/stripe-test-2026-10-27/not-completed-${width}.png`,fullPage:true});
+  // Trying again opens a new payment for the same saved details, reserving stock once.
+  await page.getByRole('button',{name:'Try payment again'}).click();
+  await expect(page.getByRole('heading',{name:'Synthetic Stripe Checkout'})).toBeVisible();
+  expect((await state(request)).stock).toBe(2);
+  await page.goto(checkoutOrigin+'/checkout/stripe?result=cancelled');
+  await page.getByRole('button',{name:'Pay cash on delivery'}).click();
   await expect(page).toHaveURL(checkoutOrigin+'/checkout');
+  // The details are filled in already; phones show the payment choice on the next step.
+  await expect(page.locator('input[name="payment"][value="cash"]')).toBeChecked();
+  await expect(page.locator('[name="name"]')).toHaveValue(/\S/);
+  await expect(page.locator('[name="address"]')).toHaveValue(/\S/);
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('almina.cart.v1')!).length)).toBe(1);
+  expect(await page.evaluate(()=>sessionStorage.getItem('almina.checkout.pending.v1'))).toBeNull();
 });
 test('Stripe return verifies server payment state and refund, preserves basket, and rejects absent recovery',async({page,request})=>{
   await nextCheckoutPage(page);await page.getByRole('radio',{name:/Credit or debit card/}).check();
@@ -32,7 +48,8 @@ test('Stripe return verifies server payment state and refund, preserves basket, 
   await page.getByRole('button',{name:'Continue to test payment'}).click();await expect(page.getByRole('heading',{name:'Synthetic Stripe Checkout'})).toBeVisible();
   await page.goto(checkoutOrigin+'/checkout/stripe?result=returned');
   await expect(page.getByRole('heading',{name:'Waiting for payment confirmation'})).toBeVisible();
-  await expect(page.getByRole('link',{name:'Resume test payment'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Return to the payment page'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Pay cash on delivery'})).toHaveCount(0);
   await request.post(commerceOrigin+'/__fixture/stripe-paid');
   await page.getByRole('button',{name:'Check payment status'}).click();
   await expect(page.getByRole('heading',{name:'Test payment successful'})).toBeVisible();
@@ -53,14 +70,60 @@ test('cash on delivery continues through the existing checkout path',async({page
   expect((await submitted).postDataJSON().customer.payment).toBe('cash');
   await expect(page.getByRole('heading',{name:'Order received'})).toBeVisible();expect((await state(request)).stock).toBe(2);
 });
-test('Stripe retry after navigation reuses the reserved order and saved payment method',async({page,request})=>{
+test('leaving the card page with Back shows an unfinished payment, and trying again reuses the same payment',async({page,request})=>{
   await nextCheckoutPage(page);await page.getByRole('radio',{name:/Credit or debit card/}).check();
   await page.route('https://checkout.stripe.com/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Synthetic Stripe Checkout</h1>'}));
   await page.getByRole('button',{name:'Continue to test payment'}).click();await expect(page.getByRole('heading',{name:'Synthetic Stripe Checkout'})).toBeVisible();
-  const originalUrl=page.url();await page.goto(checkoutOrigin+'/checkout');
-  await expect(page.locator('input[name="payment"][value="stripe"]')).toBeChecked();await expect(page.locator('input[name="payment"][value="stripe"]')).toBeDisabled();
-  await page.getByRole('button',{name:'Resume test payment',exact:true}).click();await expect(page).toHaveURL(originalUrl);
+  const originalUrl=page.url();await page.goBack();
+  await expect(page).toHaveURL(/\/checkout\/stripe$/);
+  await expect(page.getByRole('heading',{name:'Payment not completed'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:/Order (received|placed)/})).toHaveCount(0);
+  // Opening checkout again leads back to the unfinished payment instead of a pending order.
+  await page.goto(checkoutOrigin+'/checkout');await expect(page.getByRole('heading',{name:'Payment not completed'})).toBeVisible();
+  // The same screen in Arabic.
+  await page.goto(checkoutOrigin+'/checkout/stripe');await page.context().addCookies([{name:'almina_lang',value:'ar',url:checkoutOrigin}]);await page.reload();
+  await expect(page.getByRole('heading',{name:'لم يكتمل الدفع'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'الدفع نقداً عند الاستلام'})).toBeVisible();
+  await page.context().addCookies([{name:'almina_lang',value:'en',url:checkoutOrigin}]);await page.reload();
+  await page.getByRole('button',{name:'Try payment again'}).click();await expect(page).toHaveURL(originalUrl);
   const result=await state(request);expect(result.orders).toHaveLength(1);expect(result.stock).toBe(2);expect(result.receipts).toBe(1);
+});
+test('choosing cash after an open card payment closes it first, then places one cash order',async({page,request})=>{
+  await nextCheckoutPage(page);await page.getByRole('radio',{name:/Credit or debit card/}).check();
+  await page.route('https://checkout.stripe.com/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Synthetic Stripe Checkout</h1>'}));
+  await page.getByRole('button',{name:'Continue to test payment'}).click();await expect(page.getByRole('heading',{name:'Synthetic Stripe Checkout'})).toBeVisible();
+  await page.goBack();await expect(page.getByRole('heading',{name:'Payment not completed'})).toBeVisible();expect((await state(request)).stock).toBe(2);
+  await page.getByRole('button',{name:'Pay cash on delivery'}).click();
+  await expect(page).toHaveURL(checkoutOrigin+'/checkout');await expect(page.locator('input[name="payment"][value="cash"]')).toBeChecked();
+  expect((await state(request)).stock).toBe(4);
+  await page.getByRole('button',{name:'Review order',exact:true}).or(page.getByRole('button',{name:'Continue to payment',exact:true})).locator('visible=true').first().click();
+  await page.getByRole('button',{name:'Place order — AED 40.00',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Order received'})).toBeVisible();
+  const result=await state(request);expect(result.stock).toBe(2);expect(result.orders).toHaveLength(2);
+});
+test('a changed basket closes the old card payment before paying again',async({page,request})=>{
+  await nextCheckoutPage(page);await page.getByRole('radio',{name:/Credit or debit card/}).check();
+  await page.route('https://checkout.stripe.com/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Synthetic Stripe Checkout</h1>'}));
+  await page.getByRole('button',{name:'Continue to test payment'}).click();await expect(page.getByRole('heading',{name:'Synthetic Stripe Checkout'})).toBeVisible();
+  await page.goBack();await expect(page.getByRole('heading',{name:'Payment not completed'})).toBeVisible();expect((await state(request)).stock).toBe(2);
+  await page.evaluate(()=>localStorage.setItem('almina.cart.v1',JSON.stringify([{id:'bbbbbbbbbbbbbbbbbbbbbbbb',quantity:1}])));
+  await page.getByRole('button',{name:'Try payment again'}).click();
+  await expect(page).toHaveURL(checkoutOrigin+'/checkout');await expect(page.locator('input[name="payment"][value="stripe"]')).toBeChecked();
+  expect((await state(request)).stock).toBe(4);
+  expect(await page.evaluate(()=>sessionStorage.getItem('almina.checkout.pending.v1'))).toBeNull();
+});
+test('a payment that cannot be verified is never shown as failed or offered as cash',async({page})=>{
+  await nextCheckoutPage(page);await page.getByRole('radio',{name:/Credit or debit card/}).check();
+  await page.route('https://checkout.stripe.com/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Synthetic Stripe Checkout</h1>'}));
+  await page.getByRole('button',{name:'Continue to test payment'}).click();await expect(page.getByRole('heading',{name:'Synthetic Stripe Checkout'})).toBeVisible();
+  await page.route('**/api/checkout/stripe/status',route=>route.fulfill({status:503,json:{error:{code:'SERVICE_UNAVAILABLE'}}}));
+  await page.goto(checkoutOrigin+'/checkout/stripe?result=returned');
+  await expect(page.getByRole('heading',{name:'We couldn’t confirm your payment yet'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Pay cash on delivery'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Try payment again'})).toHaveCount(0);
+  await page.unroute('**/api/checkout/stripe/status');
+  await page.getByRole('button',{name:'Check payment status'}).click();
+  await expect(page.getByRole('heading',{name:'Waiting for payment confirmation'})).toBeVisible();
 });
 test('verified live receipt clears purchased quantities once and preserves later basket additions',async({page,request})=>{
   await nextCheckoutPage(page);await page.getByRole('radio',{name:/Credit or debit card/}).check();
@@ -74,6 +137,11 @@ test('verified live receipt clears purchased quantities once and preserves later
   await page.evaluate(()=>localStorage.setItem('almina.cart.v1',JSON.stringify([{id:'bbbbbbbbbbbbbbbbbbbbbbbb',quantity:1}])));
   await page.reload();await expect(page.getByRole('heading',{name:'Payment received',exact:true})).toBeVisible();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('almina.cart.v1')!))).toEqual([{id:'bbbbbbbbbbbbbbbbbbbbbbbb',quantity:1}]);
+  // A confirmed payment never holds checkout back: the next order starts normally.
+  const receiptUrl=page.url();await page.goto(checkoutOrigin+'/checkout');
+  await expect(page.locator('#checkout-details')).toBeVisible();
+  await expect(page).toHaveURL(checkoutOrigin+'/checkout');
+  await page.goto(receiptUrl);await expect(page.getByRole('heading',{name:'Payment received',exact:true})).toBeVisible();
   await request.post(commerceOrigin+'/__fixture/stripe-refunded');await page.reload();await expect(page.getByRole('heading',{name:'Payment refunded',exact:true})).toBeVisible();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('almina.cart.v1')!))).toEqual([{id:'bbbbbbbbbbbbbbbbbbbbbbbb',quantity:1}]);
 });
@@ -83,6 +151,9 @@ test('Stripe authorization or rate-limit errors preserve the original payment ke
   await page.getByRole('button',{name:'Continue to test payment'}).click();
   await expect(page.locator('main [role="alert"]')).toBeVisible();
   const original=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('almina.checkout.pending.v1')!).idempotencyKey);
-  await page.reload();await expect(page.getByRole('button',{name:'Resume test payment'})).toBeVisible();
+  await page.reload();await expect(page.getByRole('heading',{name:'Payment not completed'})).toBeVisible();
   expect(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('almina.checkout.pending.v1')!).idempotencyKey)).toBe(original);
+  await page.unroute('**/api/checkout/stripe/start');
+  await page.route('https://checkout.stripe.com/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Synthetic Stripe Checkout</h1>'}));
+  await page.getByRole('button',{name:'Try payment again'}).click();await expect(page.getByRole('heading',{name:'Synthetic Stripe Checkout'})).toBeVisible();
 });

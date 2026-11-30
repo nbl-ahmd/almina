@@ -27,6 +27,7 @@ type Call = { collection: string; operation: string; filter?: Document; options?
 function matches(doc: Document, filter: Document): boolean {
   return Object.entries(filter).every(([key, value]) => {
     if (key === '$and') return (value as Document[]).every(part => matches(doc, part));
+    if (key === '$or') return (value as Document[]).some(part => matches(doc, part));
     const actual = key.split('.').reduce<unknown>((result, field) => (result as Document | undefined)?.[field], doc);
     if (value instanceof ObjectId) return actual instanceof ObjectId && value.equals(actual);
     if (value && typeof value === 'object') {
