@@ -1,3 +1,36 @@
+## 2026-11-30 — Server errors while the free API instance wakes (branch `claude/api-wake-resilience`, not deployed)
+
+Cause, from production logs: the API's free Render instance on the 26 November host stops after 15 idle minutes and
+started again 17 times without a deploy between 29 November 10:57 and 30 November 12:57 UTC. The
+product, brand, saved-product, campaign and staff-ticket errors checked in that period fall within seconds of those
+starts: the website stops waiting after 6 to 12 seconds, and the instance needs about half a minute. Two checked errors
+had no nearby start (a dropped connection on the homepage at 15:44 on 29 November, and the 12:48 failure below). The
+24 October uptime ping instructions name the previous, suspended host; whether a monitor was ever created is not
+recorded, and the repeated sleeping shows nothing calls the new host often enough.
+
+**The remedy is outside this repository and is still to do:** repoint the uptime monitor, or create one, to call
+`https://almina-yhxk.onrender.com/api/ping` every five minutes, or move the service to a paid instance. One service kept
+awake uses at most 744 of the 750 free hours in a month; the workspace has no other service, and adding another free
+service would exhaust the hours. Confirm afterwards that
+`Running 'npm run start'` appears in Render logs only at deploys. Render describes free instances as unsuitable for
+production.
+
+Code changes limit the effect and do not remove cold starts:
+- Catalogue and published-content GET reads repeat once after a connection dropped or a 502, 503 or 504 answered within
+  two seconds. Timeouts, other statuses and writes are never repeated; timeouts and cache policies are unchanged.
+- A storefront page that failed on the server asks again once after 25 seconds, at most once in two minutes.
+- The staff console's **Try again** now re-requests the page instead of redrawing the same failure.
+- The live-order ticket route answers "unavailable" after 8 seconds, inside its 10-second limit.
+- Server logs record the catalogue failure reason and status. The failure at 12:48:09 UTC on 30 November was a
+  non-success or unreadable answer whose status was not recorded.
+
+Checkout, pricing, stock, payments and data are unchanged. No migration; rollback is reverting the commit.
+
+Checks: typecheck, lint, builds, smoke, unit (396: 393 passed, 3 skipped), API (166) and database integration (252)
+passed. The full browser run passed 283 and failed 6; the same 6 fail on unchanged `master` at `686e4f8` (analytics,
+Arabic catalogue and checkout, coupons, two delivery-zone cases) and still need review. The retry has not been tried
+against a real cold start: the browser stand-in answers 503 at once.
+
 ## 2026-11-30 — Flow review and refinements (branch `codex/mobile-storefront-checkout`, not deployed)
 
 Reviewed browsing/search, account, cart, saved delivery and payment recovery. Fixed unreadable pending-checkout handling, late private-address responses, saved-point/draft precedence and slow-form mounting, unnecessary sign-in/history/search reads, legacy generic category imagery and inline contact validation. Nine new browser regressions cover these cases; 91 main browser checks and the final 49-case checkout/payment rerun passed, along with typecheck/lint/build, unit/API/security and smoke checks. No price, stock, payment policy, cache bounds, public URL or production setting changes. See [the prioritized review and evidence](FLOW_REVIEW_2026-11-30.md), including remaining homepage/Arabic SEO/catalogue/payment-operation recommendations.
