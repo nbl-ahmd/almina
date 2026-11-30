@@ -106,7 +106,7 @@ async function ordersFixture(page: Page) {
   await page.route('**/api/customer/**', async route => {
     const action = new URL(route.request().url()).pathname.split('/').at(-1);
     const json = (status: number, data: unknown) => route.fulfill({ status, json: { data } });
-    if (action === 'me') return json(200, { id: 'synthetic-customer', email: 'shopper@example.invalid', marketingEmail: false, marketingWhatsapp: false });
+    if (action === 'me') return json(200, { id: 'synthetic-customer', email: 'shopper@example.invalid', name:'Synthetic Shopper',mobile:'0501234567', marketingEmail: false, marketingWhatsapp: false });
     if (action === 'orders') return json(200, orders);
     if (action === 'review') { reviews.push(route.request().postDataJSON()); return json(200, { status: 'pending' }); }
     if (['saved', 'addresses', 'reminders'].includes(action!)) return json(200, action === 'saved' ? { ids: [] } : []);

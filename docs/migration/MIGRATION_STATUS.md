@@ -1,3 +1,7 @@
+## 2026-11-30 — Mobile shopping and saved checkout (branch `codex/mobile-storefront-checkout`, not deployed)
+
+Corrected the WhatsApp branding, mobile PDP gallery width, floating cart spacing, product-card add placement and centered account card. Checkout now offers sign-in with a prominent guest alternative, collects account contact details once after verification, and presents saved contact/address summaries. Address changes use the existing sheet and invalidate review. Category directory artwork uses one cached public artwork lookup. PDP free-delivery wording follows the owner's instruction; server fees/payment/stock checks are unchanged. Additive profile fields only; no data migration or dashboard changes. Typecheck, lint, build, unit/API/integration/release tests and all smoke checks passed; 92 scoped browser cases are covered, including the final 27-case checkout rerun. See [the implementation and verification note](MOBILE_SHOPPING_2026-11-30.md).
+
 ## 2026-11-30 — Card payments reach staff only once confirmed (branch `claude/card-payment-confirmation`, not deployed)
 
 Reported: leaving the card page without paying looked like a confirmed order and showed it to staff. Cause: the order

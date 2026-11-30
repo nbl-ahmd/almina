@@ -12,7 +12,7 @@ async function accountFixture(page: Page, mode: 'ready' | 'unconfigured' | 'goog
   await page.route('**/api/customer/**', async route => {
     const action = new URL(route.request().url()).pathname.split('/').at(-1);
     const json = (status: number, data: unknown) => route.fulfill({ status, json: { data } });
-    const user = { id: 'synthetic-customer', email: 'shopper@example.invalid', marketingEmail: false, marketingWhatsapp: false };
+    const user = { id: 'synthetic-customer', email: 'shopper@example.invalid', name:'Synthetic Shopper',mobile:'0501234567', marketingEmail: false, marketingWhatsapp: false };
     if (action === 'options') return json(200, { googleClientId: mode === 'unconfigured' ? null : 'synthetic.apps.googleusercontent.com', emailEnabled: mode !== 'unconfigured' });
     if (action === 'me') return json(signedIn ? 200 : 401, signedIn ? user : null);
     if (action === 'email') { expect(route.request().postDataJSON().email).toBe('shopper@example.invalid'); return json(200, { challenge: 'a'.repeat(43) }); }
@@ -78,7 +78,7 @@ test('provider failure keeps email available; missing setup offers honest guest 
   await expect(page.getByText('Account sign-in is not connected yet.', { exact: false })).toBeVisible();
   // Account benefits are not advertised when nobody can sign in.
   await expect(page.getByRole('list', { name: 'With an account' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Continue as a guest', exact: false })).toHaveAttribute('href', '/checkout');
+  await expect(page.getByRole('link', { name: 'Continue as a guest', exact: false })).toHaveAttribute('href', '/checkout?guest=1');
   await page.getByRole('link', { name: 'account privacy notice', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Privacy policy', exact: true })).toBeVisible();
 });
@@ -90,6 +90,8 @@ test('email verification uses the real gateway, HttpOnly session, reload and log
  await page.goto(adminOrigin+'/account');await page.getByLabel('Email address',{exact:true}).fill('shopper@example.invalid');
  await page.getByRole('button',{name:'Continue with email',exact:true}).click();await expect(page.getByLabel('Six-digit code',{exact:true})).toBeVisible();
  await page.getByLabel('Six-digit code',{exact:true}).fill(deliveredCode);await page.getByRole('button',{name:'Verify & sign in',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Your contact details',exact:true})).toBeVisible();
+ await page.getByLabel('Full name',{exact:true}).fill('Synthetic Shopper');await page.getByLabel('Mobile number',{exact:true}).fill('0501234567');await page.getByRole('button',{name:'Save and continue',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Your Al Mina account',exact:true})).toBeVisible();
  const cookie=(await page.context().cookies()).find(value=>value.name==='almina_customer');expect(cookie?.httpOnly).toBe(true);expect(cookie?.sameSite).toBe('Lax');
  expect(await page.evaluate(()=>document.cookie)).not.toContain('almina_customer');

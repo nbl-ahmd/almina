@@ -131,3 +131,14 @@ export async function retainedCategoryDetail(db: Db, id: string, staff = false) 
     { projection: categoryProjection, maxTimeMS: 3000 });
   if (!category) throw new HttpError(404, 'NOT_FOUND'); return category;
 }
+
+/** One bounded catalogue scan for category artwork, without fetching product details per tile. */
+export async function categoryArtwork(db: Db) {
+ return db.collection('products').aggregate([
+  {$match:{$and:[published,{archivedAt:{$exists:false},stock:{$gt:0}},{$or:[{image:{$type:'string',$ne:''}},{'cloudinaryImages.0':{$type:'string'}},{'images.0':{$type:'string'}}]}]}},
+  {$sort:{_id:1}},
+  {$group:{_id:'$category',image:{$first:'$image'},images:{$first:'$images'},cloudinaryImages:{$first:'$cloudinaryImages'}}},
+  {$lookup:{from:'categories',localField:'_id',foreignField:'_id',as:'category',pipeline:[{$match:{disabled:{$ne:true},archivedAt:{$exists:false}}},{$project:{_id:1}}]}},
+  {$match:{'category.0':{$exists:true}}},{$limit:1000},{$project:{category:0}}
+ ],options).toArray();
+}

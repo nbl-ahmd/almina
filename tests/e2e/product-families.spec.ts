@@ -41,7 +41,7 @@ test('selected SKU survives cart, server checkout and immutable staff order deta
   await expect(page.getByRole('status').filter({hasText:'Added to cart.'})).toBeVisible();
   await page.goto(checkoutOrigin+'/cart');
   await expect(page.getByText('Size: Large · Flavour: Chocolate',{exact:true})).toBeVisible();
-  await page.goto(checkoutOrigin+'/checkout');
+  await page.goto(checkoutOrigin+'/checkout?guest=1');
   for(const[name,value]of Object.entries(customer)) {
     const field=page.locator(`[name="${name}"]`);
     if(name==='payment')continue;

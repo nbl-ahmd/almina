@@ -137,3 +137,23 @@ export function productImages(product: Product) {
   }) ?? [];
   return [...new Set([productImage(product), ...cloudinary, ...images])];
 }
+
+/** Artwork only: share the browse window, and purge on product changes. No prices or stock are read from this response. */
+export const getCategoryArtwork = cache(async () => {
+ const env=getWebEnvironment();
+ const {headers,...policy}=windowedReadPolicy(catalogContentTags.products);
+ const response=await fetch(new URL('/api/v1/catalog/category-artwork',env.API_ORIGIN),{...policy,headers:{Accept:'application/json',...headers},redirect:'error',signal:AbortSignal.timeout(8000)});
+ if(!response.ok)return new Map<string,string>();
+ const raw:unknown=await response.json();
+ if(!raw||typeof raw!=='object'||!('data' in raw)||!Array.isArray(raw.data))return new Map<string,string>();
+ const photos=new Map<string,string>();
+ for(const row of raw.data){
+  if(!row||typeof row!=='object'||typeof row._id!=='string'||!objectId.test(row._id))continue;
+  const direct=Array.isArray(row.cloudinaryImages)?publicImage(row.cloudinaryImages[0],env.CLOUDINARY_CLOUD_NAME,env.APP_ENV==='production'):null;
+  const filename=fileName(typeof row.image==='string'?row.image:undefined);
+  const legacy=Array.isArray(row.images)?fileName(row.images[0]):null;
+  const src=direct??(process.env.ALMINA_LOCAL_DEMO==='1'&&filename?.startsWith('demo-catalog-')?`/demo-catalog/${filename}`:filename?`https://cdn.alminapharmacy.com/cdn/products/${filename}`:legacy?`${env.LEGACY_API_ORIGIN}/api/products/images/${legacy}`:null);
+  if(src)photos.set(row._id,src);
+ }
+ return photos;
+});

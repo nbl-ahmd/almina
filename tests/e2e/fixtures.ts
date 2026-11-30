@@ -36,7 +36,7 @@ export async function state(request: APIRequestContext): Promise<{
 }> { return (await request.get(commerceOrigin + '/__fixture/state')).json(); }
 export const checkoutOrigin = 'http://127.0.0.1:4740';
 export async function nextCheckoutPage(page: Page) {
-  await page.goto(checkoutOrigin + '/checkout');
+  await page.goto(checkoutOrigin + '/checkout?guest=1');
   await page.evaluate(id => localStorage.setItem('almina.cart.v1', JSON.stringify([{ id, quantity: 2 }])), productId);
   await page.reload();
   for (const [name, value] of Object.entries(customer)) {

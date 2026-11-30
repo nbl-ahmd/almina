@@ -130,6 +130,7 @@ export function createStorefrontFixture(tls, { includeRecovered = false, include
         delivery: [{ emirate: 'Ras Al Khaimah', feeMinor: 1000, freeAboveMinor: 10000 }],
       } })); return;
     }
+    if (url.pathname === '/api/v1/catalog/category-artwork') { res.end(JSON.stringify({data:[{_id:category._id,images:['fixture.svg']}]})); return; }
     if (url.pathname === '/api/category') {
       const visualCategories = includePagination ? ['Baby Care','Oral Care','Hair Care','First Aid'].map((name,index)=>({_id:(200+index).toString(16).padStart(24,'0'),name,disabled:false})) : [];
       res.end(JSON.stringify([category,...visualCategories,...(includeEmptyCategory?[emptyCategory]:[])])); return;

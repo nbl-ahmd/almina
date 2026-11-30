@@ -53,6 +53,9 @@ test('growth content, authentication and search on disposable replica set',{skip
  assert.equal((await fetch(origin+'/api/v1/admin/growth/order-costs',{method:'POST',headers:{...browser,Cookie:cookie,Origin:'https://evil.invalid'},body:'{}'})).status,403);
  assert.equal((await fetch(origin+'/api/v1/admin/growth/order-costs',{method:'POST',headers:{...browser,Cookie:cookie},body:'{}'})).status,400);
 
+ const contactBody=JSON.stringify({name:'Shopper',mobile:'0501234567'});
+ assert.equal((await fetch(origin+'/api/v1/customers/profile',{method:'POST',headers:browser,body:contactBody})).status,401);
+ assert.equal((await fetch(origin+'/api/v1/customers/profile',{method:'POST',headers:{...browser,Origin:'https://evil.invalid'},body:contactBody})).status,403);
  const guestLogout=await fetch(origin+'/api/v1/customers/logout',{method:'POST',headers:browser,body:'{}'});assert.equal(guestLogout.status,204);assert.ok(guestLogout.headers.getSetCookie().some(value=>value.startsWith('almina_customer=')&&value.includes('Expires=')));
  const hostileLogout=await fetch(origin+'/api/v1/customers/logout',{method:'POST',headers:{...browser,Origin:'https://evil.invalid'},body:'{}'});assert.equal(hostileLogout.status,403);
  // GET registration must not shadow these POST routes with a premature 405.

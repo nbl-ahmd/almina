@@ -7,7 +7,7 @@ import { resetSavedAccount, loadSavedAccount } from '../../lib/catalog/saved-acc
 import type { AccountOrder } from '../../lib/account/orders';
 import CheckoutLink from '../checkout-link';
 
-export type Customer = { id: string; email: string; marketingEmail?: boolean; marketingWhatsapp?: boolean };
+export type Customer = { id: string; email: string; name?: string; mobile?: string; marketingEmail?: boolean; marketingWhatsapp?: boolean };
 export type AccountState = {
   user: Customer; setUser: (update: (current: Customer | null) => Customer | null) => void;
   /** null while loading. */
@@ -60,6 +60,6 @@ export function useAccountSession() {
 export function AccountGate({ loading, loadFailed, signedIn, nonce }: Pick<ReturnType<typeof useAccountSession>, 'loading' | 'loadFailed' | 'signedIn'> & { nonce?: string | undefined }) {
   const { a } = useAccountCopy();
   if (loading) return <div role="status" className="account-card mx-auto max-w-3xl text-sm">{a('Loading your account…')}</div>;
-  if (loadFailed) return <div className="account-card mx-auto max-w-xl"><h1 className="text-2xl">{a('We could not load your account')}</h1><p className="text-sm">{a('Your connection may have been interrupted. Please try again.')}</p><Button variant="outline" size="default" type="button" onClick={() => window.location.reload()}>{a('Try again')}</Button><CheckoutLink className="ms-4 text-sm">{a('Guest checkout')}</CheckoutLink></div>;
+  if (loadFailed) return <div className="account-card mx-auto max-w-xl"><h1 className="text-2xl">{a('We could not load your account')}</h1><p className="text-sm">{a('Your connection may have been interrupted. Please try again.')}</p><Button variant="outline" size="default" type="button" onClick={() => window.location.reload()}>{a('Try again')}</Button><CheckoutLink guest className="ms-4 text-sm">{a('Guest checkout')}</CheckoutLink></div>;
   return <CustomerSignIn nonce={nonce} onSignedIn={signedIn} />;
 }
