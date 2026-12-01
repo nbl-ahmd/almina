@@ -45,7 +45,7 @@ Companion documents: [PRODUCT.md](PRODUCT.md) · [components.md](components.md) 
 
 - Admin screens are styled with Tailwind utilities in markup. `app/(admin)/admin/admin.css` is only the Tailwind entry: the `@theme` tokens above and a small `@layer base` (scoped border/button reset and native form controls).
 - Utilities are imported `important` so the root `globals.css` unlayered rules cannot override them.
-- Shared building blocks live in `components/admin/ui.tsx`: `PageHeader`, `Card`, `Button`/`buttonVariants`, `Badge`, `StatTile`, `Note`, `Callout`, `FilterChips`, `CreatePanel`, `Pager`, `EmptyState`; plus `Table` in `views.tsx`, `confirm-dialog.tsx` and `row-actions.tsx`.
+- Shared building blocks live in `components/admin/ui.tsx`: `PageHeader`, `Card`, `Button`/`buttonVariants`, `Badge`, `StatTile`, `Note`, `Callout`, `FilterChips`, `CreatePanel`, `Pager`, `EmptyState`; plus `Table` in `views.tsx` and `confirm-dialog.tsx`.
 - There is no admin stylesheet beyond `admin.css`. Do not add one.
 
 ## Hard rules

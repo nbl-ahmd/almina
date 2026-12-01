@@ -4,8 +4,9 @@ import { useRef, useState, type DragEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
-import { ArchiveBoxIcon, ArrowDownTrayIcon, EllipsisHorizontalIcon, EyeIcon, EyeSlashIcon, PencilSquareIcon, PhotoIcon, PlusIcon, RocketLaunchIcon, TagIcon } from '@heroicons/react/24/outline';
-import { productTypeLabels, type CatalogueContext, type CatalogueItem, type CatalogueList, type CatalogueVisibilityResult, type ProductType } from '@almina/contracts';
+import { ArchiveBoxIcon, ArrowDownTrayIcon, EllipsisHorizontalIcon, EyeIcon, EyeSlashIcon, PencilSquareIcon, PhotoIcon, PlusIcon, RectangleGroupIcon, RocketLaunchIcon, TagIcon } from '@heroicons/react/24/outline';
+import { productTypeLabels, type CatalogueContext, type CatalogueItem, type CatalogueList, type CatalogueVisibilityResult, type ProductType, type SubcategoryAssignResult } from '@almina/contracts';
+import { SubcategoryAssignDialog } from './subcategory-assign-dialog';
 import { BulkTypeDialog } from './bulk-type-dialog';
 import Link from '../app-link';
 import { adminRequest } from './controls';
@@ -129,7 +130,10 @@ const outcomeText = (outcome: Outcome) => {
   return 'type' in outcome ? `${products} now marked ${productTypeLabels[outcome.type]}.` : `${products} now ${outcome.live ? 'live' : 'hidden'}.`;
 };
 
-export function ProductsTable({ products, admin, context, readyTotal }: { products: ProductRow[]; admin: boolean; context: CatalogueContext; readyTotal: number }) {
+export function ProductsTable({ products, admin, context, readyTotal, subcategories = [] }: { products: ProductRow[]; admin: boolean; context: CatalogueContext; readyTotal: number;
+  /** The subcategories of the category the list is filtered to; empty on any other list. */
+  subcategories?: { id: string; name: string }[] }) {
+  const [placing, setPlacing] = useState<{ rows: ProductRow[]; clear: () => void } | null>(null);
   const router = useRouter();
   const { ask, dialog } = useConfirm();
   const [uploading, setUploading] = useState<string[]>([]);
@@ -218,7 +222,7 @@ export function ProductsTable({ products, admin, context, readyTotal }: { produc
     await changeMany(async () => {
       // Products that go live leave this list, so each request reads from the top and skips the ones already refused.
       for (let offset = 0; ; offset += 100) {
-        const params = new URLSearchParams({ view: 'hidden', filter: 'ready', limit: '100', offset: String(offset), ...(context.q ? { q: context.q } : {}), ...(context.category ? { category: context.category } : {}) });
+        const params = new URLSearchParams({ view: 'hidden', filter: 'ready', limit: '100', offset: String(offset), ...(context.q ? { q: context.q } : {}), ...(context.category ? { category: context.category } : {}), ...(context.subcategory ? { subcategory: context.subcategory } : {}) });
         const page = await withRateLimitRetry(() => adminRequest(`products/catalogue?${params}`) as Promise<CatalogueList>, pause);
         const batch = page.items.filter(item => !tried.has(item._id)).slice(0, 50);
         if (batch.length || page.items.length < 100) { batch.forEach(item => tried.add(item._id)); return batch; }
@@ -279,6 +283,17 @@ export function ProductsTable({ products, admin, context, readyTotal }: { produc
         setClassifying(null); clear();
         void changeMany(inBatches(chosen), { type }, chosen.length);
       }} /> : null}
+      {placing && context.category ? <SubcategoryAssignDialog subcategories={subcategories} count={placing.rows.length} onClose={() => setPlacing(null)} onApply={subcategory => {
+        const { rows, clear } = placing;
+        setPlacing(null); clear();
+        void withRateLimitRetry(() => adminRequest('taxonomy/products', 'POST', { category: context.category, subcategory, ids: rows.map(row => row._id) }) as Promise<SubcategoryAssignResult>, pause)
+          .then(({ results }) => {
+            const changed = results.filter(item => item.changed).length, refused = results.filter(item => !item.ok);
+            toast.success(`${changed} ${changed === 1 ? 'product' : 'products'} moved.${refused.length ? ` ${refused.length} not changed: ${refused[0]!.reason}` : ''}`);
+          })
+          .catch(error => toast.error(error instanceof Error ? error.message : 'The products could not be moved. Try again.'))
+          .finally(() => router.refresh());
+      }} /> : null}
       {progress ? <Callout role="status"><p><strong className="tabular-nums">{progress.done.toLocaleString('en-AE')} of {progress.total.toLocaleString('en-AE')}</strong> processed. Keep this page open.</p><Button size="sm" onClick={() => { stop.current = true; }}>Stop</Button></Callout> : null}
       {outcome ? <div className="mb-4 grid gap-2 rounded-2xl bg-surface px-4 py-3 text-[13px] shadow-card" role="status">
         <div className="flex flex-wrap items-center justify-between gap-2"><p className="m-0"><strong>{outcomeText(outcome)}</strong>{outcome.failed.length ? ` ${outcome.failed.length} not changed.` : ''}{outcome.stopped ? ' Stopped before the end.' : ''}{'type' in outcome && outcome.type !== 'prescription' && outcome.changed ? <> <Link className="font-medium text-ink underline" href={listHref({ view: 'hidden', filter: 'ready' })}>See what is ready to go live</Link></> : null}</p><Button size="sm" variant="ghost" onClick={() => setOutcome(null)}>Dismiss</Button></div>
@@ -291,6 +306,7 @@ export function ProductsTable({ products, admin, context, readyTotal }: { produc
         bulk={(rows, clear) => (
           <>
             <Button variant="outline" size="sm" disabled={progress !== null} onClick={() => setClassifying({ rows, clear })}><TagIcon className="size-4" aria-hidden="true" />Set type</Button>
+            {subcategories.length ? <Button variant="outline" size="sm" disabled={progress !== null} onClick={() => setPlacing({ rows, clear })}><RectangleGroupIcon className="size-4" aria-hidden="true" />Set subcategory</Button> : null}
             <Button variant="primary" size="sm" disabled={progress !== null} onClick={async () => { if (await bulkVisibility(rows, true)) clear(); }}><EyeIcon className="size-4" aria-hidden="true" />Make live</Button>
             <Button variant="outline" size="sm" disabled={progress !== null} onClick={async () => { if (await bulkVisibility(rows, false)) clear(); }}><EyeSlashIcon className="size-4" aria-hidden="true" />Hide</Button>
             <Button variant="outline" size="sm" onClick={() => { download('products.csv', ['Product ID,Name,Category,Price,Stock', ...rows.map(row => [row.productId, row.name, row.category, row.price, row.stock].map(csv).join(','))].join('\r\n')); clear(); }}><ArrowDownTrayIcon className="size-4" aria-hidden="true" />Export</Button>

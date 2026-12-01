@@ -16,6 +16,15 @@ Title and short description → filter pill + category chips (scrolling row) →
 176px minimum on desktop: five to six a row) → pagination pills only when there is another page.
 Search shows the query chip and the same grid; empty results offer categories.
 
+## Category hierarchy (owner's references, 1 Dec 2026)
+Once a main category exists, the desktop header's "Shop by category" opens a three-column menu (main categories,
+sections, subcategory tiles) and a main category page lists all its products under its banner with section chips.
+`/categories` shows a left rail of main categories (round picture,
+name, coral edge on the current one; on the start side, so it mirrors in Arabic), a 4:1 banner or tinted name header, one
+card per section with round subcategory tiles (3 columns on phones, 4 from 600px, auto-fill from 900px) and a final card
+of sections without subcategories. Section and subcategory lists carry a row of round subcategory chips. A subcategory with
+nothing on sale is not offered. Structure follows the reference; none of its artwork or branding is used.
+
 ## Product detail (1mg)
 Grey canvas. White section: gallery in a `well` with save and share circles at its top end, brand/category, name (h1), price + former price + lime save sticker, stock, quantity
 stepper pill + coral "Add to cart" pill (no price inside it; "Go to cart" once added, no icon), then two info rows: delivery in

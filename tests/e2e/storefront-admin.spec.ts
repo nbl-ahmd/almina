@@ -132,11 +132,13 @@ test('category, poster and artwork pictures go straight to storage', async ({ pa
   const submit = (field: string) => page.locator('form').filter({ has: page.getByLabel(field, { exact: false }) }).locator('button[type=submit]').click();
 
   await page.goto(adminOrigin + '/admin/categories');
-  await page.locator('summary').filter({ hasText: 'Create category' }).click();
-  await page.getByLabel('Category name', { exact: false }).fill('Synthetic pictured category');
-  await page.getByLabel('Category image', { exact: false }).setInputFiles(pixel);
-  await submit('Category name');
-  await expect(page.getByRole('row').filter({ hasText: 'Synthetic pictured category' }).locator('img'))
+  await page.getByRole('button', { name: 'Add section', exact: true }).click();
+  const section = page.getByRole('dialog', { name: 'Add section' });
+  await section.getByLabel('Name (English)', { exact: true }).fill('Synthetic pictured category');
+  await section.getByLabel('Picture', { exact: true }).setInputFiles(pixel);
+  await section.getByRole('button', { name: 'Add section', exact: true }).click();
+  await expect(section).toBeHidden();
+  await expect(page.getByRole('group', { name: 'Synthetic pictured category', exact: true }).locator('img'))
     .toHaveAttribute('src', /res\.cloudinary\.com\/synthetic\/image\/upload\/c_fill,w_80,h_80,f_auto,q_auto\/v1\/almina\/categories\//);
 
   await page.goto(adminOrigin + '/admin/whatsapp');

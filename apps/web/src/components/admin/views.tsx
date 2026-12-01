@@ -16,6 +16,7 @@ import { AdminForm, type Field } from "./forms";
 import { Badge, Card, PageHeader, buttonVariants, orderStatusTone } from "./ui";
 import { orderLinePresentation } from '../../lib/admin/order-lines';
 import Link from '../app-link';
+import type { Taxonomy } from '@almina/contracts';
 export function record(value: unknown): AdminRecord {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as AdminRecord)
@@ -118,11 +119,16 @@ export function ProductForm({
   product,
   categories,
   selectedCategory,
+  selectedSubcategory,
+  taxonomy,
   queue,
 }: {
   product?: AdminRecord | undefined;
   categories: AdminRecord[];
   selectedCategory?: string | undefined;
+  selectedSubcategory?: string | undefined;
+  /** The category hierarchy; without it (an older server) the plain category list is offered. */
+  taxonomy?: Taxonomy | null;
   /** The product list this editor is working through. */
   queue?: { context: CatalogueContext; nextId: string | null } | undefined;
 }) {
@@ -434,7 +440,9 @@ export function ProductForm({
   const overrides: Record<string, Partial<Field>> = {
     name: { required: true, span: 'full', placeholder: 'e.g. Panadol Extra 500mg' },
     brand: { kind: 'combobox', creatable: 'brand', required: true, placeholder: 'Choose or add a brand' },
-    category: { kind: 'combobox', creatable: 'category', required: true, placeholder: 'Choose or add a category', hint: '' },
+    category: taxonomy
+      ? { kind: 'category', required: true, taxonomy, subcategory: typeof product?.subcategory === 'string' ? product.subcategory : selectedSubcategory, hint: '' }
+      : { kind: 'combobox', creatable: 'category', required: true, placeholder: 'Choose or add a category', hint: '' },
     productType: { kind: 'segmented', label: 'Type', required: !typeUnconfirmed, span: 'full', value: productTypeValue, hint: typeUnconfirmed ? 'Not confirmed yet. Check the pack and choose a type before publishing. Prescription items are never sold online.' : 'Prescription items are never sold online.',
       options: [{ value: 'general', label: 'General' }, { value: 'otc', label: 'Pharmacy medicine (OTC)' }, { value: 'prescription', label: 'Prescription' }] },
     price: { label: 'Price (AED)', required: true, prefix: 'AED', min: 0, step: '0.01' },

@@ -10,6 +10,7 @@ export const errorCodeSchema = z.enum([
   'UNAUTHORIZED', 'FORBIDDEN', 'PAYLOAD_TOO_LARGE', 'UNSUPPORTED_MEDIA_TYPE', 'RATE_LIMITED', 'REQUEST_TIMEOUT', 'COMMERCE_UNAVAILABLE', 'PRODUCT_UNAVAILABLE', 'INSUFFICIENT_STOCK', 'STOCK_CHANGED', 'RECOVERY_IMPORT_REQUIRED',
   'CATALOG_REVIEW_REQUIRED', 'PRODUCT_FAMILY_CONFLICT', 'MINIMUM_ORDER', 'IDEMPOTENCY_CONFLICT', 'INVALID_TRANSITION', 'PRICE_CHANGED', 'DELIVERY_UNCERTAIN',
   'LOCATION_NOT_FOUND', 'LOCATION_OUTSIDE_UAE', 'ADDRESS_NOT_SERVICEABLE',
+  'TAXONOMY_NAME_TAKEN', 'TAXONOMY_NOT_EMPTY', 'TAXONOMY_MAIN_HIDDEN', 'TAXONOMY_CHANGED',
 ]);
 export const apiErrorSchema = z.object({
   error: z.object({ code: errorCodeSchema, message: z.string().max(200) }).strict(),
@@ -79,3 +80,4 @@ export * from './staff-notifications';
 
 export * from './home-layout';
 export * from './marketing-attribution';
+export * from './taxonomy';

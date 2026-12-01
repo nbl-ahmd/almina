@@ -5,7 +5,6 @@ import type { BranchWorkspace } from '@almina/contracts';
 import { cloudinaryImage } from '@almina/contracts';
 import { StaffBranchAssignment } from '../../../../../components/admin/order-routing';
 import { reportDays } from '../../../../../lib/admin/dashboard';
-import { RowActions } from '../../../../../components/admin/row-actions';
 import {MarketingManager} from '../../../../../components/admin/marketing-manager';
 import {headers} from 'next/headers';
 import type { AdminRecord } from '../../../../../lib/admin/policy';
@@ -62,6 +61,9 @@ import {
 } from "../../../../../components/admin/forms";
 import { Command } from "../../../../../components/admin/controls";
 import { ProductsTable } from '../../../../../components/admin/products-table';
+import { readAdminTaxonomy } from '../../../../../lib/admin/taxonomy-options';
+import { CategoryManager } from '../../../../../components/admin/category-manager';
+import type { Taxonomy } from '@almina/contracts';
 import { OrdersTable } from '../../../../../components/admin/orders-table';
 type Query = Record<string, string | string[] | undefined>;
 /** Thumbnail URL for the product list: catalogue CDN first, legacy media origin as the fallback. */
@@ -72,14 +74,20 @@ function thumbnail(image: string | null): string | null {
   return /^[A-Za-z0-9_.-]+$/.test(image) ? `${getWebEnvironment().LEGACY_API_ORIGIN}/api/products/images/${image}` : null;
 }
 const PAGE_SIZE = 25;
-function CategoryThumb({ image, stored }: { image: string; stored?: unknown }) {
-  const direct = Array.isArray(stored) ? cloudinaryImage(stored[0], getWebEnvironment().CLOUDINARY_CLOUD_NAME) : null;
-  // eslint-disable-next-line @next/next/no-img-element -- a 40 px thumbnail served by storage with a size transformation.
-  if (direct) return <img src={direct.replace('/image/upload/', '/image/upload/c_fill,w_80,h_80,f_auto,q_auto/')} alt="" width={40} height={40} loading="lazy" className="size-10 shrink-0 rounded-lg bg-fill object-cover" />;
-  const filename = /^[A-Za-z0-9_.-]+\.[A-Za-z]{2,5}$/.test(image) ? image : "";
-  // eslint-disable-next-line @next/next/no-img-element -- legacy category media is served by the API origin.
-  return filename ? <img src={`${getWebEnvironment().LEGACY_API_ORIGIN}/api/category/images/${filename}`} alt="" width={40} height={40} loading="lazy" className="size-10 shrink-0 rounded-lg bg-fill object-cover" />
-    : <span aria-hidden="true" className="size-10 shrink-0 rounded-lg bg-fill" />;
+/** Small pictures for the category manager: storage addresses with a size transformation, or the legacy media origin. */
+function categoryPictures(taxonomy: Taxonomy): Record<string, string> {
+  const environment = getWebEnvironment();
+  const sized = (value: unknown, size: string) => cloudinaryImage(value, environment.CLOUDINARY_CLOUD_NAME)?.replace('/image/upload/', `/image/upload/c_fill,${size},f_auto,q_auto/`);
+  const entries: [string, string | undefined][] = [
+    ...taxonomy.mainCategories.flatMap(main => [[`${main._id}:icon`, sized(main.iconImage, 'w_80,h_80')], [`${main._id}:banner`, sized(main.bannerImage, 'w_384,h_96')]] as [string, string | undefined][]),
+    ...taxonomy.sections.map(section => {
+      const direct = sized(section.cloudinaryImages?.[0], 'w_80,h_80');
+      const filename = section.image && section.image !== '305dd291-e32e-4d7f-9abb-aae212c434a4.webp' && /^[A-Za-z0-9_.-]+\.[A-Za-z]{2,5}$/.test(section.image) ? section.image : '';
+      return [section._id, direct ?? (filename ? `${environment.LEGACY_API_ORIGIN}/api/category/images/${filename}` : undefined)] as [string, string | undefined];
+    }),
+    ...taxonomy.subcategories.map(item => [item._id, sized(item.cloudinaryImages?.[0], 'w_80,h_80')] as [string, string | undefined]),
+  ];
+  return Object.fromEntries(entries.filter((entry): entry is [string, string] => Boolean(entry[1])));
 }
 /** Lists request one extra row so "Next" only appears when another page exists. */
 function lookahead(qs: URLSearchParams) {
@@ -173,9 +181,10 @@ export default async function AdminPage({
         </>
       );
     if (detail) {
-      const categories = rows(
-        await adminRead("category", new URLSearchParams({ limit: "100" })),
-      );
+      const [categories, taxonomy] = await Promise.all([
+        adminRead("category", new URLSearchParams({ limit: "100" })).then(rows),
+        adminRead("taxonomy").then(readAdminTaxonomy).catch(() => null),
+      ]);
       // On a new product, ?category= preselects it. On an existing product the same parameter is only the list filter:
       // it must never change which category the saved product has.
       const selectedCategory =
@@ -184,6 +193,7 @@ export default async function AdminPage({
         /^[a-f0-9]{24}$/i.test(query.category)
           ? query.category
           : undefined;
+      const selectedSubcategory = selectedCategory && typeof query.subcategory === "string" && /^[a-f0-9]{24}$/i.test(query.subcategory) ? query.subcategory : undefined;
       if (
         selectedCategory &&
         !categories.some((item) => item._id === selectedCategory)
@@ -226,12 +236,19 @@ export default async function AdminPage({
             product={product}
             categories={categories}
             selectedCategory={selectedCategory}
+            selectedSubcategory={selectedSubcategory}
+            taxonomy={taxonomy}
             queue={product ? { context, nextId: queue?.nextId ?? null } : undefined}
           />
         </>
       );
     }
-    const context = readCatalogueContext(query);
+    const requested = readCatalogueContext(query);
+    const taxonomy = user.role === "admin" ? await adminRead("taxonomy").then(readAdminTaxonomy).catch(() => null) : null;
+    const subcategories = taxonomy?.subcategories.filter(item => item.category === requested.category).map(item => ({ id: item._id, name: item.disabled ? `${item.name} (hidden)` : item.name })) ?? [];
+    // A subcategory kept from another category in the address would only empty the list.
+    const { subcategory, ...rest } = requested;
+    const context = subcategory && (subcategory === "none" ? !rest.category : taxonomy && !subcategories.some(item => item.id === subcategory)) ? rest : requested;
     const limit = [50, 100].includes(Number(query.limit)) ? Number(query.limit) : 25;
     const offset = typeof query.offset === "string" && /^[0-9]{1,5}$/.test(query.offset) ? Number(query.offset) : 0;
     const params = catalogueContextParams(context);
@@ -265,13 +282,13 @@ export default async function AdminPage({
             <Link href="/admin/products/new">Add another product</Link>
           </Callout>
         ) : null}
-        <CatalogueFiltersBar list={list} context={context} limit={limit} categories={categories.map(item => ({ id: display(item._id), name: display(item.name) }))} />
+        <CatalogueFiltersBar list={list} context={context} limit={limit} categories={categories.map(item => ({ id: display(item._id), name: display(item.name) }))} subcategories={subcategories} />
         {context.filter === "classification" || context.filter === "prescription" ? (
           <Note tone="warning" icon={<ClipboardDocumentCheckIcon />}>
             <p><strong>Medicine classification needs pharmacy review.</strong> Confirm the exact product, strength and pack from its label. Choose Pharmacy medicine only after verification. Prescription products stay unpublished.</p>
           </Note>
         ) : null}
-        <ProductsTable key={`${params}`} admin={user.role === "admin"} context={context} readyTotal={list.counts.filters.ready}
+        <ProductsTable key={`${params}`} admin={user.role === "admin"} context={context} readyTotal={list.counts.filters.ready} subcategories={subcategories}
           products={list.items.map(item => ({ ...item, thumb: thumbnail(item.image) }))} />
         <CataloguePager total={list.total} offset={list.offset} shown={list.items.length} limit={limit} context={context} />
       </>
@@ -323,93 +340,9 @@ export default async function AdminPage({
         </>
       );
     }
-    const categoryPage = pageOf(rows(await adminRead("category", lookahead(qs))));
-    const categories = categoryPage.items;
-    return (
-      <>
-        <PageHeader
-          title="Categories"
-          description="Organise the storefront into browsable groups."
-        />
-        <CreatePanel summary="Create category" open={detail === "new"}>
-        <Card title="Create category">
-          <AdminForm
-            path="category"
-            multipart
-            artwork={{ kind: 'category', files: ['image'] }}
-            fields={[
-              {
-                name: "name",
-                label: "Category name",
-                required: true,
-                section: "Category",
-                sectionDescription: "Create the label first; products can be assigned immediately.",
-              },
-              {
-                name: "image",
-                label: "Category image (optional)",
-                type: "file",
-                section: "Media",
-                hint: "Square artwork works best. The image is shown in category navigation.",
-              },
-            ]}
-          />
-        </Card>
-        </CreatePanel>
-        <Table
-          caption="Categories"
-          data={categories}
-          columns={[
-            { key: "name", label: "Category", render: (item) => (
-              <span className="flex items-center gap-3">
-                <CategoryThumb image={display(item.image)} stored={item.cloudinaryImages} />
-                <Link className="font-medium text-ink no-underline hover:underline" href={`/admin/products?category=${display(item._id)}`}>{display(item.name)}</Link>
-              </span>
-            ) },
-            {
-              key: "disabled",
-              label: "Availability",
-              render: (item) =>
-                item.disabled === true ? (
-                  <Badge tone="neutral">Hidden</Badge>
-                ) : (
-                  <Badge tone="success" dot>
-                    Available
-                  </Badge>
-                ),
-            },
-          ]}
-          actions={(item) => (
-            <>
-            <Link href={`/admin/products?category=${display(item._id)}&filter=missing-photo`} aria-label={`Products without a photo in ${display(item.name)}`}>Add photos</Link>
-            <RowActions label={`Actions for ${display(item.name)}`}>
-              <Link href={`/admin/products?category=${display(item._id)}`}>
-                View products in {display(item.name)}
-              </Link>
-              <Link href={`/admin/products/new?category=${display(item._id)}`}>
-                Create product in {display(item.name)}
-              </Link>
-              <Link href={`/admin/categories/${display(item._id)}`}>
-                Edit {display(item.name)}
-              </Link>
-              <Command path={`category/disable/${display(item._id)}`}>
-                Toggle availability
-              </Command>
-              <Command
-                path={`category/${display(item._id)}`}
-                method="DELETE"
-                variant="danger"
-                confirm="Archive this category? Its products, history and media will be retained."
-              >
-                Archive category
-              </Command>
-            </RowActions>
-            </>
-          )}
-        />
-        {pagination(section, query, categories.length, categoryPage.more)}
-      </>
-    );
+    const taxonomy = await adminRead("taxonomy", new URLSearchParams({ counts: "1" })).then(readAdminTaxonomy);
+    if (!taxonomy) throw new Error("Category list unavailable");
+    return <CategoryManager key={detail ?? "list"} taxonomy={taxonomy} pictures={categoryPictures(taxonomy)} createSection={detail === "new"} />;
   }
   if (section === "brands") {
     return <BrandManager cloudName={getWebEnvironment().CLOUDINARY_CLOUD_NAME} initial={typeof query.brand === 'string' ? query.brand : undefined} />;

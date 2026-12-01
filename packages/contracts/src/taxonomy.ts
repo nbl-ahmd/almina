@@ -1,0 +1,76 @@
+import { z } from 'zod';
+
+/** Three storefront levels. A **section** is an existing `categories` record, so `product.category`, coupons, wholesale
+ *  assignments, imports and analytics keep their meaning. **Main categories** group sections and are never stored on a
+ *  product. **Subcategories** sit under one section; a product may name one in the optional `product.subcategory`. */
+export const taxonomyLevels = ['main', 'section', 'subcategory'] as const;
+export type TaxonomyLevel = (typeof taxonomyLevels)[number];
+
+const objectId = z.string().regex(/^[a-f0-9]{24}$/i);
+export const taxonomyNameSchema = z.string().trim().min(1).max(80);
+/** An empty Arabic name removes it, and the English name is shown. */
+const arabicName = z.string().trim().max(80);
+
+export const mainCategorySchema = z.object({
+  _id: objectId, name: z.string().min(1), nameAr: z.string().optional(), position: z.number().optional(),
+  disabled: z.boolean().optional(), iconImage: z.string().optional(), bannerImage: z.string().optional(),
+  /** Staff only. */
+  sectionCount: z.number().int().nonnegative().optional(),
+});
+export type MainCategory = z.infer<typeof mainCategorySchema>;
+export const taxonomySectionSchema = z.object({
+  _id: objectId, name: z.string().min(1), nameAr: z.string().optional(), mainCategory: objectId.optional(), position: z.number().optional(),
+  disabled: z.boolean().optional(), image: z.string().optional(), cloudinaryImages: z.array(z.string()).optional(),
+  hiddenWithMain: z.boolean().optional(), productCount: z.number().int().nonnegative().optional(),
+  /** Shoppers' reads only: nothing is on sale in it, so menus under main categories do not offer it. */
+  empty: z.boolean().optional(),
+});
+export type TaxonomySection = z.infer<typeof taxonomySectionSchema>;
+export const subcategorySchema = z.object({
+  _id: objectId, category: objectId, name: z.string().min(1), nameAr: z.string().optional(), position: z.number().optional(),
+  disabled: z.boolean().optional(), cloudinaryImages: z.array(z.string()).optional(), productCount: z.number().int().nonnegative().optional(),
+  /** Shoppers' reads only: nothing is on sale in it, so the shop offers no tile for it. Its address still works. */
+  empty: z.boolean().optional(),
+});
+export type Subcategory = z.infer<typeof subcategorySchema>;
+export type Taxonomy = { mainCategories: MainCategory[]; sections: TaxonomySection[]; subcategories: Subcategory[] };
+
+export const mainCategoryCreateSchema = z.object({ name: taxonomyNameSchema, nameAr: arabicName.optional() }).strict();
+export const mainCategoryUpdateSchema = z.object({ name: taxonomyNameSchema.optional(), nameAr: arabicName.optional(), hidden: z.boolean().optional() }).strict();
+export const sectionCreateSchema = z.object({ name: taxonomyNameSchema, nameAr: arabicName.optional(), mainCategory: objectId.optional() }).strict();
+/** An empty `mainCategory` takes the section out of its main category. Section visibility uses the category switch. */
+export const sectionUpdateSchema = z.object({ name: taxonomyNameSchema.optional(), nameAr: arabicName.optional(), mainCategory: z.union([objectId, z.literal('')]).optional() }).strict();
+export const subcategoryCreateSchema = z.object({ category: objectId, name: taxonomyNameSchema, nameAr: arabicName.optional() }).strict();
+export const subcategoryUpdateSchema = z.object({ category: objectId.optional(), name: taxonomyNameSchema.optional(), nameAr: arabicName.optional(), hidden: z.boolean().optional() }).strict();
+/** The complete list of one group, in the wanted order. `parent` is the main category of sections ('' for sections in no
+ *  main category) or the section of subcategories. */
+export const taxonomyOrderSchema = z.discriminatedUnion('level', [
+  z.object({ level: z.literal('main'), ids: z.array(objectId).min(1).max(200) }).strict(),
+  z.object({ level: z.literal('section'), parent: z.union([objectId, z.literal('')]), ids: z.array(objectId).min(1).max(500) }).strict(),
+  z.object({ level: z.literal('subcategory'), parent: objectId, ids: z.array(objectId).min(1).max(500) }).strict(),
+]);
+export const taxonomyImageSlots = ['icon', 'banner', 'tile'] as const;
+export const taxonomyImageRemoveSchema = z.discriminatedUnion('level', [
+  z.object({ level: z.literal('main'), id: objectId, slot: z.enum(['icon', 'banner']) }).strict(),
+  z.object({ level: z.literal('subcategory'), id: objectId, slot: z.literal('tile') }).strict(),
+]);
+export const subcategoryAssignLimit = 100;
+/** Sets or clears ('') the subcategory of products already in one section. It never moves a product between sections. */
+export const subcategoryAssignSchema = z.object({
+  category: objectId, subcategory: z.union([objectId, z.literal('')]),
+  ids: z.array(objectId).min(1).max(subcategoryAssignLimit).refine(ids => new Set(ids).size === ids.length),
+}).strict();
+export const subcategoryAssignResultSchema = z.object({
+  results: z.array(z.object({ id: objectId, ok: z.boolean(), changed: z.boolean(), reason: z.string().max(200).optional() }).strict()).max(subcategoryAssignLimit),
+}).strict();
+export type SubcategoryAssignResult = z.infer<typeof subcategoryAssignResultSchema>;
+
+/** Refusals an administrator can act on. Only these codes pass through the website's admin gateway. */
+export const taxonomyConflictMessages = {
+  TAXONOMY_NAME_TAKEN: 'That name is already used at this level. Choose the existing one or enter a different name.',
+  TAXONOMY_NOT_EMPTY: 'Move or remove what is inside it first, or hide it instead.',
+  TAXONOMY_MAIN_HIDDEN: 'Its main category is hidden. Show the main category first, or move the section out of it.',
+  TAXONOMY_CHANGED: 'The category list changed while you were editing. Reload and try again.',
+} as const;
+export type TaxonomyConflictCode = keyof typeof taxonomyConflictMessages;
+export const isTaxonomyConflict = (value: unknown): value is TaxonomyConflictCode => typeof value === 'string' && Object.hasOwn(taxonomyConflictMessages, value);

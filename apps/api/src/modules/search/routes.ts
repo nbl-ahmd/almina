@@ -17,9 +17,10 @@ import {queryHashInput} from './query-normalizer.js';
 import { searchDocument } from './enrichment.js';
 import { ObjectId,type Document } from 'mongodb';
 import type { SearchDiagnostic } from './search-types.js';
+import { withSections } from './policy.js';
 export function installSearchRoutes(router:Router,getDb:GetDb,origins:string[],identity:(req:Request,admin?:boolean)=>Promise<Staff>,observe?:(measurement:SearchDiagnostic)=>void){
  const limit=rateLimit({windowMs:60000,limit:100,standardHeaders:'draft-8',legacyHeaders:false,handler:(_req,_res,next)=>next(new HttpError(429,'RATE_LIMITED'))});
- router.get('/search',limit,async(req,res)=>{noBody(req);const input=validate(searchQuerySchema,req.query),db=await getDb();const result=await searchService(db,measurement=>observe?.({...measurement,requestId:res.locals.requestId})).search(input);
+ router.get('/search',limit,async(req,res)=>{noBody(req);const parsed=validate(searchQuerySchema,req.query),db=await getDb();const input=await withSections(db,parsed);const result=await searchService(db,measurement=>observe?.({...measurement,requestId:res.locals.requestId})).search(input);
  await saveSearchContext(db,result.response,input.locale).catch(()=>{});res.json({data:searchResponseSchema.parse(result.response),requestId:res.locals.requestId});});
  router.get('/search/suggest',limit,async(req,res)=>{noBody(req);const input=validate(searchQuerySchema,req.query);if(input.q.length<2)throw new HttpError(400,'INVALID_REQUEST');const db=await getDb();const result=await searchService(db,measurement=>observe?.({...measurement,requestId:res.locals.requestId})).suggest(input);
  if(readSearchEnvironment(process.env).SEARCH_ANALYTICS_ENABLED){const since=new Date(Date.now()-30*86400000);result.popular=(await db.collection('search_popular').find({prefixes:input.q.toLowerCase(),count:{$gte:10},updatedAt:{$gte:since}},{projection:{query:1},maxTimeMS:500}).sort({count:-1}).limit(3).toArray().catch(()=>[])).map(row=>({name:String(row.query),href:'/search?'+new URLSearchParams({q:String(row.query)})}));}
@@ -28,7 +29,7 @@ export function installSearchRoutes(router:Router,getDb:GetDb,origins:string[],i
  if(!readSearchEnvironment(process.env).SEARCH_ANALYTICS_ENABLED||req.headers['x-search-consent']!=='1'||req.headers.dnt==='1'||req.headers['sec-gpc']==='1')throw new HttpError(403,'FORBIDDEN');
  await recordSearchEvent(await getDb(),validate(searchEventSchema,req.body));res.status(204).end();});
  router.get('/admin/search',async(req,res)=>{noBody(req);await identity(req,true);validate(emptyQuerySchema,req.query);const db=await getDb();const config=await searchConfiguration(db);res.json({data:{synonyms:config.synonyms,rules:config.rules,analytics:await searchAnalytics(db),provider:readSearchEnvironment(process.env).SEARCH_PROVIDER},requestId:res.locals.requestId});});
- router.get('/admin/search/test',async(req,res)=>{noBody(req);await identity(req,true);const input=validate(searchQuerySchema,req.query);const result=await searchService(await getDb()).search(input);
+ router.get('/admin/search/test',async(req,res)=>{noBody(req);await identity(req,true);const db=await getDb();const input=await withSections(db,validate(searchQuerySchema,req.query));const result=await searchService(db).search(input);
  res.json({data:{response:searchResponseSchema.parse(result.response),diagnostic:result.diagnostic,explanation:result.candidates.slice(0,30).map(c=>({productId:String(c.product._id),name:String(c.product.name),tier:c.tier,matchedFields:c.matchedFields,lexicalRank:c.lexicalRank??null,semanticRank:c.semanticRank??null,fusion:c.fusion??0,businessBoost:c.business??0}))},requestId:res.locals.requestId});});
  for(const kind of ['synonyms','rules','enrichment'] as const)router.post('/admin/search/'+kind,async(req,res)=>{
  const actor=await identity(req,true);verifyBrowserMutation(req,origins);validate(emptyQuerySchema,req.query);const db=await getDb();

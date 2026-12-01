@@ -58,7 +58,7 @@ function installBoundary(app, { auth, origins, development = false, webhookSecre
     // Compatibility catalog reads share URLs with staff editors. Only a verified
     // server session may read drafts; anonymous filters cannot override publication.
     if (route.policy === 'public' && ['GET', 'HEAD'].includes(req.method)
-      && /^\/api\/(products|category)(?:\/|$)/.test(route.path) && !route.path.includes('/images/')) {
+      && /^\/api\/(products|category|taxonomy)(?:\/|$)/.test(route.path) && !route.path.includes('/images/')) {
       const token = readSessionCookie(req.headers, development);
       if (token) {
         try { const actor = await auth.authenticate(token); if(actor.accountType !== 'branch') req.identity = actor; }

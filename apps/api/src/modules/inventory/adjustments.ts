@@ -8,6 +8,7 @@ import { recordMediaHistory } from '../media/retention.js';
 import { productFamilyFields, familyFieldNames, validateProductFamily } from '@almina/contracts';
 import { validateFamilyMembership } from '../catalog/families.js';
 import { moneyMinor } from '../orders/commerce.js';
+import { productSubcategory } from '../catalog/taxonomy.js';
 const quantity = z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)]).pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER));
 const money = z.union([z.number(), z.string()]).refine(value => /^\d+(\.\d{1,2})?$/.test(String(value)) && Number(value) <= Number.MAX_SAFE_INTEGER / 100).transform(Number);
 const boolean = z.union([z.boolean(), z.enum(['true', 'false']).transform(value => value === 'true')]);
@@ -15,6 +16,8 @@ const mutation = z.object({ ...productFamilyFields, ...productContentFields, nam
   stock: quantity.optional(), expectedStock: quantity.optional(), stockReason: z.string().trim().min(3).max(200).optional(), inventoryKey: z.uuid().optional(),
   description: z.string().max(4000).optional(), sale: boolean.optional(), salePrice: money.optional(),
   // Recognized compatibility fields remain ignored as in the retained update adapter.
+  // '' takes the product out of its subcategory; leaving the field out keeps it.
+  subcategory: z.union([z.literal(''), z.string().regex(/^[a-f0-9]{24}$/i)]).optional(),
   category: z.string().regex(/^[a-f0-9]{24}$/i).optional(), barcode: z.string().max(500).optional(), vat: boolean.optional(),
   featured: boolean.optional(), disabled: boolean.optional(), salePercent: z.union([z.string(), z.number()]).optional(),
   saleType: z.string().max(100).optional(), saleBadge: z.string().max(200).optional(),
@@ -66,8 +69,16 @@ export async function updateProductInventory(db: Db, id: string, raw: unknown, a
         if (!category) throw new HttpError(400, 'INVALID_REQUEST');
         fields.category = category._id;
       }
+      // A subcategory always belongs to the product's section. A pair that does not match is refused; moving to another
+      // section without naming one clears the old subcategory.
+      const removed: Document = {};
+      if (input.subcategory) {
+        const subcategory = await productSubcategory(db, input.subcategory, (fields.category ?? product.category) as ObjectId, session);
+        if (String(subcategory) !== String(product.subcategory ?? '')) fields.subcategory = subcategory;
+      } else if (product.subcategory !== undefined && (input.subcategory === '' || fields.category !== undefined)) removed.subcategory = '';
       if (assets) fields.mediaRevision = (product.mediaRevision ?? 0) + 1;
       const next: Document = { ...product, ...fields, ...assets };
+      if ('subcategory' in removed) delete next.subcategory;
       if (input.stockVerified === true || input.stock !== undefined) { fields.stockReviewedAt = new Date(); fields.stockReviewedBy = actor; next.stockReviewedAt = fields.stockReviewedAt; }
       if (product.catalogManaged === true && product.published !== false && !product.disabled && storePublicationIssues(next).length) throw new HttpError(409, 'CATALOG_REVIEW_REQUIRED');
       await validateFamilyMembership(db, next, session);
@@ -79,7 +90,8 @@ export async function updateProductInventory(db: Db, id: string, raw: unknown, a
       if (next.sale === true && (next.salePrice === undefined || next.salePrice === null)) throw new HttpError(400, 'INVALID_REQUEST');
       if (typeof next.sale !== 'boolean' && next.sale !== undefined) throw new HttpError(400, 'INVALID_REQUEST');
       if (assets) await recordMediaHistory(db, 'products', product, next, actor, 'Reviewed product media replacement', session);
-      const result = await db.collection('products').updateOne({ _id: product._id, stock: product.stock }, { $set: { ...fields, ...assets } }, { session });
+      const result = await db.collection('products').updateOne({ _id: product._id, stock: product.stock },
+        { $set: { ...fields, ...assets }, ...(Object.keys(removed).length ? { $unset: removed } : {}) }, { session });
       if (result.matchedCount !== 1) throw new HttpError(409, 'STOCK_CHANGED');
       saved = next;
       if (input.inventoryKey) await ledger.insertOne({ _id: input.inventoryKey, digest, productId: product._id,

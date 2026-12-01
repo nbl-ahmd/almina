@@ -1,7 +1,8 @@
 import { getGrowthPages } from '../../../../lib/server/growth';
 import { growthPagePath } from '@almina/contracts';
 import { homeCollections, collectionHref, sitemapBrands, brandSlug } from '../../../../lib/catalog/merchandising';
-import { getProducts } from '../../../../lib/server/catalog';
+import { getCategoryArtwork, getCategoryTree, getProducts } from '../../../../lib/server/catalog';
+import { nodeHref } from '../../../../lib/catalog/taxonomy';
 import { getCollectionProducts } from '../../../../lib/server/collections';
 import { getWebEnvironment } from '../../../../lib/server/env';
 import { sitemapPage, xmlResponse, unavailableSitemap } from '../../../../lib/server/sitemap';
@@ -39,6 +40,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ kin
       ...(hasGuides ? ['/health-guides'] : []), policyPaths.returns, policyPaths.shipping, policyPaths.terms, policyPaths.privacy];
     const paths = staticKind ? [...new Set([...staticPaths, ...editorial, ...eligibleCollections, ...brandPaths])]
       : (await sitemapPage(kind as 'products' | 'categories', page === 'first.xml' ? undefined : page.slice(0, -4))).paths;
+    // Main categories and subcategories join the first category page. A subcategory is listed once it has an in-stock product.
+    if (kind === 'categories' && page === 'first.xml') {
+      const [tree, stocked] = await Promise.all([getCategoryTree(), getCategoryArtwork().catch(() => new Map<string, string>())]);
+      paths.push(...tree.mains.map(nodeHref), ...[...tree.mains.flatMap(main => main.sections), ...tree.unplaced]
+        .flatMap(section => section.subcategories.filter(item => stocked.has(item._id)).map(nodeHref)));
+    }
     return xmlResponse('urlset', paths.map(path => new URL(path, env.WEB_ORIGIN).href));
   } catch { return unavailableSitemap(); }
 }

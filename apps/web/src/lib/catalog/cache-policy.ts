@@ -5,8 +5,10 @@ export const catalogContentTags = { categories: 'catalog:categories', banners: '
 // any other way shows within this many seconds.
 export const contentCacheSeconds = 600;
 export function catalogReadPolicy(path: string, content = false) {
-  const tag = content ? ({ '/api/category': catalogContentTags.categories, '/api/banners': catalogContentTags.banners } as Record<string, string>)[path] : undefined;
-  return tag ? { cache: 'force-cache' as const, next: { revalidate: contentCacheSeconds, tags: [tag] } }
+  const tags = content ? ({ '/api/category': [catalogContentTags.categories], '/api/banners': [catalogContentTags.banners],
+    // Which subcategories have products on sale changes with products, so a product save refreshes the hierarchy too.
+    '/api/taxonomy': [catalogContentTags.categories, catalogContentTags.products] } as Record<string, string[]>)[path] : undefined;
+  return tags ? { cache: 'force-cache' as const, next: { revalidate: contentCacheSeconds, tags } }
     : { cache: 'no-store' as const };
 }
 /** Seconds a browse list or published storefront content may be reused (CATALOG_CACHE_SECONDS, 0 to 300; 0 turns it off).

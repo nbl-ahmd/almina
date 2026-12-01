@@ -50,7 +50,8 @@ export function proxy(request: NextRequest) {
     response.headers.set('Content-Security-Policy', dataContentSecurityPolicy);
     response.headers.set('X-Content-Type-Options', 'nosniff');
     if (request.nextUrl.pathname === '/api' || request.nextUrl.pathname.startsWith('/api/')) {
-      response.headers.set('Cache-Control', 'private, no-store');
+      // The category menu is public and identical for everyone, so its own handler decides how long it is reused.
+      if (request.nextUrl.pathname !== '/api/category-menu') response.headers.set('Cache-Control', 'private, no-store');
       response.headers.set('X-Robots-Tag', 'noindex, nofollow');
     }
     if (process.env.APP_ENV !== 'production') response.headers.set('X-Robots-Tag', 'noindex, nofollow');

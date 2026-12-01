@@ -6,7 +6,7 @@ export const searchQuerySchema = z.object({
   q: z.string().trim().min(1).max(80).regex(/[\p{L}\p{N}]/u), locale: z.enum(['en','ar']).default('en'),
   page: z.coerce.number().int().min(1).max(300).default(1), limit: z.coerce.number().int().min(1).max(30).default(30),
   offset:z.coerce.number().int().min(0).max(299).optional(),groupFamilies:z.enum(['true','false']).default('true').transform(v=>v==='true'),
-  category: id.optional(), brand: z.string().trim().min(1).max(100).optional(),
+  category: id.optional(), subcategory: id.optional(), mainCategory: id.optional(), brand: z.string().trim().min(1).max(100).optional(),
   form:z.string().trim().min(1).max(120).optional(),size:z.string().trim().min(1).max(150).optional(),audience:z.string().trim().min(1).max(40).optional(),bodyArea:z.string().trim().min(1).max(40).optional(),concern:z.string().trim().min(1).max(100).optional(),feature:z.string().trim().min(1).max(100).optional(),
   inStock: z.enum(['true','false']).transform(v=>v==='true').optional(),
   minPrice: z.coerce.number().finite().min(0).max(999999).optional(), maxPrice: z.coerce.number().finite().min(0).max(999999).optional(),
@@ -35,7 +35,7 @@ const facet = z.object({value:z.string().max(160),count:z.number().int().nonnega
 const timestamp=z.union([z.string().max(80),z.date().transform(v=>v.toISOString())]).optional();
 export const searchProductSchema=z.object({...productContentFields,...productFamilyFields,
  _id:id,product_id:z.string().regex(/^[A-Za-z0-9_-]{1,80}$/),name:z.string().min(1).max(300),
- category:z.object({_id:id,name:z.string().min(1).max(200)}),price:z.number().finite().nonnegative(),stock:z.number().int().nonnegative(),
+ category:z.object({_id:id,name:z.string().min(1).max(200)}),subcategory:id.optional(),price:z.number().finite().nonnegative(),stock:z.number().int().nonnegative(),
  image:z.string().max(1000).optional(),images:z.array(z.string().max(2000)).max(100).optional(),cloudinaryImages:z.array(z.string().max(2000)).max(8).optional(),
  gdriveFileId:z.string().max(200).optional(),gdriveFileIds:z.array(z.string().max(200)).max(100).optional(),description:z.string().max(20000).optional(),
  disabled:z.boolean().optional(),published:z.boolean().optional(),sale:z.boolean().optional(),featured:z.boolean().optional(),vat:z.boolean().optional(),

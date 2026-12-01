@@ -6,7 +6,10 @@ export function catalogMutationTags(method: string, path: string): string[] {
   if (/^category(?:\/(?:disable\/)?[a-f0-9]{24})?$/i.test(path)) return [catalogContentTags.categories, catalogContentTags.products];
   if (/^banners(?:\/[a-f0-9]{24})?$/i.test(path)) return [catalogContentTags.banners];
   if (['batch', 'recovery/commit'].includes(path)) return [catalogContentTags.categories, catalogContentTags.products];
+  // The hierarchy can rename, move and hide what browse pages list.
+  if (/^taxonomy\//i.test(path)) return [catalogContentTags.categories, catalogContentTags.products];
   // A direct artwork upload may have saved a banner or a category.
+  // Main category and subcategory pictures are artwork too, and share the categories tag.
   if (path === 'media/artwork/commit') return [catalogContentTags.categories, catalogContentTags.banners];
   // Cancelling or editing an order moves stock.
   if (/^orders\/(?:(?:cancel|edit)\/)?[a-f0-9]{24}$/i.test(path)) return [catalogContentTags.products];

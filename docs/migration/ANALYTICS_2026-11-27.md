@@ -129,6 +129,10 @@ Name campaign links with lowercase `utm_source`, `utm_medium` and `utm_campaign`
   switched on, the first-visit question carries one more sentence and earlier permission is asked again.
 - Session recording and feature flags.
 
+With the category hierarchy ([1 December 2026](CATEGORY_HIERARCHY_2026-12-01.md)), `product_category` is still the
+section name. Main category and subcategory names are never sent, and category pages at every level report as
+`/categories/:category`.
+
 ## Verification
 
 Unit tests: `tests/analytics.test.ts`. Browser tests: `tests/e2e/analytics.spec.ts`, which intercepts the provider. Delivery to the
