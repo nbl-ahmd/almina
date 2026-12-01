@@ -11,6 +11,7 @@ import { Badge, Card, EmptyState, PageHeader, buttonVariants } from './ui';
 import { Button } from './shadcn/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './shadcn/dropdown-menu';
 import { CategoryDialog, DialogActions, SelectField, TextField, createRecord } from './category-dialog';
+import { StarterTreeDialog } from './starter-tree-dialog';
 import Link from '../app-link';
 import { uploadArtwork } from '../../lib/admin/artwork-upload';
 import { adminGroups, type AdminSection } from '../../lib/admin/taxonomy-options';
@@ -129,6 +130,7 @@ export function CategoryManager({ taxonomy, pictures, createSection = false }: {
   const [editing, setEditing] = useState<Editing | null>(createSection ? { level: 'section', parent: '' } : null);
   const [open, setOpen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [starter, setStarter] = useState(false);
   const groups = adminGroups(taxonomy);
 
   async function run(done: string, request: () => Promise<unknown>) {
@@ -225,8 +227,11 @@ export function CategoryManager({ taxonomy, pictures, createSection = false }: {
   return <>
     {dialog}
     {editing ? <EditDialog key={`${editing.level}:${editing.record?._id ?? 'new'}`} editing={editing} taxonomy={taxonomy} pictures={pictures} onClose={() => setEditing(null)} /> : null}
+    {/* Stays open through its own refreshes, although the offer ends with the last step. */}
+    {starter ? <StarterTreeDialog onClose={() => setStarter(false)} /> : null}
     <PageHeader title="Categories" description="Main categories group sections, and sections hold subcategories. Products are placed in a section or one of its subcategories."
       actions={<>
+        {taxonomy.starterAvailable ? <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => setStarter(true)}>Add starter categories</button> : null}
         <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => setEditing({ level: 'section', parent: '' })}>Add section</button>
         <button type="button" className={buttonVariants({ variant: 'primary' })} onClick={() => setEditing({ level: 'main' })}><PlusIcon className="size-4" aria-hidden="true" />Add main category</button>
       </>} />

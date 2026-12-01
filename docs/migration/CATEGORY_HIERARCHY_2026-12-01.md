@@ -1,7 +1,7 @@
 # Category hierarchy: main category › section › subcategory (1 December 2026)
 
-Branch `claude/category-tree`, on `master` at `25e1c87` (after pull request 144). Not merged or deployed. No production data or setting
-was changed.
+Released on 1 December 2026: pull request 145, merge commit `24ea20b`, API on Render and website on Vercel. The two
+indexes and the starter hierarchy were not applied. The admin button for the starter hierarchy (below) is a later change.
 
 ## Design
 
@@ -94,27 +94,40 @@ request 144 stays valid; subcategory and main category names are never sent, and
 `/categories/:category`. A section created in the new screens is not named by analytics until it is added to the
 allowlist. The privacy page needs no change.
 
-## Release order (needs approval; nothing here has been run on production)
+## Release order
 
-1. Deploy the API (rebuilt `backend/commerce/dist`). Old website against new API: unaffected.
-2. Deploy the website. A new website against an old API reads an empty hierarchy, so shop pages stay as before and the
-   product editor falls back to the flat category list, but the admin **Categories** screen fails until the API is
-   updated. Always deploy the API first.
-3. Indexes (additive): `npm run db:indexes:plan`, then `db:indexes:apply` — adds `v1_product_subcategory_page` and
-   `taxonomy_subcategory_section`. The command applies the whole reviewed plan, so check the plan first.
-4. Optional starter hierarchy, after the owner approves `scripts/migrations/category-tree.json`:
-   `npm run db:categories:plan` (read-only dry run), review, then `-- --apply`. It places existing categories that have no
-   main category, adds missing Arabic names (including "General"), adds empty subcategories and creates only the six
-   Sports Nutrition categories marked `create`. It never renames a category, never touches a product and never overrides
-   a staff choice. A second run changes nothing. Sports Nutrition lists no products until staff move some into it (the
-   sports drinks seen in the public sample sit in "General"); moving a product's section has its usual coupon and
-   wholesale effect. The script writes straight
-   to the database, so the website can show the old hierarchy for up to 10 minutes (or until any category or product is
-   saved in the admin).
-   The category named `Diaper` holds adult incontinence products, so the file places it under Home Healthcare; baby
-   nappies currently sit inside `Baby Care`, which gets an empty "Baby Diapers" subcategory.
-5. Staff then place products in subcategories (Products → filter by category → "Not in a subcategory" → Set
+1. API, then website. Done for the hierarchy on 1 December. A new website against an old API hides what the API does not
+   offer; the admin **Categories** screen needs the API first.
+2. Indexes (additive, not applied): `v1_product_subcategory_page` on `products` and `taxonomy_subcategory_section` on
+   `subcategories`. Listing works without them. Before using `npm run db:indexes:apply`, compare the live indexes with
+   `npm run db:indexes:plan`: it creates every planned index, and an expiry index created for the first time starts
+   deleting older records at once. Creating only these two is the narrow choice.
+3. Optional starter hierarchy: see below.
+4. Staff then place products in subcategories (Products → filter by category → "Not in a subcategory" → Set
    subcategory), upload pictures and check Arabic names.
+
+## Starter hierarchy
+
+The tree is `apps/api/src/modules/catalog/starter-tree-plan.ts`. It places existing categories that have no main
+category, adds missing Arabic names (including "General"), adds empty subcategories and creates only the six Sports
+Nutrition categories marked `create`. It never renames or hides a category, never touches a product and never overrides
+a staff choice. Sports Nutrition lists no products until staff move some into it (the sports drinks seen in the public
+sample sit in "General"); moving a product's section has its usual coupon and wholesale effect. The category named
+`Diaper` holds adult incontinence products, so the tree places it under Home Healthcare; baby nappies currently sit
+inside `Baby Care`, which gets an empty "Baby Diapers" subcategory.
+
+**Admin console (preferred, no database credentials).** Categories → **Add starter categories** lists what each main
+category would receive, then adds one main category per request and a closing step that orders them. Every change is
+audited under the administrator. The button appears while the shop has no main category, and again while a started run
+is unfinished; choosing it again carries on and adds nothing twice. The server refuses it (`409`) once finished or when
+staff created their own main categories first, so a later click cannot bring back names staff changed or archived. The
+shop updates at once.
+
+**Command line.** `npm run db:categories:plan` is a read-only dry run; `-- --apply` makes the same changes in one run and
+also marks the tree finished. It writes straight to the database, so the website can show the old hierarchy for up to 10
+minutes (or until any category or product is saved in the admin).
+
+Progress and the state of the shop before the first change are kept in `category_tree_seeds`, which the reversal uses.
 
 ## Rollback
 
@@ -142,9 +155,10 @@ allowlist. The privacy page needs no change.
   products. The translations have not been read by a native speaker.
 - The browse page's rail switches what is browsed rather than opening the product list.
 - Main category banners and icons must be supplied by the owner; no third-party artwork is used.
+- Reversing the starter hierarchy is command-line only; in the admin, categories can be edited, hidden or archived.
 
 ## Verification
 
 See the 1 December entry in `MIGRATION_STATUS.md`. Regression coverage: `tests/taxonomy.test.ts`,
 `tests/taxonomy-integration.test.ts` (legacy records, pair validation, unchanged coupon scope, hide and restore, ordering,
-pictures, bulk placement, starter file dry run, idempotency and rollback) and `tests/e2e/category-hierarchy.spec.ts`.
+pictures, bulk placement, starter tree dry run, idempotency, admin steps, its refusals and rollback) and `tests/e2e/category-hierarchy.spec.ts`.

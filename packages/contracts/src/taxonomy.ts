@@ -33,7 +33,9 @@ export const subcategorySchema = z.object({
   empty: z.boolean().optional(),
 });
 export type Subcategory = z.infer<typeof subcategorySchema>;
-export type Taxonomy = { mainCategories: MainCategory[]; sections: TaxonomySection[]; subcategories: Subcategory[] };
+export type Taxonomy = { mainCategories: MainCategory[]; sections: TaxonomySection[]; subcategories: Subcategory[];
+  /** Staff reads with counts only: the suggested starting tree can still be added. */
+  starterAvailable?: boolean | undefined };
 
 export const mainCategoryCreateSchema = z.object({ name: taxonomyNameSchema, nameAr: arabicName.optional() }).strict();
 export const mainCategoryUpdateSchema = z.object({ name: taxonomyNameSchema.optional(), nameAr: arabicName.optional(), hidden: z.boolean().optional() }).strict();
@@ -65,12 +67,28 @@ export const subcategoryAssignResultSchema = z.object({
 }).strict();
 export type SubcategoryAssignResult = z.infer<typeof subcategoryAssignResultSchema>;
 
+/** The suggested starting tree. The server holds it; a request to add it carries nothing. */
+export const starterRunSchema = z.object({}).strict();
+const starterCount = z.number().int().nonnegative();
+const starterCountsSchema = z.object({ mainCategories: starterCount, placed: starterCount, created: starterCount, subcategories: starterCount }).strict();
+export type StarterCounts = z.infer<typeof starterCountsSchema>;
+const starterLines = z.array(z.string().max(300)).max(500);
+export const starterPreviewSchema = z.object({
+  available: z.boolean(), completed: starterCount, total: starterCount,
+  /** Main categories still to be added. */
+  groups: z.array(z.object({ name: z.string(), nameAr: z.string(), counts: starterCountsSchema, actions: starterLines, skipped: starterLines }).strict()).max(50),
+}).strict();
+export type StarterPreview = z.infer<typeof starterPreviewSchema>;
+export const starterStepSchema = z.object({ complete: z.boolean(), completed: starterCount, total: starterCount, name: z.string().optional(), skipped: starterLines }).strict();
+export type StarterStep = z.infer<typeof starterStepSchema>;
+
 /** Refusals an administrator can act on. Only these codes pass through the website's admin gateway. */
 export const taxonomyConflictMessages = {
   TAXONOMY_NAME_TAKEN: 'That name is already used at this level. Choose the existing one or enter a different name.',
   TAXONOMY_NOT_EMPTY: 'Move or remove what is inside it first, or hide it instead.',
   TAXONOMY_MAIN_HIDDEN: 'Its main category is hidden. Show the main category first, or move the section out of it.',
   TAXONOMY_CHANGED: 'The category list changed while you were editing. Reload and try again.',
+  TAXONOMY_STARTER_UNAVAILABLE: 'The starter categories can no longer be added: they were already added, or main categories exist. Reload to see the current list.',
 } as const;
 export type TaxonomyConflictCode = keyof typeof taxonomyConflictMessages;
 export const isTaxonomyConflict = (value: unknown): value is TaxonomyConflictCode => typeof value === 'string' && Object.hasOwn(taxonomyConflictMessages, value);

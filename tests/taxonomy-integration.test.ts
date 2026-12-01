@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { MongoClient, ObjectId, type Db } from 'mongodb';
 import { adminCatalogue } from '../apps/api/src/modules/catalog/admin-catalogue';
@@ -16,10 +15,10 @@ import { artworkTickets, commitArtwork } from '../apps/api/src/modules/media/art
 import { toggleCatalogVisibility } from '../apps/api/src/modules/media/metadata';
 import { currentFilter, withSections } from '../apps/api/src/modules/search/policy';
 import { searchQuerySchema } from '../packages/contracts/src/search';
-import { applyCategoryTree, rollbackCategoryTree } from '../scripts/migrations/category-tree';
+import { applyCategoryTree, previewStarterTree, rollbackCategoryTree, runStarterStep } from '../apps/api/src/modules/catalog/starter-tree';
+import { starterTree } from '../apps/api/src/modules/catalog/starter-tree-plan';
 
 const uri = process.env.COMMERCE_TEST_URI;
-const starterTree = JSON.parse(readFileSync('scripts/migrations/category-tree.json', 'utf8')) as unknown;
 const actor = new ObjectId().toHexString();
 const photo = 'https://res.cloudinary.com/synthetic/image/upload/v1/item.webp';
 
@@ -337,5 +336,89 @@ test('the starter hierarchy is a dry run by default, idempotent, respects staff 
     const again = await readTaxonomy(db, true);
     assert.equal(again.subcategories.some(item => item.name === 'Conditioner'), true);
     assert.equal(again.sections.filter(item => item.name === 'Proteins').length, 1);
+  } finally { await close(); }
+});
+
+test('the admin console adds the starter hierarchy in steps, once, and never over a hierarchy staff built', { skip: !uri }, async () => {
+  const { db, close } = await database();
+  const other = await database();
+  try {
+    const names = ['Hair Care', 'Skincare', 'Fever', 'General'];
+    const rows = names.map(name => ({ _id: new ObjectId(), name }));
+    await db.collection('categories').insertMany(rows.map(row => ({ ...row })));
+    await other.db.collection('categories').insertMany(rows.map(row => ({ ...row })));
+
+    assert.equal((await readTaxonomy(db, true, true)).starterAvailable, true);
+    assert.equal('starterAvailable' in (await readTaxonomy(db)), false, 'shoppers are told nothing about it');
+    const preview = await previewStarterTree(db, starterTree);
+    assert.equal(preview.available, true);
+    assert.equal(preview.completed, 0);
+    assert.equal(preview.total, preview.groups.length + 1);
+    assert.equal(preview.groups.find(group => group.name === 'Beauty Care')!.counts.placed, 2);
+    assert.equal(await db.collection('category_tree_seeds').countDocuments(), 0, 'a preview writes nothing');
+    assert.equal(await db.collection('main_categories').countDocuments(), 0);
+    await assert.rejects(runStarterStep(db, { step: 3 }, actor), { status: 400 });
+
+    const first = await runStarterStep(db, {}, actor);
+    assert.deepEqual([first.complete, first.completed, first.name], [false, 1, 'Beauty Care']);
+    // A run that stopped is offered again and carries on from where it was, although a main category now exists.
+    assert.equal((await readTaxonomy(db, true, true)).starterAvailable, true);
+    const rest = await previewStarterTree(db);
+    assert.equal(rest.completed, 1);
+    assert.equal(rest.groups.some(group => group.name === 'Beauty Care'), false);
+    let last = first;
+    while (!last.complete) last = await runStarterStep(db, {}, actor);
+    assert.equal(last.completed, last.total);
+
+    // Step by step gives the same tree as the script's single run.
+    await applyCategoryTree(other.db, starterTree, true);
+    const shape = async (target: Db) => {
+      const tree = await readTaxonomy(target, true);
+      const name = new Map<string, string>([...tree.mainCategories, ...tree.sections].map(item => [item._id, item.name]));
+      return { mains: tree.mainCategories.map(item => [item.name, item.nameAr, item.position]),
+        sections: tree.sections.map(item => [item.name, item.nameAr, item.position, name.get(item.mainCategory ?? '') ?? '']),
+        subcategories: tree.subcategories.map(item => [name.get(item.category), item.name, item.nameAr, item.position]) };
+    };
+    assert.deepEqual(await shape(db), await shape(other.db));
+    assert.equal(await db.collection('catalog_audit').countDocuments({ actor: '000000000000000000000000' }), 0);
+    assert.ok(await db.collection('catalog_audit').countDocuments({ actor }), 'the administrator is recorded');
+
+    // Once finished it is gone, so renaming something never brings the old name back.
+    assert.equal((await readTaxonomy(db, true, true)).starterAvailable, false);
+    assert.deepEqual(await previewStarterTree(db), { available: false, completed: 0, total: last.total, groups: [] });
+    await assert.rejects(runStarterStep(db, {}, actor), { status: 409, code: 'TAXONOMY_STARTER_UNAVAILABLE' });
+    assert.equal((await readTaxonomy(other.db, true, true)).starterAvailable, false, 'the script finishes it too');
+    // A reversal offers it again.
+    await rollbackCategoryTree(db, starterTree, true);
+    assert.equal((await readTaxonomy(db, true, true)).starterAvailable, true);
+  } finally { await close(); await other.close(); }
+});
+
+test('the starter hierarchy is not offered over main categories staff created', { skip: !uri }, async () => {
+  const { db, close } = await database();
+  try {
+    await db.collection('categories').insertOne({ _id: new ObjectId(), name: 'Hair Care' });
+    await createMainCategory(db, { name: 'Chosen by staff' }, actor);
+    assert.equal((await readTaxonomy(db, true, true)).starterAvailable, false);
+    assert.equal((await previewStarterTree(db)).available, false);
+    await assert.rejects(runStarterStep(db, {}, actor), { status: 409 });
+    assert.equal(await db.collection('main_categories').countDocuments(), 1);
+    assert.equal(await db.collection('category_tree_seeds').countDocuments(), 0);
+  } finally { await close(); }
+});
+
+test('the script adds no empty main category when staff placed all of its categories elsewhere', { skip: !uri }, async () => {
+  const { db, close } = await database();
+  try {
+    const hair = new ObjectId();
+    await db.collection('categories').insertOne({ _id: hair, name: 'Hair Care' });
+    const { _id: own } = await createMainCategory(db, { name: 'Chosen by staff' }, actor);
+    await updateSection(db, String(hair), { mainCategory: own }, actor);
+    const result = await applyCategoryTree(db, starterTree, true);
+    assert.ok(result.skipped.some(line => line.includes('Hair Care: staff already placed it elsewhere')));
+    const tree = await readTaxonomy(db, true);
+    assert.equal(tree.mainCategories.some(item => item.name === 'Beauty Care'), false);
+    assert.equal(tree.sections.find(item => item.name === 'Hair Care')!.mainCategory, own);
+    assert.ok(tree.subcategories.some(item => item.category === String(hair)), 'its subcategories are still added');
   } finally { await close(); }
 });

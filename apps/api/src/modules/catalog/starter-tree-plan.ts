@@ -1,5 +1,8 @@
-{
-  "version": "category-tree-v1",
+/** The suggested starting hierarchy, offered once in the admin console and by `npm run db:categories:plan`.
+ *  It names existing categories; only those marked `create` are ever added. */
+export const starterTreeVersion = 'category-tree-v1';
+export const starterTree: unknown = {
+  "version": starterTreeVersion,
   "mainCategories": [
     { "name": "Beauty Care", "nameAr": "العناية بالجمال", "sections": [
       { "name": "Skincare", "nameAr": "العناية بالبشرة", "subcategories": [
@@ -180,4 +183,4 @@
   "otherSections": [
     { "name": "General", "nameAr": "عام" }
   ]
-}
+};
