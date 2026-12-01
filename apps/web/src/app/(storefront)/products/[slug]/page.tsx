@@ -16,14 +16,15 @@ import { ProductGallery } from '../../../../components/product-gallery';
 import { PhotoCredit } from '../../../../components/photo-credit';
 import Link from '../../../../components/app-link';
 import { permanentRedirect } from 'next/navigation';
-import { getProductVariants, getProductRecommendations, productImages } from '../../../../lib/server/catalog';
+import { getCategoryTree, getProductVariants, getProductRecommendations, productImages } from '../../../../lib/server/catalog';
 import { resolveProductRoute } from '../../../../lib/server/product-route';
 import { getProductReviews, getShippingPolicy } from '../../../../lib/server/growth';
 import { metadataFor } from '../../../../lib/server/seo';
 import { getWebEnvironment } from '../../../../lib/server/env';
 import { aggregateRatingData, breadcrumbData, productData, reviewListData, type Query } from '../../../../lib/seo';
 import { StructuredData } from '../../../../components/structured-data';
-import { categoryHref, productOptionLabel, productHref, displayPrice } from '../../../../lib/catalog/model';
+import { productOptionLabel, productHref, displayPrice } from '../../../../lib/catalog/model';
+import { categoryTrail, productPlace } from '../../../../lib/catalog/taxonomy';
 import { ProductGrid, Breadcrumb, StockState } from '../../../../components/storefront';
 import { Icon } from '../../../../components/storefront-icon';
 import { AddToCart } from '../../../../components/cart-controls';
@@ -48,7 +49,10 @@ export default async function ProductPage({ params, searchParams }: Props) {
     }
     permanentRedirect(`${productHref(product)}${query.size ? `?${query}` : ''}`);
   }
-  const [related,variants,reviews,shippingPolicy] = await Promise.all([getProductRecommendations(product),getProductVariants(product),getProductReviews(product._id),getShippingPolicy()]);
+  const [related,variants,reviews,shippingPolicy,tree] = await Promise.all([getProductRecommendations(product),getProductVariants(product),getProductReviews(product._id),getShippingPolicy(),getCategoryTree()]);
+  // Main category › section › subcategory, ending at the most precise level this product is listed in.
+  const trail = categoryTrail(productPlace(tree, product), locale);
+  const leaf = trail.at(-1)!;
   const origin = getWebEnvironment().WEB_ORIGIN;
   const currentPrice = displayPrice(product);
   const signal = productSignal(product, currentPrice);
@@ -61,9 +65,9 @@ export default async function ProductPage({ params, searchParams }: Props) {
   const reviews_ = reviewListData(reviews);
   const productSchema={...structured,...(aggregateRatingData(reviews)??{}),...(reviews_.length?{review:reviews_}:{})};
   return <><RecordProductView id={product._id} /><StructuredData data={productSchema} />
-    <StructuredData data={breadcrumbData(origin, [{ name: 'Home', path: '/' }, { name: u(locale,'Categories'), path: '/categories' }, { name: product.category.name, path: categoryHref(product.category) }, { name: product.name, path: productHref(product) }])} />
+    <StructuredData data={breadcrumbData(origin, [{ name: 'Home', path: '/' }, { name: u(locale,'Categories'), path: '/categories' }, ...trail.map(step => ({ name: step.name, path: step.path })), { name: product.name, path: productHref(product) }])} />
     <div className="pdp-page pb-24 md:pb-0">
-      <Breadcrumb title={product.name} parents={[{ name: u(locale, 'Categories'), path: '/categories' }, { name: product.category.name, path: categoryHref(product.category) }]} />
+      <Breadcrumb title={product.name} parents={[{ name: u(locale, 'Categories'), path: '/categories' }, ...trail]} />
       <div className="product-detail mb-8 grid min-w-0 items-start gap-5 md:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] md:gap-10">
         <div className="product-visual min-w-0">
           <ProductGallery
@@ -82,7 +86,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
           <div className="mb-3">
             <div className="flex flex-wrap items-center gap-x-3 text-xs font-semibold">
               {brand && <Link className="inline-flex min-h-11 items-center" href={`/brands/${brandSlug(brand)}`}>{brand}</Link>}
-              <Link className="inline-flex min-h-11 items-center text-muted" href={categoryHref(product.category)}>{product.category.name}</Link>
+              <Link className="inline-flex min-h-11 items-center text-muted" href={leaf.path}>{leaf.name}</Link>
             </div>
             <h1 className="mb-2 wrap-anywhere">{product.name}</h1>
             {pack && <p className="m-0 text-sm text-muted">{pack}</p>}
@@ -127,7 +131,7 @@ export default async function ProductPage({ params, searchParams }: Props) {
       {suggested.length > 0 && <section className="border-t border-x-0 border-b-0 border-solid border-border pt-6">
         <div className="section-heading">
           <h2>{u(locale, 'Similar products')}</h2>
-          <Link href={categoryHref(product.category)}>{u(locale, 'View category')}<Icon name="arrow" /></Link>
+          <Link href={leaf.path}>{u(locale, 'View category')}<Icon name="arrow" /></Link>
         </div>
         <ProductGrid headingLevel={3} products={suggested} />
       </section>}

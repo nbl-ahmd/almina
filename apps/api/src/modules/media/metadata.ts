@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { HttpError } from '../../errors.js';
 import { recordMediaHistory } from './retention.js';
 import { moneyMinor } from '../orders/commerce.js';
+import { assertSectionCanShow, defaultCategoryArtwork } from '../catalog/taxonomy.js';
 const collections = ['categories', 'banners', 'whatsappposters'] as const;
 type Collection = typeof collections[number];
 const name = z.string().trim().min(1).max(500);
@@ -42,8 +43,7 @@ export async function createMediaMetadata(db: Db, collection: Collection, raw: u
     || (assets && (typeof assets.image !== 'string' || typeof assets.gdriveFileId !== 'string' || !/^[A-Za-z0-9_-]{1,200}\.(webp|png|jpe?g|avif|gif)$/i.test(assets.image) || !/^[A-Za-z0-9_-]{1,200}$/.test(assets.gdriveFileId)))
     || (!assets && collection !== 'categories')) throw new HttpError(400, 'INVALID_REQUEST');
   return saveMediaMetadata(db, collection, { ...fields, ...(collection === 'categories' ? {
-    color: fields.color ?? '198, 229, 214', image: '305dd291-e32e-4d7f-9abb-aae212c434a4.webp',
-    gdriveFileId: '1cQnD6nDQ7Qge0LplEP22vuVTjtphlkoL',
+    ...defaultCategoryArtwork, ...(fields.color ? { color: fields.color } : {}),
   } : {}), ...assets }, actor);
 }
 export function createBannerWithArtwork(db: Db, raw: unknown, actor: string, filename: string, urls: string[], cloudName: string) {
@@ -144,6 +144,11 @@ async function changeCatalogVisibility(db: Db, collection: 'products' | 'categor
         if (live && (storePublicationIssues(document).length || moneyMinor(document.price) <= 0 || document.active === false)) throw new HttpError(409, 'CATALOG_REVIEW_REQUIRED');
       }
       const target = live ?? Boolean(document.disabled);
+      if (collection === 'categories') {
+        // Joins the hierarchy lock, so a section cannot be shown while its main category is being hidden.
+        await db.collection<Document & { _id: string }>('taxonomy_state').updateOne({ _id: 'tree' }, { $inc: { revision: 1 } }, { session, upsert: true });
+        if (target) await assertSectionCanShow(db, session, document);
+      }
       // Prescription items are never sold online, whichever record or control asks.
       if (collection === 'products' && target && document.productType === 'prescription') throw new HttpError(409, 'CATALOG_REVIEW_REQUIRED');
       if (collection === 'products' && target && document.catalogManaged === true && storePublicationIssues(document).length) throw new HttpError(409,'CATALOG_REVIEW_REQUIRED');
@@ -156,7 +161,8 @@ async function changeCatalogVisibility(db: Db, collection: 'products' | 'categor
         ...(document.imageRights === 'authorized' ? {} : { imageRights: 'authorized' }),
       } : {};
       const fields = { disabled: !target, ...(collection === 'products' ? { published: target } : {}), ...reviewed };
-      await db.collection(collection).updateOne({ _id: document._id }, { $set: fields }, { session });
+      // A section switched by hand is no longer restored automatically with its main category.
+      await db.collection(collection).updateOne({ _id: document._id }, { $set: fields, ...(collection === 'categories' ? { $unset: { hiddenWithMain: '' } } : {}) }, { session });
       await db.collection('catalog_audit').insertOne({ entityId: document._id, collection, actor, before: { disabled: document.disabled, published: document.published },
         after: fields, reason: `${live === undefined ? 'Visibility toggle' : 'Bulk visibility change'}${goingLive && Object.keys(reviewed).length ? ' (marked reviewed)' : ''}`, createdAt: new Date() }, { session });
       changed = true;

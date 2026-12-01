@@ -1,0 +1,341 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { MongoClient, ObjectId, type Db } from 'mongodb';
+import { adminCatalogue } from '../apps/api/src/modules/catalog/admin-catalogue';
+import { categoryArtwork, retainedCatalogQuery, retainedCategoryList, retainedProductList } from '../apps/api/src/modules/catalog/compatibility-reads';
+import { createCatalogProduct } from '../apps/api/src/modules/catalog/creation';
+import {
+  archiveMainCategory, archiveSubcategory, assignSubcategory, createMainCategory, createSection, createSubcategory, orderTaxonomy,
+  readTaxonomy, removeTaxonomyImage, updateMainCategory, updateSection, updateSubcategory,
+} from '../apps/api/src/modules/catalog/taxonomy';
+import { eligibleProductIds } from '../apps/api/src/modules/coupons/service';
+import { updateProductInventory } from '../apps/api/src/modules/inventory/adjustments';
+import { artworkTickets, commitArtwork } from '../apps/api/src/modules/media/artwork';
+import { toggleCatalogVisibility } from '../apps/api/src/modules/media/metadata';
+import { currentFilter, withSections } from '../apps/api/src/modules/search/policy';
+import { searchQuerySchema } from '../packages/contracts/src/search';
+import { applyCategoryTree, rollbackCategoryTree } from '../scripts/migrations/category-tree';
+
+const uri = process.env.COMMERCE_TEST_URI;
+const starterTree = JSON.parse(readFileSync('scripts/migrations/category-tree.json', 'utf8')) as unknown;
+const actor = new ObjectId().toHexString();
+const photo = 'https://res.cloudinary.com/synthetic/image/upload/v1/item.webp';
+
+async function database() {
+  assert.match(uri!, /^mongodb:\/\/127\.0\.0\.1:\d+\/\?replicaSet=almina_test$/);
+  const client = await new MongoClient(uri!).connect(), db = client.db('almina_taxonomy_' + randomUUID().replaceAll('-', ''));
+  await db.collection('stores').insertOne({ name: 'Synthetic' });
+  return { db, close: async () => { await db.dropDatabase(); await client.close(); } };
+}
+const newProduct = (category: ObjectId | string, extra: Record<string, unknown> = {}) => ({ name: 'Synthetic product', category: String(category), barcode: 'x', price: '10', stock: '5', ...extra });
+const publicList = (db: Db, filter: Record<string, unknown>) => retainedProductList(db, retainedCatalogQuery({ filter: JSON.stringify(filter) }, 'products'));
+const stored = async (db: Db, name: string) => (await db.collection('categories').findOne({ name }))!;
+
+test('records saved before the hierarchy read unchanged, and the three levels can be built over them', { skip: !uri }, async () => {
+  const { db, close } = await database();
+  try {
+    const hair = new ObjectId(), legacy = new ObjectId();
+    await db.collection('categories').insertOne({ _id: hair, name: 'Hair Care' });
+    await db.collection('products').insertOne({ _id: legacy, product_id: 'PD1', name: 'Old shampoo', category: hair, price: 10, stock: 2 });
+    const before = await readTaxonomy(db);
+    assert.deepEqual(before, { mainCategories: [], subcategories: [], sections: [{ _id: String(hair), name: 'Hair Care' }] });
+    assert.equal((await publicList(db, {})).length, 1);
+
+    const { _id: beauty } = await createMainCategory(db, { name: 'Beauty Care', nameAr: 'العناية بالجمال' }, actor);
+    await assert.rejects(createMainCategory(db, { name: ' beauty care ' }, actor), { code: 'TAXONOMY_NAME_TAKEN' });
+    await updateSection(db, String(hair), { mainCategory: beauty, nameAr: 'العناية بالشعر' }, actor);
+    await assert.rejects(createSection(db, { name: 'hair care' }, actor), { code: 'TAXONOMY_NAME_TAKEN' });
+    const { _id: lips } = await createSection(db, { name: 'Lip Care', mainCategory: beauty }, actor);
+    const { _id: shampoo } = await createSubcategory(db, { category: String(hair), name: 'Shampoo' }, actor);
+    await assert.rejects(createSubcategory(db, { category: String(hair), name: 'SHAMPOO' }, actor), { code: 'TAXONOMY_NAME_TAKEN' });
+    // The same name is fine under another section.
+    await createSubcategory(db, { category: lips, name: 'Shampoo' }, actor);
+    await assert.rejects(createSubcategory(db, { category: new ObjectId().toHexString(), name: 'Orphan' }, actor), { code: 'NOT_FOUND' });
+    await assert.rejects(createMainCategory(db, { name: 'x', disabled: true }, actor), { code: 'INVALID_REQUEST' });
+
+    const tree = await readTaxonomy(db);
+    assert.equal(tree.mainCategories[0]!.nameAr, 'العناية بالجمال');
+    assert.equal(tree.sections.find(item => item._id === String(hair))!.mainCategory, beauty);
+    assert.equal(tree.subcategories.find(item => item._id === shampoo)!.category, String(hair));
+    assert.equal(tree.sections.some(item => 'hiddenWithMain' in item || 'productCount' in item), false);
+    // The ordinary category list carries the placement for the storefront.
+    const listed = await retainedCategoryList(db, retainedCatalogQuery({}, 'categories'));
+    assert.equal(String(listed.find(item => item.name === 'Hair Care')!.mainCategory), beauty);
+    assert.equal((await readTaxonomy(db, true, true)).sections.find(item => item._id === String(hair))!.productCount, 1);
+    // Product numbers are counted only when a staff screen asks.
+    for (const read of [await readTaxonomy(db, true), await readTaxonomy(db, false, true)]) assert.equal(read.sections.some(item => 'productCount' in item), false);
+    // An Arabic name can be removed again.
+    await updateSection(db, String(hair), { nameAr: '' }, actor);
+    assert.equal('nameAr' in await stored(db, 'Hair Care'), false);
+    assert.ok(await db.collection('catalog_audit').countDocuments({ collection: 'subcategories' }) >= 2);
+  } finally { await close(); }
+});
+
+test('a product names a subcategory of its own section only, and section behaviour is unchanged by it', { skip: !uri }, async () => {
+  const { db, close } = await database();
+  try {
+    const { _id: hair } = await createSection(db, { name: 'Hair Care' }, actor);
+    const { _id: skin } = await createSection(db, { name: 'Skincare' }, actor);
+    const { _id: shampoo } = await createSubcategory(db, { category: hair, name: 'Shampoo' }, actor);
+    const { _id: serum } = await createSubcategory(db, { category: skin, name: 'Serum' }, actor);
+
+    await assert.rejects(createCatalogProduct(db, newProduct(hair, { subcategory: serum }), actor), { code: 'INVALID_REQUEST' });
+    assert.equal(await db.collection('products').countDocuments(), 0, 'a refused pair writes nothing');
+    const placed = await createCatalogProduct(db, newProduct(hair, { subcategory: shampoo }), actor);
+    const plain = await createCatalogProduct(db, newProduct(hair, { name: 'Plain', subcategory: '' }), actor);
+    const read = async (id: ObjectId) => (await db.collection('products').findOne({ _id: id }))!;
+    assert.ok((await read(placed._id)).subcategory instanceof ObjectId);
+    assert.equal('subcategory' in await read(plain._id), false);
+
+    // A shopper is offered a subcategory only once something in it is on sale.
+    const offered = async () => (await readTaxonomy(db)).subcategories.map(item => [item.name, item.empty === true]);
+    assert.deepEqual(await offered(), [['Serum', true], ['Shampoo', false]]);
+    await db.collection('products').updateOne({ _id: placed._id }, { $set: { disabled: true } });
+    assert.deepEqual(await offered(), [['Serum', true], ['Shampoo', true]]);
+    await db.collection('products').updateOne({ _id: placed._id }, { $set: { disabled: false } });
+    // Browsing: the subcategory narrows, the section still lists everything.
+    assert.deepEqual((await publicList(db, { category: hair, subcategory: shampoo })).map(item => String(item._id)), [String(placed._id)]);
+    assert.equal((await publicList(db, { category: hair })).length, 2);
+    assert.equal(String((await publicList(db, { subcategory: shampoo }))[0]!.subcategory), shampoo);
+    assert.equal((await adminCatalogue(db, { category: hair, subcategory: 'none' })).total, 1);
+    assert.equal((await adminCatalogue(db, { category: hair, subcategory: shampoo })).total, 1);
+    // A coupon limited to the section still covers a product placed in a subcategory.
+    const products = [await read(placed._id), await read(plain._id)].map(product => ({ ...product, productType: 'general', contentReviewed: true }));
+    assert.equal(eligibleProductIds({ type: 'categories', categoryIds: [hair] }, products).size, 2);
+    assert.equal(eligibleProductIds({ type: 'categories', categoryIds: [shampoo] }, products).size, 0, 'coupons stay limited by section');
+
+    const update = (id: ObjectId, body: Record<string, unknown>) => updateProductInventory(db, String(id), body, actor);
+    await assert.rejects(update(placed._id, { subcategory: serum }), { code: 'INVALID_REQUEST' });
+    await assert.rejects(update(placed._id, { category: skin, subcategory: shampoo }), { code: 'INVALID_REQUEST' });
+    // Saving only what is already stored, or only a removal, is accepted and changes nothing else.
+    await update(placed._id, { subcategory: shampoo });
+    await update(placed._id, {});
+    await update(placed._id, { price: '11' });
+    assert.equal(String((await read(placed._id)).subcategory), shampoo, 'leaving the field out keeps it');
+    await update(placed._id, { subcategory: '' });
+    assert.equal('subcategory' in await read(placed._id), false);
+    await update(placed._id, { subcategory: shampoo });
+    const moved = await update(placed._id, { category: skin });
+    assert.equal('subcategory' in moved, false);
+    assert.equal('subcategory' in await read(placed._id), false, 'moving section clears the old subcategory');
+    await update(placed._id, { category: hair, subcategory: shampoo });
+    assert.equal(String((await read(placed._id)).subcategory), shampoo);
+
+    // Occupied subcategories cannot move or be removed; hiding is always possible.
+    await assert.rejects(updateSubcategory(db, shampoo, { category: skin }, actor), { code: 'TAXONOMY_NOT_EMPTY' });
+    await assert.rejects(archiveSubcategory(db, shampoo, actor), { code: 'TAXONOMY_NOT_EMPTY' });
+    await updateSubcategory(db, shampoo, { hidden: true }, actor);
+    assert.equal((await readTaxonomy(db)).subcategories.some(item => item._id === shampoo), false);
+    assert.equal((await publicList(db, { category: hair })).length, 2, 'hiding a subcategory keeps its products on sale');
+
+    // Bulk placement never moves a product between sections.
+    const other = await createCatalogProduct(db, newProduct(skin, { name: 'Other section' }), actor);
+    const request = { category: hair, subcategory: shampoo, ids: [String(plain._id), String(placed._id), String(other._id), new ObjectId().toHexString()] };
+    const first = await assignSubcategory(db, request, actor);
+    assert.deepEqual(first.results.map(item => [item.ok, item.changed]), [[true, true], [true, false], [false, false], [false, false]]);
+    assert.equal('subcategory' in await read(other._id), false);
+    assert.equal(String((await read(other._id)).category), skin);
+    assert.deepEqual((await assignSubcategory(db, request, actor)).results.map(item => item.changed), [false, false, false, false]);
+    await assignSubcategory(db, { ...request, subcategory: '' }, actor);
+    assert.equal(await db.collection('products').countDocuments({ subcategory: { $exists: true } }), 0);
+    await assert.rejects(assignSubcategory(db, { ...request, subcategory: serum }, actor), { code: 'INVALID_REQUEST' });
+    await archiveSubcategory(db, shampoo, actor);
+    await assert.rejects(createCatalogProduct(db, newProduct(hair, { subcategory: shampoo }), actor), { code: 'INVALID_REQUEST' });
+  } finally { await close(); }
+});
+
+test('hiding a main category hides its sections and their products, and showing it restores only those', { skip: !uri }, async () => {
+  const { db, close } = await database();
+  try {
+    const { _id: medicines } = await createMainCategory(db, { name: 'Medicines' }, actor);
+    const { _id: care } = await createMainCategory(db, { name: 'Care' }, actor);
+    const { _id: fever } = await createSection(db, { name: 'Fever', mainCategory: medicines }, actor);
+    const { _id: pain } = await createSection(db, { name: 'Pain Relief', mainCategory: medicines }, actor);
+    await createCatalogProduct(db, newProduct(fever), actor);
+    await toggleCatalogVisibility(db, 'categories', pain, actor);
+    assert.equal((await publicList(db, {})).filter(item => item.category).length, 1);
+
+    await updateMainCategory(db, medicines, { hidden: true }, actor);
+    assert.deepEqual([(await stored(db, 'Fever')).disabled, (await stored(db, 'Fever')).hiddenWithMain], [true, true]);
+    assert.equal((await stored(db, 'Pain Relief')).hiddenWithMain, undefined);
+    assert.equal((await retainedProductList(db, retainedCatalogQuery({ disabledCat: 'false' }, 'products'))).length, 0);
+    assert.deepEqual((await readTaxonomy(db)).mainCategories.map(item => item.name), ['Care']);
+    assert.equal((await readTaxonomy(db)).sections.length, 0);
+    assert.equal((await readTaxonomy(db, true)).sections.length, 2);
+    await assert.rejects(toggleCatalogVisibility(db, 'categories', fever, actor), { code: 'TAXONOMY_MAIN_HIDDEN' });
+    // A section created inside a hidden main category starts hidden with it.
+    await createSection(db, { name: 'Cold', mainCategory: medicines }, actor);
+    assert.equal((await stored(db, 'Cold')).hiddenWithMain, true);
+    // Moving out restores it; moving back hides it again.
+    await updateSection(db, fever, { mainCategory: care }, actor);
+    assert.equal((await stored(db, 'Fever')).disabled, false);
+    await updateSection(db, fever, { mainCategory: medicines }, actor);
+    assert.equal((await stored(db, 'Fever')).hiddenWithMain, true);
+
+    await updateMainCategory(db, medicines, { hidden: false }, actor);
+    assert.deepEqual([(await stored(db, 'Fever')).disabled, (await stored(db, 'Cold')).disabled, (await stored(db, 'Pain Relief')).disabled], [false, false, true]);
+    await assert.rejects(archiveMainCategory(db, medicines, actor), { code: 'TAXONOMY_NOT_EMPTY' });
+    await updateSection(db, fever, { mainCategory: '' }, actor);
+    assert.equal('mainCategory' in await stored(db, 'Fever'), false);
+    await updateSection(db, pain, { mainCategory: '' }, actor);
+    await updateSection(db, String((await stored(db, 'Cold'))._id), { mainCategory: '' }, actor);
+    await archiveMainCategory(db, medicines, actor);
+    assert.deepEqual((await readTaxonomy(db, true)).mainCategories.map(item => item.name), ['Care']);
+  } finally { await close(); }
+});
+
+test('a main category lists everything in its visible sections, in the list and in search', { skip: !uri }, async () => {
+  const { db, close } = await database();
+  try {
+    const { _id: medicines } = await createMainCategory(db, { name: 'Medicines' }, actor);
+    const { _id: care } = await createMainCategory(db, { name: 'Care' }, actor);
+    const { _id: fever } = await createSection(db, { name: 'Fever', mainCategory: medicines }, actor);
+    const { _id: pain } = await createSection(db, { name: 'Pain Relief', mainCategory: medicines }, actor);
+    const { _id: unused } = await createSection(db, { name: 'Allergy', mainCategory: medicines }, actor);
+    const { _id: hair } = await createSection(db, { name: 'Hair Care', mainCategory: care }, actor);
+    const { _id: syrup } = await createSubcategory(db, { category: fever, name: 'Syrups' }, actor);
+    await createCatalogProduct(db, newProduct(fever, { name: 'Fever syrup', subcategory: syrup }), actor);
+    await createCatalogProduct(db, newProduct(fever, { name: 'Fever tablet' }), actor);
+    await createCatalogProduct(db, newProduct(pain, { name: 'Pain tablet' }), actor);
+    await createCatalogProduct(db, newProduct(hair, { name: 'Shampoo' }), actor);
+    const names = async (filter: Record<string, unknown>) => (await publicList(db, filter)).map(item => String(item.name)).sort();
+    assert.deepEqual(await names({ mainCategory: medicines }), ['Fever syrup', 'Fever tablet', 'Pain tablet']);
+    assert.deepEqual(await names({ mainCategory: medicines, category: pain }), ['Pain tablet']);
+    assert.deepEqual(await names({ mainCategory: medicines, category: hair }), [], 'a section of another main category adds nothing');
+    assert.deepEqual(await names({ mainCategory: new ObjectId().toHexString() }), []);
+    assert.throws(() => retainedCatalogQuery({ filter: JSON.stringify({ mainCategory: { $ne: null } }) }, 'products'), { code: 'INVALID_REQUEST' });
+
+    // Menus under main categories skip sections with nothing on sale; staff reads are not marked.
+    const marked = Object.fromEntries((await readTaxonomy(db)).sections.map(item => [item.name, item.empty === true]));
+    assert.deepEqual(marked, { Fever: false, 'Pain Relief': false, Allergy: true, 'Hair Care': false });
+    assert.equal((await readTaxonomy(db, true)).sections.some(item => item.empty !== undefined), false);
+    assert.ok(unused);
+
+    // Search is narrowed the same way, and never widens when the sections have not been looked up.
+    const input = searchQuerySchema.parse({ q: 'tablet', mainCategory: medicines });
+    assert.equal(await db.collection('products').countDocuments(currentFilter(input)), 0);
+    assert.equal(await db.collection('products').countDocuments(currentFilter(await withSections(db, input))), 3);
+
+    await toggleCatalogVisibility(db, 'categories', pain, actor);
+    assert.deepEqual(await names({ mainCategory: medicines }), ['Fever syrup', 'Fever tablet'], 'a hidden section is left out');
+    assert.equal(await db.collection('products').countDocuments(currentFilter(await withSections(db, input))), 2);
+    await updateMainCategory(db, medicines, { hidden: true }, actor);
+    assert.deepEqual(await names({ mainCategory: medicines }), []);
+  } finally { await close(); }
+});
+
+test('ordering needs the whole group, and pictures go straight to storage', { skip: !uri }, async () => {
+  const { db, close } = await database();
+  try {
+    const { _id: first } = await createMainCategory(db, { name: 'First' }, actor);
+    const { _id: second } = await createMainCategory(db, { name: 'Second' }, actor);
+    const names = async () => (await readTaxonomy(db)).mainCategories.map(item => item.name);
+    await assert.rejects(orderTaxonomy(db, { level: 'main', ids: [second] }, actor), { code: 'TAXONOMY_CHANGED' });
+    await assert.rejects(orderTaxonomy(db, { level: 'main', ids: [second, second] }, actor), { code: 'TAXONOMY_CHANGED' });
+    await orderTaxonomy(db, { level: 'main', ids: [second, first] }, actor);
+    assert.deepEqual(await names(), ['Second', 'First']);
+    const section = new ObjectId();
+    await db.collection('categories').insertOne({ _id: section, name: 'Legacy' });
+    const { _id: newer } = await createSection(db, { name: 'Aardvark' }, actor);
+    await orderTaxonomy(db, { level: 'section', parent: '', ids: [String(section), newer] }, actor);
+    assert.deepEqual((await readTaxonomy(db)).sections.map(item => item.name), ['Legacy', 'Aardvark']);
+    const { _id: one } = await createSubcategory(db, { category: newer, name: 'One' }, actor);
+    const { _id: two } = await createSubcategory(db, { category: newer, name: 'Two' }, actor);
+    await orderTaxonomy(db, { level: 'subcategory', parent: newer, ids: [two, one] }, actor);
+    assert.deepEqual((await readTaxonomy(db)).subcategories.map(item => item.name), ['Two', 'One']);
+
+    const config = { cloudName: 'synthetic', apiKey: '123456', apiSecret: 'synthetic-not-a-secret' };
+    const storage: typeof fetch = async input => {
+      const publicId = decodeURIComponent(String(input).split('/upload/')[1]!);
+      return Response.json({ public_id: publicId, version: 1, resource_type: 'image', type: 'upload', format: 'webp', width: 500, height: 500, bytes: 100,
+        secure_url: `https://res.cloudinary.com/synthetic/image/upload/v1/${publicId}.webp` });
+    };
+    const upload = async (kind: string, targetId: string) => {
+      const uploadKey = randomUUID();
+      artworkTickets(config, { kind, uploadKey, count: 1 }, 'admin');
+      const request = { kind, uploadKey, targetId };
+      const result = await commitArtwork(db, request, actor, 'admin', config, storage);
+      assert.deepEqual(await commitArtwork(db, request, actor, 'admin', config, storage), result);
+      return result.image;
+    };
+    const icon = await upload('main-category-icon', first), banner = await upload('main-category-banner', first), tile = await upload('subcategory', one);
+    const tree = await readTaxonomy(db);
+    assert.deepEqual([tree.mainCategories.find(item => item._id === first)!.iconImage, tree.mainCategories.find(item => item._id === first)!.bannerImage], [icon, banner]);
+    assert.deepEqual(tree.subcategories.find(item => item._id === one)!.cloudinaryImages, [tile]);
+    await assert.rejects(commitArtwork(db, { kind: 'subcategory', uploadKey: randomUUID(), targetId: new ObjectId().toHexString() }, actor, 'admin', config, storage), { code: 'NOT_FOUND' });
+    assert.throws(() => artworkTickets(config, { kind: 'subcategory', uploadKey: randomUUID(), count: 1 }, 'user'), { code: 'FORBIDDEN' });
+    await removeTaxonomyImage(db, { level: 'subcategory', id: one, slot: 'tile' }, actor);
+    assert.equal((await readTaxonomy(db)).subcategories.find(item => item._id === one)!.cloudinaryImages, undefined);
+
+    const product = await createCatalogProduct(db, newProduct(newer, { subcategory: one }), actor);
+    await db.collection('products').updateOne({ _id: product._id }, { $set: { cloudinaryImages: [photo] } });
+    assert.deepEqual((await categoryArtwork(db)).map(row => String(row._id)).sort(), [newer, one].sort());
+  } finally { await close(); }
+});
+
+test('the starter hierarchy is a dry run by default, idempotent, respects staff choices and reverses', { skip: !uri }, async () => {
+  const { db, close } = await database();
+  try {
+    const hair = new ObjectId(), skin = new ObjectId(), fever = new ObjectId(), general = new ObjectId(), product = new ObjectId();
+    await db.collection('categories').insertMany([{ _id: hair, name: 'Hair Care' }, { _id: skin, name: 'Skincare' }, { _id: fever, name: 'Fever' }, { _id: general, name: 'General' }]);
+    await db.collection('products').insertOne({ _id: product, product_id: 'PD1', name: 'Item', category: hair, price: 5, stock: 1 });
+    const { _id: own } = await createMainCategory(db, { name: 'Chosen by staff' }, actor);
+    await updateSection(db, String(skin), { mainCategory: own }, actor);
+    const original = await db.collection('categories').find().sort({ _id: 1 }).toArray();
+
+    const preview = await applyCategoryTree(db, starterTree, false);
+    assert.ok(preview.actions.includes('place Hair Care in Beauty Care'));
+    assert.ok(preview.skipped.some(line => line.includes('Skincare: staff already placed it')));
+    assert.deepEqual(await db.collection('categories').find().sort({ _id: 1 }).toArray(), original, 'a dry run writes nothing');
+    assert.equal(await db.collection('main_categories').countDocuments(), 1);
+    assert.equal(await db.collection('category_tree_seeds').countDocuments(), 0);
+
+    await applyCategoryTree(db, starterTree, true);
+    const tree = await readTaxonomy(db, true);
+    // Main categories with a category to hold are added; "General" stays unplaced but gets its Arabic name.
+    assert.deepEqual(tree.mainCategories.map(item => item.name).sort(), ['Beauty Care', 'Chosen by staff', 'Medicines', 'Sports Nutrition']);
+    assert.equal(tree.sections.find(item => item.name === 'General')!.nameAr, 'عام');
+    // Only the categories marked for creation are added: the Sports Nutrition sections, in the file's order.
+    const sports = tree.mainCategories.find(item => item.name === 'Sports Nutrition')!._id;
+    assert.deepEqual(tree.sections.filter(item => item.mainCategory === sports).map(item => item.name),
+      ['Proteins', 'Amino Acids', 'Protein Bars & Drinks', 'Pre-Workout & Energy', 'Weight Management', 'Sports Accessories']);
+    assert.equal(tree.sections.find(item => item.name === 'Skincare')!.mainCategory, own);
+    assert.equal(tree.sections.find(item => item.name === 'General')!.mainCategory, undefined);
+    assert.equal(tree.sections.length, 10, 'no other category is created');
+    // Every name staff did not type themselves has an Arabic form.
+    assert.deepEqual([...tree.mainCategories, ...tree.sections, ...tree.subcategories].filter(item => item.name !== 'Chosen by staff' && item.name !== 'Skincare' && !item.nameAr).map(item => item.name), []);
+    // The category called "Diaper" holds adult products, so the starter file keeps it away from baby care.
+    const starter = starterTree as { mainCategories: { name: string; sections: { name: string }[] }[] };
+    assert.deepEqual(starter.mainCategories.filter(main => main.sections.some(section => section.name === 'Diaper')).map(main => main.name), ['Home Healthcare']);
+    assert.deepEqual(tree.subcategories.filter(item => item.category === String(hair)).slice(0, 2).map(item => item.name), ['Shampoo', 'Conditioner']);
+    assert.deepEqual(await db.collection('products').findOne({ _id: product }), { _id: product, product_id: 'PD1', name: 'Item', category: hair, price: 5, stock: 1 });
+    assert.deepEqual((await applyCategoryTree(db, starterTree, true)).actions, [], 'running it again changes nothing');
+
+    // Something staff started using is kept by the reversal.
+    const shampoo = tree.subcategories.find(item => item.category === String(hair) && item.name === 'Shampoo')!._id;
+    await assignSubcategory(db, { category: String(hair), subcategory: shampoo, ids: [String(product)] }, actor);
+    const reversal = await rollbackCategoryTree(db, starterTree, false);
+    assert.ok(reversal.actions.includes('take Hair Care out of Beauty Care'));
+    assert.ok(reversal.actions.includes('archive main category Medicines'));
+    assert.ok(reversal.actions.includes('archive category Proteins'));
+    assert.ok(reversal.actions.includes('archive main category Sports Nutrition'));
+    assert.equal((await readTaxonomy(db, true)).mainCategories.length, 4, 'a rollback preview writes nothing');
+    assert.equal((await readTaxonomy(db, true)).sections.length, 10);
+    const done = await rollbackCategoryTree(db, starterTree, true);
+    assert.ok(done.skipped.some(line => line.includes('Hair Care › Shampoo')));
+    const after = await readTaxonomy(db, true);
+    assert.deepEqual(after.mainCategories.map(item => item.name), ['Chosen by staff']);
+    assert.deepEqual(after.subcategories.map(item => item.name), ['Shampoo']);
+    assert.deepEqual(after.sections.map(item => item.name).sort(), ['Fever', 'General', 'Hair Care', 'Skincare']);
+    assert.equal(after.sections.find(item => item.name === 'Skincare')!.mainCategory, own);
+    assert.equal('nameAr' in (await db.collection('categories').findOne({ _id: hair }))!, false);
+    assert.equal('mainCategory' in (await db.collection('categories').findOne({ _id: hair }))!, false);
+    // It can be applied again after a reversal.
+    await applyCategoryTree(db, starterTree, true);
+    const again = await readTaxonomy(db, true);
+    assert.equal(again.subcategories.some(item => item.name === 'Conditioner'), true);
+    assert.equal(again.sections.filter(item => item.name === 'Proteins').length, 1);
+  } finally { await close(); }
+});

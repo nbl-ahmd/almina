@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-location-assign-relative-destination -- Session changes need a full reload to discard privileged router state. */
 import { useState } from "react";
+import { isTaxonomyConflict, taxonomyConflictMessages } from '@almina/contracts';
 import { useRouter } from "next/navigation";
 import { ArrowRightOnRectangleIcon } from "@heroicons/react/24/outline";
 import { adminFileLimit } from '../../lib/admin/upload-limits';
@@ -66,6 +67,7 @@ export async function adminRequest(
     if (failure && typeof failure === 'object' && 'error' in failure && failure.error === 'BRANCH_STOCK_CONFLICT') throw new Error('The branch allocations would exceed available catalogue stock. Review other branches before assigning this quantity or reducing catalogue stock.');
     if (failure && typeof failure === 'object' && 'error' in failure && failure.error === 'DELIVERY_SETUP_REQUIRED') throw new Error('Set the branch location and its login, then draw an active delivery area. The delivery database index must be ready.');
     if ((path === 'auth/order-routing' || /^auth\/users\/[^/]+\/assignment$/.test(path)) && failure && typeof failure === 'object' && 'error' in failure && failure.error === 'INVALID_TRANSITION') throw new Error('Keep a working login in each enabled branch. Clear active delivery areas, existing staff assignments and open orders before removing a branch.');
+    if (failure && typeof failure === 'object' && 'error' in failure && isTaxonomyConflict(failure.error)) throw new AdminConflictError(failure.error, taxonomyConflictMessages[failure.error]);
     if (failure && typeof failure === 'object' && 'error' in failure && failure.error === 'PRODUCT_FAMILY_CONFLICT') {
       throw new Error('Check the family name, brand, form, strength, category and option combinations. Each combination must be unique.');
     }

@@ -8,10 +8,14 @@ import { inputClass } from './styles';
 export type ComboOption = { value: string; label: string };
 
 /** Searchable single-select. With `onCreate`, a query that matches nothing offers "Add “query”". */
-export function Combobox({ name, value, onValueChange, options, placeholder = 'Select…', searchPlaceholder = 'Search…', onCreate, createNoun = 'item', loading = false, required, invalid, id, onOpen }: {
+export function Combobox({ name, value, onValueChange, options, placeholder = 'Select…', searchPlaceholder = 'Search…', onCreate, createNoun = 'item', loading = false, required, invalid, id, onOpen, limit = 50, action }: {
   name?: string; value: string; onValueChange: (value: string, option?: ComboOption) => void; options: ComboOption[];
   placeholder?: string; searchPlaceholder?: string; onCreate?: (label: string) => Promise<ComboOption>; createNoun?: string;
   loading?: boolean; required?: boolean; invalid?: boolean; id?: string; onOpen?: () => void;
+  /** Most options shown at once; searching narrows the rest. */
+  limit?: number;
+  /** A last row that is always offered and hands the typed text to the caller, for creation that needs its own form. */
+  action?: { label: (query: string) => string; run: (query: string) => void };
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -20,14 +24,17 @@ export function Combobox({ name, value, onValueChange, options, placeholder = 'S
   const [error, setError] = useState('');
   const listId = useId();
   const needle = query.trim().toLowerCase();
-  const matches = useMemo(() => options.filter(option => !needle || option.label.toLowerCase().includes(needle)).slice(0, 50), [options, needle]);
+  // Every typed word must appear, in any order: "hair shampoo" finds "Beauty › Hair Care › Shampoo".
+  const found = useMemo(() => { const words = needle.split(/\s+/).filter(Boolean); return options.filter(option => { const label = option.label.toLowerCase(); return words.every(word => label.includes(word)); }); }, [options, needle]);
+  const matches = found.slice(0, limit);
   const exact = options.some(option => option.label.toLowerCase() === needle);
   const canCreate = Boolean(onCreate && needle && !exact);
-  const rows: (ComboOption | { create: true })[] = [...matches, ...(canCreate ? [{ create: true as const }] : [])];
+  const rows: (ComboOption | { create: true } | { act: true })[] = [...matches, ...(canCreate ? [{ create: true as const }] : []), ...(action ? [{ act: true as const }] : [])];
   const selected = options.find(option => option.value === value);
   async function choose(index: number) {
     const row = rows[index];
     if (!row) return;
+    if ('act' in row) { const typed = query.trim(); setOpen(false); setQuery(''); action?.run(typed); return; }
     if ('create' in row) {
       if (!onCreate) return;
       setBusy(true); setError('');
@@ -59,15 +66,16 @@ export function Combobox({ name, value, onValueChange, options, placeholder = 'S
               className="mb-1 h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none placeholder:text-mute focus-visible:ring-2 focus-visible:ring-ink/80" />
             <ul id={listId} role="listbox" className="m-0 max-h-60 list-none overflow-y-auto p-0">
               {rows.map((row, index) => (
-                <li key={'create' in row ? '__create' : row.value} role="option" aria-selected={index === active}>
+                <li key={'act' in row ? '__action' : 'create' in row ? '__create' : row.value} role="option" aria-selected={index === active}>
                   <button type="button" disabled={busy} onClick={() => void choose(index)} onMouseMove={() => setActive(index)}
                     className={cn('flex min-h-9 w-full items-center gap-2 rounded-lg px-3 text-left text-[13px] text-ink', index === active && 'bg-fill')}>
-                    {'create' in row ? <><PlusIcon className="size-4 shrink-0" aria-hidden="true" /><span className="truncate">{busy ? 'Adding…' : `Add “${query.trim()}” as new ${createNoun}`}</span></>
+                    {'act' in row ? <><PlusIcon className="size-4 shrink-0" aria-hidden="true" /><span className="truncate">{action?.label(query.trim())}</span></> : 'create' in row ? <><PlusIcon className="size-4 shrink-0" aria-hidden="true" /><span className="truncate">{busy ? 'Adding…' : `Add “${query.trim()}” as new ${createNoun}`}</span></>
                       : <><span className="min-w-0 flex-1 truncate">{row.label}</span>{row.value === value ? <CheckIcon className="size-4 shrink-0" aria-hidden="true" /> : null}</>}
                   </button>
                 </li>
               ))}
-              {!rows.length ? <li className="px-3 py-6 text-center text-[13px] text-mute">{loading ? 'Loading…' : 'No matches.'}</li> : null}
+              {!found.length && !canCreate ? <li role="presentation" className="px-3 py-4 text-center text-[13px] text-mute">{loading ? 'Loading…' : 'No matches.'}</li> : null}
+              {found.length > matches.length ? <li role="presentation" className="px-3 py-2 text-center text-xs text-mute">{found.length - matches.length} more. Type to narrow the list.</li> : null}
             </ul>
             {error ? <p role="alert" className="m-0 px-3 pb-1 pt-2 text-xs font-medium text-bad">{error}</p> : null}
           </Popover.Content>

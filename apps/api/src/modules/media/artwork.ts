@@ -5,13 +5,15 @@ import { HttpError } from '../../errors.js';
 import { lookupDirectAsset, signedTickets, type CloudinaryConfig } from './cloudinary.js';
 import { categoryMetadataInput, mediaMetadataInput, saveDirectMedia } from './metadata.js';
 import { replaceCategory } from './retention.js';
+import { assertTaxonomyTarget, saveTaxonomyImage, type TaxonomyArtworkKind } from '../catalog/taxonomy.js';
 
 /** Where each kind of artwork may be stored. WhatsApp only accepts JPEG or PNG in a template header, so posters are JPEG. */
 function targets(kind: ArtworkKind, uploadKey: string, count: number): { publicIds: string[]; format: 'webp' | 'jpg' } {
   if (kind === 'banner') return { publicIds: ['desktop', 'mobile'].slice(0, count).map(size => `almina/banners/${uploadKey}-${size}`), format: 'webp' };
   if (kind === 'marketing') return { publicIds: [`almina/products/${uploadKey}-0`], format: 'webp' };
-  return { publicIds: [`almina/${kind === 'category' ? 'categories' : 'posters'}/${uploadKey}`], format: kind === 'poster' ? 'jpg' : 'webp' };
+  return { publicIds: [`almina/${kind === 'poster' ? 'posters' : 'categories'}/${uploadKey}`], format: kind === 'poster' ? 'jpg' : 'webp' };
 }
+const isTaxonomyKind = (kind: ArtworkKind): kind is TaxonomyArtworkKind => kind === 'main-category-icon' || kind === 'main-category-banner' || kind === 'subcategory';
 /** Marketing artwork is staff work; banners, categories and posters change the shop and are administrator work. */
 function permitted(kind: ArtworkKind, role: string) {
   if (role !== 'admin' && !(kind === 'marketing' && role === 'user')) throw new HttpError(403, 'FORBIDDEN');
@@ -35,6 +37,7 @@ export async function commitArtwork(db: Db, raw: unknown, actor: string, role: s
   const banner = input.kind === 'banner' ? mediaMetadataInput('banners', { name: input.name, link: input.link, ...(input.locale ? { locale: input.locale } : {}) }) : null;
   const category = input.kind === 'category'
     ? categoryMetadataInput({ ...(input.name === undefined ? {} : { name: input.name }), ...(input.color ? { color: input.color } : {}) }, Boolean(input.categoryId)) : null;
+  if ('targetId' in input) await assertTaxonomyTarget(db, input.kind, input.targetId);
   const receipts = db.collection<Receipt>('media_uploads');
   const digest = createHash('sha256').update(JSON.stringify({ actor, cloud: config.cloudName, input })).digest('hex');
   try { await receipts.insertOne({ _id: input.uploadKey, digest, actor, state: 'pending', createdAt: new Date() }); }
@@ -49,6 +52,9 @@ export async function commitArtwork(db: Db, raw: unknown, actor: string, role: s
   if (input.kind === 'marketing') {
     await db.collection<Document & { _id: string }>('marketing_assets').updateOne({ _id: input.uploadKey },
       { $setOnInsert: { image: result.image, actor, createdAt: new Date() } }, { upsert: true });
+  } else if (isTaxonomyKind(input.kind) && 'targetId' in input) {
+    // Saving the same address again changes nothing, so a retry after a lost response is safe.
+    await saveTaxonomyImage(db, input.kind, input.targetId, result.image, actor);
   } else {
     // The stored file name stays unique per upload: a record already carrying it means an earlier attempt saved it.
     const collection = input.kind === 'banner' ? 'banners' as const : input.kind === 'category' ? 'categories' as const : 'whatsappposters' as const;

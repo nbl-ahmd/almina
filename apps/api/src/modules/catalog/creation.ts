@@ -6,10 +6,13 @@ import { z } from 'zod';
 import { productFamilyFields, validateProductFamily } from '@almina/contracts';
 import { validateFamilyMembership } from './families.js';
 import { HttpError } from '../../errors.js';
+import { productSubcategory } from './taxonomy.js';
 
 const money = z.union([z.string(), z.number()]).refine(value => /^\d+(\.\d{1,2})?$/.test(String(value)) && Number(value) <= Number.MAX_SAFE_INTEGER / 100).transform(Number);
 const boolean = z.union([z.boolean(), z.enum(['true', 'false']).transform(value => value === 'true')]).default(false);
 const input = z.object({ ...productFamilyFields, ...productContentFields, name: z.string().trim().min(1).max(500), category: z.string().regex(/^[a-f0-9]{24}$/i),
+  // '' is the editor's "no subcategory".
+  subcategory: z.union([z.literal('').transform(() => undefined), z.string().regex(/^[a-f0-9]{24}$/i)]).optional(),
   barcode: z.string().trim().max(500), price: money, stock: z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)]).pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER)),
   vat: boolean, sale: boolean, featured: boolean, salePrice: money.optional(), description: z.string().max(4000).optional(),
 }).strict().superRefine(validateProductFamily).refine(value => (!value.sale || value.salePrice !== undefined) && (value.salePrice === undefined || value.salePrice <= value.price));
@@ -48,12 +51,14 @@ export async function allocateCatalogIds(db: Db, count: number, floor: number, s
   return Array.from({ length: count }, (_, index) => `PD${String(start + index + 1).padStart(4, '0')}`);
 }
 export function catalogProductDocument(value: ProductInput, id: string, category: ObjectId, assets: Assets = { images: [], gdriveFileIds: [] }) {
-  return { ...Object.fromEntries(Object.entries(value).filter(([,item])=>item!==undefined)), category, product_id: id, ...assets, _id: new ObjectId(), disabled: false, createdAt: new Date() };
+  // The subcategory is added only after it has been checked against the section, as an identifier rather than text.
+  return { ...Object.fromEntries(Object.entries(value).filter(([key,item])=>item!==undefined&&key!=='subcategory')), category, product_id: id, ...assets, _id: new ObjectId(), disabled: false, createdAt: new Date() };
 }
 export async function insertCatalogProduct(db: Db, value: ProductInput, id: string, actor: string, session: ClientSession, assets: Assets = { images: [], gdriveFileIds: [] }, draft = false) {
   const category = await db.collection('categories').findOne({ _id: new ObjectId(value.category), archivedAt: { $exists: false }, ...(draft ? { disabled: { $ne: true } } : {}) }, { session });
   if (!category) throw new HttpError(400, 'INVALID_REQUEST');
   const product = { ...catalogProductDocument(value, id, category._id, assets),
+    ...(value.subcategory ? { subcategory: await productSubcategory(db, value.subcategory, category._id, session) } : {}),
     ...(draft ? { catalogManaged: true, published: false, disabled: true } : {}) };
   await validateFamilyMembership(db, product, session);
       await validateAudience(db, product, session);

@@ -24,6 +24,12 @@ Title and primary action, filter chips, search field, table with footer paginati
   upload, bulk go-live, bulk product type behind a confirming dialog, numbered pagination. The former Needs action screen is this list with filters.
 - **Categories and banners**: image thumbnail column; banners show which eight are live in the carousel.
 
+## Category tree
+One card per main category with its sections as rows and subcategories disclosed beneath. Each row: picture, English name,
+Arabic name or "No Arabic name", counts, move up and down, the add-child action and an overflow menu. Only hidden records
+carry a badge. The product editor offers one searchable list of full paths with "Add a category", which creates missing
+levels in a dialog and selects the result.
+
 ## Catalogue quality
 Completeness meters with a scope switch (live, in stock, whole catalogue), Google readiness and barcode health side by side, then the
 ranked work list (thumbnail, missing details as pills, the reason it ranks, stock, units sold) with one confirmed bulk action, then the

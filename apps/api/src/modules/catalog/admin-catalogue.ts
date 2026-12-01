@@ -41,10 +41,12 @@ const filterMatch: Record<CatalogueFilter, Document> = {
 const literal = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Archived products never appear; search and category narrow every view and count. */
-function baseMatch(context: Pick<CatalogueContext, 'q' | 'category'>): Document {
+function baseMatch(context: Pick<CatalogueContext, 'q' | 'category' | 'subcategory'>): Document {
   return { $and: [
     { archivedAt: { $exists: false } },
     ...(context.category ? [{ category: new ObjectId(context.category) }] : []),
+    // `null` also matches products saved before subcategories existed.
+    ...(context.subcategory ? [{ subcategory: context.subcategory === 'none' ? null : new ObjectId(context.subcategory) }] : []),
     ...(context.q ? [{ $or: ['name', 'product_id', 'brand', 'barcode', 'gtin'].map(field => ({ [field]: { $regex: literal(context.q!), $options: 'i' } })) }] : []),
   ] };
 }

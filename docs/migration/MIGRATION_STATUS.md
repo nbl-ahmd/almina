@@ -1,3 +1,17 @@
+## 2026-12-01 — Category hierarchy: main category, section, subcategory (branch `claude/category-tree`, not deployed)
+
+Existing categories become the middle level and keep their identifiers, addresses and commerce behaviour. Adds main
+categories and subcategories (new collections), an optional `product.subcategory`, a desktop category menu, main
+category pages listing all their products, storefront browsing in English and Arabic, an admin tree manager, a single most-precise category picker with guided creation, and bulk placement. API before
+website; two additive indexes; an optional starter tree with dry run and rollback is **not applied**. Design, rules,
+release order, rollback and open items: [CATEGORY_HIERARCHY_2026-12-01.md](CATEGORY_HIERARCHY_2026-12-01.md).
+
+Checks (1 December, local, disposable data): typecheck, lint, builds and the three smoke checks passed; unit 711
+(597 passed, 114 database tests skipped there), API 177, database integration 258 and all 292 browser tests passed. The
+category menu, main category pages, browse view and admin screens were checked by eye in English and Arabic on a local
+preview seeded with a public sample of the catalogue. Not verified: production data volumes and timing, Atlas Search with
+the new category filters, real Cloudinary uploads, a native reading of the Arabic text, and any deployed environment.
+
 ## 2026-12-01 — Storefront analytics switched on (branch `claude/analytics-essentials`)
 
 The owner asked for PostHog on the live site: `POSTHOG_PROJECT_KEY` is set for production with this release; anonymous counting

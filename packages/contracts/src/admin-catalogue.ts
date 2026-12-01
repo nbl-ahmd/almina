@@ -24,6 +24,8 @@ const listContext = {
   filter: z.enum(catalogueFilters).default('all'),
   q: z.string().trim().min(1).max(80).optional(),
   category: objectId.optional(),
+  /** One subcategory, or 'none' for products not yet placed in any. */
+  subcategory: z.union([objectId, z.literal('none')]).optional(),
 };
 export const catalogueContextSchema = z.object(listContext).strict();
 export type CatalogueContext = z.infer<typeof catalogueContextSchema>;
@@ -90,13 +92,14 @@ export function catalogueContextParams(context: Partial<CatalogueContext>): URLS
   if (context.filter && context.filter !== 'all') params.set('filter', context.filter);
   if (context.q) params.set('q', context.q);
   if (context.category) params.set('category', context.category);
+  if (context.subcategory) params.set('subcategory', context.subcategory);
   return params;
 }
 /** Reads a list context from page parameters, dropping anything unknown instead of failing the page. */
 export function readCatalogueContext(source: Record<string, unknown>): CatalogueContext {
   const pick = <T extends z.ZodType>(schema: T, value: unknown): z.infer<T> | undefined => { const parsed = schema.safeParse(value); return parsed.success ? parsed.data : undefined; };
-  const q = pick(listContext.q, source.q), category = pick(objectId, source.category);
+  const q = pick(listContext.q, source.q), category = pick(objectId, source.category), subcategory = pick(listContext.subcategory, source.subcategory);
   // 'disabled' is the name older links use for hidden products.
   return { view: pick(z.enum(catalogueViews), source.view === 'disabled' ? 'hidden' : source.view) ?? 'all', filter: pick(z.enum(catalogueFilters), source.filter) ?? 'all',
-    ...(q ? { q } : {}), ...(category ? { category } : {}) };
+    ...(q ? { q } : {}), ...(category ? { category } : {}), ...(subcategory ? { subcategory } : {}) };
 }

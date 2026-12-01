@@ -1,6 +1,7 @@
 import { getLocale } from '../lib/server/i18n';
 import { shopText as u } from '../lib/i18n-storefront';
 import { CategoryTile } from './category-tile';
+import { localName } from '../lib/catalog/taxonomy';
 import { ProductCard } from './product-card';
 import Link from './app-link';
 import { type Category, type Product } from '../lib/catalog/model';
@@ -18,7 +19,7 @@ export async function ProductGrid({ products, headingLevel = 2, variant: _varian
 }
 export async function CategoryGrid({ categories, rail = false, photos }: { categories: Category[]; rail?: boolean; photos?: Map<string,string> }) {
   const locale = await getLocale();
-  return categories.length ? <div className={rail ? 'scrollbar-none grid auto-cols-[160px] grid-flow-col grid-rows-2 gap-3 overflow-x-auto pb-2 md:auto-cols-[220px]' : 'category-grid grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8'}>{categories.map(category => <CategoryTile key={category._id} category={category} fallback={photos?.get(category._id)} />)}</div> : <div className="empty-state rounded-2xl"><h2>{u(locale,"Categories are not available yet")}</h2><Link className="button button-secondary" href="/categories">{u(locale,"Browse categories")}</Link></div>;
+  return categories.length ? <div className={rail ? 'scrollbar-none grid auto-cols-[160px] grid-flow-col grid-rows-2 gap-3 overflow-x-auto pb-2 md:auto-cols-[220px]' : 'category-grid grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8'}>{categories.map(category => <CategoryTile key={category._id} category={category} fallback={photos?.get(category._id)} label={localName(category, locale)} />)}</div> : <div className="empty-state rounded-2xl"><h2>{u(locale,"Categories are not available yet")}</h2><Link className="button button-secondary" href="/categories">{u(locale,"Browse categories")}</Link></div>;
 }
 export async function Breadcrumb({ title, parents = [] }: { title: string; parents?: { name: string; path: string }[] }) {
   const locale = await getLocale();
