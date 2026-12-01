@@ -18,9 +18,13 @@ checkout, and how fast pages feel. Orders in MongoDB remain the authoritative re
 | Allowed | Events with a random identifier in local storage | Same |
 | Do Not Track or Global Privacy Control | Nothing sent, SDK not downloaded | Same |
 
-- A first-visit bar (English and Arabic) offers equally weighted **Allow** and **Decline**. It is hidden on checkout and while the
-  delivery sheet or another dialog is open, and steps aside for the phone purchase docks. The footer usage preferences change the
-  choice later.
+- A first-visit popup (English and Arabic; reworded 1 December) offers equally weighted **Accept all** and **Reject
+  optional**, with **Customize** showing Essential (always on) and an Analytics switch that starts off. It rests on the phone
+  tab bar, is hidden on checkout and while the delivery sheet or another dialog is open, and steps aside for the phone
+  purchase docks. **Cookie settings** in the footer changes the choice later.
+- At the owner's request the popup and footer no longer name PostHog; the privacy page still names it, its EU storage and
+  what it receives. The popup says analytics does not collect prescription or card details; the chosen payment method
+  (not card data) is among the events, as the privacy page says.
 - With anonymous counting on, visitors who have not answered are counted from their first page, before they may have read the bar.
 - Withdrawing permission opts out, resets the SDK and removes its stored keys.
 - The consent record moved to `almina.optional-usage.v2`: permission given before covered only first-party counts, so it is asked

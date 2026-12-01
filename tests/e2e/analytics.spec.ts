@@ -46,7 +46,7 @@ async function products(page: Page) {
 test('before a choice, counting is anonymous, stores nothing and never names medicines or searches', async ({ page }) => {
   const sent = await provider(page), pages = await products(page);
   await page.goto(`${pages.general}?utm_source=newsletter&q=metformin`);
-  await expect(page.getByRole('region', { name: 'Analytics choice' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Cookie consent' })).toBeVisible();
   await sent.arrives('product_viewed');
   expect(sent.named('product_viewed')[0]!.properties).toMatchObject({ product_name: 'Gentle Lotion', $cookieless_mode: true, $pathname: '/products/:product', utm_source: 'newsletter' });
   await page.goto(pages.medicine);
@@ -90,22 +90,48 @@ test('permission adds a stored identifier and withdrawing it removes the identif
   const sent = await provider(page), pages = await products(page);
   await page.goto(pages.general);
   await sent.arrives('product_viewed');
-  await page.getByRole('region', { name: 'Analytics choice' }).getByRole('button', { name: 'Allow', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Analytics choice' })).toHaveCount(0);
+  await page.getByRole('region', { name: 'Cookie consent' }).getByRole('button', { name: 'Accept all', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Cookie consent' })).toHaveCount(0);
   await expect.poll(() => deviceKeys(page)).not.toEqual([]);
   const before = sent.events.length;
   await page.getByRole('link', { name: 'Privacy policy' }).first().click();
   await expect.poll(() => sent.events.slice(before).filter(item => item.event === '$pageview' && item.properties.$pathname === '/privacy').length).toBeGreaterThan(0);
   const identified = sent.events.slice(before).find(item => item.properties.$pathname === '/privacy')!;
   expect(identified.properties.$cookieless_mode).toBeUndefined();
-  await page.getByRole('button', { name: 'Usage preferences', exact: true }).click();
-  await page.getByRole('button', { name: 'Decline optional reports', exact: true }).click();
+  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await page.getByRole('region', { name: 'Cookie settings' }).getByRole('button', { name: 'Reject optional', exact: true }).click();
   await expect.poll(() => deviceKeys(page)).toEqual([]);
   const withdrawn = sent.events.length;
   await page.getByRole('link', { name: 'Al Mina Pharmacy home' }).first().click();
   await expect.poll(() => sent.events.length).toBeGreaterThan(withdrawn);
   for (const item of sent.events.slice(withdrawn)) expect(item.properties.$cookieless_mode).toBe(true);
   expect(await deviceKeys(page)).toEqual([]);
+});
+
+test('customizing starts with analytics off, and only a switched-on choice stores anything', async ({ page }) => {
+  const sent = await provider(page), pages = await products(page);
+  await page.goto(pages.general);
+  const banner = page.getByRole('region', { name: 'Cookie consent' });
+  await expect(banner.getByRole('heading', { name: 'Your privacy matters' })).toBeVisible();
+  await expect(banner).toContainText('We don’t use analytics to collect your prescription details or card details.');
+  // The popup names no provider; the privacy policy does.
+  await expect(banner).not.toContainText('PostHog');
+  await banner.getByRole('button', { name: 'Customize', exact: true }).click();
+  await expect(banner).toContainText('Always active');
+  const analytics = banner.getByRole('switch', { name: 'Analytics' });
+  await expect(analytics).not.toBeChecked();
+  expect(await deviceKeys(page)).toEqual([]);
+  await banner.getByRole('button', { name: 'Save my choices', exact: true }).click();
+  await expect(banner).toHaveCount(0);
+  expect(await page.evaluate(storageKey => localStorage.getItem(storageKey), key)).toBe('declined');
+  await page.evaluate(() => { localStorage.clear(); window.dispatchEvent(new Event('almina-usage-change')); });
+  await analytics.check();
+  await banner.getByRole('button', { name: 'Save my choices', exact: true }).click();
+  await expect(banner).toHaveCount(0);
+  expect(await page.evaluate(storageKey => localStorage.getItem(storageKey), key)).toBe('allowed');
+  await expect.poll(() => sent.bodies.length).toBeGreaterThan(0);
+  await page.goto(origin + '/privacy');
+  await expect(page.getByRole('article')).toContainText('PostHog');
 });
 
 test('a browser privacy signal and staff screens send nothing', async ({ page }) => {
@@ -116,8 +142,8 @@ test('a browser privacy signal and staff screens send nothing', async ({ page })
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await page.addInitScript(storageKey => { localStorage.setItem(storageKey, 'allowed'); Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }); }, key);
   await page.goto(origin + '/cart');
-  await expect(page.getByText('Optional usage reports: off.', { exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Analytics choice' })).toHaveCount(0);
+  await expect(page.getByText('Optional analytics: off.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Cookie consent' })).toHaveCount(0);
   await page.waitForTimeout(3000);
   expect(sent.bodies).toEqual([]);
   // The SDK itself is not even downloaded.
@@ -152,15 +178,26 @@ for (const width of [360, 1280]) test(`the choice bar fits at ${width}px without
   await page.setViewportSize({ width, height: 800 });
   await page.addInitScript(id => localStorage.setItem('almina.cart.v1', JSON.stringify([{ id, quantity: 1 }])), productId);
   await page.goto(origin + '/products');
-  const banner = page.getByRole('region', { name: 'Analytics choice' });
+  const banner = page.getByRole('region', { name: 'Cookie consent' });
   await expect(banner).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   const box = (await banner.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(0);
   const basket = page.locator('.qc-cart-bar');
-  if (width < 900) { const other = (await basket.boundingBox())!; expect(box.y + box.height).toBeLessThanOrEqual(other.y); }
+  // It rests low: just above the basket bar on phones, near the bottom edge on wider screens.
+  const clearance = async () => {
+    const popup = (await banner.boundingBox())!, floor = width < 900 ? (await basket.boundingBox())!.y : 800;
+    return floor - (popup.y + popup.height);
+  };
+  await expect.poll(clearance).toBeGreaterThanOrEqual(0);
+  await expect.poll(clearance).toBeLessThanOrEqual(26);
   await page.screenshot({ path: `.verification-results/analytics-banner-${width}.png` });
-  await banner.getByRole('button', { name: 'Decline', exact: true }).click();
+  await banner.getByRole('button', { name: 'Customize', exact: true }).click();
+  expect((await banner.boundingBox())!.y).toBeGreaterThanOrEqual(0);
+  await expect.poll(clearance).toBeGreaterThanOrEqual(0);
+  await page.screenshot({ path: `.verification-results/analytics-banner-custom-${width}.png` });
+  await page.reload();
+  await banner.getByRole('button', { name: 'Reject optional', exact: true }).click();
   await expect(banner).toHaveCount(0);
 });
 
@@ -169,8 +206,11 @@ test('the choice is offered in Arabic, right to left', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.context().addCookies([{ name: 'almina_lang', value: 'ar', url: origin }]);
   await page.goto(origin + '/products');
-  const banner = page.getByRole('region', { name: 'خيار التحليلات' });
-  await expect(banner.getByRole('button', { name: 'رفض', exact: true })).toBeVisible();
+  const banner = page.getByRole('region', { name: 'الموافقة على ملفات تعريف الارتباط' });
+  await expect(banner.getByRole('button', { name: 'رفض الاختيارية', exact: true })).toBeVisible();
+  // Without a basket bar it sits on the tab bar.
+  const popup = (await banner.boundingBox())!, tabs = (await page.locator('.mobile-nav').boundingBox())!;
+  expect(Math.abs(tabs.y - (popup.y + popup.height))).toBeLessThanOrEqual(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: '.verification-results/analytics-banner-ar.png' });
 });
@@ -181,7 +221,7 @@ test.describe('a brand new phone visitor', () => {
   for (const path of ['/', '/products/synthetic-care-product--PD0001']) test(`is never asked two things at once on ${path}`, async ({ page }) => {
     await provider(page);
     await page.goto(origin + path);
-    const banner = page.getByRole('region', { name: 'Analytics choice' });
+    const banner = page.getByRole('region', { name: 'Cookie consent' });
     await page.waitForTimeout(3000);
     await page.screenshot({ path: `.verification-results/analytics-first-visit${path === '/' ? '-home' : '-product'}.png` });
     const sheet = page.locator('dialog[open]');

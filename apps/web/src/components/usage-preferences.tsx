@@ -8,10 +8,14 @@ import type { Choice } from '../lib/telemetry/reporter';
 import { chooseOrderSource, orderSourceConsentKey, shownChoice } from '../lib/attribution/order-source';
 
 /** Optional usage reporting controls, shown inside the storefront footer panel. */
-const reportsCopy = 'Help improve shopping and checkout with optional usage reports. Reports count browsing, searches and checkout activity without product identities, search text, contact details or order details. Published campaign names may be included.';
+const reportsCopy = {
+  en: 'We use essential cookies to make Al Mina Pharmacy work properly. With your permission, we also count browsing, searches and checkout activity to improve your shopping experience, without product identities, search text, contact details or order details. Published campaign names may be included.',
+  ar: 'نستخدم ملفات تعريف الارتباط الأساسية ليعمل موقع صيدلية المينة بشكل صحيح. وبإذنك نحصي أيضاً التصفح وعمليات البحث وخطوات الشراء لتحسين تجربة التسوق، دون هوية المنتجات أو كلمات البحث أو بيانات الاتصال أو تفاصيل الطلب. قد تُضمَّن أسماء الحملات المنشورة.',
+};
 
 export function UsagePreferences({locale='en',reporting=true,analytics,orderSource=false}:{locale?:'en'|'ar';reporting?:boolean;analytics?:{cookieless:boolean}|undefined;orderSource?:boolean}) {
   const pathname=usePathname();
+  const copy=consentCopy(locale,analytics?.cookieless??false),ar=locale==='ar';
   useEffect(()=>{const timer=setTimeout(()=>recordCommerceEvent('page_viewed'),0);return()=>clearTimeout(timer);},[pathname]);
   const [choice, setChoice] = useState<Choice>('unset');
   const [blocked, setBlocked] = useState(true);
@@ -43,18 +47,19 @@ export function UsagePreferences({locale='en',reporting=true,analytics,orderSour
   }, [reporting, orderSource]);
   function select(value: 'allowed' | 'declined') {
     if (value === 'allowed' && privacyBlocked()) return;
-    if (!chooseUsage(value)) { setError('Your preference could not be saved. Optional reports remain disabled.'); return; }
+    if (!chooseUsage(value)) { setError(`${copy.failed} ${ar ? 'التحليلات الاختيارية متوقفة.' : 'Optional analytics stay off.'}`); return; }
     if (orderSource) chooseOrderSource(value === 'allowed');
     enableUsageReports(reporting && value === 'allowed'); setReportsAllowed(value === 'allowed'); setChoice(value); setEditing(false); setError('');
   }
-  return <section className="usage-preferences border-t py-6 text-sm" aria-label="Optional usage reports">
-    {!ready ? <p role="status">Loading usage preferences…</p> : choice === 'unset' || editing ? <>
-      <h2 className="mb-2 text-base font-semibold">Optional usage reports</h2>
-      {analytics ? <p className="max-w-[70ch] leading-6">{[consentCopy(locale, analytics.cookieless).body, orderSource ? orderSourceCopy(locale) : '', consentCopy(locale, analytics.cookieless).without].filter(Boolean).join(' ')} Changing your preference stops future reports under your earlier choice.</p>
-        : <p className="max-w-[70ch] leading-6">{reporting ? `${reportsCopy} ` : ''}{orderSource ? `${orderSourceCopy('en')} ` : ''}Changing your preference stops future reports.</p>}
-      {blocked ? <p role="status">Your browser’s privacy preference disables optional reports.</p> : null}
-      <div className="flex flex-wrap gap-3"><button type="button" disabled={blocked} onClick={() => select('allowed')}>Allow optional reports</button><button type="button" className="button-secondary" onClick={() => select('declined')}>Decline optional reports</button></div>
-    </> : <div className="flex flex-wrap items-center gap-3"><span>Optional usage reports: {blocked || choice !== 'allowed' ? 'off' : 'on'}.</span>{analytics?.cookieless && !blocked && choice !== 'allowed' ? <span>Anonymous counts without cookies stay on.</span> : null}<button type="button" className="button-secondary" onClick={() => setEditing(true)}>Usage preferences</button></div>}
+  const stops = ar ? 'تغيير اختيارك يوقف التقارير اللاحقة وفق اختيارك السابق.' : 'Changing your choice stops future reports under your earlier choice.';
+  const about = [analytics ? `${copy.body} ${copy.never}` : reporting ? reportsCopy[locale] : '', orderSource ? orderSourceCopy(locale) : '', analytics ? copy.anonymous : '', stops].filter(Boolean).join(' ');
+  return <section className="usage-preferences border-t py-6 text-sm" aria-label={copy.settings}>
+    {!ready ? <p role="status">{ar ? 'جارٍ تحميل الإعدادات…' : 'Loading cookie settings…'}</p> : choice === 'unset' || editing ? <>
+      <h2 className="mb-2 text-base font-semibold">{copy.settings}</h2>
+      <p className="max-w-[70ch] leading-6">{about}</p>
+      {blocked ? <p role="status">{ar ? 'تفضيل الخصوصية في متصفحك يوقف التحليلات الاختيارية.' : 'Your browser’s privacy preference turns optional analytics off.'}</p> : null}
+      <div className="flex flex-wrap gap-3"><button type="button" disabled={blocked} onClick={() => select('allowed')}>{copy.accept}</button><button type="button" className="button-secondary" onClick={() => select('declined')}>{copy.reject}</button></div>
+    </> : <div className="flex flex-wrap items-center gap-3"><span>{blocked || choice !== 'allowed' ? (ar ? 'التحليلات الاختيارية: متوقفة.' : 'Optional analytics: off.') : (ar ? 'التحليلات الاختيارية: مفعّلة.' : 'Optional analytics: on.')}</span>{analytics?.cookieless && !blocked && choice !== 'allowed' ? <span>{ar ? 'يستمر الإحصاء المجهول دون ملفات تعريف الارتباط.' : 'Anonymous counts without cookies stay on.'}</span> : null}<button type="button" className="button-secondary" onClick={() => setEditing(true)}>{copy.settings}</button></div>}
     {reporting ? <SearchUsagePreferences locale={locale} enabled={ready&&!blocked&&reportsAllowed}/> : null}
     {error ? <p role="alert" className="mt-3">{error}</p> : null}
   </section>;
