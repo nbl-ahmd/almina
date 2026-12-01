@@ -63,9 +63,24 @@ test('shop event values are validated', () => {
 });
 
 test('only confirmed general-sale products are named', () => {
-  const product = { _id: 'bbbbbbbbbbbbbbbbbbbbbbbb', name: 'Daily care', brand: 'Care', category: { name: 'Skin' } };
-  assert.deepEqual(productSignal({ ...product, productType: 'general' }, 12), { product_id: product._id, product_name: 'Daily care', product_category: 'Skin', product_brand: 'Care', price_aed: 12 });
+  const product = { _id: 'bbbbbbbbbbbbbbbbbbbbbbbb', name: 'Daily care', brand: 'Care', category: { name: 'Skincare' } };
+  assert.deepEqual(productSignal({ ...product, productType: 'general' }, 12), { product_id: product._id, product_name: 'Daily care', product_category: 'Skincare', product_brand: 'Care', price_aed: 12 });
   for (const productType of ['otc', 'prescription', 'unreviewed', '', undefined]) assert.equal(productSignal({ ...product, productType }, 12), undefined);
+});
+
+test('general products are named only in listed categories and never with a sensitive name', () => {
+  const named = (category: string, name = 'Daily item') => productSignal({ _id: 'bbbbbbbbbbbbbbbbbbbbbbbb', name, productType: 'general', category: { name: category } }, 12) !== undefined;
+  for (const category of ['Skincare', 'Skin Care', 'Oral Care', 'Baby Milk & Nutrition', 'First Aid', 'Lozenges & Oral Refreshers', 'Medical Equipment',
+    'Medical Supplies', 'Supports & Braces', 'Vitamins & Supplements', 'Nutrition']) assert.equal(named(category), true, category);
+  for (const category of ['Condoms', 'Sexual Wellness', 'Feminine Care', 'Diaper', 'General', 'A new category', '']) assert.equal(named(category), false, category);
+  for (const name of ['Woltest Pregnancy Test Cassette', '21st Diabetic Formula', 'Accu Fine Needle 31G', 'Novamed BP Monitor', 'Omron Complete BPM ECG',
+    'Wellman Conception Tablets', 'Stud 100 Desensitizing Delay Spray', 'Urine Container 60 ml', 'Stool Container', 'Glucose Test Strips']) assert.equal(named('Medical Supplies', name), false, name);
+  for (const name of ['Face Mask 3 Ply', 'Gluco Chondroitin 60', 'Braun Thermometer', 'Perfume Tester']) assert.equal(named('Medical Supplies', name), true, name);
+});
+
+test('checkout starts and opened search results pass without search words', () => {
+  assert.deepEqual(capture('checkout_started', { item_count: 2 })?.properties, { item_count: 2 });
+  assert.deepEqual(capture('search_result_clicked', { position: 3, query: 'metformin' })?.properties, { position: 3 });
 });
 
 test('purchases carry value and size only; contact links carry the channel only', () => {

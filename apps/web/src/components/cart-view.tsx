@@ -8,6 +8,7 @@ import Link from './app-link';
 import { ProductImage } from './product-image';
 import { CurrencyAmount } from './currency-amount';
 import { recordCommerceEvent } from '../lib/telemetry/browser';
+import { track } from '../lib/analytics/client';
 import { loadCart, checkAddition } from '../app/(storefront)/cart/actions';
 import { money, type CartLine } from '../lib/catalog/model';
 import { Icon } from './storefront-icon';
@@ -59,6 +60,8 @@ export function CartView({ checkout = false, recommendations, cloudName, locale 
       if (JSON.stringify(latest) !== JSON.stringify(storedCart())) { setError(t(locale, 'cartChanged')); return; }
       saveCart(quantity === 0 ? latest.filter(line => line.id !== id) : latest.map(line => line.id === id ? { id, quantity } : line));
       recordCommerceEvent('cart_updated');
+      const before = latest.find(line => line.id === id)?.quantity ?? 0;
+      if (quantity > before) track('product_added_to_cart', { quantity: quantity - before });
     } catch { setError(t(locale, 'cartSaveError')); }
     finally { setPending(false); }
   }

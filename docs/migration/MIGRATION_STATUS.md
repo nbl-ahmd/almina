@@ -1,3 +1,12 @@
+## 2026-12-01 — Storefront analytics switched on (branch `claude/analytics-essentials`)
+
+The owner asked for PostHog on the live site: `POSTHOG_PROJECT_KEY` is set for production with this release; anonymous counting
+stays off, so only visitors who allow analytics are counted. General-sale products in listed categories are named, except
+sensitive names; medicines never are. New events: checkout start and product opened from search; cart additions from the cart
+page, bundles and buy-again are counted. The privacy page matches the controls shown and mentions approximate location. Google
+widget and review survey unchanged. No API, database or checkout calculation change. Legal review of health-data rules is still
+outstanding. Rollback: remove the variable and redeploy. See [analytics](ANALYTICS_2026-11-27.md).
+
 ## 2026-11-30 — Server errors while the free API instance wakes (branch `claude/api-wake-resilience`, not deployed)
 
 Cause, from production logs: the API's free Render instance on the 26 November host stops after 15 idle minutes and

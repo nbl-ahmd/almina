@@ -60,7 +60,8 @@ const domain = (value: unknown) => value === '$direct' || (typeof value === 'str
 
 const events = new Set(['$pageview', '$pageleave', '$web_vitals', 'product_viewed', 'product_added_to_cart', 'cart_updated',
   'checkout_reviewed', 'checkout_confirmed', 'checkout_failed', 'client_error', 'search_performed', 'search_matched',
-  'campaign_viewed', 'campaign_clicked', 'contact_clicked']);
+  'campaign_viewed', 'campaign_clicked', 'contact_clicked',
+  'checkout_started', 'search_result_clicked']);
 
 /** Set by the SDK: identifiers, device description and scroll depth. None carries page content. */
 const sdkKeys = new Set(['token', 'distinct_id', '$device_id', '$session_id', '$window_id', '$lib', '$lib_version', '$insert_id', '$time',
@@ -76,7 +77,7 @@ const flag = (value: unknown) => typeof value === 'boolean' ? value : undefined;
 /** The shop's own event properties. */
 const shopKeys: Record<string, (value: unknown) => unknown> = {
   product_id: matching(/^[a-fA-F0-9]{24}$/), product_name: text(200), product_category: text(100), product_brand: text(100),
-  price_aed: amount, quantity: amount, value_aed: amount, item_count: amount,
+  price_aed: amount, quantity: amount, value_aed: amount, item_count: amount, position: amount,
   payment_method: matching(/^[a-z_]{1,20}$/), error_code: matching(/^[A-Z_]{1,40}$/), campaign: matching(/^[a-z0-9-]{1,100}$/),
   channel: matching(/^(phone|whatsapp|email)$/), locale: matching(/^(en|ar)$/),
   ...Object.fromEntries(['LCP', 'INP', 'CLS', 'FCP', 'TTFB'].map(name => [`$web_vitals_${name}_value`, amount])),
@@ -117,9 +118,19 @@ export function sanitizeCapture<T extends Capture>(capture: T | null, origin: st
 
 export type ProductSignal = { product_id: string; product_name: string; product_category: string; product_brand?: string; price_aed: number };
 
-/** Only confirmed general-sale products may be named. Medicines and unclassified products can reveal a health condition. */
+/** Categories whose general-sale products may be named, compared without spaces or punctuation. A new or renamed category is
+ *  not named until it is added here. Left out: sexual health, feminine care, diapers and the mixed General category. */
+const namedCategories = new Set(['babycare', 'babyfeeding', 'babymilknutrition', 'bodycare', 'cosmetics', 'deodorants', 'firstaid',
+  'footcare', 'fragrances', 'haircare', 'lipcare', 'lozengesoralrefreshers', 'medicalequipment', 'medicalsupplies', 'nailcare',
+  'nutrition', 'oralcare', 'skincare', 'suncare', 'supportsbraces', 'vitaminssupplements']);
+
+/** Within those categories, names that point to a health condition or intimate use are still withheld. */
+const sensitiveName = /diabet|gluco(se|meter)|insulin|lancet|needle|syringe|blood pressure|\bbpm?\b|pregnan|ovulat|fertil|conception|prenatal|pre-natal|condom|lubric|\bdelay\b|erect|libido|desensiti|incontinen|catheter|ostomy|adult (dry|diaper|pant)|\bhiv\b|stool|urine|menstr|sanitary|maternity|\btest\b/i;
+
+/** Only confirmed general-sale products in those categories may be named. */
 export function productSignal(product: { _id: string; name: string; productType?: string | undefined; brand?: string | undefined; familyBrand?: string | undefined; category: { name: string } }, price: number): ProductSignal | undefined {
-  if (product.productType !== 'general') return undefined;
+  if (product.productType !== 'general' || !namedCategories.has(product.category.name.toLowerCase().replace(/[^a-z]/g, ''))
+    || sensitiveName.test(product.name)) return undefined;
   const brand = (product.brand || product.familyBrand)?.slice(0, 100);
   return { product_id: product._id, product_name: product.name.slice(0, 200), product_category: product.category.name.slice(0, 100),
     ...(brand ? { product_brand: brand } : {}), price_aed: price };

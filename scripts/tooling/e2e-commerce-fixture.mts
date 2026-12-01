@@ -67,6 +67,12 @@ app.post('/__fixture/products', async (req, res) => {
     // A fixed identifier lets a test predict catalogue order.
     ...(typeof (row._id as { $oid?: unknown } | undefined)?.$oid === 'string' ? { _id: new ObjectId((row._id as { $oid: string }).$oid) } : {}) }));
   if (docs.length > 200) return res.status(400).end();
+  // A named category is created for the test; other products stay in the shared synthetic one.
+  for (const doc of docs as Record<string, unknown>[]) {
+    if (typeof doc.categoryName !== 'string') continue;
+    const found = await db.collection('categories').findOneAndUpdate({ name: doc.categoryName }, { $setOnInsert: { disabled: false } }, { upsert: true, returnDocument: 'after' });
+    doc.category = found!._id; delete doc.categoryName;
+  }
   await db.collection('products').insertMany(docs);
   res.json({ productIds: docs.map(doc => doc.product_id) });
 });

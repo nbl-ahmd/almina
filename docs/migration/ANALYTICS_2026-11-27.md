@@ -1,6 +1,7 @@
 # Storefront analytics (PostHog) — 27 November 2026
 
-Deployed 29 November 2026 ([pull request 134](https://github.com/nbl-ahmd/almina/pull/134)), switched off: no project key is set. No database, API, checkout calculation or order change.
+Deployed 29 November 2026 ([pull request 134](https://github.com/nbl-ahmd/almina/pull/134)), switched off until 1 December 2026, when the owner asked for it to be switched on (production variable `POSTHOG_PROJECT_KEY`;
+anonymous counting stays off). No database, API, checkout calculation or order change.
 
 ## What it is for
 
@@ -31,6 +32,16 @@ checkout, and how fast pages feel. Orders in MongoDB remain the authoritative re
 decline, subject to a legal check (UAE personal-data and health-data rules). It stays off until the variable is `true`. This is not
 legal advice and no legal review has been recorded.
 
+## Project settings (1 December 2026)
+
+Time zone Asia/Dubai, currency AED, dashboard "Al Mina storefront" as default. Autocapture, session replay, heatmaps, surveys,
+console and performance capture are off; client IP discard is on; cookieless mode is disabled.
+
+## Location (checked 1 December 2026)
+
+The EU project discards IP addresses, but its GeoIP step still adds country, city and coordinates to each event. The privacy page
+says so. To stop storing location, disable the GeoIP transformation in PostHog and remove that sentence.
+
 ## What is sent
 
 All filtering is in `apps/web/src/lib/analytics/policy.ts`, which drops any event or property it does not list.
@@ -39,9 +50,11 @@ All filtering is in `apps/web/src/lib/analytics/policy.ts`, which drops any even
 |---|---|
 | `$pageview`, `$pageleave` | page type, language, scroll depth |
 | `$web_vitals` | LCP, INP, CLS, FCP or TTFB value |
-| `product_viewed` | general-sale products only: ID, name, category, brand, price |
-| `product_added_to_cart` | quantity, plus the same product fields for general-sale products |
+| `product_viewed` | general-sale products in named categories only (below): ID, name, category, brand, price |
+| `product_added_to_cart` | quantity, plus the same product fields for the same products |
 | `cart_updated`, `checkout_reviewed` | none |
+| `checkout_started` | item count; once per checkout page with a basket |
+| `search_result_clicked` | position, plus product fields for named products; never the search words |
 | `checkout_confirmed` | order value, item count, payment method (test card payments excluded) |
 | `checkout_failed` | refusal code |
 | `search_performed`, `search_matched` | none (never the search words) |
@@ -52,7 +65,17 @@ All filtering is in `apps/web/src/lib/analytics/policy.ts`, which drops any even
 Common to all: device and browser description, time zone, referring site (origin only), `utm_source`, `utm_medium`,
 `utm_campaign`, `utm_content`.
 
-Never sent: medicine, pharmacy-only or unclassified product details; search words; `utm_term` and other query strings; slugs
+Named categories (1 December 2026): Baby Care, Baby Feeding, Baby Milk & Nutrition, Body Care, Cosmetics, Deodorants, First Aid,
+Foot Care, Fragrances, Hair Care, Lip Care, Lozenges & Oral Refreshers, Medical Equipment, Medical Supplies, Nail Care, Nutrition,
+Oral Care, Skincare, Sun Care, Supports & Braces and Vitamins & Supplements. Not named: Condoms, Sexual Wellness, Feminine Care,
+Diaper (adult incontinence products), General (mixed, including pregnancy tests) and any new or renamed category. Names that
+mention pregnancy, fertility, diabetes, blood pressure, incontinence, sample containers, tests or intimate use are withheld in
+every category. Change the lists in `policy.ts` and the privacy page together. Medicines are never named; demand for every
+product comes from orders: the admin dashboard's top products. Whether UAE health-data law (Federal Law 2 of 2019, including
+its storage location rule) covers pharmacy product interest has **not** had legal review; the shop's own database and API are
+also outside the UAE.
+
+Never sent: medicine, pharmacy-only or unclassified product details; products in other categories; search words; `utm_term` and other query strings; slugs
 (addresses become page types such as `/products/:product`); names, phone numbers, emails, addresses; order numbers; screen text.
 Autocapture, session recording, heatmaps, surveys, feature-flag requests and remote scripts are disabled.
 
@@ -108,8 +131,8 @@ Name campaign links with lowercase `utm_source`, `utm_medium` and `utm_campaign`
 
 ## Verification
 
-Unit tests: `tests/analytics.test.ts`. Browser tests: `tests/e2e/analytics.spec.ts`, which intercepts the provider; delivery to a
-real PostHog project, including cookieless ingestion, has **not** been verified.
+Unit tests: `tests/analytics.test.ts`. Browser tests: `tests/e2e/analytics.spec.ts`, which intercepts the provider. Delivery to the
+EU project was checked from a local copy on 1 December 2026; cookieless ingestion has **not** been verified.
 
 ## Rollback
 
