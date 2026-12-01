@@ -34,11 +34,13 @@ const deviceKeys = (page: Page) => page.evaluate(() => [...Object.keys(localStor
 
 async function products(page: Page) {
   const response = await page.request.post(commerceOrigin + '/__fixture/products', { data: { products: [
-    { name: 'Gentle Lotion', brand: 'Calm', productType: 'general', description: 'Synthetic' },
+    { name: 'Gentle Lotion', brand: 'Calm', productType: 'general', description: 'Synthetic', categoryName: 'Skin Care' },
     { name: 'Insulin Pen', brand: 'Medico', productType: 'otc', description: 'Synthetic' },
+    { name: 'Quiet Pack', brand: 'Discreet', productType: 'general', description: 'Synthetic', categoryName: 'Condoms' },
   ] } });
   const { productIds } = await response.json() as { productIds: string[] };
-  return { general: `${origin}/products/gentle-lotion--${productIds[0]}`, medicine: `${origin}/products/insulin-pen--${productIds[1]}` };
+  return { general: `${origin}/products/gentle-lotion--${productIds[0]}`, medicine: `${origin}/products/insulin-pen--${productIds[1]}`,
+    sensitive: `${origin}/products/quiet-pack--${productIds[2]}` };
 }
 
 test('before a choice, counting is anonymous, stores nothing and never names medicines or searches', async ({ page }) => {
@@ -55,12 +57,33 @@ test('before a choice, counting is anonymous, stores nothing and never names med
   await sent.arrives('product_added_to_cart');
   expect(sent.named('product_added_to_cart')[0]!.properties).toMatchObject({ quantity: 1 });
   expect(sent.named('product_added_to_cart')[0]!.properties.product_name).toBeUndefined();
+  await page.goto(pages.sensitive);
+  await sent.arrives('product_viewed', 3);
+  expect(sent.named('product_viewed')[2]!.properties.product_name).toBeUndefined();
+  expect(sent.named('product_viewed')[2]!.properties.product_category).toBeUndefined();
   await page.goto(`${origin}/search?q=insulin+pen`);
   await sent.arrives('search_performed');
   for (const item of sent.events) expect(item.properties.$cookieless_mode).toBe(true);
   expect(await deviceKeys(page)).toEqual([]);
   const wire = sent.bodies.join('\n').toLowerCase();
-  for (const secret of ['insulin', 'metformin', 'medico', 'insulin-pen', 'gentle-lotion']) expect(wire).not.toContain(secret);
+  for (const secret of ['insulin', 'metformin', 'medico', 'insulin-pen', 'gentle-lotion', 'quiet pack', 'discreet', 'condom']) expect(wire).not.toContain(secret);
+});
+
+test('opening a search result and starting checkout are counted without the search words', async ({ page }) => {
+  const sent = await provider(page), pages = await products(page);
+  await page.goto(`${origin}/search?q=lotion`);
+  await page.locator('.catalog-results a[href*="gentle-lotion"]').first().click();
+  await sent.arrives('search_result_clicked');
+  expect(sent.named('search_result_clicked')[0]!.properties).toMatchObject({ product_name: 'Gentle Lotion', position: 1 });
+  await page.goto(pages.general);
+  await page.getByRole('button', { name: 'Add to cart: Gentle Lotion' }).first().click();
+  await sent.arrives('product_added_to_cart');
+  // The sign-in step is not a started checkout; the form behind it is.
+  await page.goto(`${origin}/checkout?guest=1`);
+  await sent.arrives('checkout_started');
+  expect(sent.named('checkout_started')).toHaveLength(1);
+  expect(sent.named('checkout_started')[0]!.properties).toMatchObject({ item_count: 1 });
+  for (const item of sent.events) expect(JSON.stringify(item.properties)).not.toContain('q=lotion');
 });
 
 test('permission adds a stored identifier and withdrawing it removes the identifier', async ({ page }) => {

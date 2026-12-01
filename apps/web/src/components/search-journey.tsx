@@ -1,7 +1,9 @@
 'use client';
 import { useEffect,useRef,useState,type ReactNode } from 'react';
 import { reportSearchEvent,rememberSearch,searchUsageAllowed } from '../lib/search/attribution';
-export function SearchJourney({searchId,query,locale,page,products,children}:{searchId:string;query:string;locale:'en'|'ar';page:number;products:string[];children:ReactNode}){
+import { track } from '../lib/analytics/client';
+import type { ProductSignal } from '../lib/analytics/policy';
+export function SearchJourney({searchId,query,locale,page,products,signals,children}:{searchId:string;query:string;locale:'en'|'ar';page:number;products:string[];signals?:Record<string,ProductSignal>|undefined;children:ReactNode}){
  const [consentVersion,setConsentVersion]=useState(0);
  useEffect(()=>{const changed=()=>setConsentVersion(v=>v+1);window.addEventListener('almina-usage-change',changed);return()=>window.removeEventListener('almina-usage-change',changed);},[]);
  const ref=useRef<HTMLDivElement>(null),started=useRef(false),seen=useRef(new Set<string>());
@@ -18,6 +20,7 @@ export function SearchJourney({searchId,query,locale,page,products,children}:{se
  return()=>{observer.disconnect();if(timer)clearTimeout(timer);flush();};
  },[searchId,query,locale,page,products,consentVersion]);
  return <div ref={ref} onClick={event=>{const target=event.target as Element,article=target.closest('[data-product-id]'),id=article?.getAttribute('data-product-id'),position=id?products.indexOf(id)+1:0;
- if(id&&position>0&&target.closest('a')){rememberSearch(searchId,id,(page-1)*30+position);reportSearchEvent({searchId,event:'search_result_clicked',items:[{productId:id,position:(page-1)*30+position}]});}
+ if(id&&position>0&&target.closest('a')){// Analytics learns which product was opened from search, never the words typed.
+ track('search_result_clicked',{...signals?.[id],position:(page-1)*30+position});rememberSearch(searchId,id,(page-1)*30+position);reportSearchEvent({searchId,event:'search_result_clicked',items:[{productId:id,position:(page-1)*30+position}]});}
  }} onPointerDown={event=>{const target=event.target as Element,id=target.closest('[data-product-id]')?.getAttribute('data-product-id'),position=id?products.indexOf(id)+1:0;if(id&&position>0)rememberSearch(searchId,id,(page-1)*30+position);}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){const id=(event.target as Element).closest('[data-product-id]')?.getAttribute('data-product-id'),position=id?products.indexOf(id)+1:0;if(id&&position>0)rememberSearch(searchId,id,(page-1)*30+position);}}}>{children}</div>;
 }

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from './app-link';
 import { checkAddition } from '../app/(storefront)/cart/actions';
 import { recordCommerceEvent } from '../lib/telemetry/browser';
+import { track } from '../lib/analytics/client';
 
 /** Adds a staff-curated complementary set to the local cart; the server still revalidates every item and price at checkout. */
 export function BundleAdd({ items }: { items: { id: string; name: string; stock: number }[] }) {
@@ -28,7 +29,7 @@ export function BundleAdd({ items }: { items: { id: string; name: string; stock:
       }
       // A different tab may have changed storage while the stock requests were in flight.
       if (added && JSON.stringify(lines) !== JSON.stringify(storedCart())) { setResult({ message: 'Your cart changed. Please try again.', added: 0 }); return; }
-      if (added) { saveCart(next); recordCommerceEvent('cart_updated'); }
+      if (added) { saveCart(next); recordCommerceEvent('cart_updated'); for (let index = 0; index < added; index++) track('product_added_to_cart', { quantity: 1 }); }
       setResult({ message: added === items.length ? `All ${items.length} products added.` : added ? `${added} of ${items.length} products added.` : 'No products could be added right now.', added });
     } catch { setResult({ message: 'Unable to save your cart in this browser.', added: 0 }); }
     finally { setPending(false); }

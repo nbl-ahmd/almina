@@ -8,6 +8,7 @@ import { CheckCircleIcon, ClockIcon, ExclamationTriangleIcon, XMarkIcon } from '
 import { checkAddition } from '../../app/(storefront)/cart/actions';
 import { storedCart, saveCart } from '../../lib/catalog/browser-cart';
 import { orderState, type AccountOrder } from '../../lib/account/orders';
+import { track } from '../../lib/analytics/client';
 
 export function OrderStatusBadge({ order }: { order: AccountOrder }) {
   const { a } = useAccountCopy();
@@ -37,6 +38,7 @@ export function BuyAgain({ order }: { order: AccountOrder }) {
       }
       if (JSON.stringify(before) !== JSON.stringify(storedCart())) throw new Error('Your cart changed. Please try again.');
       saveCart([...before.filter(line => !available.some(item => item.id === line.id)), ...available]);
+      for (const item of available) track('product_added_to_cart', { quantity: item.quantity - (before.find(line => line.id === item.id)?.quantity ?? 0) });
       setAdded(available.length > 0);
       setMessage(`${available.length} available items added. Unavailable products were skipped. Current prices apply at checkout.`);
     } catch { setMessage('Unable to add these items. Please try again.'); }

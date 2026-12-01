@@ -7,6 +7,7 @@ import { DeliveryPinPicker } from './delivery-pin-picker';
 import type { DeliveryPoint } from '@almina/contracts';
 import {searchAttributions,reportSearchEvent} from '../lib/search/attribution';
 import { orderSource } from '../lib/attribution/order-source';
+import { track } from '../lib/analytics/client';
 import { clearPending, readPending, savePending, takeDraft, wasPaid } from '../lib/checkout/pending';
 import { CheckoutFailure, sendCheckoutRequest as send } from '../lib/checkout/send';
 import { Input } from './ui/input';
@@ -90,6 +91,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   const [basket,setBasket]=useState<Awaited<ReturnType<typeof loadCart>>['items']>([]);
   const [basketReady,setBasketReady]=useState(false);
   const [basketCount,setBasketCount]=useState(0);
+  const started=useRef(false);
+  useEffect(()=>{if(started.current||!basketReady||!basketCount)return;started.current=true;track('checkout_started',{item_count:basketCount});},[basketReady,basketCount]);
   const [basketError,setBasketError]=useState('');
   const [orderExpanded,setOrderExpanded]=useState(false);
   const formatted = (minor: number) => currencyFormat(locale).format(minor / 100);
