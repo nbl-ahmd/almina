@@ -7,21 +7,32 @@ export function orderSourceCopy(locale: Locale) {
     : 'If you allow this, the campaign tags in the link you followed and the website that sent you here are also saved with an order you place during this visit, so we can see which campaigns lead to sales.';
 }
 
-/** Shopper-facing wording for the analytics choice. It must stay true to `policy.ts` and the privacy page. */
+/** Shopper-facing wording for the cookie choice, shared by the first-visit popup and the footer's Cookie settings.
+ *  It must stay true to `policy.ts` and the privacy page, which is where the analytics provider is named. */
 export function consentCopy(locale: Locale, cookieless: boolean) {
-  const ar = locale === 'ar';
+  const t = (en: string, ar: string) => locale === 'ar' ? ar : en;
   return {
-    region: ar ? 'خيار التحليلات' : 'Analytics choice',
-    title: ar ? 'هل تساعدنا في تحسين المتجر؟' : 'Help us improve the shop?',
-    body: ar
-      ? 'بإذنك نستخدم PostHog (بيانات مستضافة في الاتحاد الأوروبي) لمعرفة الصفحات والمنتجات اليومية المفيدة وخطوات الشراء. لا نرسل تفاصيل الأدوية أو كلمات البحث أو بيانات الاتصال بك.'
-      : 'With your permission we use PostHog (data hosted in the EU) to learn which pages, everyday products and checkout steps work. We never send medicine details, search words or your contact details.',
-    without: cookieless
-      ? (ar ? 'إذا رفضت أو لم تختر، نحصي الزيارات وخطوات التسوق دون هوية ودون تخزين أي شيء على جهازك.' : 'If you decline or don’t choose, we still count visits and shopping steps anonymously, storing nothing on your device.')
-      : (ar ? 'لا يُرسل شيء ما لم توافق.' : 'Nothing is sent unless you allow it.'),
-    allow: ar ? 'السماح' : 'Allow',
-    decline: ar ? 'رفض' : 'Decline',
-    privacy: ar ? 'سياسة الخصوصية' : 'Privacy policy',
-    failed: ar ? 'تعذر حفظ اختيارك.' : 'Your choice could not be saved.',
+    region: t('Cookie consent', 'الموافقة على ملفات تعريف الارتباط'),
+    title: t('Your privacy matters', 'خصوصيتك تهمنا'),
+    body: t('We use essential cookies to make Al Mina Pharmacy work properly. With your permission, we also use analytics to understand how visitors use our website and improve your shopping experience.',
+      'نستخدم ملفات تعريف الارتباط الأساسية ليعمل موقع صيدلية المينة بشكل صحيح. وبإذنك نستخدم أيضاً التحليلات لفهم كيفية استخدام الزوار لموقعنا وتحسين تجربة التسوق.'),
+    never: t('We don’t use analytics to collect your prescription details or card details.', 'لا نستخدم التحليلات لجمع تفاصيل وصفاتك الطبية أو بيانات بطاقتك.'),
+    /** Only while anonymous counting is on: what happens without permission. */
+    anonymous: cookieless ? t('If you reject or don’t choose, we still count visits and shopping steps anonymously, storing nothing on your device.',
+      'إذا رفضت أو لم تختر، نحصي الزيارات وخطوات التسوق دون هوية ودون تخزين أي شيء على جهازك.') : '',
+    change: t('You can change your choice anytime in Cookie settings.', 'يمكنك تغيير اختيارك في أي وقت من «إعدادات ملفات تعريف الارتباط».'),
+    accept: t('Accept all', 'قبول الكل'),
+    reject: t('Reject optional', 'رفض الاختيارية'),
+    customize: t('Customize', 'تخصيص'),
+    save: t('Save my choices', 'حفظ اختياراتي'),
+    essential: t('Essential', 'الأساسية'),
+    always: t('Always active', 'مفعّلة دائماً'),
+    essentialDetail: t('Needed for your cart, sign-in, delivery area and security.', 'ضرورية للسلة وتسجيل الدخول ومنطقة التوصيل والأمان.'),
+    analytics: t('Analytics', 'التحليلات'),
+    analyticsDetail: t('Shows us which pages, everyday products and checkout steps work. Medicine names, search words and your contact details are never included.',
+      'تبيّن لنا الصفحات والمنتجات اليومية وخطوات الشراء المفيدة. لا تتضمن أبداً أسماء الأدوية أو كلمات البحث أو بيانات الاتصال بك.'),
+    settings: t('Cookie settings', 'إعدادات ملفات تعريف الارتباط'),
+    privacy: t('Privacy Policy', 'سياسة الخصوصية'),
+    failed: t('Your choice could not be saved.', 'تعذر حفظ اختيارك.'),
   };
 }

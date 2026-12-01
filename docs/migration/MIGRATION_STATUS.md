@@ -1,4 +1,11 @@
-## 2026-12-01 — Starter categories from the admin console (not deployed)
+## 2026-12-01 — Cookie popup reworded and lowered (not deployed)
+
+Owner-supplied wording ("Your privacy matters") with **Accept all**, **Reject optional** and **Customize**; the provider is
+named only on the privacy page; the footer control is now **Cookie settings**. The popup sits on the phone tab bar (a
+default section margin had lifted it) and at the bottom left on wider screens. Consent storage, what is sent and the
+default of nothing optional are unchanged. Arabic wording has not been read by a native speaker; no legal review.
+
+## 2026-12-01 — Starter categories from the admin console (released, pull request 146)
 
 Categories → **Add starter categories** previews and adds the suggested hierarchy without database credentials: one main
 category per request, safe to continue after an interruption, administrator only and audited under that person. Offered
@@ -10,6 +17,10 @@ Checks (1 December, local, disposable data): typecheck, lint, builds, the three 
 skipped), API 179, database integration 261, and the 27 browser tests in the category, storefront-admin, wholesale and
 public-route files. The rest of the browser suite was not run locally. On a preview holding the 29 public category names
 the button added 7 main categories, 6 sections and 98 subcategories. Not verified: timing against the live database.
+
+Release (1 December): merged by the owner as `f9a4a6b`; the API reported that commit ready and the website deployment
+passed. All 293 browser tests had passed locally on the released code. A later public read of the live shop showed 7 main
+categories, 35 sections and 98 subcategories, so the button has been used. The two optional indexes are not applied.
 
 ## 2026-12-01 — Category hierarchy: main category, section, subcategory (released, pull request 145)
 

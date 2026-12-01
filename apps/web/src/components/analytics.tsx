@@ -20,6 +20,9 @@ export function Analytics({ config, locale = 'en', orderSource = false }: { conf
   const pathname = usePathname();
   const [ask, setAsk] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [customizing, setCustomizing] = useState(false);
+  // Optional cookies start off: nothing is chosen for the shopper.
+  const [wanted, setWanted] = useState(false);
   const counted = useRef<string | null>(null);
   const { key, host, cookieless } = config;
   useReportWebVitals(reportVital);
@@ -57,15 +60,33 @@ export function Analytics({ config, locale = 'en', orderSource = false }: { conf
     if (!chooseUsage(value)) { setFailed(true); setAsk(false); return; }
     if (orderSource) chooseOrderSource(value === 'allowed');
   };
+  const allCopy = [copy.body, orderSource ? orderSourceCopy(locale) : ''].filter(Boolean).join(' ');
   return <section className="consent-banner" aria-label={copy.region}>
     <div className="consent-banner-text">
       <h2>{copy.title}</h2>
-      <p>{copy.body} {orderSource ? `${orderSourceCopy(locale)} ` : ''}{copy.without} <Link href="/privacy">{copy.privacy}</Link></p>
+      {customizing ? <>
+        <div className="consent-category">
+          <p><strong>{copy.essential}</strong><span>{copy.always}</span></p>
+          <p>{copy.essentialDetail}</p>
+        </div>
+        <div className="consent-category">
+          <label><strong>{copy.analytics}</strong><input type="checkbox" role="switch" checked={wanted} aria-describedby="consent-analytics" onChange={event => setWanted(event.target.checked)} /></label>
+          <p id="consent-analytics">{[copy.analyticsDetail, orderSource ? orderSourceCopy(locale) : '', copy.anonymous].filter(Boolean).join(' ')}</p>
+        </div>
+      </> : <p>{allCopy}</p>}
+      <p>{customizing ? '' : `${[copy.never, copy.anonymous, copy.change].filter(Boolean).join(' ')} `}<Link href="/privacy">{copy.privacy}</Link></p>
       {failed ? <p role="alert">{copy.failed}</p> : null}
     </div>
     <div className="consent-banner-actions">
-      <button type="button" onClick={() => choose('allowed')}>{copy.allow}</button>
-      <button type="button" onClick={() => choose('declined')}>{copy.decline}</button>
+      {customizing ? <>
+        <button type="button" onClick={() => choose(wanted ? 'allowed' : 'declined')}>{copy.save}</button>
+        <button type="button" onClick={() => choose('allowed')}>{copy.accept}</button>
+      </> : <>
+        <button type="button" onClick={() => choose('allowed')}>{copy.accept}</button>
+        <button type="button" onClick={() => choose('declined')}>{copy.reject}</button>
+        {/* The popup keeps its place; only what it shows changes. */}
+        <button type="button" className="consent-banner-more" onClick={() => setCustomizing(true)}>{copy.customize}</button>
+      </>}
     </div>
   </section>;
 }
