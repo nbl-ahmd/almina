@@ -1,4 +1,17 @@
-## 2026-12-01 — Category hierarchy: main category, section, subcategory (branch `claude/category-tree`, not deployed)
+## 2026-12-01 — Starter categories from the admin console (not deployed)
+
+Categories → **Add starter categories** previews and adds the suggested hierarchy without database credentials: one main
+category per request, safe to continue after an interruption, administrator only and audited under that person. Offered
+only to a shop with no main category (or an unfinished run) and never again once finished. Also fixes the script adding
+an empty main category when staff had placed all of its categories elsewhere. No new dependency, index or setting. See
+[CATEGORY_HIERARCHY_2026-12-01.md](CATEGORY_HIERARCHY_2026-12-01.md#starter-hierarchy).
+
+Checks (1 December, local, disposable data): typecheck, lint, builds, the three smoke checks, unit (405 passed, 3
+skipped), API 179, database integration 261, and the 27 browser tests in the category, storefront-admin, wholesale and
+public-route files. The rest of the browser suite was not run locally. On a preview holding the 29 public category names
+the button added 7 main categories, 6 sections and 98 subcategories. Not verified: timing against the live database.
+
+## 2026-12-01 — Category hierarchy: main category, section, subcategory (released, pull request 145)
 
 Existing categories become the middle level and keep their identifiers, addresses and commerce behaviour. Adds main
 categories and subcategories (new collections), an optional `product.subcategory`, a desktop category menu, main
@@ -11,6 +24,10 @@ Checks (1 December, local, disposable data): typecheck, lint, builds and the thr
 category menu, main category pages, browse view and admin screens were checked by eye in English and Arabic on a local
 preview seeded with a public sample of the catalogue. Not verified: production data volumes and timing, Atlas Search with
 the new category filters, real Cloudinary uploads, a native reading of the Arabic text, and any deployed environment.
+
+Release (1 December, at the owner's request): merged after five passing checks as `24ea20b`; the API reported that commit
+ready and the website deployment passed its read-only smoke check. The live shop was unchanged, with no main categories.
+The two indexes and the starter tree were **not** applied. Signed-in admin screens were not checked on the live site.
 
 ## 2026-12-01 — Storefront analytics switched on (branch `claude/analytics-essentials`)
 

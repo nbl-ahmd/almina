@@ -42,7 +42,8 @@ export async function upstream(path: string, init: RequestInit = {}) {
       ...init,
       cache: "no-store",
       redirect: "manual",
-      signal: AbortSignal.timeout(path === "banners" && init.method === "POST" ? 22000 : 12000),
+      // Publishing a banner uploads its picture, and one starter category step makes many small audited changes.
+      signal: AbortSignal.timeout((path === "banners" || path === "taxonomy/starter") && init.method === "POST" ? 22000 : 12000),
       headers: {
         cookie: await sessionHeader(),
         origin: env.WEB_ORIGIN,

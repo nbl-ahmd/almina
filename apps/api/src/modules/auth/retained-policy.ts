@@ -35,6 +35,7 @@ export const routePolicies = [
   ['GET', '/api/category/images/:filename', 'public'], ['GET', '/api/category/:id', 'public'],
   ['PUT', '/api/category/disable/:id', 'admin'], ['PUT', '/api/category/:id', 'admin'], ['DELETE', '/api/category/:id', 'admin'],
   ['GET', '/api/taxonomy', 'public'], ['PUT', '/api/taxonomy/order', 'admin'], ['POST', '/api/taxonomy/images/remove', 'admin'], ['POST', '/api/taxonomy/products', 'admin'],
+  ['GET', '/api/taxonomy/starter', 'admin'], ['POST', '/api/taxonomy/starter', 'admin'],
   ...['main-categories', 'sections', 'subcategories'].map(level => ['POST', `/api/taxonomy/${level}`, 'admin'] as [string, string, RetainedAccess]),
   ...['main-categories', 'sections', 'subcategories'].map(level => ['PUT', `/api/taxonomy/${level}/:id`, 'admin'] as [string, string, RetainedAccess]),
   ['DELETE', '/api/taxonomy/main-categories/:id', 'admin'], ['DELETE', '/api/taxonomy/subcategories/:id', 'admin'],

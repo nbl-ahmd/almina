@@ -246,3 +246,48 @@ test('a missing category is created from the product editor and bulk placement s
     await noOverflow(page);
   }
 });
+
+test('an administrator adds the starter categories in one go, and the offer ends there', async ({ page, context }) => {
+  test.setTimeout(120000);
+  await login(page);
+  const headers = { origin: adminOrigin, 'x-csrf-protection': '1' };
+  // One existing category the starter tree knows. Saving it also refreshes the website's shared category lists.
+  expect((await page.request.put(adminOrigin + `/api/admin/category/${sectionId}`, { headers, data: { name: 'Hair Care' } })).status()).toBe(200);
+  const shop = await context.newPage();
+  await shop.addInitScript(() => localStorage.setItem('almina.delivery-skip.v1', String(Date.now())));
+  await shop.goto(adminOrigin + '/categories');
+  await expect(shop.getByRole('navigation', { name: 'Main categories' })).toHaveCount(0);
+
+  await page.goto(adminOrigin + '/admin/categories');
+  await streamSettled(page);
+  const offer = page.getByRole('button', { name: 'Add starter categories', exact: true });
+  await offer.click();
+  const dialog = page.getByRole('dialog', { name: 'Add starter categories' });
+  const adding = dialog.getByRole('list', { name: 'Main categories to add' });
+  await expect(adding).toContainText('Beauty Care');
+  await expect(adding).toContainText('moves 1 existing section into it');
+  await expect(dialog.getByRole('list', { name: 'Left as it is in Beauty Care' })).toContainText('no category has this name');
+  // Looking changes nothing.
+  await expect(page.getByRole('heading', { name: 'Beauty Care', exact: true })).toHaveCount(0);
+  await accessible(page, '[role="dialog"]');
+  await page.setViewportSize({ width: 360, height: 800 });
+  await noOverflow(page);
+  await dialog.getByRole('button', { name: 'Add categories', exact: true }).click();
+  await expect(dialog).toBeHidden({ timeout: 60000 });
+  await expect(page.getByText('Starter categories added', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Beauty Care', exact: true }).getByRole('group', { name: 'Hair Care', exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Sports Nutrition', exact: true }).getByRole('group', { name: 'Proteins', exact: true })).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Beauty Care', exact: true })).toBeVisible();
+  await expect(offer).toHaveCount(0);
+  await noOverflow(page);
+  // The shop follows at once.
+  await shop.reload();
+  await expect(shop.getByRole('navigation', { name: 'Main categories' }).getByRole('link', { name: 'Beauty Care' })).toBeVisible();
+
+  // Only administrators: signed out, the address answers nothing.
+  await context.clearCookies();
+  expect((await page.request.get(adminOrigin + '/api/admin/taxonomy/starter')).status()).toBe(401);
+  expect((await page.request.post(adminOrigin + '/api/admin/taxonomy/starter', { headers, data: {} })).status()).toBe(401);
+});

@@ -8,6 +8,7 @@ import type { z } from 'zod';
 import { HttpError } from '../../errors.js';
 import { recordMediaHistory } from '../media/retention.js';
 import { retailAudienceFilter } from './audience.js';
+import { starterTreeVersion } from './starter-tree-plan.js';
 
 /** The storefront hierarchy: main category (`main_categories`) › section (`categories`) › subcategory (`subcategories`).
  *  Every field added here is optional, so records written before this existed read as sections in no main category. */
@@ -16,6 +17,8 @@ const live = { archivedAt: { $exists: false } };
 const shown = { ...live, disabled: { $ne: true } };
 const mains = 'main_categories';
 const subs = 'subcategories';
+/** One record per applied starter tree: what the shop held before it, and how far it got. */
+export const starterSeeds = 'category_tree_seeds';
 type Lock = Document & { _id: string };
 /** The placeholder picture every category starts with. */
 export const defaultCategoryArtwork = { color: '198, 229, 214', image: '305dd291-e32e-4d7f-9abb-aae212c434a4.webp', gdriveFileId: '1cQnD6nDQ7Qge0LplEP22vuVTjtphlkoL' };
@@ -77,6 +80,13 @@ function changes(values: Record<string, unknown>) {
 
 // ---------------------------------------------------------------- reads
 
+/** The suggested hierarchy is offered to a shop with no main category, and again while a started run is unfinished. */
+export async function starterOffered(db: Db): Promise<boolean> {
+  const seed = await db.collection<Lock>(starterSeeds).findOne({ _id: starterTreeVersion }, { ...options, projection: { completedAt: 1 } });
+  if (seed) return !seed.completedAt;
+  return !await db.collection(mains).findOne(live, { ...options, projection: { _id: 1 } });
+}
+
 const mainProjection = { _id: 1, name: 1, nameAr: 1, position: 1, disabled: 1, iconImage: 1, bannerImage: 1 };
 const sectionProjection = { _id: 1, name: 1, nameAr: 1, mainCategory: 1, position: 1, disabled: 1, image: 1, cloudinaryImages: 1 };
 const subProjection = { _id: 1, category: 1, name: 1, nameAr: 1, position: 1, disabled: 1, cloudinaryImages: 1 };
@@ -113,6 +123,7 @@ export async function readTaxonomy(db: Db, staff = false, withCounts = false): P
   const productsIn = (category: string, subcategory?: string) => counts.reduce((total, row) =>
     String(row._id.category) === category && (subcategory === undefined || String(row._id.subcategory) === subcategory) ? total + row.count : total, 0);
   return {
+    ...(counted ? { starterAvailable: await starterOffered(db) } : {}),
     mainCategories: main.sort(byOrder).map(item => ({ ...stringIds(item), ...(staff ? { sectionCount: sections.filter(section => String(section.mainCategory) === String(item._id)).length } : {}) })),
     // A reference to a hidden or removed main category is not shown, so such a section is listed as unplaced.
     sections: sections.sort(byOrder).map(section => {
