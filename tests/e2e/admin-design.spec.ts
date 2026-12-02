@@ -40,7 +40,7 @@ for (const width of [360, 390, 768, 1440]) test(`product editor preserves edits 
   await expect(extra).toBeVisible();
   const name = page.getByRole('textbox', { name: 'Product name', exact: true });
   await name.fill('Unsaved synthetic edit');
-  await expect(page.getByRole('spinbutton', { name: 'Price (AED)', exact: true })).toBeVisible();
+  await expect(page.getByRole('spinbutton', { name: 'Price incl. VAT (AED)', exact: true })).toBeVisible();
   await extra.focus();
   await page.keyboard.press('Enter');
   const family = page.getByRole('textbox', { name: 'Product family key (optional)', exact: true });

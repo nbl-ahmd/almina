@@ -40,6 +40,7 @@ export const catalogueListQuerySchema = z.object({
 
 export const catalogueQueueQuerySchema = z.object({ ...listContext, id: objectId }).strict();
 
+const count = z.number().int().min(0);
 export const catalogueItemSchema = z.object({
   _id: z.string(), productId: z.string(), name: z.string(), brand: z.string(), category: z.string(),
   price: z.number().nullable(), salePrice: z.number().nullable(), stock: z.number().nullable(),
@@ -47,10 +48,13 @@ export const catalogueItemSchema = z.object({
   /** First photo, as stored: a catalogue CDN address or a legacy media filename. */
   image: z.string().nullable(), photos: z.number().int().min(0), mediaRevision: z.number().int().min(0),
   barcode: z.string(), gtin: z.string(),
+  /** Whether VAT applies, and the VAT in one unit at the price charged now (the offer price while on sale). The amount is
+   *  null when it cannot be worked out. Sent only to a website that asks with the `x-catalog-vat` header, and optional so
+   *  the website and the API can deploy in either order. */
+  vat: z.object({ applies: z.boolean(), amountMinor: count.nullable(), included: z.boolean() }).strict().optional(),
 }).strict();
 export type CatalogueItem = z.infer<typeof catalogueItemSchema>;
 
-const count = z.number().int().min(0);
 export const catalogueListSchema = z.object({
   items: z.array(catalogueItemSchema).max(100), total: count, offset: count,
   counts: z.object({ views: z.record(z.enum(catalogueViews), count), filters: z.record(z.enum(catalogueFilters), count) }).strict(),

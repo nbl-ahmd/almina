@@ -22,6 +22,14 @@ Filter chips: capsule, soft fill, selected = forest fill white text. Used for or
 ## Status pill
 Capsule, dot plus text: Live/Dispatched green, Pending amber, Confirmed teal, Packed blue, Cancelled/Refunded grey, Failed red. Text is never omitted.
 
+## Price with VAT
+In the product editor the **VAT applies** switch (`SwitchRow`, with the rate in its title) sits at the top of "Price &
+stock", above the price. Off: one "Price (AED)" field. On: three fields read as a sum, left to right on desktop and
+stacked on phone: "Price before VAT", "VAT amount" (read only, soft fill), "Price incl. VAT". The saved price is the one
+customers pay; either editable field updates the others, and turning the switch never changes the price. A changed
+switch shows an amber line saying what customers will still pay. Lists show `incl. VAT 0.95` or `No VAT` as a muted,
+tabular caption under the price. Never type a rate into a screen: it comes from the commerce policy.
+
 ## Data table
 - Header row soft fill, 12px uppercase-free labels, 13px.
 - Zebra rows on soft fill; hover darkens slightly; the row is a link target when it opens a detail.
