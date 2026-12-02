@@ -8,7 +8,7 @@ test.beforeEach(async ({ request }) => { await reset(request); });
 test('product channels reveal prices, save both rates and preserve inactive prices and tab drafts', async ({ page }) => {
   await login(page); await types(page); await page.goto(adminOrigin + '/admin/products/' + productId); await streamSettled(page);
   await expect(saveProductButton(page)).toBeEnabled();
-  await expect(page.getByLabel('Price (AED)', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Price incl. VAT (AED)', { exact: true })).toBeVisible();
   await expect(page.getByLabel(/^Reason for stock change/)).toBeHidden();
   await chooseBrand(page); await openMoreDetails(page); await page.getByRole('switch', { name: 'Wholesale', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Set wholesale price for Salon', exact: true }).check();
@@ -28,12 +28,14 @@ test('product channels reveal prices, save both rates and preserve inactive pric
   await page.reload(); await streamSettled(page); await openMoreDetails(page);
   await expect(page.getByLabel('Wholesale price — Salon (AED)', { exact: true })).toHaveValue('12.35');
   await page.getByRole('switch', { name: 'Retail', exact: true }).click();
-  await expect(page.getByLabel('Price (AED)', { exact: true })).toBeHidden();
+  await expect(page.getByLabel('Price incl. VAT (AED)', { exact: true })).toBeHidden();
   await expect(page.getByLabel('Wholesale price — Salon (AED)', { exact: true })).toBeVisible();
   await saveProductButton(page).click();
   await expect(savedToast(page)).toBeVisible();
   const saved = await (await page.request.get(adminOrigin + '/api/admin/products/' + productId)).json();
   expect(saved.audience).toBe('wholesale'); expect(saved.price).toBe(25);
+  // The editor stays locked until its fields are rebuilt from the saved product.
+  await expect(saveProductButton(page)).toBeEnabled();
   await openMoreDetails(page); await expect(page.getByRole('textbox', { name: 'Usage information', exact: true })).toHaveValue('Saved across tabs');
 });
 test('partial wholesale failure retries only pricing without repeating product or stock changes', async ({ page }) => {

@@ -4,7 +4,7 @@ import { OrderCosts } from './order-costs';
 import { feedIssues } from '../../lib/catalog/feed';
 import { readProduct } from '../../lib/catalog/model';
 import { productImages } from '../../lib/server/catalog';
-import { storePublicationIssues, cloudinaryImage, type CatalogueContext } from "@almina/contracts";
+import { storePublicationIssues, cloudinaryImage, type CatalogueContext, type VatPolicy } from "@almina/contracts";
 import { getWebEnvironment } from "../../lib/server/env";
 import { randomUUID } from "node:crypto";
 import { ProductPhotos } from "./product-photos";
@@ -122,6 +122,7 @@ export function ProductForm({
   selectedSubcategory,
   taxonomy,
   queue,
+  vatPolicy,
 }: {
   product?: AdminRecord | undefined;
   categories: AdminRecord[];
@@ -131,6 +132,8 @@ export function ProductForm({
   taxonomy?: Taxonomy | null;
   /** The product list this editor is working through. */
   queue?: { context: CatalogueContext; nextId: string | null } | undefined;
+  /** The shop's VAT rule; null when it could not be read. */
+  vatPolicy: VatPolicy | null;
 }) {
   const edit = !!product;
   const section = (
@@ -206,7 +209,7 @@ export function ProductForm({
     ),
     ...section(
       "Pricing & stock",
-      "Prices are VAT-inclusive AED amounts. The server recalculates order totals.",
+      "Prices are AED amounts. The server recalculates order totals.",
       [
         {
           name: "price",
@@ -234,7 +237,8 @@ export function ProductForm({
           type: "number",
           min: 0,
           step: "0.01",
-          value: product?.salePrice == null ? "" : display(product.salePrice),
+          // A sale price kept while the offer is off is not an offer: filling it in would switch it on at the next save.
+          value: product?.sale !== true || product.salePrice == null ? "" : display(product.salePrice),
           hint: "Leave blank when the product is not on sale. The store shows the sale price automatically.",
           prefix: "AED",
         },
@@ -445,7 +449,7 @@ export function ProductForm({
       : { kind: 'combobox', creatable: 'category', required: true, placeholder: 'Choose or add a category', hint: '' },
     productType: { kind: 'segmented', label: 'Type', required: !typeUnconfirmed, span: 'full', value: productTypeValue, hint: typeUnconfirmed ? 'Not confirmed yet. Check the pack and choose a type before publishing. Prescription items are never sold online.' : 'Prescription items are never sold online.',
       options: [{ value: 'general', label: 'General' }, { value: 'otc', label: 'Pharmacy medicine (OTC)' }, { value: 'prescription', label: 'Prescription' }] },
-    price: { label: 'Price (AED)', required: true, prefix: 'AED', min: 0, step: '0.01' },
+    price: { kind: 'vat-price', label: 'Price (AED)', required: true, span: 'full' },
     salePrice: { kind: 'offer', label: 'Offer', span: 'full' },
     stock: { label: 'Stock', required: true, min: 0, step: '1' },
     stockReason: { kind: 'select', label: 'Reason for stock change', required: false, value: 'Stock count', options: stockReasons, hint: '' },
@@ -466,6 +470,7 @@ export function ProductForm({
       multipart
       productAudience={{ audience: typeof product?.audience === 'string' ? product.audience : undefined, wholesaleAudience: typeof product?.wholesaleAudience === 'string' ? product.wholesaleAudience : undefined, wholesaleTypeIds: Array.isArray(product?.wholesaleTypeIds) ? product.wholesaleTypeIds.filter((id): id is string => typeof id === 'string') : [] }}
       fields={compactFields}
+      productVat={{ saved: product?.vat === true, isNew: !edit, policy: vatPolicy }}
       label="Save & publish"
       publishDefault={edit ? product.disabled !== true : true}
       productLive={edit ? product.disabled !== true : true}

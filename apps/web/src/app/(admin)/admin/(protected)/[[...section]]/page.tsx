@@ -3,6 +3,7 @@ import { heroArtwork, sizeLabel } from '../../../../../lib/storefront/artwork';
 import { BranchWorkspaceView } from '../../../../../components/admin/branch-workspace';
 import type { BranchWorkspace } from '@almina/contracts';
 import { cloudinaryImage } from '@almina/contracts';
+import { getShippingPolicy } from '../../../../../lib/server/growth';
 import { StaffBranchAssignment } from '../../../../../components/admin/order-routing';
 import { reportDays } from '../../../../../lib/admin/dashboard';
 import {MarketingManager} from '../../../../../components/admin/marketing-manager';
@@ -181,9 +182,11 @@ export default async function AdminPage({
         </>
       );
     if (detail) {
-      const [categories, taxonomy] = await Promise.all([
+      const [categories, taxonomy, vatPolicy] = await Promise.all([
         adminRead("category", new URLSearchParams({ limit: "100" })).then(rows),
         adminRead("taxonomy").then(readAdminTaxonomy).catch(() => null),
+        // The public commerce policy: the VAT rate and whether prices include it.
+        getShippingPolicy(),
       ]);
       // On a new product, ?category= preselects it. On an existing product the same parameter is only the list filter:
       // it must never change which category the saved product has.
@@ -239,6 +242,7 @@ export default async function AdminPage({
             selectedSubcategory={selectedSubcategory}
             taxonomy={taxonomy}
             queue={product ? { context, nextId: queue?.nextId ?? null } : undefined}
+            vatPolicy={vatPolicy ? { vatMode: vatPolicy.vatMode, vatRateBps: vatPolicy.vatRateBps } : null}
           />
         </>
       );

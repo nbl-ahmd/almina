@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import type { ColumnDef } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { ArchiveBoxIcon, ArrowDownTrayIcon, EllipsisHorizontalIcon, EyeIcon, EyeSlashIcon, PencilSquareIcon, PhotoIcon, PlusIcon, RectangleGroupIcon, RocketLaunchIcon, TagIcon } from '@heroicons/react/24/outline';
-import { productTypeLabels, type CatalogueContext, type CatalogueItem, type CatalogueList, type CatalogueVisibilityResult, type ProductType, type SubcategoryAssignResult } from '@almina/contracts';
+import { minorToDecimal, productTypeLabels, type CatalogueContext, type CatalogueItem, type CatalogueList, type CatalogueVisibilityResult, type ProductType, type SubcategoryAssignResult } from '@almina/contracts';
 import { SubcategoryAssignDialog } from './subcategory-assign-dialog';
 import { BulkTypeDialog } from './bulk-type-dialog';
 import Link from '../app-link';
@@ -34,6 +34,12 @@ const csv = (value: string | number | null) => {
   // A leading =, +, - or @ would be run as a formula by spreadsheet programs.
   return `"${(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
 };
+/** VAT in one unit at the price charged now. Blank while an older API, which sends no VAT details, is still serving. */
+function VatLine({ vat }: { vat: CatalogueItem['vat'] }) {
+  if (!vat) return null;
+  const text = !vat.applies ? 'No VAT' : vat.amountMinor === null ? 'VAT applies' : `${vat.included ? 'incl.' : 'plus'} VAT ${minorToDecimal(vat.amountMinor)}`;
+  return <span className="block whitespace-nowrap text-xs text-mute tabular-nums">{text}</span>;
+}
 const pause = (seconds: number) => toast.message(`Pausing ${seconds} seconds, then continuing.`);
 const setVisibility = (ids: string[], live: boolean) => withRateLimitRetry(() => adminRequest('products/visibility', 'POST', { ids, live }) as Promise<CatalogueVisibilityResult>, pause);
 
@@ -248,7 +254,10 @@ export function ProductsTable({ products, admin, context, readyTotal, subcategor
     { accessorKey: 'price', header: 'Price (AED)', meta: { label: 'Price', align: 'end' },
       cell: ({ row }) => {
         const shown = row.original.salePrice ? <span className="grid justify-items-end leading-tight"><span>{money(row.original.salePrice)}</span><s className="text-xs text-mute">{money(row.original.price)}</s></span> : money(row.original.price);
-        return admin ? <QuickNumber value={row.original.price ?? ''} label={`price for ${row.original.name}`} step="0.01" onSave={next => saveField(row.original, { price: next }, 'Price updated')}>{shown}</QuickNumber> : shown;
+        return <span className="grid justify-items-end">
+          {admin ? <QuickNumber value={row.original.price ?? ''} label={`price for ${row.original.name}`} step="0.01" onSave={next => saveField(row.original, { price: next }, 'Price updated')}>{shown}</QuickNumber> : shown}
+          <VatLine vat={row.original.vat} />
+        </span>;
       } },
     { accessorKey: 'stock', header: 'Stock', meta: { label: 'Stock', align: 'end' },
       cell: ({ row }) => {
@@ -309,7 +318,7 @@ export function ProductsTable({ products, admin, context, readyTotal, subcategor
             {subcategories.length ? <Button variant="outline" size="sm" disabled={progress !== null} onClick={() => setPlacing({ rows, clear })}><RectangleGroupIcon className="size-4" aria-hidden="true" />Set subcategory</Button> : null}
             <Button variant="primary" size="sm" disabled={progress !== null} onClick={async () => { if (await bulkVisibility(rows, true)) clear(); }}><EyeIcon className="size-4" aria-hidden="true" />Make live</Button>
             <Button variant="outline" size="sm" disabled={progress !== null} onClick={async () => { if (await bulkVisibility(rows, false)) clear(); }}><EyeSlashIcon className="size-4" aria-hidden="true" />Hide</Button>
-            <Button variant="outline" size="sm" onClick={() => { download('products.csv', ['Product ID,Name,Category,Price,Stock', ...rows.map(row => [row.productId, row.name, row.category, row.price, row.stock].map(csv).join(','))].join('\r\n')); clear(); }}><ArrowDownTrayIcon className="size-4" aria-hidden="true" />Export</Button>
+            <Button variant="outline" size="sm" onClick={() => { download('products.csv', ['Product ID,Name,Category,Price,Stock,VAT,VAT amount', ...rows.map(row => [row.productId, row.name, row.category, row.price, row.stock, row.vat ? (row.vat.applies ? 'Yes' : 'No') : '', row.vat?.amountMinor == null ? '' : minorToDecimal(row.vat.amountMinor)].map(csv).join(','))].join('\r\n')); clear(); }}><ArrowDownTrayIcon className="size-4" aria-hidden="true" />Export</Button>
             <Button variant="outline" size="sm" onClick={async () => { if (await ask(`Archive ${rows.length} product${rows.length === 1 ? '' : 's'} while preserving history and images?`, { action: 'Archive', danger: true })) { await archive(rows); clear(); } }}><ArchiveBoxIcon className="size-4" aria-hidden="true" />Archive</Button>
           </>
         )} />

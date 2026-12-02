@@ -1,9 +1,30 @@
-## 2026-12-01 — Cookie popup reworded and lowered (not deployed)
+## 2026-12-02 — Product VAT in the admin console (branch `claude/admin-product-vat`, not deployed)
+
+The product editor has a **VAT applies** switch with the price before VAT, the VAT amount and the price including VAT;
+the product list shows VAT for administrators and staff, and its export includes it. The API now saves a VAT change on
+an existing product, which it previously ignored. Nothing stored changes until someone saves it; no migration or new
+setting. Also fixes the editor showing earlier values after a save, which a second save would restore, and opening a
+switched-off sale price as an offer, which any save would switch on. Products created
+in the editor since the 23 October redesign were saved without VAT and need checking. Design, release order and
+rollback: [ADMIN_PRODUCT_VAT_2026-12-02.md](ADMIN_PRODUCT_VAT_2026-12-02.md).
+
+Checks (2 December, local, disposable data): lint, typecheck, builds, the foundation, API and SEO smoke checks, unit
+(414 passed, 3 skipped), release 7, API 179 and database integration 262 passed. The full browser run had 300 passed and
+2 failed: one test opened a section before the editor had rebuilt (test corrected), and one sign-in page load in the
+branch accounts test was aborted; both files then passed three times each. The sale price fix and that test correction
+came after the full run and were covered by the product, editor and category browser files. The product editor and list
+were checked in screenshots at 360, 390, 768 and 1440 pixels. Not verified: any deployed environment or signed-in live
+screen.
+
+## 2026-12-01 — Cookie popup reworded and lowered (released, pull request 147)
 
 Owner-supplied wording ("Your privacy matters") with **Accept all**, **Reject optional** and **Customize**; the provider is
 named only on the privacy page; the footer control is now **Cookie settings**. The popup sits on the phone tab bar (a
 default section margin had lifted it) and at the bottom left on wider screens. Consent storage, what is sent and the
 default of nothing optional are unchanged. Arabic wording has not been read by a native speaker; no legal review.
+
+Release (1 December): merged by the owner as `1f52c01`; the API reported that commit ready, the website deployment
+passed and the live footer showed Cookie settings. All 294 browser tests had passed locally on the released code.
 
 ## 2026-12-01 — Starter categories from the admin console (released, pull request 146)
 

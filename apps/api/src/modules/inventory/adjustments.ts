@@ -63,6 +63,9 @@ export async function updateProductInventory(db: Db, id: string, raw: unknown, a
       if (delta !== 0 && (!input.stockReason || !input.inventoryKey)) throw new HttpError(400, 'INVALID_REQUEST');
       const fields: Document = {};
       for (const name of ['name', 'price', 'stock', 'description', 'sale', 'salePrice', ...familyFieldNames, ...productContentNames] as const) if (input[name] !== undefined) fields[name] = input[name];
+      // VAT is written only when the saved value really changes. A product saved before the flag existed has no VAT, and
+      // stays without the field when the request says the same.
+      if (input.vat !== undefined && input.vat !== product.vat && !(product.vat === undefined && !input.vat)) fields.vat = input.vat;
       if (input.category !== undefined && String(product.category) !== input.category) {
         // Moving a product between categories is allowed to an active, non-archived category only.
         const category = await db.collection('categories').findOne({ _id: new ObjectId(input.category), archivedAt: { $exists: false } }, { session });
