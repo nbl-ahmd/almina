@@ -26,6 +26,10 @@
   --qc-brand: #ff5443;         /* accent icons only (pins, badges); never under white text */
 
   /* ── Savings & deals ──────────────────────────────────── */
+  --qc-price: #1f4e96;         /* a regular price on cards, and the product's own category tag */
+  --qc-price-tint: #ebf2fc;
+  --qc-extra: #5d4b8c;         /* a product card's extra category tags */
+  --qc-extra-tint: #f3f0fb;
   --qc-save: #1b7a3e;          /* "You saved", applied, discount rows */
   --qc-save-tint: #e3f9ec;     /* 1mg savings strip */
   --qc-save-strong: #0e8045;   /* filled success (Zomato pay green): 5.0:1 with white */

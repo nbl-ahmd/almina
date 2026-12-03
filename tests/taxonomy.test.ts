@@ -7,7 +7,7 @@ import { catalogMutationTags } from '../apps/web/src/lib/admin/gateway-policy';
 import { placementOptions, parsePlacement, savedPlacement } from '../apps/web/src/lib/admin/taxonomy-options';
 import { catalogContentTags, catalogReadPolicy } from '../apps/web/src/lib/catalog/cache-policy';
 import { categoryHref, readCategory, readProduct } from '../apps/web/src/lib/catalog/model';
-import { buildCategoryTree, categoryTrail, findInTree, localName, nodeHref, offeredCategories, offeredSections, productPlace, readTaxonomyData } from '../apps/web/src/lib/catalog/taxonomy';
+import { buildCategoryTree, categoryTrail, findInTree, localName, nodeHref, offeredCategories, offeredSections, productPlace, productPlaceChips, readTaxonomyData } from '../apps/web/src/lib/catalog/taxonomy';
 import { categoryContent } from '../apps/web/src/lib/catalog/category-content';
 import { NextRequest } from 'next/server';
 import { proxy } from '../apps/web/src/proxy';
@@ -147,4 +147,17 @@ test('extra places are a short list of section and optional subcategory, accepte
   assert.equal(placementEditSchema.safeParse({ action: 'add', place, ids: [hair, hair] }).success, false);
   assert.equal(placementEditSchema.safeParse({ action: 'replace', place, ids: [hair] }).success, false);
   assert.deepEqual(project({ placements: [{ category: hair, subcategory: shampoo, secret: 'no' }] }), { placements: [{ category: hair, subcategory: shampoo }] });
+});
+
+test('a product card names its own place first, then each extra place, once and only where shoppers can see them', () => {
+  const tree = buildCategoryTree(readTaxonomyData({
+    mainCategories: [{ _id: beauty, name: 'Beauty Care' }], sections: [{ _id: hair, name: 'Hair Care', nameAr: 'العناية بالشعر', mainCategory: beauty }, { _id: general, name: 'General' }],
+    subcategories: [{ _id: shampoo, category: hair, name: 'Shampoo' }],
+  }));
+  const category = { _id: hair, name: 'Hair Care' };
+  assert.deepEqual(productPlaceChips(tree, { category, subcategory: shampoo }, 'en').map(chip => chip.label), ['Shampoo']);
+  assert.deepEqual(productPlaceChips(tree, { category }, 'ar').map(chip => chip.label), ['العناية بالشعر']);
+  const extra = productPlaceChips(tree, { category, subcategory: shampoo, placements: [{ category: general }, { category: hair, subcategory: shampoo }, { category: hair }, { category: 'f'.repeat(24) }, { category: general }] }, 'en');
+  assert.deepEqual(extra.map(chip => chip.label), ['Shampoo', 'General', 'Hair Care'], 'repeats and places that are not visible are left out');
+  assert.match(extra[0]!.href, new RegExp(`${shampoo}$`));
 });

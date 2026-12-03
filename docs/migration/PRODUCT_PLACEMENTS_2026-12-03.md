@@ -48,8 +48,8 @@ The three public filters (`category`, `subcategory`, `mainCategory`) mean "liste
 The website sends the same parameters as before, so no website change is needed for shoppers. Because a placement is part
 of the product record, a product is returned once per page and counted once per section or subcategory (staff counts use a
 set per product). The stocked/empty marking of sections and subcategories (menu, browse cards, sitemap, indexing of empty
-pages) includes extra places. Shoppers' product records do not carry `placements`; the admin editor's does (`[]` when
-none), which is also how the editor knows the API supports it.
+pages) includes extra places. Product records carry `placements` (ids only) when a product has extras, so a card can name them; staff reads always
+carry it (`[]` when none), which is also how the editor knows the API supports it.
 
 ## Admin
 
@@ -88,3 +88,15 @@ categories, edits a product's extra places, adds one in bulk and checks seven pu
 editor was checked on 360, 768 and 1280 pixel widths. Not verified: production volumes, Atlas Search ranking with the
 filters (applied after retrieval, as for subcategories), Arabic by a native reader, any deployed environment. The admin
 product list at 768 and 1024 pixels is wider than the screen with or without this change.
+
+## Product card (follow-up, 3 December)
+
+Under the photo and above the name, a product card shows one small tag per place the product is listed in, the main place
+first, each the most precise visible level (subcategory, else section) in the shopper's language and linking to that
+category page. The product's own category is tinted blue; extra places are a lighter violet. The row swipes sideways when the tags overflow and
+fades at its end. Tags are 18px high with a 34px touch height, below the design system's 44px, to keep the card compact.
+Hidden or archived places are left out, as are repeats. A website deployed before the API shows only the main place.
+
+Offers: the former price is now struck through (the line is drawn on the element, because the browser's `line-through` did
+not reach the amount inside it) and the price paid is shown in the savings green. A regular price on a card is deep blue (`--qc-price`) rather than ink, so
+prices can be scanned apart from names. Prices themselves are unchanged.

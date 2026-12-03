@@ -86,3 +86,24 @@ Audio is synthesized with the Web Audio API (no files) and unlocked inside the "
 Haptics use `navigator.vibrate` where supported (Android); iOS ignores it. Reduced motion: no confetti, no movement; the order
 screen shows complete and leaves after ~1s; sound still plays because it carries no motion.
 
+
+## Cart card (desktop) and drawers (3 December 2026)
+
+- From 900px the basket is a card at the bottom right (320px): item count, the three newest lines with current unit price,
+  **View cart**. No totals; the cart validates them. It slides in from the right, does not block the page, and folds into a
+  56px tab. Open or folded is remembered for the visit; it starts open only from 1280px. It sits above the WhatsApp button
+  and hides while a dialog is open. Phones keep the basket bar.
+- From 900px, filters and the coupon list are drawers on the reading-end side, full height. Focused tasks (share, review,
+  photo zoom, offers, delivery) stay centred.
+- Floating pieces enter and leave: arrive 220–300ms on the drawer or ease-out curve, leave faster; only transform and opacity.
+
+## Former prices and add confirmation (3 December 2026)
+
+- Every former price is a `<del>`; the strike line is drawn on its amount (cards, product page, cart, checkout items, saved,
+  recently viewed, the cart card). Order history and invoices are unchanged.
+- The dirham mark is sized to the digits' cap height and sits on their baseline.
+- A successful add shows no "Added to cart" line: the stepper or **Go to cart** is the confirmation, and the words stay for
+  screen readers. Errors still show.
+- Add-to-cart, cart quantity and saved-list errors pop up as toasts (top centre, closable, 5s); they no longer push the page.
+  The cart's load failure (with **Try again**) and form field errors stay inline, because they need action where they are.
+  The product page has no separate **Checkout** link under the button; **Go to cart** leads there.

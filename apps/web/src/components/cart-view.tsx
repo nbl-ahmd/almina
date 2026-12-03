@@ -17,6 +17,7 @@ import { storedCart, saveCart } from '../lib/catalog/browser-cart';
 import { writeCartCookie } from '../lib/catalog/cart-cookie';
 import { t, tf, itemCountText, type Locale } from '../lib/i18n';
 import CheckoutLink from './checkout-link';
+import { notify } from '../lib/ui/notify';
 type Items = Awaited<ReturnType<typeof loadCart>>['items'];
 export function CartView({ checkout = false, recommendations, cloudName, locale = 'en', initialLines, initialItems }: { checkout?: boolean; recommendations?: ReactNode; cloudName?: string | undefined; locale?: Locale; initialLines?: CartLine[]; initialItems?: Items }) {
   const [lines, setLines] = useState<CartLine[]>(initialLines ?? []);
@@ -55,14 +56,14 @@ export function CartView({ checkout = false, recommendations, cloudName, locale 
       const latest = storedCart();
       if (quantity > 0) {
         const message = await checkAddition(id, quantity);
-        if (message) { setError(message); return; }
+        if (message) { void notify(message); return; }
       }
-      if (JSON.stringify(latest) !== JSON.stringify(storedCart())) { setError(t(locale, 'cartChanged')); return; }
+      if (JSON.stringify(latest) !== JSON.stringify(storedCart())) { void notify(t(locale, 'cartChanged')); return; }
       saveCart(quantity === 0 ? latest.filter(line => line.id !== id) : latest.map(line => line.id === id ? { id, quantity } : line));
       recordCommerceEvent('cart_updated');
       const before = latest.find(line => line.id === id)?.quantity ?? 0;
       if (quantity > before) track('product_added_to_cart', { quantity: quantity - before });
-    } catch { setError(t(locale, 'cartSaveError')); }
+    } catch { void notify(t(locale, 'cartSaveError')); }
     finally { setPending(false); }
   }
   // Catalogue savings (former price minus sale price) for display; checkout confirms the actual amounts.

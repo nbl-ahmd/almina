@@ -209,8 +209,11 @@ test('the choice is offered in Arabic, right to left', async ({ page }) => {
   const banner = page.getByRole('region', { name: 'الموافقة على ملفات تعريف الارتباط' });
   await expect(banner.getByRole('button', { name: 'رفض الاختيارية', exact: true })).toBeVisible();
   // Without a basket bar it sits on the tab bar.
-  const popup = (await banner.boundingBox())!, tabs = (await page.locator('.mobile-nav').boundingBox())!;
-  expect(Math.abs(tabs.y - (popup.y + popup.height))).toBeLessThanOrEqual(2);
+  // The banner rises into place, so wait for it to settle.
+  await expect.poll(async () => {
+    const popup = (await banner.boundingBox())!, tabs = (await page.locator('.mobile-nav').boundingBox())!;
+    return Math.abs(tabs.y - (popup.y + popup.height));
+  }).toBeLessThanOrEqual(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: '.verification-results/analytics-banner-ar.png' });
 });

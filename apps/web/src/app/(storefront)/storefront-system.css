@@ -199,7 +199,7 @@
    White tile, square grey well, lime "Save AED n" sticker, round "+" on the photo that becomes a "− n +" pill. */
 @scope (.storefront-shell) {
   .product-card {
-    container-type: inline-size; position: relative; gap: 6px; padding: 8px;
+    container-type: inline-size; position: relative; gap: 4px; padding: 6px;
     border: 1px solid var(--qc-line); border-radius: var(--qc-r-lg); background: var(--qc-surface);
   }
   .product-card .product-media { border-radius: var(--qc-r-md); background: var(--qc-well); }
@@ -210,16 +210,44 @@
     display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: var(--qc-r-xs) !important;
     color: var(--qc-ink); background: var(--qc-deal) !important; font-size: var(--qc-fs-11); line-height: 1.2; font-weight: 800;
   }
-  .save-sticker .dirham-symbol { inline-size: .8em; block-size: .8em; }
   .product-tile-media .absolute.end-0 button { inline-size: 36px; block-size: 36px; min-block-size: 36px; margin: 4px; border: 0; background: var(--qc-surface); box-shadow: var(--qc-e-1); }
   .product-tile-media .absolute.end-0 button::after { content: ""; position: absolute; inset: -4px; }
-  .product-card-identity { gap: 2px; padding: 4px 2px 0; }
-  .product-card-identity :is(h2, h3) { margin: 0; min-block-size: 0; font-size: var(--qc-fs-14); line-height: 1.35; font-weight: 600; letter-spacing: 0; }
+  /* Where the product is listed: small light tags under the photo, one row that swipes sideways when it overflows. The first
+     (the product's own category) is blue and bolder; extra places are a quieter violet. The end padding keeps a row that fits clear of the fade;
+     the row's own padding, pulled back by its margin, gives each tag a taller touch area without adding space. */
+  .product-places {
+    display: flex; flex-wrap: nowrap; gap: 4px; margin: -6px 0 -7px; padding: 8px 12px 8px 2px; list-style: none;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; touch-action: pan-x pan-y;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
+  }
+  .product-places:dir(rtl) { padding: 8px 2px 8px 12px; -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 14px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 14px), transparent); }
+  .product-places::-webkit-scrollbar { display: none; }
+  .product-places li { flex: none; scroll-snap-align: start; }
+  .product-place {
+    position: relative; display: inline-flex; align-items: center; block-size: 18px; padding: 0 6px; border-radius: 4px;
+    background: var(--qc-extra-tint); color: var(--qc-extra); font-size: var(--qc-fs-11); line-height: 1; font-weight: 500; white-space: nowrap; text-decoration: none;
+    transition: background-color 100ms var(--qc-ease-out), transform 100ms var(--qc-ease-out);
+  }
+  .product-places li:first-child .product-place { background: var(--qc-price-tint); color: var(--qc-price); font-weight: 600; }
+  .product-place::after { content: ""; position: absolute; inset-block: -8px; inset-inline: -2px; }
+  .product-place:active { transform: scale(.97); }
+  .product-place:focus-visible { outline: 2px solid var(--qc-ink); outline-offset: 1px; }
+  .product-place:hover { text-decoration: none; }
+  @media (hover: hover) { .product-place:hover { filter: brightness(.96); } }
+  @media (prefers-reduced-motion: reduce) { .product-place { transition: none; } }
+  /* An offer: the price paid in the savings green, the former price muted and struck through. The line is drawn on the amount
+     because text-decoration does not reach an inline-flex child of <del>; this covers every former price in the shop. */
+  .product-price-sale > span:first-child { color: var(--qc-save); }
+  del { text-decoration: none; }
+  del .currency-visual { position: relative; }
+  del .currency-visual::after { content: ""; position: absolute; inset-inline: -1px; inset-block-start: 52%; border-block-start: 1.5px solid currentColor; opacity: .8; pointer-events: none; }
+  .product-card-identity { gap: 1px; padding: 0 2px; }
+  .product-card-identity :is(h2, h3) { margin: 0; min-block-size: 0; font-size: var(--qc-fs-14); line-height: 1.3; font-weight: 600; letter-spacing: 0; }
   .product-card-identity :is(h2, h3) a { color: var(--qc-ink); }
-  .product-tile-meta { margin: 0; color: var(--qc-muted); font-size: var(--qc-fs-12); line-height: 1.35; font-weight: 500; }
-  .product-card-purchase { margin-block-start: auto; padding: 2px 2px 0; }
+  .product-tile-meta { margin: 0; color: var(--qc-muted); font-size: var(--qc-fs-12); line-height: 1.3; font-weight: 500; }
+  .product-card-purchase { margin-block-start: auto; padding: 0 2px; }
   .product-card-buy-row { display: flex !important; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
-  .product-card-buy-row > .product-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-block-size: 0; font-size: var(--qc-fs-15); line-height: 1.3; font-weight: 800; color: var(--qc-ink); }
+  .product-card-buy-row > .product-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; min-block-size: 0; font-size: var(--qc-fs-15); line-height: 1.3; font-weight: 800; color: var(--qc-price); }
   .product-card-buy-row .product-price del { font-size: var(--qc-fs-12); font-weight: 500; color: var(--qc-muted); }
   /* The add control floats over the photo's bottom corner. The well is square, so its bottom edge is 100cqi minus padding. */
   .product-card .tile-controls .purchase-control-row, .product-card .tile-stepper {
@@ -1428,3 +1456,89 @@ html:has(.storefront-shell) { scroll-padding-block-start: 84px; }
     .subcategory-chips { flex-wrap: wrap; }
   }
 }
+
+/* ═══════════════════════════ Desktop cart card ═══════════════════════════
+   From 900px: a non-blocking card on the right that slides in and folds into a round tab. Transitions (not keyframes) so a
+   quick close-and-open retargets; leaving is faster than arriving. */
+@scope (.storefront-shell) { .qc-cart-dock { display: none; } }
+@media (min-width: 900px) { @scope (.storefront-shell) {
+  .qc-cart-dock { display: block; position: fixed; right: 24px; bottom: 24px; z-index: var(--qc-z-sticky); }
+  :scope:has(.qc-whatsapp) .qc-cart-dock { bottom: 96px; }
+  :scope:has(dialog[open], [role="dialog"][data-state="open"]) .qc-cart-dock { visibility: hidden; }
+  .qc-cart-card {
+    position: absolute; right: 0; bottom: 0; display: grid; gap: 12px; inline-size: 320px; padding: 16px;
+    border: 1px solid var(--qc-line); border-radius: var(--qc-r-lg); background: var(--qc-surface); box-shadow: var(--qc-e-3); transform-origin: bottom right;
+    visibility: hidden; opacity: 0; transform: translateX(calc(100% + 24px));
+    transition: transform var(--qc-t-exit) var(--qc-ease-out), opacity var(--qc-t-exit) var(--qc-ease-out), visibility 0s linear var(--qc-t-exit);
+  }
+  [data-open="true"] .qc-cart-card {
+    visibility: visible; opacity: 1; transform: none;
+    transition: transform var(--qc-t-sheet) var(--qc-ease-drawer), opacity var(--qc-t-base) var(--qc-ease-out), visibility 0s;
+    @starting-style { opacity: 0; transform: translateX(calc(100% + 24px)); }
+  }
+  .qc-cart-card header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .qc-cart-card header div { display: flex; align-items: baseline; gap: 8px; }
+  .qc-cart-card header strong { font-size: var(--qc-fs-16); font-weight: 800; color: var(--qc-ink); }
+  .qc-cart-card header span { font-size: var(--qc-fs-12); color: var(--qc-muted); }
+  .qc-cart-card header button { display: grid; place-items: center; inline-size: 32px; block-size: 32px; min-block-size: 32px; padding: 0; border: 0; border-radius: 50%; background: var(--qc-well); color: var(--qc-ink); transition: transform var(--qc-t-tap) var(--qc-ease-out); }
+  .qc-cart-card header button:active { transform: scale(.92); }
+  .qc-cart-card header button svg { inline-size: 16px; block-size: 16px; }
+  .qc-cart-card ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  .qc-cart-card li { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 10px; align-items: center;
+    transition: opacity var(--qc-t-base) var(--qc-ease-out), transform var(--qc-t-base) var(--qc-ease-out); @starting-style { opacity: 0; transform: translateY(8px); } }
+  .qc-cart-card li:nth-child(2) { transition-delay: 40ms; }
+  .qc-cart-card li:nth-child(3) { transition-delay: 70ms; }
+  .qc-cart-card-photo { grid-row: span 2; display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: var(--qc-r-md); background: var(--qc-well); overflow: hidden; color: var(--qc-muted); }
+  .qc-cart-card-photo img { inline-size: 100%; block-size: 100%; object-fit: contain; mix-blend-mode: multiply; }
+  .qc-cart-card-photo svg { inline-size: 18px; block-size: 18px; }
+  .qc-cart-card li a { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--qc-fs-13); font-weight: 600; color: var(--qc-ink); text-decoration: none; }
+  .qc-cart-card li small { font-size: var(--qc-fs-12); color: var(--qc-muted); font-variant-numeric: tabular-nums; }
+  .qc-cart-card p { margin: 0; font-size: var(--qc-fs-12); color: var(--qc-muted); }
+  .qc-cart-card-action { display: flex; align-items: center; justify-content: center; gap: 4px; min-block-size: 44px; border-radius: var(--qc-r-pill); background: var(--qc-action); color: var(--qc-on-action); font-weight: 800; text-decoration: none; transition: transform var(--qc-t-tap) var(--qc-ease-out), background-color var(--qc-t-fast) var(--qc-ease-out); }
+  .qc-cart-card-action:hover { color: var(--qc-on-action); }
+  .qc-cart-card-action:active { transform: scale(.98); background: var(--qc-action-pressed); }
+  .qc-cart-card-action svg { inline-size: 16px; block-size: 16px; }
+  .qc-cart-tab {
+    position: absolute; right: 0; bottom: 0; display: grid; place-items: center; inline-size: 56px; block-size: 56px; padding: 0; border: 0; border-radius: 50%;
+    background: var(--qc-action); color: var(--qc-on-action); box-shadow: var(--qc-e-2);
+    transition: transform var(--qc-t-base) var(--qc-ease-out), opacity var(--qc-t-base) var(--qc-ease-out), visibility 0s;
+    @starting-style { opacity: 0; transform: scale(.9); }
+  }
+  .qc-cart-tab:active { transform: scale(.95); }
+  .qc-cart-tab svg { inline-size: 24px; block-size: 24px; }
+  .qc-cart-tab-count { position: absolute; top: -2px; right: -2px; display: grid; place-items: center; min-inline-size: 20px; block-size: 20px; padding: 0 5px; border-radius: var(--qc-r-pill); background: var(--qc-surface); color: var(--qc-action-text); font-size: var(--qc-fs-11); font-weight: 800; box-shadow: var(--qc-e-1); animation: qc-badge-pop 280ms var(--qc-ease-out); }
+  [data-open="true"] .qc-cart-tab { visibility: hidden; opacity: 0; transform: scale(.9); transition: transform var(--qc-t-fast) var(--qc-ease-out), opacity var(--qc-t-fast) var(--qc-ease-out), visibility 0s linear var(--qc-t-fast); }
+} }
+
+/* Desktop side drawers: browsing helpers (filters, coupon list) slide in from the reading end and leave the page in view.
+   Focused tasks (share, review, photo zoom, offers) stay centred. */
+@media (min-width: 900px) { @scope (.storefront-shell) {
+  .shop-filter-sheet { inset: 0 0 0 auto; inline-size: min(420px, 100vw); max-block-size: none; block-size: 100dvh; border-radius: var(--qc-r-xl) 0 0 var(--qc-r-xl); padding: 24px; }
+  .shop-filter-sheet[data-state="open"] { animation: qc-in-end var(--qc-t-sheet) var(--qc-ease-drawer); }
+  .shop-filter-sheet[data-state="closed"] { animation: qc-out-end var(--qc-t-exit) var(--qc-ease-out) forwards; }
+  :scope[dir="rtl"] .shop-filter-sheet, .shop-filter-sheet[dir="rtl"] { inset: 0 auto 0 0; border-radius: 0 var(--qc-r-xl) var(--qc-r-xl) 0; }
+  .shop-filter-sheet[dir="rtl"][data-state="open"] { animation-name: qc-in-start; }
+  .shop-filter-sheet[dir="rtl"][data-state="closed"] { animation-name: qc-out-start; }
+  dialog.qc-sheet.coupon-offers-sheet { inset: 0 0 0 auto; margin: 0 0 0 auto; inline-size: min(440px, 100vw); block-size: 100dvh; max-block-size: 100dvh; border-radius: var(--qc-r-xl) 0 0 var(--qc-r-xl); opacity: 1; transform: translateX(100%); }
+  dialog.qc-sheet.coupon-offers-sheet[open] { transform: none; @starting-style { transform: translateX(100%); opacity: 1; } }
+  dialog.coupon-offers-sheet .qc-sheet-body { max-block-size: 100dvh; }
+  :scope[dir="rtl"] dialog.qc-sheet.coupon-offers-sheet { inset: 0 auto 0 0; margin: 0 auto 0 0; border-radius: 0 var(--qc-r-xl) var(--qc-r-xl) 0; transform: translateX(-100%); }
+  :scope[dir="rtl"] dialog.qc-sheet.coupon-offers-sheet[open] { transform: none; @starting-style { transform: translateX(-100%); } }
+} }
+
+/* Entrances and exits for floating pieces that used to appear and vanish at once. */
+@scope (.storefront-shell) {
+  .share-dialog[data-state="open"], .review-dialog[data-state="open"] { animation: qc-sheet-up var(--qc-t-sheet) var(--qc-ease-drawer); }
+  .share-dialog[data-state="closed"], .review-dialog[data-state="closed"] { animation: qc-sheet-down var(--qc-t-exit) var(--qc-ease-out) forwards; }
+  .gallery-dialog[data-state="closed"] { animation: qc-dialog-out var(--qc-t-exit) var(--qc-ease-out) forwards; }
+  .consent-banner { transition: opacity var(--qc-t-sheet) var(--qc-ease-out), transform var(--qc-t-sheet) var(--qc-ease-drawer); @starting-style { opacity: 0; transform: translateY(16px); } }
+  .qc-whatsapp { @starting-style { opacity: 0; transform: scale(.9); } }
+  :scope[dir="rtl"] .storefront-mega-panel { transform-origin: top right; }
+}
+/* From 600px these two are centred cards (placed with the translate property), so they settle in from slightly smaller. */
+@media (min-width: 600px) { @scope (.storefront-shell) {
+  .share-dialog[data-state="open"], .review-dialog[data-state="open"] { animation: qc-pop-in var(--qc-t-base) var(--qc-ease-out); }
+  .share-dialog[data-state="closed"], .review-dialog[data-state="closed"] { animation: qc-pop-out var(--qc-t-fast) var(--qc-ease-out) forwards; }
+} }
+@keyframes qc-pop-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(.97); } }
+@keyframes qc-dialog-out { from { opacity: 1; transform: translate(-50%, -50%) scale(1); } to { opacity: 0; transform: translate(-50%, -50%) scale(.96); } }

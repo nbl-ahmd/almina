@@ -128,11 +128,8 @@ test('every way into checkout loads a new document, so the checkout security pol
   await page.locator('.pdp-purchase').getByRole('button', { name: 'Add to cart: Daily Care', exact: true }).click();
   const mark = () => page.evaluate(() => { (window as Window & { sameDocument?: boolean }).sameDocument = true; });
   const marked = () => page.evaluate(() => (window as Window & { sameDocument?: boolean }).sameDocument === true);
-  await mark();
-  await page.locator('.pdp-purchase').getByRole('link', { name: 'Checkout', exact: true }).click();
-  await expect(page).toHaveURL(/\/checkout$/);
-  await expect(page.locator('main')).toContainText('Ordering is not available in this preview.');
-  expect(await marked()).toBeFalsy();
+  // Wait for the add to be saved before leaving the page.
+  await expect(page.locator('.pdp-purchase').getByRole('link', { name: 'Go to cart: Daily Care', exact: true })).toBeVisible();
   await page.goto('/cart');
   await mark();
   await page.locator('a.checkout-link').locator('visible=true').first().click();
@@ -150,7 +147,7 @@ test('add to cart, authoritative price, stock limit and persistence work on desk
   await expect(page.locator('.pdp-purchase').getByRole('link', { name: 'View cart', exact: true })).toHaveCount(0);
   const goToCart = page.locator('.pdp-purchase').getByRole('link', { name: 'Go to cart: Daily Care', exact: true });
   await expect(goToCart).toHaveAttribute('href', '/cart');
-  await expect(page.locator('.pdp-purchase').getByRole('link', { name: 'Checkout', exact: true })).toHaveAttribute('href', '/checkout');
+  await expect(page.locator('.pdp-purchase').getByRole('link', { name: 'Checkout', exact: true })).toHaveCount(0);
   // Wanting more means the button goes back to adding.
   await page.getByRole('button', { name: 'Increase purchase quantity', exact: true }).click();
   await expect(page.locator('.pdp-purchase').getByRole('button', { name: 'Add to cart: Daily Care', exact: true })).toBeVisible();
@@ -163,7 +160,7 @@ test('add to cart, authoritative price, stock limit and persistence work on desk
     await expect(page.locator('.quantity')).toHaveText(String(quantity));
   }
   await page.getByRole('button', { name: 'Increase Daily Care quantity' }).click();
-  await expect(page.locator('main')).toContainText('Stock is low.');
+  await expect(page.locator('[data-sonner-toast]')).toContainText('Stock is low.');
   await expect(page.locator('.quantity')).toHaveText('4');
   await page.reload();
   await expect(page.locator('.quantity')).toHaveText('4');

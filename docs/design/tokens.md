@@ -22,6 +22,8 @@ on opaque sRGB.
 | `action-text` | #C42F22 | Coral words — 5.6:1 on white, 5.2:1 on `bg` |
 | `action-tint` | #FFF1EE | Selected chips, coral icon tiles |
 | `brand` | #FF5443 | Pins and icons only — never under white text (3.2:1) |
+| `price` / `price-tint` | #1F4E96 / #EBF2FC | Regular price on cards; the product's own category tag (owner's request, 3 Dec) — over 6:1 |
+| `extra` / `extra-tint` | #5D4B8C / #F3F0FB | A product card's extra category tags (owner's request, 3 Dec) — over 6:1 |
 | `save` / `save-tint` | #1B7A3E / #E3F9EC | 1mg "₹288 saved" strip — 4.9:1 |
 | `save-strong` | #0E8045 | Zomato pay green — completed steps, 5.0:1 with white |
 | `deal` | #CFFF00 | Talabat "Save 33%" lime — always with `ink` text (14.6:1) |

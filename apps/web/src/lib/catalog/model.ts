@@ -8,7 +8,9 @@ const categorySchema = z.object({ _id: z.string().regex(objectId), name: z.strin
   // Added with the category hierarchy. A malformed value is ignored so the category still shows.
   nameAr: z.string().optional().catch(undefined), mainCategory: z.string().regex(objectId).optional().catch(undefined), position: z.number().optional().catch(undefined) });
 const productSchema = z.object({ ...productFamilyFields, ...productContentFields, familyOptionCount:z.number().int().min(1).max(60).optional(),familyPriceVaries:z.boolean().optional(), _id: z.string().regex(objectId), product_id: z.string().regex(publicId),
-  name: z.string().min(1), category: categorySchema, subcategory: z.string().regex(objectId).optional().catch(undefined), price: z.number().finite().nonnegative(),
+  name: z.string().min(1), category: categorySchema, subcategory: z.string().regex(objectId).optional().catch(undefined),
+  // Extra places the product is listed in (ids only); a malformed list is ignored.
+  placements: z.array(z.object({ category: z.string().regex(objectId), subcategory: z.string().regex(objectId).optional().catch(undefined) })).max(10).optional().catch(undefined), price: z.number().finite().nonnegative(),
   salePrice: z.number().finite().nonnegative().optional(), stock: z.number().int().nonnegative(),
   disabled: z.boolean().optional(), sale: z.boolean().optional(), featured: z.boolean().optional(),
   image: z.string().optional(), images: z.array(z.string()).optional(),
