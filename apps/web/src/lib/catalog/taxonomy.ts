@@ -69,3 +69,23 @@ export function productPlace(tree: CategoryTree, product: { category: Category; 
 export function categoryTrail(place: CategoryPlace, locale: Locale) {
   return [place.main, place.section, place.subcategory].flatMap(node => node ? [{ name: localName(node, locale), englishName: node.name, path: nodeHref(node) }] : []);
 }
+
+export type PlaceChip = { id: string; label: string; href: string };
+/** The places a product card names: its own place first, then each extra place, by the most precise level that is visible.
+ *  A place that is hidden or archived is not in the tree and is left out; two places never name the same node twice. */
+export function productPlaceChips(tree: CategoryTree, product: { category: Category; subcategory?: string | undefined; placements?: { category: string; subcategory?: string | undefined }[] | undefined }, locale: Locale): PlaceChip[] {
+  const chips: PlaceChip[] = [], seen = new Set<string>();
+  const add = (node: { _id: string; name: string; nameAr?: string | undefined } | null | undefined) => {
+    if (!node || seen.has(node._id)) return;
+    seen.add(node._id);
+    chips.push({ id: node._id, label: localName(node, locale), href: nodeHref(node) });
+  };
+  const main = productPlace(tree, product);
+  add(main.subcategory ?? main.section);
+  for (const place of product.placements ?? []) {
+    const found = place.subcategory ? findInTree(tree, place.subcategory) : null;
+    // A subcategory counts only under the section named next to it.
+    add(found?.subcategory && found.section?._id === place.category ? found.subcategory : findInTree(tree, place.category)?.section);
+  }
+  return chips;
+}

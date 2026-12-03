@@ -92,7 +92,18 @@ test('staff list one product in several categories, and every one of those pages
     found.forEach(address => addresses.add(address));
   }
   expect(addresses.size, 'one address, whichever page').toBe(1);
+  // The card names every place, main one first, as small links that swipe sideways when they overflow.
+  await listed(magnesium);
+  const places = shop.getByRole('list', { name: 'Listed in' }).first();
+  await expect(places.getByRole('link')).toHaveText(['Fever', 'Cold and flu', 'Magnesium']);
+  await expect(places.getByRole('link', { name: 'Magnesium' })).toHaveAttribute('href', new RegExp(`${magnesium}$`));
+  // An offer: the former price is struck through and the price paid is coloured.
+  const price = shop.locator('.product-card .product-price').first();
+  expect(await price.locator('del .currency-visual').evaluate(amount => getComputedStyle(amount, '::after').borderTopStyle)).toBe('solid');
+  expect(await price.locator('> span').first().evaluate(span => getComputedStyle(span).color)).not.toBe(await price.locator('del').evaluate(del => getComputedStyle(del).color));
   await shop.setViewportSize({ width: 360, height: 800 });
   await listed(magnesium);
+  await shop.getByRole('list', { name: 'Listed in' }).first().scrollIntoViewIfNeeded();
+  await shop.screenshot({ path: '.verification-results/multi-category-card-360.png' });
   await noOverflow(shop);
 });

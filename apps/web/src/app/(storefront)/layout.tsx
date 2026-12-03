@@ -5,6 +5,7 @@ import {googleCommerceConfiguration} from '../../lib/google/commerce';
 import type { ReactNode } from 'react';
 import type { Viewport } from 'next';
 import { Navigation, Footer } from '../../components/navigation';
+import { ShopToaster } from '../../components/shop-toaster';
 import { CartBar } from '../../components/cart-bar';
 import { OrderSourceCapture } from '../../components/order-source-capture';
 import { OfferPopup } from '../../components/offer-popup';
@@ -27,5 +28,5 @@ export default async function StorefrontLayout({ children }: { children: ReactNo
  const locale = await getLocale();
  const analytics = env.POSTHOG_PROJECT_KEY ? { key: env.POSTHOG_PROJECT_KEY, host: env.POSTHOG_HOST, cookieless: env.POSTHOG_COOKIELESS_ENABLED } : undefined;
  const session = (await cookies()).has(env.APP_ENV === 'development' ? 'almina_customer' : '__Host-almina_customer');
- return <div lang={locale} dir={isRtl(locale) ? 'rtl' : 'ltr'} data-customer-session={session ? '1' : '0'} className={`storefront-shell ${storefrontFontVariables}`}><StructuredData data={organizationData(env.WEB_ORIGIN)} /><StructuredData data={websiteData(env.WEB_ORIGIN)} /><GoogleMerchantWidget config={googleCommerceConfiguration(process.env)} nonce={(await headers()).get('x-nonce')??undefined} /><Navigation locale={locale} /><main id="main-content" tabIndex={-1}>{children}</main><CartBar locale={locale} /><OfferPopup locale={locale} cloudName={getWebEnvironment().CLOUDINARY_CLOUD_NAME} /><Footer telemetryEnabled={env.COMMERCE_TELEMETRY_ENABLED} analytics={analytics && { cookieless: analytics.cookieless }} orderSource={env.ORDER_ATTRIBUTION_ENABLED} locale={locale} />{analytics ? <Analytics config={analytics} locale={locale} orderSource={env.ORDER_ATTRIBUTION_ENABLED} /> : null}{env.ORDER_ATTRIBUTION_ENABLED ? <OrderSourceCapture /> : null}</div>;
+ return <div lang={locale} dir={isRtl(locale) ? 'rtl' : 'ltr'} data-customer-session={session ? '1' : '0'} className={`storefront-shell ${storefrontFontVariables}`}><StructuredData data={organizationData(env.WEB_ORIGIN)} /><StructuredData data={websiteData(env.WEB_ORIGIN)} /><GoogleMerchantWidget config={googleCommerceConfiguration(process.env)} nonce={(await headers()).get('x-nonce')??undefined} /><Navigation locale={locale} /><main id="main-content" tabIndex={-1}>{children}</main><CartBar locale={locale} cloudName={env.CLOUDINARY_CLOUD_NAME} /><ShopToaster rtl={isRtl(locale)} /><OfferPopup locale={locale} cloudName={getWebEnvironment().CLOUDINARY_CLOUD_NAME} /><Footer telemetryEnabled={env.COMMERCE_TELEMETRY_ENABLED} analytics={analytics && { cookieless: analytics.cookieless }} orderSource={env.ORDER_ATTRIBUTION_ENABLED} locale={locale} />{analytics ? <Analytics config={analytics} locale={locale} orderSource={env.ORDER_ATTRIBUTION_ENABLED} /> : null}{env.ORDER_ATTRIBUTION_ENABLED ? <OrderSourceCapture /> : null}</div>;
 }

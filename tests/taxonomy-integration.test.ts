@@ -460,8 +460,9 @@ test('a product is listed in its main place and its extra places, once on every 
     const searchMatches = (input: Record<string, unknown>) => db.collection('products').countDocuments(currentFilter(input as never));
     assert.equal(await searchMatches({ category: concern }), 1);
     assert.equal(await searchMatches({ subcategory: cold }), 1);
-    // Shoppers' product records do not carry the list; the admin editor's does, for products without it too.
-    assert.equal('placements' in (await publicList(db, { subcategory: cold }))[0]!, false);
+    // The shop's product cards name each place from the same record; products without extras carry no field.
+    assert.equal((await publicList(db, { subcategory: cold }))[0]!.placements.length, 2);
+    assert.equal('placements' in (await publicList(db, { subcategory: fever })).find(item => String(item._id) === String(old._id))!, false);
 
     // Counts include a product once per section and subcategory, however many of its places fall in the same one.
     const tree = await readTaxonomy(db, true, true);

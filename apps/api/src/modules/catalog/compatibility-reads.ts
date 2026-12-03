@@ -14,7 +14,7 @@ const fields = z.object({ disabled: z.boolean().optional(), featured: z.boolean(
   category: mongo.optional(), subcategory: mongo.optional(), mainCategory: mongo.optional(), stock: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional() }).strict();
 const options = { maxTimeMS: 3000, allowDiskUse: false };
 const categoryProjection = { _id: 1, name: 1, nameAr: 1, mainCategory: 1, position: 1, image: 1, cloudinaryImages: 1, gdriveFileId: 1, color: 1, disabled: 1, createdAt: 1 };
-export const compatibilityProductProjection = { ...Object.fromEntries([...familyFieldNames,...productContentNames,'catalogManaged','stockReviewedAt','websiteStockProposed'].map(key=>[key,1])), _id: 1, product_id: 1, category: 1, subcategory: 1, name: 1, barcode: 1, image: 1, images: 1, cloudinaryImages: 1,
+export const compatibilityProductProjection = { ...Object.fromEntries([...familyFieldNames,...productContentNames,'catalogManaged','stockReviewedAt','websiteStockProposed'].map(key=>[key,1])), _id: 1, product_id: 1, category: 1, subcategory: 1, placements: 1, name: 1, barcode: 1, image: 1, images: 1, cloudinaryImages: 1,
   gdriveFileId: 1, gdriveFileIds: 1, price: 1, stock: 1, vat: 1, sale: 1, featured: 1, disabled: 1, published: 1,
   salePrice: 1, salePercent: 1, saleBadge: 1, saleType: 1, description: 1, familyOptionCount:1,familyPriceVaries:1, createdAt: 1, updatedAt: 1, mediaRevision: 1 };
 function validate<T extends z.ZodType>(schema: T, raw: unknown): z.infer<T> {
@@ -109,7 +109,7 @@ export async function retainedProductDetail(db: Db, identifier: { id: string } |
   const filter = 'id' in identifier ? { _id: new ObjectId(validate(mongo, identifier.id)) }
     : { product_id: validate(productBusinessIdSchema, identifier.productId) };
   const products = await db.collection('products').aggregate([{ $match: { ...filter, archivedAt: { $exists: false }, ...(staff ? {} : published) } },
-    // Extra places are for the admin editor; shoppers' product records do not carry them.
+    // Staff always get the list (empty when none): the admin editor reads it to know the API supports extra places.
     ...categoryJoin(staff), { $limit: 1 }, { $project: staff ? { ...compatibilityProductProjection, placements: { $ifNull: ['$placements', []] } } : compatibilityProductProjection }], options).toArray();
   const product = products[0]; if (!product) throw new HttpError(404, 'NOT_FOUND');
   if ('id' in identifier) return { ...product, category: product.category?._id ?? null };
