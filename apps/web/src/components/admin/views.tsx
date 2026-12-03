@@ -4,7 +4,7 @@ import { OrderCosts } from './order-costs';
 import { feedIssues } from '../../lib/catalog/feed';
 import { readProduct } from '../../lib/catalog/model';
 import { productImages } from '../../lib/server/catalog';
-import { storePublicationIssues, cloudinaryImage, type CatalogueContext, type VatPolicy } from "@almina/contracts";
+import { storePublicationIssues, cloudinaryImage, productPlacementSchema, type CatalogueContext, type VatPolicy } from "@almina/contracts";
 import { getWebEnvironment } from "../../lib/server/env";
 import { randomUUID } from "node:crypto";
 import { ProductPhotos } from "./product-photos";
@@ -427,14 +427,14 @@ export function ProductForm({
       : []),
   ];
   const sectionOf = (name: string) =>
-    ['name', 'brand', 'category', 'productType'].includes(name) ? 'Basics'
+    ['name', 'brand', 'category', 'placements', 'productType'].includes(name) ? 'Basics'
     : ['price', 'salePrice', 'stock', 'stockReason'].includes(name) ? 'Pricing'
     : ['packLabel', 'summary', 'description'].includes(name) ? 'Listing'
     : ['ingredients', 'usage', 'warnings', 'storage'].includes(name) ? 'Care & usage'
     : ['barcode', 'gtin', 'mpn', 'manufacturer', 'identifierStatus', 'saleUnit'].includes(name) ? 'Identifiers'
     : ['familyKey', 'familyName', 'familyBrand', 'familyForm', 'familyStrength', 'variantSize', 'variantFlavour', 'variantPackSize'].includes(name) ? 'Variants'
     : 'Catalogue feeds';
-  const order = ['name', 'brand', 'category', 'productType', 'price', 'stock', 'stockReason', 'salePrice', 'packLabel', 'summary', 'description'];
+  const order = ['name', 'brand', 'category', 'placements', 'productType', 'price', 'stock', 'stockReason', 'salePrice', 'packLabel', 'summary', 'description'];
   // A new product starts as General. An existing product whose type was never confirmed starts with none selected, so no
   // save or queue shortcut can classify it: a person has to choose.
   const typeConfirmed = typeof product?.productType === 'string' && ['general', 'otc', 'prescription'].includes(product.productType);
@@ -457,7 +457,13 @@ export function ProductForm({
     summary: { span: 'full', hint: '' },
     description: { required: false, rows: 4, span: 'full', placeholder: 'Optional' },
   };
-  const compactFields = fields.filter(field => field.name !== 'imageSource').map((field): Field => ({
+  // Extra places: offered when creating, and when the API sent the list (an API without placements does not).
+  const savedPlacements = Array.isArray(product?.placements) ? product.placements.flatMap((item: unknown) => {
+    const place = productPlacementSchema.safeParse(item);
+    return place.success ? [place.data] : [];
+  }) : null;
+  const placementsField: Field[] = taxonomy && (!edit || savedPlacements) ? [{ name: 'placements', label: 'Also listed in', kind: 'placements', taxonomy, placements: savedPlacements ?? [], span: 'full' } as Field] : [];
+  const compactFields = [...fields.filter(field => field.name !== 'imageSource'), ...placementsField].map((field): Field => ({
     ...field, section: sectionOf(field.name), advanced: false, sectionDescription: '', ...(overrides[field.name] ?? {}),
   })).sort((left, right) => (order.indexOf(left.name) + 1 || 99) - (order.indexOf(right.name) + 1 || 99));
   const readinessProduct = edit ? readProduct({...product,disabled:false,category:typeof product.category==='object'?product.category:categories.find(category=>String(category._id)===String(product.category))}) : null;

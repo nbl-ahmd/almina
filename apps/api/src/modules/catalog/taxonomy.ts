@@ -1,4 +1,5 @@
 import {
+  placementEditSchema, productPlacementLimit, type ProductPlacement,
   mainCategoryCreateSchema, mainCategoryUpdateSchema, sectionCreateSchema, sectionUpdateSchema,
   subcategoryAssignSchema, subcategoryCreateSchema, subcategoryUpdateSchema, taxonomyImageRemoveSchema, taxonomyOrderSchema,
   type SubcategoryAssignResult, type Taxonomy, type TaxonomyConflictCode,
@@ -109,29 +110,43 @@ export async function readTaxonomy(db: Db, staff = false, withCounts = false): P
   const sectionIds = new Set(sections.map(section => String(section._id)));
   const mainIds = new Set(main.map(item => String(item._id)));
   const counted = staff && withCounts;
-  const counts = counted ? await db.collection('products').aggregate<{ _id: { category: unknown; subcategory: unknown }; count: number }>([
-    { $match: live }, { $group: { _id: { category: '$category', subcategory: '$subcategory' }, count: { $sum: 1 } } },
-  ], { maxTimeMS: 5000, allowDiskUse: false }).toArray() : [];
+  // Each product counts once per section and once per subcategory, however many of its places fall in the same one.
+  const sectionCounts = new Map<string, number>(), subcategoryCounts = new Map<string, number>();
+  if (counted) {
+    const keys = (field: 'category' | 'subcategory'): Document[] => [
+      { $match: live },
+      { $project: { _k: { $setUnion: [{ $cond: [{ $gt: [`$${field}`, null] }, [`$${field}`], []] }, { $ifNull: [`$placements.${field}`, []] }] } } },
+      { $unwind: '$_k' }, { $group: { _id: '$_k', count: { $sum: 1 } } },
+    ];
+    const [bySection, bySubcategory] = await Promise.all((['category', 'subcategory'] as const).map(field =>
+      db.collection('products').aggregate<{ _id: unknown; count: number }>(keys(field), { maxTimeMS: 5000, allowDiskUse: false }).toArray()));
+    for (const row of bySection!) sectionCounts.set(String(row._id), row.count);
+    for (const row of bySubcategory!) subcategoryCounts.set(String(row._id), row.count);
+  }
   // Which sections and subcategories have something a shopper can buy, as the retail listing defines it. Marking is a
   // convenience: if this read fails, everything is offered.
-  const stocked = staff ? null : await db.collection('products').aggregate<{ _id: { category: unknown; subcategory?: unknown } }>([
-    { $match: { ...retailAudienceFilter, ...shown, published: { $ne: false }, active: { $ne: false } } },
-    { $group: { _id: { category: '$category', subcategory: '$subcategory' } } },
-  ], { maxTimeMS: 3000, allowDiskUse: false }).toArray().then(rows => new Set(rows.flatMap(({ _id }) =>
+  const onSale = { ...retailAudienceFilter, ...shown, published: { $ne: false }, active: { $ne: false } };
+  const stocked = staff ? null : await Promise.all([
+    db.collection('products').aggregate<{ _id: { category: unknown; subcategory?: unknown } }>([
+      { $match: onSale }, { $group: { _id: { category: '$category', subcategory: '$subcategory' } } },
+    ], { maxTimeMS: 3000, allowDiskUse: false }).toArray(),
+    db.collection('products').aggregate<{ _id: { category: unknown; subcategory?: unknown } }>([
+      { $match: { ...onSale, 'placements.0': { $exists: true } } }, { $unwind: '$placements' },
+      { $group: { _id: { category: '$placements.category', subcategory: '$placements.subcategory' } } },
+    ], { maxTimeMS: 3000, allowDiskUse: false }).toArray(),
+  ]).then(([primary, extra]) => new Set([...primary, ...extra].flatMap(({ _id }) =>
     [String(_id.category), `${String(_id.category)}:${String(_id.subcategory)}`]))).catch(() => null);
   const nothingIn = (key: string) => stocked !== null && !stocked.has(key) ? { empty: true } : {};
-  const productsIn = (category: string, subcategory?: string) => counts.reduce((total, row) =>
-    String(row._id.category) === category && (subcategory === undefined || String(row._id.subcategory) === subcategory) ? total + row.count : total, 0);
   return {
     ...(counted ? { starterAvailable: await starterOffered(db) } : {}),
     mainCategories: main.sort(byOrder).map(item => ({ ...stringIds(item), ...(staff ? { sectionCount: sections.filter(section => String(section.mainCategory) === String(item._id)).length } : {}) })),
     // A reference to a hidden or removed main category is not shown, so such a section is listed as unplaced.
     sections: sections.sort(byOrder).map(section => {
       const { mainCategory, ...rest } = stringIds(section);
-      return { ...rest, ...(typeof mainCategory === 'string' && mainIds.has(mainCategory) ? { mainCategory } : {}), ...(counted ? { productCount: productsIn(String(section._id)) } : {}), ...nothingIn(String(section._id)) };
+      return { ...rest, ...(typeof mainCategory === 'string' && mainIds.has(mainCategory) ? { mainCategory } : {}), ...(counted ? { productCount: sectionCounts.get(String(section._id)) ?? 0 } : {}), ...nothingIn(String(section._id)) };
     }),
     subcategories: subcategories.filter(item => sectionIds.has(String(item.category))).sort(byOrder)
-      .map(item => ({ ...stringIds(item), ...(counted ? { productCount: productsIn(String(item.category), String(item._id)) } : {}),
+      .map(item => ({ ...stringIds(item), ...(counted ? { productCount: subcategoryCounts.get(String(item._id)) ?? 0 } : {}),
         ...nothingIn(`${String(item.category)}:${String(item._id)}`) })),
   } as Taxonomy;
 }
@@ -240,7 +255,7 @@ export async function updateSection(db: Db, id: string, raw: unknown, actor: str
 // ---------------------------------------------------------------- subcategories
 
 const assigned = (db: Db, session: ClientSession, subcategory: ObjectId) =>
-  db.collection('products').findOne({ subcategory, ...live }, { session, projection: { _id: 1 } });
+  db.collection('products').findOne({ $or: [{ subcategory }, { 'placements.subcategory': subcategory }], ...live }, { session, projection: { _id: 1 } });
 export async function createSubcategory(db: Db, raw: unknown, actor: string) {
   const input = parse(subcategoryCreateSchema, raw);
   return taxonomyTransaction(db, actor, async session => {
@@ -359,6 +374,52 @@ export async function assignSubcategory(db: Db, raw: unknown, actor: string): Pr
       if (String(product.subcategory ?? '') === input.subcategory) { results.push({ id, ok: true, changed: false }); continue; }
       await db.collection('products').updateOne({ _id: product._id }, target ? { $set: { subcategory: target } } : { $unset: { subcategory: '' } }, { session });
       await audit(db, session, 'products', product._id, actor, 'Bulk subcategory placement', { subcategory: product.subcategory }, { subcategory: target });
+      results.push({ id, ok: true, changed: true });
+    }
+    return { results };
+  });
+}
+
+/** Checks a product's extra places and returns them ready to store. Each section must exist and not be archived, and each
+ *  subcategory must belong to the section next to it. Places equal to the product's main place and repeats are dropped,
+ *  so the same list can be sent again and again. A hidden section is allowed: staff may prepare a place before showing it. */
+export async function productPlacements(db: Db, raw: ProductPlacement[], main: { category: ObjectId; subcategory?: ObjectId | undefined }, session: ClientSession) {
+  const seen = new Set<string>(), places: { category: ObjectId; subcategory?: ObjectId }[] = [];
+  for (const place of raw) {
+    const category = objectId(place.category), sub = place.subcategory?.toLowerCase(), key = `${category}:${sub ?? ''}`;
+    if (String(category) === String(main.category) && (!sub || String(main.subcategory ?? '') === sub)) continue;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (!await db.collection('categories').findOne({ _id: category, ...live }, { session, projection: { _id: 1 } })) throw new HttpError(400, 'INVALID_REQUEST');
+    places.push(sub ? { category, subcategory: await productSubcategory(db, sub, category, session) } : { category });
+  }
+  if (places.length > productPlacementLimit) throw new HttpError(400, 'INVALID_REQUEST');
+  return places;
+}
+/** Lists many products in one more place, or takes them out of one. Only `placements` changes: the main section,
+ *  subcategory, price, stock and visibility stay. Repeating a request changes nothing. */
+export async function editPlacements(db: Db, raw: unknown, actor: string): Promise<SubcategoryAssignResult> {
+  const input = parse(placementEditSchema, raw);
+  return taxonomyTransaction(db, actor, async session => {
+    const results: SubcategoryAssignResult['results'] = [];
+    for (const id of input.ids) {
+      const product = await db.collection('products').findOne({ _id: new ObjectId(id) }, { session, projection: { category: 1, subcategory: 1, placements: 1, archivedAt: 1 } });
+      if (!product || product.archivedAt) { results.push({ id, ok: false, changed: false, reason: 'Product not found.' }); continue; }
+      const current: Document[] = Array.isArray(product.placements) ? product.placements : [];
+      const same = (item: Document) => String(item.category) === input.place.category && String(item.subcategory ?? '') === (input.place.subcategory ?? '');
+      let next = current;
+      if (input.action === 'remove') next = current.filter(item => !same(item));
+      else {
+        const added = await productPlacements(db, [input.place], { category: product.category, subcategory: product.subcategory }, session);
+        // Already listed there, as the main place or as an extra: nothing to add.
+        if (added.length && !current.some(same)) {
+          if (current.length >= productPlacementLimit) { results.push({ id, ok: false, changed: false, reason: `A product can be listed in ${productPlacementLimit} extra places.` }); continue; }
+          next = [...current, ...added];
+        }
+      }
+      if (next.length === current.length) { results.push({ id, ok: true, changed: false }); continue; }
+      await db.collection('products').updateOne({ _id: product._id }, next.length ? { $set: { placements: next } } : { $unset: { placements: '' } }, { session });
+      await audit(db, session, 'products', product._id, actor, 'Bulk placement change', { placements: current }, { placements: next });
       results.push({ id, ok: true, changed: true });
     }
     return { results };

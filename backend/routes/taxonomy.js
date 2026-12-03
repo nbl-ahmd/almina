@@ -30,5 +30,6 @@ router.delete('/subcategories/:id', async (req, res) => res.json(await domain().
 router.put('/order', async (req, res) => res.json(await domain().orderTaxonomy(await database(req), req.body, req.identity.id)));
 router.post('/images/remove', async (req, res) => res.json(await domain().removeTaxonomyImage(await database(req), req.body, req.identity.id)));
 router.post('/products', async (req, res) => res.json(await domain().assignSubcategory(await database(req), req.body, req.identity.id)));
+router.post('/placements', async (req, res) => res.json(await domain().editPlacements(await database(req), req.body, req.identity.id)));
 
 module.exports = router;

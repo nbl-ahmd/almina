@@ -49,7 +49,7 @@ export async function upstream(path: string, init: RequestInit = {}) {
         origin: env.WEB_ORIGIN,
         "x-csrf-protection": "1",
         // Asks the product list for each row's VAT details; an API that predates them ignores the header.
-        ...(path.startsWith("products/catalogue") ? { "x-catalog-vat": "1" } : {}),
+        ...(path.startsWith("products/catalogue") ? { "x-catalog-vat": "1", "x-catalog-places": "1" } : {}),
         ...init.headers,
       },
     });

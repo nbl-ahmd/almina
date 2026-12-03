@@ -67,6 +67,25 @@ export const subcategoryAssignResultSchema = z.object({
 }).strict();
 export type SubcategoryAssignResult = z.infer<typeof subcategoryAssignResultSchema>;
 
+/** Extra places a product is listed, besides its main section (`product.category`) and subcategory. A placement names a
+ *  section and, optionally, one of that section's subcategories. */
+export const productPlacementLimit = 10;
+export const productPlacementSchema = z.object({ category: objectId, subcategory: objectId.optional() }).strict();
+export type ProductPlacement = z.infer<typeof productPlacementSchema>;
+export const productPlacementsSchema = z.array(productPlacementSchema).max(productPlacementLimit);
+/** The product form arrives as multipart text, so the list may be sent as JSON text. */
+export const productPlacementsFieldSchema = z.preprocess(value => {
+  if (typeof value !== 'string') return value;
+  try { return JSON.parse(value); } catch { return value; }
+}, productPlacementsSchema);
+export const placementEditLimit = 100;
+/** Adds or removes one place for many products. The main section and subcategory of a product never change. */
+export const placementEditSchema = z.object({
+  action: z.enum(['add', 'remove']), place: productPlacementSchema,
+  ids: z.array(objectId).min(1).max(placementEditLimit).refine(ids => new Set(ids).size === ids.length),
+}).strict();
+export const placementEditResultSchema = subcategoryAssignResultSchema;
+
 /** The suggested starting tree. The server holds it; a request to add it carries nothing. */
 export const starterRunSchema = z.object({}).strict();
 const starterCount = z.number().int().nonnegative();
