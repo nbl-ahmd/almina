@@ -1,3 +1,13 @@
+## 2026-12-03 — A product listed in several categories (branch `claude/multi-category`, not deployed)
+
+A product keeps its main category and optional subcategory and can also be listed in up to 10 extra places
+(`product.placements`, each a section and optional subcategory), in other sections or main categories. Section,
+subcategory and main category pages, the menu and search list it once; its address, breadcrumbs, prices, stock, coupons
+and analytics stay with the main place. Admin: an "Also listed in" picker with chips in the product editor and a bulk
+"Also list in". Additive and optional everywhere: no backfill, no stored document changes until staff save one. Two
+indexes are planned and not applied. Design, rules, release order and rollback:
+[PRODUCT_PLACEMENTS_2026-12-03.md](PRODUCT_PLACEMENTS_2026-12-03.md).
+
 ## 2026-12-02 — Product VAT in the admin console (branch `claude/admin-product-vat`, not deployed)
 
 The product editor has a **VAT applies** switch with the price before VAT, the VAT amount and the price including VAT;

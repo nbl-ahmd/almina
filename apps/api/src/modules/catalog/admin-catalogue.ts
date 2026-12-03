@@ -4,6 +4,7 @@ import { decimalToMinor, vatBreakdown, type VatPolicy, catalogueFilters, catalog
 import type { z } from 'zod';
 import { HttpError } from '../../errors.js';
 import { readDeliveryPolicy } from '../growth/delivery.js';
+import { listedIn } from './placements.js';
 
 function parse<T extends z.ZodType>(schema: T, raw: unknown): z.infer<T> {
   const result = schema.safeParse(raw);
@@ -45,9 +46,9 @@ const literal = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function baseMatch(context: Pick<CatalogueContext, 'q' | 'category' | 'subcategory'>): Document {
   return { $and: [
     { archivedAt: { $exists: false } },
-    ...(context.category ? [{ category: new ObjectId(context.category) }] : []),
-    // `null` also matches products saved before subcategories existed.
-    ...(context.subcategory ? [{ subcategory: context.subcategory === 'none' ? null : new ObjectId(context.subcategory) }] : []),
+    // "Listed in": the main place or an extra place. "Not in a subcategory" is about the main place only.
+    ...(context.subcategory === 'none' ? [{ ...(context.category ? { category: new ObjectId(context.category) } : {}), subcategory: null }]
+      : listedIn({ category: context.category, subcategory: context.subcategory })),
     ...(context.q ? [{ $or: ['name', 'product_id', 'brand', 'barcode', 'gtin'].map(field => ({ [field]: { $regex: literal(context.q!), $options: 'i' } })) }] : []),
   ] };
 }
@@ -59,6 +60,7 @@ const projection = { _id: 1, product_id: 1, name: 1, brand: 1, familyBrand: 1, c
 /** Everything the filters, counts and rows read. Narrowing the documents before the counts keeps the whole catalogue
  *  within the aggregation memory and time limits. */
 const counted = { ...projection, archivedAt: 1, description: { $cond: [{ $in: [{ $ifNull: ['$description', ''] }, ['']] }, '', 'present'] },
+  placementCount: { $size: { $cond: [{ $isArray: '$placements' }, '$placements', []] } },
   manufacturer: 1, packLabel: 1, variantPackSize: 1, variantSize: 1, identifierStatus: 1 };
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 const amount = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -73,7 +75,7 @@ function itemVat(product: Document, policy: VatPolicy | null): NonNullable<Catal
   return { applies, amountMinor: parts?.vatMinor ?? null, included };
 }
 /** `vat` is the policy to describe each row with (null when there is none); leaving it out sends no VAT details. */
-export function catalogueItem(product: Document, vat?: VatPolicy | null): CatalogueItem {
+export function catalogueItem(product: Document, vat?: VatPolicy | null, places = false): CatalogueItem {
   const cdn = photoStrings(product.cloudinaryImages), drive = photoStrings(product.images), single = photoStrings([product.image]);
   const isLive = product.published !== false && product.disabled !== true && product.active !== false;
   const issues = storePublicationIssues(product), missingPhoto = !hasProductPhoto(product), price = amount(product.price);
@@ -85,6 +87,7 @@ export function catalogueItem(product: Document, vat?: VatPolicy | null): Catalo
     mediaRevision: Number.isSafeInteger(product.mediaRevision) && product.mediaRevision >= 0 ? Number(product.mediaRevision) : 0,
     barcode: text(product.barcode), gtin: text(product.gtin),
     ...(vat === undefined ? {} : { vat: itemVat(product, vat) }),
+    ...(places ? { extraPlaces: Number.isSafeInteger(product.placementCount) ? Number(product.placementCount) : 0 } : {}),
   };
 }
 const withCategory: Document[] = [
@@ -96,7 +99,7 @@ const countOf = (match: Document): Document[] => [{ $match: match }, { $count: '
 
 /** One bounded page of the admin product list with the counts its tabs show. Catalogue order is `_id`: it never changes when a
  *  product is edited, so pages and the editor queue stay stable while staff work through them. */
-export async function adminCatalogue(db: Db, raw: unknown, include: { vat?: boolean } = {}): Promise<CatalogueList> {
+export async function adminCatalogue(db: Db, raw: unknown, include: { vat?: boolean; places?: boolean } = {}): Promise<CatalogueList> {
   const query = parse(catalogueListQuerySchema, raw);
   // The list still opens without a commerce policy; VAT amounts are then left blank.
   const policy = include.vat ? await readDeliveryPolicy(db).catch(() => null) : undefined;
@@ -108,7 +111,7 @@ export async function adminCatalogue(db: Db, raw: unknown, include: { vat?: bool
     { $match: match },
     { $project: counted },
     { $facet: {
-      items: [{ $match: contextMatch(query) }, { $sort: { _id: 1 } }, { $skip: query.offset }, { $limit: query.limit }, { $project: projection }, ...withCategory],
+      items: [{ $match: contextMatch(query) }, { $sort: { _id: 1 } }, { $skip: query.offset }, { $limit: query.limit }, { $project: { ...projection, placementCount: 1 } }, ...withCategory],
       total: countOf(contextMatch(query)),
       ...Object.fromEntries(catalogueViews.map(view => [`view_${view}`, countOf(contextMatch({ view, filter: query.filter }))])),
       ...Object.fromEntries(catalogueFilters.map(filter => [`filter_${filter.replace('-', '_')}`, countOf(contextMatch({ view: query.view, filter }))])),
@@ -116,7 +119,7 @@ export async function adminCatalogue(db: Db, raw: unknown, include: { vat?: bool
   ], options).toArray();
   const total = (key: string) => Number(result?.[key]?.[0]?.total ?? 0);
   return {
-    items: ((result?.items ?? []) as Document[]).map(product => catalogueItem(product, policy)), total: total('total'), offset: query.offset,
+    items: ((result?.items ?? []) as Document[]).map(product => catalogueItem(product, policy, include.places === true)), total: total('total'), offset: query.offset,
     counts: {
       views: Object.fromEntries(catalogueViews.map(view => [view, total(`view_${view}`)])) as Record<CatalogueView, number>,
       filters: Object.fromEntries(catalogueFilters.map(filter => [filter, total(`filter_${filter.replace('-', '_')}`)])) as Record<CatalogueFilter, number>,

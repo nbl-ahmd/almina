@@ -73,7 +73,7 @@ productRouter.get('/needs-action', async (req, res) => {
 productRouter.get('/catalogue', async (req, res) => {
   // A header, so an older website (which rejects unknown fields) never receives VAT details while both sides deploy.
   res.vary('x-catalog-vat');
-  res.json(await catalogDomain().adminCatalogue(await catalogDb(req), req.query, { vat: req.get('x-catalog-vat') === '1' }));
+  res.json(await catalogDomain().adminCatalogue(await catalogDb(req), req.query, { vat: req.get('x-catalog-vat') === '1', places: req.get('x-catalog-places') === '1' }));
 });
 productRouter.get('/queue', async (req, res) => {
   res.json(await catalogDomain().adminCatalogueQueue(await catalogDb(req), req.query));

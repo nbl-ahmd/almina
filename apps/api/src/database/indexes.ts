@@ -34,6 +34,9 @@ export const indexPlan: Readonly<Record<string, readonly IndexDescription[]>> = 
     { name: 'retained_product_images', key: { images: 1 } },
     { name: 'v1_product_category_page', key: { category: 1, _id: -1, disabled: 1 } },
     { name: 'v1_product_subcategory_page', key: { subcategory: 1, _id: -1, disabled: 1 } },
+    // Extra places (`product.placements`): multikey, so a category page can find the products listed there besides their own.
+    { name: 'v1_product_placement_category', key: { 'placements.category': 1, _id: -1 } },
+    { name: 'v1_product_placement_subcategory', key: { 'placements.subcategory': 1, _id: -1 } },
     { name: 'v1_product_featured_page', key: { featured: 1, _id: -1, disabled: 1 } },
     { name: 'v1_product_sale_page', key: { sale: 1, _id: -1, disabled: 1 } },
     { name: 'v1_product_search', key: { name: 'text', description: 'text' }, default_language: 'none', weights: { name: 5, description: 1 } },

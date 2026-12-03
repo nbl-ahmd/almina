@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { catalogueContextParams, readCatalogueContext, type Taxonomy } from '../packages/contracts/src/index';
+import { catalogueContextParams, placementEditSchema, productPlacementLimit, productPlacementsFieldSchema, readCatalogueContext, type Taxonomy } from '../packages/contracts/src/index';
 import { safePath } from '../apps/web/src/lib/analytics/policy';
 import { accessPolicy, categoryConflict, project, upstreamQuery } from '../apps/web/src/lib/admin/policy';
 import { catalogMutationTags } from '../apps/web/src/lib/admin/gateway-policy';
@@ -107,7 +107,7 @@ test('the product editor offers full paths, never a main category, and keeps onl
 
 test('only administrators reach hierarchy changes, which refresh the shop and pass reviewed refusals', () => {
   assert.equal(accessPolicy('GET', 'taxonomy'), 'admin');
-  for (const [method, path] of [['POST', 'taxonomy/main-categories'], ['PUT', `taxonomy/sections/${hair}`], ['DELETE', `taxonomy/subcategories/${hair}`], ['PUT', 'taxonomy/order'], ['POST', 'taxonomy/products']] as const) {
+  for (const [method, path] of [['POST', 'taxonomy/main-categories'], ['PUT', `taxonomy/sections/${hair}`], ['DELETE', `taxonomy/subcategories/${hair}`], ['PUT', 'taxonomy/order'], ['POST', 'taxonomy/products'], ['POST', 'taxonomy/placements']] as const) {
     assert.equal(accessPolicy(method, path), 'admin', path);
     assert.deepEqual(catalogMutationTags(method, path), [catalogContentTags.categories, catalogContentTags.products], path);
   }
@@ -132,4 +132,19 @@ test('the admin product list keeps a subcategory filter in its address', () => {
   assert.equal(catalogueContextParams(context).toString(), `category=${hair}&subcategory=none`);
   assert.equal(readCatalogueContext({ subcategory: '{"$ne":null}' }).subcategory, undefined);
   assert.match(upstreamQuery('products/catalogue', new URLSearchParams({ category: hair, subcategory: shampoo })), new RegExp(`subcategory=${shampoo}`));
+});
+
+test('extra places are a short list of section and optional subcategory, accepted as JSON or as form text', () => {
+  const place = { category: hair, subcategory: shampoo };
+  assert.deepEqual(productPlacementsFieldSchema.parse([place, { category: hair }]), [place, { category: hair }]);
+  assert.deepEqual(productPlacementsFieldSchema.parse(JSON.stringify([place])), [place]);
+  assert.deepEqual(productPlacementsFieldSchema.parse('[]'), []);
+  assert.equal(productPlacementsFieldSchema.safeParse(Array.from({ length: productPlacementLimit + 1 }, () => place)).success, false);
+  assert.equal(productPlacementsFieldSchema.safeParse([{ category: 'x' }]).success, false);
+  assert.equal(productPlacementsFieldSchema.safeParse([{ ...place, price: 1 }]).success, false);
+  assert.equal(productPlacementsFieldSchema.safeParse('not json').success, false);
+  assert.equal(placementEditSchema.safeParse({ action: 'add', place, ids: [hair] }).success, true);
+  assert.equal(placementEditSchema.safeParse({ action: 'add', place, ids: [hair, hair] }).success, false);
+  assert.equal(placementEditSchema.safeParse({ action: 'replace', place, ids: [hair] }).success, false);
+  assert.deepEqual(project({ placements: [{ category: hair, subcategory: shampoo, secret: 'no' }] }), { placements: [{ category: hair, subcategory: shampoo }] });
 });

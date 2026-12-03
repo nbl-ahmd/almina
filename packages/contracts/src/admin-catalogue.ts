@@ -51,6 +51,9 @@ export const catalogueItemSchema = z.object({
   /** Whether VAT applies, and the VAT in one unit at the price charged now (the offer price while on sale). The amount is
    *  null when it cannot be worked out. Sent only to a website that asks with the `x-catalog-vat` header, and optional so
    *  the website and the API can deploy in either order. */
+  /** How many extra places the product is listed in besides its main category. Sent only to a website that asks with the
+   *  `x-catalog-places` header, and optional so the website and the API can deploy in either order. */
+  extraPlaces: count.optional(),
   vat: z.object({ applies: z.boolean(), amountMinor: count.nullable(), included: z.boolean() }).strict().optional(),
 }).strict();
 export type CatalogueItem = z.infer<typeof catalogueItemSchema>;

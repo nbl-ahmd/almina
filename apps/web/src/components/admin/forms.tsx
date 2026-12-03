@@ -20,8 +20,9 @@ import { CloudArrowUpIcon } from "@heroicons/react/24/outline";
 import { adminRequest } from "./controls";
 import { useConfirm } from "./confirm-dialog";
 import { whatsappRetryKey } from '../../lib/admin/whatsapp-retry';
-import { readCatalogueContext, type CatalogueContext, type Taxonomy } from '@almina/contracts';
+import { readCatalogueContext, type CatalogueContext, type ProductPlacement, type Taxonomy } from '@almina/contracts';
 import { CategoryPicker } from './category-picker';
+import { PlacementsPicker } from './placements-picker';
 import { editorHref, listHref } from '../../lib/admin/catalogue-links';
 import { nextInQueue } from '../../lib/admin/catalogue-client';
 
@@ -40,6 +41,7 @@ export type FieldKind =
   | "tags"
   | "combobox"
   | "category"
+  | "placements"
   | "offer"
   | "vat-price"
   | "file"
@@ -69,6 +71,8 @@ export type Field = {
   /** Category picker: the hierarchy, the saved subcategory and the name shown if the saved category is unavailable. */
   taxonomy?: Taxonomy;
   subcategory?: string | undefined;
+  /** Placements picker: the extra places the product is saved in. */
+  placements?: ProductPlacement[];
   /** Combobox: "brand" or "category" lets the admin add a missing value from the dropdown. */
   creatable?: "brand" | "category";
   accept?: string;
@@ -324,6 +328,7 @@ function renderField(field: Field) {
   if (field.kind === "offer") return <OfferField key={field.name} name={field.name} label={field.label} initial={field.value} />;
   if (field.kind === "vat-price") return <VatPriceFields key={field.name} saved={field.value ?? ""} />;
   if (field.kind === "combobox") return <ComboField key={field.name} id={`field-${field.name}`} field={field} />;
+  if (field.kind === "placements" && field.taxonomy) return <PlacementsPicker key={field.name} id={`field-${field.name}`} label={field.label} taxonomy={field.taxonomy} placements={field.placements ?? []} />;
   if (field.kind === "category" && field.taxonomy) return <CategoryPicker key={field.name} id={`field-${field.name}`} label={field.label} taxonomy={field.taxonomy}
     category={field.value} subcategory={field.subcategory} fallbackLabel={field.options?.find(option => option.value === field.value)?.label} />;
   const id = `${field.name}-${Math.abs(hash(field.name + (field.label ?? "")))}`;

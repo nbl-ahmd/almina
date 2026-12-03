@@ -62,7 +62,7 @@ import {
 } from "../../../../../components/admin/forms";
 import { Command } from "../../../../../components/admin/controls";
 import { ProductsTable } from '../../../../../components/admin/products-table';
-import { readAdminTaxonomy } from '../../../../../lib/admin/taxonomy-options';
+import { placementOptions, readAdminTaxonomy } from '../../../../../lib/admin/taxonomy-options';
 import { CategoryManager } from '../../../../../components/admin/category-manager';
 import type { Taxonomy } from '@almina/contracts';
 import { OrdersTable } from '../../../../../components/admin/orders-table';
@@ -292,7 +292,7 @@ export default async function AdminPage({
             <p><strong>Medicine classification needs pharmacy review.</strong> Confirm the exact product, strength and pack from its label. Choose Pharmacy medicine only after verification. Prescription products stay unpublished.</p>
           </Note>
         ) : null}
-        <ProductsTable key={`${params}`} admin={user.role === "admin"} context={context} readyTotal={list.counts.filters.ready} subcategories={subcategories}
+        <ProductsTable key={`${params}`} admin={user.role === "admin"} context={context} readyTotal={list.counts.filters.ready} subcategories={subcategories} places={taxonomy && list.items.some(item => item.extraPlaces !== undefined) ? placementOptions(taxonomy) : []}
           products={list.items.map(item => ({ ...item, thumb: thumbnail(item.image) }))} />
         <CataloguePager total={list.total} offset={list.offset} shown={list.items.length} limit={limit} context={context} />
       </>

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { ArchiveBoxIcon, ArrowDownTrayIcon, EllipsisHorizontalIcon, EyeIcon, EyeSlashIcon, PencilSquareIcon, PhotoIcon, PlusIcon, RectangleGroupIcon, RocketLaunchIcon, TagIcon } from '@heroicons/react/24/outline';
 import { minorToDecimal, productTypeLabels, type CatalogueContext, type CatalogueItem, type CatalogueList, type CatalogueVisibilityResult, type ProductType, type SubcategoryAssignResult } from '@almina/contracts';
 import { SubcategoryAssignDialog } from './subcategory-assign-dialog';
+import { PlacementEditDialog } from './placement-edit-dialog';
 import { BulkTypeDialog } from './bulk-type-dialog';
 import Link from '../app-link';
 import { adminRequest } from './controls';
@@ -136,9 +137,12 @@ const outcomeText = (outcome: Outcome) => {
   return 'type' in outcome ? `${products} now marked ${productTypeLabels[outcome.type]}.` : `${products} now ${outcome.live ? 'live' : 'hidden'}.`;
 };
 
-export function ProductsTable({ products, admin, context, readyTotal, subcategories = [] }: { products: ProductRow[]; admin: boolean; context: CatalogueContext; readyTotal: number;
+export function ProductsTable({ products, admin, context, readyTotal, subcategories = [], places = [] }: { products: ProductRow[]; admin: boolean; context: CatalogueContext; readyTotal: number;
   /** The subcategories of the category the list is filtered to; empty on any other list. */
-  subcategories?: { id: string; name: string }[] }) {
+  subcategories?: { id: string; name: string }[];
+  /** Every place a product can be listed in, as full paths; empty when the category list is unavailable. */
+  places?: { value: string; label: string }[] }) {
+  const [listing, setListing] = useState<{ rows: ProductRow[]; clear: () => void } | null>(null);
   const [placing, setPlacing] = useState<{ rows: ProductRow[]; clear: () => void } | null>(null);
   const router = useRouter();
   const { ask, dialog } = useConfirm();
@@ -245,7 +249,7 @@ export function ProductsTable({ products, admin, context, readyTotal, subcategor
             : <span className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-fill text-faint">{row.original.thumb ? <img src={row.original.thumb} alt="" width={56} height={56} loading="lazy" className="size-full object-cover" /> : <PhotoIcon className="size-5" aria-hidden="true" />}</span>}
           <Link href={editorHref(row.original._id, context)} className="group grid min-w-0 text-left text-ink no-underline">
             <span className="line-clamp-2 font-medium group-hover:underline">{row.original.name}</span>
-            <span className="truncate text-xs text-mute"><span className="font-mono">{row.original.productId}</span>{row.original.category ? ` · ${row.original.category}` : ''}{row.original.brand ? ` · ${row.original.brand}` : ''}</span>
+            <span className="truncate text-xs text-mute"><span className="font-mono">{row.original.productId}</span>{row.original.category ? ` · ${row.original.category}` : ''}{row.original.extraPlaces ? ` +${row.original.extraPlaces} more` : ''}{row.original.brand ? ` · ${row.original.brand}` : ''}</span>
           </Link>
         </span>
       ) },
@@ -303,6 +307,17 @@ export function ProductsTable({ products, admin, context, readyTotal, subcategor
           .catch(error => toast.error(error instanceof Error ? error.message : 'The products could not be moved. Try again.'))
           .finally(() => router.refresh());
       }} /> : null}
+      {listing && places.length ? <PlacementEditDialog options={places} count={listing.rows.length} onClose={() => setListing(null)} onApply={(action, place) => {
+        const { rows, clear } = listing;
+        setListing(null); clear();
+        void withRateLimitRetry(() => adminRequest('taxonomy/placements', 'POST', { action, place, ids: rows.map(row => row._id) }) as Promise<SubcategoryAssignResult>, pause)
+          .then(({ results }) => {
+            const changed = results.filter(item => item.changed).length, refused = results.filter(item => !item.ok);
+            toast.success(`${changed} ${changed === 1 ? 'product' : 'products'} ${action === 'add' ? 'listed' : 'removed'}.${refused.length ? ` ${refused.length} not changed: ${refused[0]!.reason}` : ''}`);
+          })
+          .catch(error => toast.error(error instanceof Error ? error.message : 'The products could not be changed. Try again.'))
+          .finally(() => router.refresh());
+      }} /> : null}
       {progress ? <Callout role="status"><p><strong className="tabular-nums">{progress.done.toLocaleString('en-AE')} of {progress.total.toLocaleString('en-AE')}</strong> processed. Keep this page open.</p><Button size="sm" onClick={() => { stop.current = true; }}>Stop</Button></Callout> : null}
       {outcome ? <div className="mb-4 grid gap-2 rounded-2xl bg-surface px-4 py-3 text-[13px] shadow-card" role="status">
         <div className="flex flex-wrap items-center justify-between gap-2"><p className="m-0"><strong>{outcomeText(outcome)}</strong>{outcome.failed.length ? ` ${outcome.failed.length} not changed.` : ''}{outcome.stopped ? ' Stopped before the end.' : ''}{'type' in outcome && outcome.type !== 'prescription' && outcome.changed ? <> <Link className="font-medium text-ink underline" href={listHref({ view: 'hidden', filter: 'ready' })}>See what is ready to go live</Link></> : null}</p><Button size="sm" variant="ghost" onClick={() => setOutcome(null)}>Dismiss</Button></div>
@@ -316,6 +331,7 @@ export function ProductsTable({ products, admin, context, readyTotal, subcategor
           <>
             <Button variant="outline" size="sm" disabled={progress !== null} onClick={() => setClassifying({ rows, clear })}><TagIcon className="size-4" aria-hidden="true" />Set type</Button>
             {subcategories.length ? <Button variant="outline" size="sm" disabled={progress !== null} onClick={() => setPlacing({ rows, clear })}><RectangleGroupIcon className="size-4" aria-hidden="true" />Set subcategory</Button> : null}
+            {places.length ? <Button variant="outline" size="sm" disabled={progress !== null} onClick={() => setListing({ rows, clear })}><RectangleGroupIcon className="size-4" aria-hidden="true" />Also list in</Button> : null}
             <Button variant="primary" size="sm" disabled={progress !== null} onClick={async () => { if (await bulkVisibility(rows, true)) clear(); }}><EyeIcon className="size-4" aria-hidden="true" />Make live</Button>
             <Button variant="outline" size="sm" disabled={progress !== null} onClick={async () => { if (await bulkVisibility(rows, false)) clear(); }}><EyeSlashIcon className="size-4" aria-hidden="true" />Hide</Button>
             <Button variant="outline" size="sm" onClick={() => { download('products.csv', ['Product ID,Name,Category,Price,Stock,VAT,VAT amount', ...rows.map(row => [row.productId, row.name, row.category, row.price, row.stock, row.vat ? (row.vat.applies ? 'Yes' : 'No') : '', row.vat?.amountMinor == null ? '' : minorToDecimal(row.vat.amountMinor)].map(csv).join(','))].join('\r\n')); clear(); }}><ArrowDownTrayIcon className="size-4" aria-hidden="true" />Export</Button>

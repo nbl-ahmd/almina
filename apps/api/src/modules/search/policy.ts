@@ -1,6 +1,7 @@
 import {familyProfile,strengthSignature} from '@almina/contracts';
-import { ObjectId,type Db,type Document } from 'mongodb';
+import type { Db, Document } from 'mongodb';
 import { mainCategorySections } from '../catalog/taxonomy.js';
+import { listedIn } from '../catalog/placements.js';
 import { retailAudienceFilter } from '../catalog/audience.js';
 import type { SearchInput } from '@almina/contracts/search';
 import type { SearchIntent } from './query-intent.js';
@@ -14,9 +15,8 @@ export async function withSections(db:Db,input:SearchInput):Promise<ScopedSearch
 }
 export function currentFilter(input:ScopedSearchInput,intent:SearchIntent={} as SearchIntent):Document{
  const min=input.minPrice??intent.minPrice,max=input.maxPrice??intent.maxPrice,stock=input.inStock??intent.inStock;
- return {$and:[publicSearchFilter,...(input.stock===undefined?[]:[{stock:input.stock}]),...(input.featured===undefined?[]:[{featured:input.featured}]),...(input.category?[{category:new ObjectId(input.category)}]:[]),...(input.subcategory?[{subcategory:new ObjectId(input.subcategory)}]:[]),
- // A main category that has not been looked up matches nothing, never everything.
- ...(input.mainCategory?[{category:{$in:(input.sectionIds??[]).map(id=>new ObjectId(id))}}]:[]),
+ return {$and:[publicSearchFilter,...(input.stock===undefined?[]:[{stock:input.stock}]),...(input.featured===undefined?[]:[{featured:input.featured}]),...listedIn({category:input.category,subcategory:input.subcategory,...(input.mainCategory?{sections:input.sectionIds??[]}:{})}),
+ // A main category that has not been looked up matches nothing, never everything (see listedIn).
  ...(input.brand?[{$or:[{brand:input.brand},{familyBrand:input.brand}]}]:[]),...(input.form?[{productForm:input.form}]:[]),...(input.size?[{packLabel:input.size}]:[]),...((input.offers??intent.offers)?[{sale:true}]:[]),
  ...(stock===undefined?[]:[{stock:stock?{$gt:0}:{$lte:0}}]),
  ...(min===undefined&&max===undefined?[]:[{price:{$type:'number',$gte:0}},{$expr:{$and:[...(min===undefined?[]:[{$gte:[currentPriceExpression,min]}]),...(max===undefined?[]:[{$lte:[currentPriceExpression,max]}])]}}]) ]};

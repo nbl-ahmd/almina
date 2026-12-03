@@ -6,7 +6,7 @@ import { adminCatalogue } from '../apps/api/src/modules/catalog/admin-catalogue'
 import { categoryArtwork, retainedCatalogQuery, retainedCategoryList, retainedProductList } from '../apps/api/src/modules/catalog/compatibility-reads';
 import { createCatalogProduct } from '../apps/api/src/modules/catalog/creation';
 import {
-  archiveMainCategory, archiveSubcategory, assignSubcategory, createMainCategory, createSection, createSubcategory, orderTaxonomy,
+  archiveMainCategory, archiveSubcategory, assignSubcategory, createMainCategory, editPlacements, createSection, createSubcategory, orderTaxonomy,
   readTaxonomy, removeTaxonomyImage, updateMainCategory, updateSection, updateSubcategory,
 } from '../apps/api/src/modules/catalog/taxonomy';
 import { eligibleProductIds } from '../apps/api/src/modules/coupons/service';
@@ -420,5 +420,115 @@ test('the script adds no empty main category when staff placed all of its catego
     assert.equal(tree.mainCategories.some(item => item.name === 'Beauty Care'), false);
     assert.equal(tree.sections.find(item => item.name === 'Hair Care')!.mainCategory, own);
     assert.ok(tree.subcategories.some(item => item.category === String(hair)), 'its subcategories are still added');
+  } finally { await close(); }
+});
+
+test('a product is listed in its main place and its extra places, once on every page, without changing price, stock or address', { skip: !uri }, async () => {
+  const { db, close } = await database();
+  try {
+    const { _id: medicines } = await createMainCategory(db, { name: 'Medicines' }, actor);
+    const { _id: supplements } = await createMainCategory(db, { name: 'Supplements' }, actor);
+    const { _id: self } = await createSection(db, { name: 'Self medication', mainCategory: medicines }, actor);
+    const { _id: minerals } = await createSection(db, { name: 'Minerals', mainCategory: supplements }, actor);
+    const { _id: concern } = await createSection(db, { name: 'Health concern', mainCategory: supplements }, actor);
+    const { _id: fever } = await createSubcategory(db, { category: self, name: 'Fever' }, actor);
+    const { _id: cold } = await createSubcategory(db, { category: self, name: 'Cold and flu' }, actor);
+    const { _id: magnesium } = await createSubcategory(db, { category: minerals, name: 'Magnesium' }, actor);
+    const { _id: heart } = await createSubcategory(db, { category: concern, name: 'Heart health' }, actor);
+    const read = async (id: ObjectId) => (await db.collection('products').findOne({ _id: id }))!;
+    const ids = async (filter: Record<string, unknown>) => (await publicList(db, filter)).map(item => String(item._id));
+
+    // A product saved before placements existed has no field and is listed in its main place only.
+    const old = await createCatalogProduct(db, newProduct(self, { name: 'Old', subcategory: fever }), actor);
+    assert.equal('placements' in await read(old._id), false);
+
+    const cold1 = await createCatalogProduct(db, newProduct(self, { name: 'Cold medicine', subcategory: fever, price: '12.5',
+      placements: [{ category: self, subcategory: cold }, { category: concern, subcategory: heart }, { category: self, subcategory: cold }, { category: self, subcategory: fever }, { category: self }] }), actor);
+    const stored = (await read(cold1._id)).placements as { category: ObjectId; subcategory?: ObjectId }[];
+    assert.deepEqual(stored.map(item => [String(item.category), String(item.subcategory)]), [[self, cold], [concern, heart]], 'repeats and the main place are dropped');
+
+    // Every page lists it once.
+    assert.deepEqual((await ids({ subcategory: cold })), [String(cold1._id)]);
+    assert.deepEqual((await ids({ category: self, subcategory: cold })), [String(cold1._id)]);
+    assert.deepEqual((await ids({ category: concern })), [String(cold1._id)]);
+    assert.deepEqual((await ids({ subcategory: fever })).sort(), [String(old._id), String(cold1._id)].sort());
+    assert.equal((await ids({ category: self })).filter(id => id === String(cold1._id)).length, 1);
+    assert.equal((await ids({ mainCategory: supplements })).filter(id => id === String(cold1._id)).length, 1);
+    assert.equal((await ids({ mainCategory: medicines })).length, 2);
+    assert.deepEqual(await ids({ category: minerals }), []);
+    // The same filter reaches search.
+    const searchMatches = (input: Record<string, unknown>) => db.collection('products').countDocuments(currentFilter(input as never));
+    assert.equal(await searchMatches({ category: concern }), 1);
+    assert.equal(await searchMatches({ subcategory: cold }), 1);
+    // Shoppers' product records do not carry the list; the admin editor's does, for products without it too.
+    assert.equal('placements' in (await publicList(db, { subcategory: cold }))[0]!, false);
+
+    // Counts include a product once per section and subcategory, however many of its places fall in the same one.
+    const tree = await readTaxonomy(db, true, true);
+    const count = (list: { _id: string; productCount?: number | undefined }[], id: string) => list.find(item => item._id === id)!.productCount;
+    assert.equal(count(tree.sections, self), 2);
+    assert.equal(count(tree.sections, concern), 1);
+    assert.equal(count(tree.sections, minerals), 0);
+    assert.equal(count(tree.subcategories, cold), 1);
+    assert.equal(count(tree.subcategories, fever), 2);
+    // A shopper is offered a place only when something in it is on sale.
+    const offered = (await readTaxonomy(db)).subcategories.filter(item => item.empty !== true).map(item => item.name).sort();
+    assert.deepEqual(offered, ['Cold and flu', 'Fever', 'Heart health']);
+
+    // The admin list: "listed in" includes extras, "none" is about the main place.
+    assert.equal((await adminCatalogue(db, { category: concern }, { places: true })).items[0]!.extraPlaces, 2);
+    assert.equal((await adminCatalogue(db, { category: concern })).items[0]!.extraPlaces, undefined, 'only sent when asked for');
+    assert.equal((await adminCatalogue(db, { subcategory: cold })).total, 1);
+    assert.equal((await adminCatalogue(db, { category: self, subcategory: 'none' })).total, 0);
+
+    // Refused: a subcategory of another section, a missing section, more than ten, an archived subcategory.
+    const update = (id: ObjectId, body: Record<string, unknown>) => updateProductInventory(db, String(id), body, actor);
+    await assert.rejects(update(cold1._id, { placements: [{ category: self, subcategory: heart }] }), { code: 'INVALID_REQUEST' });
+    await assert.rejects(update(cold1._id, { placements: [{ category: new ObjectId().toHexString() }] }), { code: 'INVALID_REQUEST' });
+    await assert.rejects(update(cold1._id, { placements: Array.from({ length: 11 }, () => ({ category: minerals })) }), { code: 'INVALID_REQUEST' });
+    await assert.rejects(update(cold1._id, { placements: [{ category: minerals, extra: true }] }), { code: 'INVALID_REQUEST' });
+    assert.equal(((await read(cold1._id)).placements as unknown[]).length, 2, 'a refused save writes nothing');
+
+    // Saving: leaving the field out keeps it; the same list again changes nothing; the form sends JSON text.
+    const before = await read(cold1._id);
+    await update(cold1._id, { name: 'Cold medicine 2' });
+    await update(cold1._id, { placements: [{ category: concern, subcategory: heart }, { category: self, subcategory: cold }] });
+    await update(cold1._id, { placements: JSON.stringify([{ category: self, subcategory: cold }, { category: concern, subcategory: heart }]) });
+    const after = await read(cold1._id);
+    assert.deepEqual(after.placements, before.placements);
+    assert.equal(after.price, before.price); assert.equal(after.stock, before.stock); assert.equal(String(after.category), String(before.category));
+    // Moving the main place keeps the extras; a place equal to the new main place becomes redundant but harmless.
+    await update(cold1._id, { category: minerals, placements: [{ category: self, subcategory: cold }, { category: minerals }] });
+    assert.deepEqual(((await read(cold1._id)).placements as { category: ObjectId }[]).map(item => String(item.category)), [self]);
+    await update(cold1._id, { category: self, subcategory: fever, placements: [{ category: self, subcategory: cold }, { category: concern, subcategory: heart }] });
+
+    // An occupied subcategory cannot be removed or moved, whether the product's main place or an extra one is in it.
+    await assert.rejects(archiveSubcategory(db, cold, actor), { code: 'TAXONOMY_NOT_EMPTY' });
+    await assert.rejects(updateSubcategory(db, heart, { category: minerals }, actor), { code: 'TAXONOMY_NOT_EMPTY' });
+    // Hiding one only hides its page: the product stays on sale where it is still listed.
+    await updateSubcategory(db, cold, { hidden: true }, actor);
+    assert.equal((await ids({ category: self })).includes(String(cold1._id)), true);
+
+    // Bulk: add and remove one place, repeatable, the main place is never touched, and the cap holds.
+    const second = await createCatalogProduct(db, newProduct(self, { name: 'Second', subcategory: fever, stock: '7' }), actor);
+    const request = { action: 'add', place: { category: minerals, subcategory: magnesium }, ids: [String(second._id), String(cold1._id), new ObjectId().toHexString()] };
+    assert.deepEqual((await editPlacements(db, request, actor)).results.map(item => [item.ok, item.changed]), [[true, true], [true, true], [false, false]]);
+    assert.deepEqual((await editPlacements(db, request, actor)).results.map(item => item.changed), [false, false, false]);
+    assert.deepEqual((await editPlacements(db, { ...request, place: { category: self, subcategory: fever } }, actor)).results.map(item => item.changed), [false, false, false], 'the main place is not repeated');
+    assert.equal(await ids({ subcategory: magnesium }).then(list => list.length), 2);
+    const secondNow = await read(second._id);
+    assert.equal(secondNow.stock, 7); assert.equal(String(secondNow.subcategory), fever);
+    await editPlacements(db, { ...request, action: 'remove' }, actor);
+    assert.equal('placements' in await read(second._id), false, 'an emptied list is removed');
+    assert.equal(((await read(cold1._id)).placements as unknown[]).length, 2);
+    await assert.rejects(editPlacements(db, { ...request, place: { category: self, subcategory: heart } }, actor), { code: 'INVALID_REQUEST' });
+    await assert.rejects(editPlacements(db, { ...request, ids: [] }, actor), { code: 'INVALID_REQUEST' });
+    await db.collection('products').updateOne({ _id: second._id }, { $set: { placements: Array.from({ length: 10 }, () => ({ category: concern })) } });
+    assert.equal((await editPlacements(db, request, actor)).results[0]!.ok, false, 'ten extra places is the most');
+    assert.ok(await db.collection('catalog_audit').countDocuments({ reason: 'Bulk placement change' }) >= 2);
+
+    // Hiding a section hides the product there; the product's own section still decides whether it is on sale at all.
+    await db.collection('categories').updateOne({ _id: new ObjectId(concern) }, { $set: { disabled: true } });
+    assert.equal((await readTaxonomy(db)).sections.some(item => item._id === concern), false);
   } finally { await close(); }
 });

@@ -6,6 +6,7 @@ import { ObjectId, type Db, type Document } from 'mongodb';
 import { familyFieldNames, familyProfile, sameFamilyIdentity, productBusinessIdSchema } from '@almina/contracts';
 import { HttpError } from '../../errors.js';
 import { mainCategorySections } from './taxonomy.js';
+import { listedIn } from './placements.js';
 
 const mongo = z.string().regex(/^[a-f0-9]{24}$/i);
 const page = z.string().regex(/^\d{1,5}$/).transform(Number);
@@ -51,8 +52,7 @@ function match(query: Query, staff: boolean, sections?: ObjectId[]): Document {
   const priceBounds = query.minPrice !== undefined || query.maxPrice !== undefined
     ? { ...(query.minPrice !== undefined ? { $gte: query.minPrice } : {}), ...(query.maxPrice !== undefined ? { $lte: query.maxPrice } : {}) } : undefined;
   const currentPrice = { $cond: [{ $and: [{ $eq: ['$sale', true] }, { $isNumber: '$salePrice' }, { $gte: ['$salePrice', 0] }, { $lte: ['$salePrice', '$price'] }] }, '$salePrice', '$price'] };
-  return { $and: [{ ...filters, ...(category ? { category: new ObjectId(category) } : {}), ...(subcategory ? { subcategory: new ObjectId(subcategory) } : {}) },
-    ...(mainCategory ? [{ category: { $in: sections ?? [] } }] : []),
+  return { $and: [filters, ...listedIn({ category, subcategory, ...(mainCategory ? { sections: sections ?? [] } : {}) }),
     ...(priceBounds ? [{ price: { $type: 'number', $gte: 0 } }, { $expr: { $and: [
       ...(priceBounds.$gte !== undefined ? [{ $gte: [currentPrice, priceBounds.$gte] }] : []),
       ...(priceBounds.$lte !== undefined ? [{ $lte: [currentPrice, priceBounds.$lte] }] : []),
@@ -109,7 +109,8 @@ export async function retainedProductDetail(db: Db, identifier: { id: string } |
   const filter = 'id' in identifier ? { _id: new ObjectId(validate(mongo, identifier.id)) }
     : { product_id: validate(productBusinessIdSchema, identifier.productId) };
   const products = await db.collection('products').aggregate([{ $match: { ...filter, archivedAt: { $exists: false }, ...(staff ? {} : published) } },
-    ...categoryJoin(staff), { $limit: 1 }, { $project: compatibilityProductProjection }], options).toArray();
+    // Extra places are for the admin editor; shoppers' product records do not carry them.
+    ...categoryJoin(staff), { $limit: 1 }, { $project: staff ? { ...compatibilityProductProjection, placements: { $ifNull: ['$placements', []] } } : compatibilityProductProjection }], options).toArray();
   const product = products[0]; if (!product) throw new HttpError(404, 'NOT_FOUND');
   if ('id' in identifier) return { ...product, category: product.category?._id ?? null };
   // Recommendations are merchandising only: reviewed general-sale products in the same category.
