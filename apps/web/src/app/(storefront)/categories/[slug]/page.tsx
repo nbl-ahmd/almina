@@ -1,6 +1,6 @@
 import { categoryContent } from '../../../../lib/catalog/category-content';
 import { notFound, permanentRedirect } from 'next/navigation';
-import { getCategoryArtwork, getProducts, resolveCategoryPlace } from '../../../../lib/server/catalog';
+import { categoryHasNoProducts, getCategoryArtwork, resolveCategoryPlace } from '../../../../lib/server/catalog';
 import { categoryTrail, localName, nodeHref } from '../../../../lib/catalog/taxonomy';
 import { getWebEnvironment } from '../../../../lib/server/env';
 import { getLocale } from '../../../../lib/server/i18n';
@@ -21,13 +21,7 @@ export async function generateMetadata({ params, searchParams }: Props) {
   // "Skin Care Products in Ras Al Khaimah | Al Mina Pharmacy": the query people type, the place, then the brand (about 55 characters).
   const metadata = metadataFor(`${node.name} Products in Ras Al Khaimah`, description, nodeHref(node), await searchParams);
   const filter = section ? { category: section._id, ...(subcategory ? { subcategory: subcategory._id } : {}) } : { mainCategory: main!._id };
-  return await hasNoProducts(filter) ? { ...metadata, robots: { index: false, follow: true } } : metadata;
-}
-/** A category with nothing to show is a soft 404: keep it out of the index (and the sitemap) until products are listed.
- *  Reads the same first page the listing renders; if the catalogue cannot answer, the page keeps its normal indexing. */
-async function hasNoProducts(filter: { category?: string; subcategory?: string; mainCategory?: string }) {
-  const first = await getProducts({ ...filter, sort: 'relevance' }).catch(() => null);
-  return first !== null && first.products.length === 0;
+  return await categoryHasNoProducts(filter) ? { ...metadata, robots: { index: false, follow: true } } : metadata;
 }
 export default async function CategoryPage({ params, searchParams }: Props) {
   const { slug } = await params;

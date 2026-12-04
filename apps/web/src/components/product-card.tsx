@@ -14,7 +14,7 @@ import { getWebEnvironment } from '../lib/server/env';
 import { cartQuantities } from '../lib/server/cart-quantities';
 import { displayPrice, productHref, productOptionLabel, type Product } from '../lib/catalog/model';
 
-export async function ProductPhoto({ product, eager = false }: { product: Product; eager?: boolean }) {
+export async function ProductPhoto({ product, eager = false, priority = false }: { product: Product; eager?: boolean; priority?: boolean }) {
   const locale = await getLocale();
   const src = productImage(product);
   if (src === '/product-placeholder.svg') {
@@ -32,6 +32,7 @@ export async function ProductPhoto({ product, eager = false }: { product: Produc
     height={480}
     sizes="(max-width:599px) 42vw, (max-width:1199px) 26vw, 240px"
     loading={eager ? 'eager' : 'lazy'}
+    {...(priority ? { fetchPriority: 'high' as const } : {})}
     className="product-pack"
   />;
 }
@@ -45,10 +46,12 @@ export async function ProductPrice({ product }: { product: Product }) {
   </p>;
 }
 
-export async function ProductCard({ product, headingLevel = 3, className }: {
+export async function ProductCard({ product, headingLevel = 3, className, eager = false, priority = false }: {
   product: Product;
   headingLevel?: 2 | 3;
   className?: string;
+  eager?: boolean;
+  priority?: boolean;
 }) {
   const locale = await getLocale();
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
@@ -65,7 +68,7 @@ export async function ProductCard({ product, headingLevel = 3, className }: {
     <div className="product-tile-media relative aspect-square shrink-0">
       <Link href={productHref(product)} aria-label={locale === 'ar' ? `عرض ${product.name}` : `View ${product.name}`} className="product-media absolute inset-0 rounded-card bg-surface">
         <div className="absolute inset-[11%] grid grid-rows-[minmax(0,1fr)] place-items-center">
-          <ProductPhoto product={product} />
+          <ProductPhoto product={product} eager={eager} priority={priority} />
         </div>
       </Link>
       <div className="pointer-events-none absolute start-1 top-1 flex max-w-[calc(100%-52px)] flex-wrap items-start gap-1">

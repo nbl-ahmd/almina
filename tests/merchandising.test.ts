@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bannerDestination, catalogueBrands, sitemapBrands, collectionProducts, findCollection, uniqueProducts, prioritizeShelf } from '../apps/web/src/lib/catalog/merchandising';
+import { bannerDestination, catalogueBrands, sitemapBrands, isThinBrand, collectionProducts, findCollection, uniqueProducts, prioritizeShelf } from '../apps/web/src/lib/catalog/merchandising';
 import type { Product } from '../apps/web/src/lib/catalog/model';
 const base:Product={_id:'aaaaaaaaaaaaaaaaaaaaaaaa',product_id:'PD1',name:'Sebamed Body Wash',category:{_id:'bbbbbbbbbbbbbbbbbbbbbbbb',name:'Personal Care'},price:60,stock:3};
 test('price-point collection uses active sale price and excludes unavailable or hidden products',()=>{
@@ -36,6 +36,9 @@ test('the sitemap lists every brand with enough stock, not just the eight-brand 
   assert.deepEqual(sitemapBrands([...items('Thin',2),...items('Full',3)]),['Full']);
   assert.deepEqual(sitemapBrands(items('Gone',3,0)),[]);
   assert.deepEqual(sitemapBrands(items('Thin',2),2),['Thin']);
+  assert.equal(isThinBrand(items('Thin',2),'thin'),true);
+  assert.equal(isThinBrand(items('Full',3),'full'),false);
+  assert.equal(isThinBrand(items('Full',3),'other'),true);
 });
 
 test('small shopping collections survive overlap while fresh products lead',()=>{

@@ -25,7 +25,7 @@ const publicCategoryJoin = [
 
 export function createCatalogRepository(getDb: GetDb, observe?: CatalogQueryObserver) {
   return {
-    async sitemap(query: { kind: 'products' | 'categories'; cursor?: string | undefined }) {
+    async sitemap(query: { kind: 'products' | 'categories'; cursor?: string | undefined; lastmod?: boolean | undefined }) {
       const scope = cursorScope('sitemap', { kind: query.kind });
       const after = decodeCursor(query.cursor, scope);
       const db = await getDb();
@@ -56,11 +56,13 @@ export function createCatalogRepository(getDb: GetDb, observe?: CatalogQueryObse
             pipeline: [{ $match: { archivedAt: { $exists: false }, ...retailAudienceFilter, disabled: { $ne: true }, published: { $ne: false }, active: { $ne: false } } }, { $limit: 1 }, { $project: { _id: 1 } }], as: 'visibleProduct' } },
           { $match: { 'visibleProduct.0': { $exists: true } } },
         ]),
-        { $limit: 1001 }, { $project: { _id: 1, name: 1, ...(product ? { product_id: 1 } : {}) } },
+        { $limit: 1001 }, { $project: { _id: 1, name: 1, ...(product ? { product_id: 1 } : {}), ...(query.lastmod ? { updatedAt: 1 } : {}) } },
       ], { ...queryOptions, allowDiskUse: false }).toArray(), observe);
       const items = docs.slice(0, 1000);
       return { items: items.map(doc => ({ id: doc._id.toHexString() as string, name: doc.name as string,
-        ...(product ? { productId: doc.product_id as string } : {}) })),
+        ...(product ? { productId: doc.product_id as string } : {}),
+        // Only a stored date is reported: legacy documents without one get no <lastmod> rather than a guess.
+        ...(query.lastmod && doc.updatedAt instanceof Date && !Number.isNaN(doc.updatedAt.getTime()) ? { updatedAt: doc.updatedAt.toISOString() } : {}) })),
         nextCursor: docs.length > 1000 ? encodeCursor(items.at(-1)!._id, scope) : null };
     },
     async products(query: AdminProductQuery, admin = false) {

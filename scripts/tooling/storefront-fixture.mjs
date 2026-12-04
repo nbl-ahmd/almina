@@ -104,7 +104,7 @@ export function createStorefrontFixture(tls, { includeRecovered = false, include
     if (url.pathname === '/api/v1/catalog/sitemap') {
       const kind = url.searchParams.get('kind');
       res.end(JSON.stringify({ requestId: '00000000-0000-4000-8000-000000000000', data: {
-        items: kind === 'products' ? products.map(value => ({ id: value._id, productId: value.product_id, name: value.name }))
+        items: kind === 'products' ? products.map(value => ({ id: value._id, productId: value.product_id, name: value.name, ...(url.searchParams.get('lastmod') === 'true' ? { updatedAt: '2026-12-01T10:00:00.000Z' } : {}) }))
           : [{ id: category._id, name: category.name }], nextCursor: null,
       } })); return;
     }

@@ -28,6 +28,7 @@ export const businessContact = {
     text: whatsappMessage,
   }),
   email: 'info@alminapharmacy.com',
+  mapUrl: 'https://www.google.com/maps/place/Al+MINA+pharmacy/data=!4m2!3m1!1s0x0:0xc3e3f4a5b77d8d53',
   addressLocality: 'Ras Al Khaimah',
   addressCountry: 'AE',
 } as const;
