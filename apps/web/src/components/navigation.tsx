@@ -54,7 +54,7 @@ export async function Navigation({ locale = 'en' }: { locale?: Locale }) {
 
 const groups: { title: MessageKey; aria: MessageKey; links: [MessageKey, string][] }[] = [
   { title: 'footerShop', aria: 'footerShopAria', links: [['linkCategories', '/categories'], ['linkOffers', '/offers'], ['linkShopBrands', '/brands']] },
-  { title: 'footerHelp', aria: 'footerHelpAria', links: [['linkGuides', '/health-guides'], ['linkAbout', '/about'], ['linkContact', '/contact'], ['linkDelivery', '/contact#delivery']] },
+  { title: 'footerHelp', aria: 'footerHelpAria', links: [['linkGuides', '/health-guides'], ['linkAbout', '/about'], ['linkContact', '/contact'], ['linkBranches', '/ras-al-khaimah'], ['linkDelivery', '/contact#delivery']] },
   { title: 'footerAccount', aria: 'footerAccountAria', links: [['linkSaved', '/saved'], ['linkAccount', '/account'], ['linkCart', '/cart']] },
 ];
 
@@ -67,7 +67,7 @@ export function Footer({ telemetryEnabled = false, analytics, orderSource = fals
         </Link>
         <p>{t(locale, 'footerTagline')}</p>
         <span>{t(locale, 'footerLocation')}</span>
-        <Link href="/map">{t(locale, 'footerMap')}</Link>
+        <a href={businessContact.mapUrl} target="_blank" rel="noopener noreferrer">{t(locale, 'footerMap')}</a>
       </div>
       {groups.map(group => <nav key={group.title} aria-label={t(locale, group.aria)}>
         <h2>{t(locale, group.title)}</h2>

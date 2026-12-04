@@ -85,7 +85,7 @@ export async function CatalogList({ title, params, offers = false, category, sub
   const selectedName = chosen ? localName(chosen, locale) : '';
   const emptySearch = Boolean(q && !result.products.length);
   const unavailableEmpty = emptySearch && Boolean(result.searchUnavailable || result.search?.unavailable);
-  const productResults = unavailableEmpty ? <div className="search-recovery"><Link className="button button-secondary" href="/categories">{u(locale, 'Browse categories')}</Link></div> : <ProductGrid products={result.products} />;
+  const productResults = unavailableEmpty ? <div className="search-recovery"><Link className="button button-secondary" href="/categories">{u(locale, 'Browse categories')}</Link></div> : <ProductGrid products={result.products} eagerCount={2} />;
   function pageHref(next: number) {
     const query = new URLSearchParams();
     if (q) query.set('q', q);

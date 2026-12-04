@@ -70,6 +70,12 @@ export async function getProducts(options: { page?: number; category?: string; s
   const raw = array(await legacyRead(`/api/products?${params}`, false, false, browse, 'card'));
   return { products: raw.map(readProduct).filter(product => product !== null), hasNext: raw.length === 30, page,search:undefined as SearchMetadata|undefined,searchUnavailable:false };
 }
+/** A category with nothing to show is a soft 404: keep it out of the index and the sitemap until products are listed.
+ *  Reads the same first page the listing renders; if the catalogue cannot answer, the page keeps its normal indexing. */
+export async function categoryHasNoProducts(filter: { category?: string; subcategory?: string; mainCategory?: string }) {
+  const first = await getProducts({ ...filter, sort: 'relevance' }).catch(() => null);
+  return first !== null && first.products.length === 0;
+}
 const getProductDetail = cache(async (id: string) => {
   if (!publicId.test(id)) return {product:null,variants:[] as Product[],related:[] as Product[]};
   const data = await legacyRead(`/api/products/details/${encodeURIComponent(id)}`, false, true);

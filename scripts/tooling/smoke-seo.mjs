@@ -182,12 +182,15 @@ try {
   for (const path of maps) {
     const response = await fetch(`${origin}${path}`); assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /application\/xml/);
-    const xml = await response.text(); allUrls.push(...[...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]));
+    const xml = await response.text();
+    if (path.includes('/products/')) assert.match(xml, /<lastmod>2026-12-01T10:00:00\.000Z<\/lastmod>/);
+    allUrls.push(...[...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]));
   }
   assert.deepEqual(allUrls.sort(), ['/', '/products', '/categories', '/offers', '/about', '/contact', '/brands', '/ras-al-khaimah',
     '/returns', '/shipping', '/terms', '/privacy',
     '/products/daily-care--PD0001', '/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa', ...recoveredPaths].map(path => `${canonical}${path}`).sort());
   assert.equal((await fetch(`${origin}/sitemaps/orders/first.xml`)).status, 404);
+  assert.equal((await fetch(`${origin}/collections/not-a-collection`)).status, 404, 'an unknown collection is a real 404');
   const measurements = [];
   for (const path of ['/products', '/search?q=Recovery', ...recoveredPaths]) {
     const durations = []; let htmlBytes = 0;

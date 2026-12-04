@@ -9,7 +9,7 @@ import { CustomHomeSection } from './home-sections';
 import { metadataFor } from '../lib/server/seo';
 import { getWebEnvironment } from '../lib/server/env';
 import { breadcrumbData, collectionData, faqData } from '../lib/seo';
-import { brandSlug } from '../lib/catalog/merchandising';
+import { brandSlug, isThinBrand } from '../lib/catalog/merchandising';
 import { categoryHref, money, productHref, type Product } from '../lib/catalog/model';
 import { StructuredData } from './structured-data';
 import { ProductGrid, Breadcrumb } from './storefront';
@@ -50,9 +50,12 @@ export async function growthMetadata(kind:GrowthPage['kind'],slug:string,locale=
   // Generated brand pages (no staff page yet) use the search phrasing; staff pages keep the title they wrote.
   const generated=kind==='brand'&&page.revision===0;
   const metadata=metadataFor(generated?`${page.title} Products in Ras Al Khaimah`:page.title,page.description,growthPagePath(page),{});
+  // Generated pages follow the sitemap's threshold; staff-written pages and a failed catalogue read stay indexable.
+  const listing=generated?await getProducts({q:page.title,sharedSearch:true}).catch(()=>null):null;
+  const thin=listing!==null&&!listing.searchUnavailable&&isThinBrand(listing.products,slug);
   const other=await getGrowthPage(kind,slug,locale==='en'?'ar':'en');
   const english=locale==='en'?page:other;
-  return {...metadata,...(other?{alternates:{...metadata.alternates,languages:{'en-AE':growthPagePath(locale==='en'?page:other),'ar-AE':growthPagePath(locale==='ar'?page:other),...(english?{'x-default':growthPagePath(english)}:{})}}}:{})};
+  return {...metadata,...(thin?{robots:{index:false,follow:true}}:{}),...(other?{alternates:{...metadata.alternates,languages:{'en-AE':growthPagePath(locale==='en'?page:other),'ar-AE':growthPagePath(locale==='ar'?page:other),...(english?{'x-default':growthPagePath(english)}:{})}}}:{})};
 }
 export async function GrowthLanding({kind,slug,locale='en'}:{kind:GrowthPage['kind'];slug:string;locale?:string}) {
   const page=await resolve(kind,slug,locale);if(!page)notFound();

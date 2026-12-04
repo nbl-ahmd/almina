@@ -88,6 +88,13 @@ test('SEO sitemap pagination against a disposable real database', { skip: !uri }
     // Categories without a publicly visible product (empty, or only hidden products) are soft 404s and stay out.
     assert.deepEqual((await repo.sitemap({ kind: 'categories' })).items.map(item => item.id), [category.toHexString()]);
     await assert.rejects(repo.sitemap({ kind: 'categories', cursor: first.nextCursor! }), { status: 400 });
+    // Modification dates are opt-in and come only from a stored date.
+    await db.collection('products').updateOne({ product_id: 'PD1001' }, { $set: { updatedAt: new Date('2026-12-01T10:00:00.000Z') } });
+    await db.collection('products').updateOne({ product_id: 'PD1000' }, { $set: { updatedAt: 'yesterday' } });
+    const dated = (await repo.sitemap({ kind: 'products', lastmod: true })).items;
+    assert.equal(dated.find(item => item.productId === 'PD1001')?.updatedAt, '2026-12-01T10:00:00.000Z');
+    assert.ok(!('updatedAt' in dated.find(item => item.productId === 'PD1000')!));
+    assert.ok((await repo.sitemap({ kind: 'products' })).items.every(item => !('updatedAt' in item)));
   } finally {
     await db.dropDatabase(); // Only this UUID-named database on our disposable loopback replica.
     await client.close();
