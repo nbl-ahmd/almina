@@ -77,6 +77,15 @@ first-visit popup already asks, shows one line with a Cookie settings button; th
 withdrawable. The optional search reports switch appears when that panel is open. No consent wording, storage or
 reporting behaviour changed.
 
+## Deleting a coupon
+
+Staff can delete a coupon after confirming. It is not removed from `checkout_coupons`: it gets `deletedAt`, is switched off
+and unlisted, disappears from the admin list, and a `delete` entry is written to `coupon_audit`. Its code cannot be used
+again, so old orders and use counts never attach to a new coupon. There is no restore screen. New admin write
+`POST /api/v1/admin/growth/coupon-delete` with the code and current revision. Before rolling the API back, remove nothing:
+deleted rows are already off, but the old admin list rejects the `deletedAt` field, so unset it with the other new fields
+(the old list will then show them as disabled coupons).
+
 ## Release
 
 Merging deploys API (Render) and website (Vercel) separately; release at a quiet time and do not edit coupons until both

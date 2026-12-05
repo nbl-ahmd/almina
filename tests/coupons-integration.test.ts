@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { createLogger } from '@almina/config/logger';
 import { createApp } from '../apps/api/src/app';
 import { MongoClient, ObjectId } from 'mongodb';
-import { listCoupons, listPublicCoupons, saveCoupon } from '../apps/api/src/modules/coupons/service';
+import { listCoupons, listPublicCoupons, saveCoupon, deleteCoupon } from '../apps/api/src/modules/coupons/service';
 import { createCommerceService, quoteHash } from '../apps/api/src/modules/orders/commerce';
 import { approvedPolicy } from '../scripts/migrations/commerce';
 
@@ -182,6 +182,16 @@ test('campaign coupon pricing, configuration and transactional usage', { skip: !
     await assert.rejects(saveCoupon(db, { ...rules, revision: noOffers.revision }, actor), { code: 'IDEMPOTENCY_CONFLICT' });
     assert.equal(await db.collection('coupon_audit').countDocuments({ code: 'NO-OFFERS' }), 2);
 
+    // Deleting needs the current revision, hides and stops the code, keeps orders and history, and retires the code.
+    await assert.rejects(deleteCoupon(db, { code: 'NO-OFFERS', revision: noOffers.revision }, actor), { code: 'IDEMPOTENCY_CONFLICT' });
+    await deleteCoupon(db, { code: 'NO-OFFERS', revision: 2 }, actor);
+    await assert.rejects(service.previewCoupon({ couponCode: 'NO-OFFERS', items: mixed }, second), { code: 'COUPON_UNAVAILABLE' });
+    assert.ok(!(await listCoupons(db)).items.some(item => item.code === 'NO-OFFERS'));
+    for (const revision of [0, 3]) await assert.rejects(saveCoupon(db, { ...rules, revision }, actor), { code: 'IDEMPOTENCY_CONFLICT' });
+    await assert.rejects(deleteCoupon(db, { code: 'NO-OFFERS', revision: 3 }, actor), { code: 'IDEMPOTENCY_CONFLICT' });
+    assert.equal((await db.collection('orders').findOne({ _id: order!._id }))!.totals.coupon.discountMinor, 400);
+    assert.equal((await db.collection('coupon_audit').countDocuments({ code: 'NO-OFFERS', action: 'delete' })), 1);
+
     // Ten unavailable codes lock further attempts for that account only, through preview, quote and checkout alike.
     const guesser = String(new ObjectId());
     for (let attempt = 0; attempt < 4; attempt++) await assert.rejects(service.previewCoupon({ couponCode: 'GUESS-' + attempt, items: mixed }, guesser), { code: 'COUPON_UNAVAILABLE' });
@@ -211,6 +221,7 @@ test('campaign coupon pricing, configuration and transactional usage', { skip: !
           assert.equal((await response.json() as { error: { code: string } }).error.code, 'COUPON_SIGN_IN_REQUIRED', path);
         }
       }
+      assert.equal((await post('/admin/growth/coupon-delete', { code: 'NOT-BODY', revision: 1 }, 'almina_customer=' + token)).status, 401);
       const cookie = 'almina_customer=' + token;
       assert.equal((await post('/growth/coupon-preview', preview, cookie)).status, 200);
       const quoted = await post('/checkout/quote', quoteBody, cookie);

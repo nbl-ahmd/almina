@@ -1,8 +1,8 @@
 import { categoryArtwork } from '../modules/catalog/compatibility-reads.js';
 import { adminHomeLayout, catalogueBrandNames, publicBrandNames, publishedHomeLayout, saveHomeLayout } from '../modules/growth/home-layout.js';
 import { homeLayoutAdminSchema, homeLayoutSchema } from '@almina/contracts';
-import { appliedCouponSchema, couponCategoryTreeSchema, couponListQuerySchema, couponListSchema, couponRecordSchema, publicCouponListSchema } from '@almina/contracts';
-import { couponCategoryTree, listCoupons, listPublicCoupons, saveCoupon } from '../modules/coupons/service.js';
+import { appliedCouponSchema, couponCategoryTreeSchema, couponListQuerySchema, couponListSchema, couponRecordSchema, couponDeletedSchema, publicCouponListSchema } from '@almina/contracts';
+import { couponCategoryTree, listCoupons, listPublicCoupons, saveCoupon, deleteCoupon } from '../modules/coupons/service.js';
 import { deliveryPointSchema } from '@almina/contracts';
 import {stripeCheckoutDtoSchema} from '@almina/contracts';
 import type {StripePayments} from '../modules/payments/stripe.js';
@@ -199,6 +199,12 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
     verifyBrowserMutation(req, origins);
     validate(emptyQuerySchema, req.query);
     send(res, couponRecordSchema, await saveCoupon(await getDb(), req.body, user.id));
+  });
+  router.post('/admin/growth/coupon-delete', async (req, res) => {
+    const user = await identity(req, true);
+    verifyBrowserMutation(req, origins);
+    validate(emptyQuerySchema, req.query);
+    send(res, couponDeletedSchema, await deleteCoupon(await getDb(), req.body, user.id));
   });
   router.post('/checkout/quote', async (req, res) => {
     validate(emptyQuerySchema, req.query);

@@ -159,6 +159,20 @@ test('admin configures a coupon, a guest signs in to use it in cart and checkout
   await page.goto(adminOrigin+'/admin/growth');
   await page.getByRole('tab', { name: 'Coupons' }).click();
   await expect(page.getByRole('button', { name: /TEST10.*Limit reached/ })).toBeVisible();
+  // Deleting asks first; Cancel keeps the coupon.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: /TEST10.*Limit reached/ }).click();
+  await page.getByRole('button', { name: 'Delete coupon' }).click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog).toContainText('Orders already placed keep their discount');
+  await page.screenshot({ path: test.info().outputPath('admin-delete.png') });
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('button', { name: 'Delete coupon' }).click();
+  await dialog.getByRole('button', { name: 'Delete coupon' }).click();
+  await expect(page.getByText('Deleted TEST10.')).toBeVisible();
+  await page.reload();
+  await page.getByRole('tab', { name: 'Coupons' }).click();
+  await expect(page.getByText('No coupons yet.')).toBeVisible();
 });
 
 test('anonymous shoppers and staff cannot administer coupons', async ({ page, request }) => {

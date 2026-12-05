@@ -1,22 +1,22 @@
-import { couponExclusionsSchema, couponRecordSchema, couponSaveSchema, couponScopeSchema, noCouponExclusions, publicCouponSchema,
+import { couponExclusionsSchema, couponRecordSchema, couponDeleteSchema, couponSaveSchema, couponScopeSchema, noCouponExclusions, publicCouponSchema,
   type CouponExclusions, type CouponRecord, type CouponScope, type Quote } from '@almina/contracts';
 import { ObjectId, type ClientSession, type Db, type Document } from 'mongodb';
 import { HttpError } from '../../errors.js';
 
-type StoredCoupon = Omit<CouponRecord, 'code'> & { _id: string; updatedBy: string; updatedAt: Date };
+type StoredCoupon = Omit<CouponRecord, 'code'> & { _id: string; updatedBy: string; updatedAt: Date; deletedAt?: Date };
 const coupons = (db: Db) => db.collection<StoredCoupon>('checkout_coupons');
 type CustomerUse = { _id: string; code: string; customerId: string; count: number; updatedAt: Date };
 const customerUses = (db: Db) => db.collection<CustomerUse>('coupon_customer_uses');
 const options = { maxTimeMS: 3000 };
 const useKey = (code: string, customerId: string) => code + ':' + customerId;
 
-function record({ _id, updatedBy: _actor, updatedAt: _time, ...rules }: StoredCoupon) {
-  void _actor; void _time;
+function record({ _id, updatedBy: _actor, updatedAt: _time, deletedAt: _deleted, ...rules }: StoredCoupon) {
+  void _actor; void _time; void _deleted;
   return couponRecordSchema.parse({ ...rules, code: _id });
 }
 
 export async function listCoupons(db: Db, after?: string) {
-  const rows = await coupons(db).find(after ? { _id: { $gt: after } } : {}, options).sort({ _id: 1 }).limit(51).toArray();
+  const rows = await coupons(db).find({ deletedAt: { $exists: false }, ...(after ? { _id: { $gt: after } } : {}) }, options).sort({ _id: 1 }).limit(51).toArray();
   return { items: rows.slice(0, 50).map(record), next: rows.length > 50 ? rows[49]!._id : null };
 }
 
@@ -37,7 +37,7 @@ export async function saveCoupon(db: Db, raw: unknown, actor: string) {
         saved = { _id: code, ...update, revision: 1, uses: 0 };
         await collection.insertOne({ ...saved }, { session });
       } else {
-        const next = await collection.findOneAndUpdate({ _id: code, revision },
+        const next = await collection.findOneAndUpdate({ _id: code, revision, deletedAt: { $exists: false } },
           { $set: update, $inc: { revision: 1 } }, { ...options, session, returnDocument: 'after', includeResultMetadata: false });
         if (!next) throw new HttpError(409, 'IDEMPOTENCY_CONFLICT');
         saved = next;
@@ -49,6 +49,28 @@ export async function saveCoupon(db: Db, raw: unknown, actor: string) {
     throw error;
   } finally { await session.endSession(); }
   return record(saved!);
+}
+
+/** A deleted coupon stays stored, switched off: orders and use counts refer to its code, so the code is never reused
+ *  and nothing already placed changes. */
+export async function deleteCoupon(db: Db, raw: unknown, actor: string) {
+  const parsed = couponDeleteSchema.safeParse(raw);
+  if (!parsed.success) throw new HttpError(400, 'INVALID_REQUEST');
+  const { code, revision } = parsed.data;
+  const now = new Date();
+  const session = db.client.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const collection = coupons(db);
+      const before = await collection.findOne({ _id: code }, { ...options, session });
+      const after = await collection.findOneAndUpdate({ _id: code, revision, deletedAt: { $exists: false } },
+        { $set: { enabled: false, listed: false, deletedAt: now, updatedBy: actor, updatedAt: now }, $inc: { revision: 1 } },
+        { ...options, session, returnDocument: 'after', includeResultMetadata: false });
+      if (!after) throw new HttpError(409, 'IDEMPOTENCY_CONFLICT');
+      await db.collection('coupon_audit').insertOne({ code, actor, action: 'delete', before, after, createdAt: now }, { session });
+    }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' }, readPreference: 'primary', maxCommitTimeMS: 5000 });
+  } finally { await session.endSession(); }
+  return { code };
 }
 
 function liveFilter(code: string) {

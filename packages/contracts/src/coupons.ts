@@ -61,6 +61,9 @@ export type CouponScope = z.infer<typeof couponScopeSchema>;
 export type CouponExclusions = z.infer<typeof couponExclusionsSchema>;
 export type CouponSave = z.infer<typeof couponSaveSchema>;
 /** Admin picker: the three category levels, flat, with each row's parent. */
+/** Deleting needs the revision staff were looking at, like an edit. */
+export const couponDeleteSchema = z.object({ code: couponCodeSchema, revision: z.number().int().min(1) }).strict();
+export const couponDeletedSchema = z.object({ code: couponCodeSchema }).strict();
 export const couponCategoryTreeSchema = z.object({ items: z.array(z.object({
   id: objectId, name: z.string(), level: z.enum(['main', 'section', 'subcategory']), parent: objectId.nullable(),
 }).strict()).max(2000) }).strict();
