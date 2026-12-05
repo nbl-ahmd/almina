@@ -1,5 +1,6 @@
 'use client';
-import { inputClass, selectClass } from './shadcn/styles';
+import { buttonVariants, inputClass, selectClass } from './shadcn/styles';
+import { useConfirm } from './confirm-dialog';
 
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
@@ -87,6 +88,7 @@ export function CouponManager() {
   const [version, setVersion] = useState(0);
   const [formVersion, setFormVersion] = useState(0);
   const [categories, setCategories] = useState<CouponCategoryOption[]>([]);
+  const { ask, dialog } = useConfirm();
 
   useEffect(() => {
     let active = true;
@@ -136,13 +138,27 @@ export function CouponManager() {
     setBusy(true);
     try {
       const response = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1' }, body: JSON.stringify(read.value) });
-      if (response.status === 409) { setIssue(editing ? 'This coupon was edited elsewhere. Reload before editing again.' : 'That coupon code already exists.'); return; }
+      if (response.status === 409) { setIssue(editing ? 'This coupon was edited or deleted elsewhere. Reload before editing again.' : 'That code is already taken. Deleted coupons keep their codes.'); return; }
       if (!response.ok) throw new Error('Save failed');
       const saved = couponRecordSchema.parse((await response.json()).data);
       setCoupons(items => [...items.filter(item => item.code !== saved.code), saved].sort((a, b) => a.code < b.code ? -1 : 1));
       open(saved);
       setMessage(`Saved ${saved.code}.`);
     } catch { setIssue('Could not save the coupon. Check your connection and try again.'); }
+    finally { setBusy(false); }
+  }
+
+  async function remove(coupon: CouponRecord) {
+    if (busy || !(await ask(`Customers can no longer use ${coupon.code}. Orders already placed keep their discount. This cannot be undone, and the code cannot be used again.`, { action: 'Delete coupon', danger: true }))) return;
+    setBusy(true); setIssue(''); setMessage('');
+    try {
+      const response = await fetch('/api/growth/admin/coupon-delete', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1' }, body: JSON.stringify({ code: coupon.code, revision: coupon.revision }) });
+      if (response.status === 409) { setIssue('This coupon was edited or deleted elsewhere. Reload before deleting it.'); return; }
+      if (!response.ok) throw new Error('Delete failed');
+      setCoupons(items => items.filter(item => item.code !== coupon.code));
+      open(null);
+      setMessage(`Deleted ${coupon.code}.`);
+    } catch { setIssue('Could not delete the coupon. Check your connection and try again.'); }
     finally { setBusy(false); }
   }
 
@@ -244,10 +260,14 @@ export function CouponManager() {
           <Summary draft={draft} categories={categories} />
         </div>
         {toggle('enabled', 'Enable coupon')}
-        <button type="submit" className={primary}>Save coupon</button>
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
+          <button type="submit" className={primary}>Save coupon</button>
+          {editing ? <button type="button" className={buttonVariants({ variant: 'danger', size: 'lg' })} onClick={() => void remove(editing)}>Delete coupon</button> : null}
+        </div>
       </fieldset>
       {issue && <p role="alert" className="mt-3 mb-0 text-sm font-medium text-bad">{issue}</p>}
       {message && <p role="status" className="mt-3 mb-0 text-sm">{message}</p>}
     </form>
+    {dialog}
   </section>;
 }
