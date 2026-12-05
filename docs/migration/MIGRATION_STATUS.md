@@ -12,6 +12,9 @@ failed (an analytics consent test and a staff notifications test); both files pa
 the coupon, checkout, card checkout and storefront admin files (66 passed). A last small editor change was followed by the
 coupon, storefront admin and admin workflow files (17 passed). The full browser run was not repeated after those changes.
 
+After the follow-up (category tree, offer cards, cookie row): typecheck, source lint, foundation build, unit (422 passed, 3
+skipped) and the whole browser suite (305 passed) were clean. API and database code did not change.
+
 ## 2026-12-03 — A product listed in several categories (branch `claude/multi-category`, not deployed)
 
 A product keeps its main category and optional subcategory and can also be listed in up to 10 extra places

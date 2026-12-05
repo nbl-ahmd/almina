@@ -69,6 +69,14 @@ per-customer limit, field errors, plain-language summary, duplicate, and a finde
 Not changed: quote and order total shape, VAT allocation, rounding, delivery, wholesale, rewards, product, category and
 order identifiers. No dependency, setting, index, migration or backfill. Two collections are created on first write.
 
+## Follow-up on the same branch (selection, offers sheet, cookie row)
+
+The category picker became a collapsible tree with select all and leave-out (stored as the existing `exclude` ids; no
+contract change). Offer cards in the cart were redrawn. The footer cookie panel spans the footer and, where the
+first-visit popup already asks, shows one line with a Cookie settings button; the control stays because consent must be
+withdrawable. The optional search reports switch appears when that panel is open. No consent wording, storage or
+reporting behaviour changed.
+
 ## Release
 
 Merging deploys API (Render) and website (Vercel) separately; release at a quiet time and do not edit coupons until both

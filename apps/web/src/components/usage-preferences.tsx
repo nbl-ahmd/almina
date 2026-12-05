@@ -53,14 +53,17 @@ export function UsagePreferences({locale='en',reporting=true,analytics,orderSour
   }
   const stops = ar ? 'تغيير اختيارك يوقف التقارير اللاحقة وفق اختيارك السابق.' : 'Changing your choice stops future reports under your earlier choice.';
   const about = [analytics ? `${copy.body} ${copy.never}` : reporting ? reportsCopy[locale] : '', orderSource ? orderSourceCopy(locale) : '', analytics ? copy.anonymous : '', stops].filter(Boolean).join(' ');
-  return <section className="usage-preferences border-t py-6 text-sm" aria-label={copy.settings}>
-    {!ready ? <p role="status">{ar ? 'جارٍ تحميل الإعدادات…' : 'Loading cookie settings…'}</p> : choice === 'unset' || editing ? <>
-      <h2 className="mb-2 text-base font-semibold">{copy.settings}</h2>
-      <p className="max-w-[70ch] leading-6">{about}</p>
+  // Where the first-visit popup asks, the footer only needs a way back in. Without it, this panel is where we ask.
+  const open = editing || (choice === 'unset' && !analytics);
+  const off = blocked || choice !== 'allowed';
+  return <section className="usage-preferences" aria-label={copy.settings}>
+    {!ready ? <p role="status">{ar ? 'جارٍ تحميل الإعدادات…' : 'Loading cookie settings…'}</p> : open ? <>
+      <h2>{copy.settings}</h2>
+      <p className="usage-about">{about}</p>
       {blocked ? <p role="status">{ar ? 'تفضيل الخصوصية في متصفحك يوقف التحليلات الاختيارية.' : 'Your browser’s privacy preference turns optional analytics off.'}</p> : null}
-      <div className="flex flex-wrap gap-3"><button type="button" disabled={blocked} onClick={() => select('allowed')}>{copy.accept}</button><button type="button" className="button-secondary" onClick={() => select('declined')}>{copy.reject}</button></div>
-    </> : <div className="flex flex-wrap items-center gap-3"><span>{blocked || choice !== 'allowed' ? (ar ? 'التحليلات الاختيارية: متوقفة.' : 'Optional analytics: off.') : (ar ? 'التحليلات الاختيارية: مفعّلة.' : 'Optional analytics: on.')}</span>{analytics?.cookieless && !blocked && choice !== 'allowed' ? <span>{ar ? 'يستمر الإحصاء المجهول دون ملفات تعريف الارتباط.' : 'Anonymous counts without cookies stay on.'}</span> : null}<button type="button" className="button-secondary" onClick={() => setEditing(true)}>{copy.settings}</button></div>}
-    {reporting ? <SearchUsagePreferences locale={locale} enabled={ready&&!blocked&&reportsAllowed}/> : null}
+      <div className="usage-actions"><button type="button" className="button-secondary" disabled={blocked} onClick={() => select('allowed')}>{copy.accept}</button><button type="button" className="button-secondary" onClick={() => select('declined')}>{copy.reject}</button>{editing ? <button type="button" className="usage-close" onClick={() => setEditing(false)}>{ar ? 'إغلاق' : 'Close'}</button> : null}</div>
+    </> : <div className="usage-summary"><span>{off ? (ar ? 'التحليلات الاختيارية: متوقفة.' : 'Optional analytics: off.') : (ar ? 'التحليلات الاختيارية: مفعّلة.' : 'Optional analytics: on.')}</span>{analytics?.cookieless && !blocked && off ? <span>{ar ? 'يستمر الإحصاء المجهول دون ملفات تعريف الارتباط.' : 'Anonymous counts without cookies stay on.'}</span> : null}<button type="button" className="button-secondary" onClick={() => setEditing(true)}>{copy.settings}</button></div>}
+    {reporting && ready && open ? <SearchUsagePreferences locale={locale} enabled={ready&&!blocked&&reportsAllowed}/> : null}
     {error ? <p role="alert" className="mt-3">{error}</p> : null}
   </section>;
 }

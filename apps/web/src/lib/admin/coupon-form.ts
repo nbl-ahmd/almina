@@ -1,3 +1,4 @@
+import { noCategories } from './coupon-categories';
 import { couponSaveSchema, noCouponExclusions, type CouponRecord, type CouponSave } from '@almina/contracts';
 
 const dubaiOffset = 4 * 3600000;
@@ -10,7 +11,6 @@ export function toMinor(value: string) {
   return match ? Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) : null;
 }
 const fromMinor = (value: number) => String(value / 100);
-const noCategories = () => ({ mainCategoryIds: [] as string[], categoryIds: [] as string[], subcategoryIds: [] as string[] });
 
 export type CouponDraft = {
   code: string; revision: number; enabled: boolean; listed: boolean; title: string; description: string;

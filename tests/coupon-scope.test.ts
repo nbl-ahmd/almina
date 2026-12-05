@@ -1,3 +1,4 @@
+import { noCategories, selectAllCategories, toggleCategory } from '../apps/web/src/lib/admin/coupon-categories.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { couponRecordSchema, couponSaveSchema, noCouponExclusions } from '@almina/contracts';
@@ -78,4 +79,24 @@ test('the admin form converts money exactly, defaults new rules and reports fiel
   const record = couponRecordSchema.parse({ code: 'OLD-2', enabled: true, discount: { type: 'percent', basisPoints: 1250, capMinor: null }, minimumMinor: 29, maximumUses: null, startsAt: null, endsAt: null, revision: 3, uses: 2 });
   const edited = readCouponDraft(couponDraft(record)).value!;
   assert.deepEqual([edited.excludeSaleItems, edited.perCustomerLimit, edited.minimumMinor, edited.revision], [false, null, 29, 3]);
+});
+
+test('category tree: take everything under a parent, then leave parts out', () => {
+  const options = [
+    { id: 'm', name: 'Main', level: 'main' as const, parent: null }, { id: 's', name: 'Section', level: 'section' as const, parent: 'm' },
+    { id: 'c', name: 'Child', level: 'subcategory' as const, parent: 's' },
+  ];
+  const row = (id: string) => options.find(option => option.id === id)!;
+  const all = selectAllCategories(options).value;
+  assert.deepEqual(all.mainCategoryIds, ['m']);
+  const out = toggleCategory(options, all, noCategories(), row('s'), false);
+  assert.deepEqual([out.value.mainCategoryIds, out.excluded.categoryIds], [['m'], ['s']]);
+  const back = toggleCategory(options, out.value, out.excluded, row('s'), true);
+  assert.deepEqual([back.value.categoryIds, back.excluded.categoryIds], [[], []]);
+  const parent = toggleCategory(options, { ...noCategories(), subcategoryIds: ['c'] }, noCategories(), row('m'), true);
+  assert.deepEqual([parent.value.mainCategoryIds, parent.value.subcategoryIds], [['m'], []]);
+  const cleared = toggleCategory(options, out.value, out.excluded, row('m'), false);
+  assert.deepEqual([cleared.value, cleared.excluded], [noCategories(), noCategories()]);
+  // Without a left-out list a covered row cannot be removed on its own.
+  assert.deepEqual(toggleCategory(options, all, null, row('s'), false).value.mainCategoryIds, ['m']);
 });

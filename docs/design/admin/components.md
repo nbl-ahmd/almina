@@ -55,3 +55,9 @@ Icon, one-line title, one sentence of help, one action. Errors say what failed a
 
 ## Charts
 Straight-segment line or bars, single forest series plus one muted comparison. Hover and keyboard tooltip. Always accompanied by a text summary for screen readers. Donut only for part-of-whole with three segments or fewer and the percentage printed in the centre.
+
+**Category tree.** Main category › section › subcategory, collapsed until opened, with search, Select all, Clear and Expand
+all. A ticked parent covers its parts and follows them as the catalogue changes. In the included list, unticking a covered
+row records it as left out (shown struck through, with a chip); a partly covered parent shows a mixed checkbox. Product
+search keeps its results open for multiple choices, with "Add all shown" and "Remove all"; Enter never saves the form.
+

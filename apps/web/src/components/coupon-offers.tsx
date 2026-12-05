@@ -35,17 +35,19 @@ export function CouponOffers({ locale, onApply, disabled = false }: { locale: Lo
       <div className="qc-sheet-body">
         <div aria-hidden="true" className="qc-sheet-grabber" />
         <h2 id="coupon-offers-title" className="qc-sheet-title">{ar ? 'الكوبونات والعروض' : 'Coupons & offers'}</h2>
-        <ul className="coupon-offer-list">{offers.map(offer => <li key={offer.code} className="coupon-offer">
-          <div className="coupon-offer-head">
-            <strong className="coupon-offer-title">{offer.title || (ar ? `خصم ${value(offer)}` : `${value(offer)} off`)}</strong>
-            <button type="button" className="coupon-offer-apply" disabled={disabled} onClick={() => { dialog.current?.close(); onApply(offer.code); }} aria-label={ar ? `تطبيق ${offer.code}` : `Apply ${offer.code}`}>{ar ? 'تطبيق' : 'Apply'}</button>
-          </div>
-          {offer.description ? <p className="coupon-offer-text">{offer.description}</p> : null}
-          <p className="coupon-offer-meta">
-            <bdi dir="ltr" className="coupon-offer-code">{offer.code}</bdi>
-            <span>{[offer.minimumMinor > 0 ? (ar ? `الحد الأدنى ${money(offer.minimumMinor / 100, locale)}` : `Min. spend ${money(offer.minimumMinor / 100, locale)}`) : '', offer.scope !== 'all' ? (ar ? 'على منتجات مختارة' : 'On selected items') : '', offer.excludesSaleItems ? (ar ? 'لا يشمل المنتجات التي عليها عروض' : 'Not on items already on offer') : '', offer.hasExclusions ? (ar ? 'توجد استثناءات' : 'Exclusions apply') : '', ar ? 'يتطلب تسجيل الدخول' : 'Sign-in required', offer.endsAt ? (ar ? `ينتهي ${date(offer.endsAt)}` : `Ends ${date(offer.endsAt)}`) : ''].filter(Boolean).join(' · ')}</span>
-          </p>
-        </li>)}</ul>
+        <p className="coupon-offers-note">{ar ? 'للعملاء المسجّلين. رمز واحد لكل طلب.' : 'For signed-in customers. One code per order.'}</p>
+        <ul className="coupon-offer-list">{offers.map(offer => {
+          const terms = [offer.minimumMinor > 0 ? (ar ? `الحد الأدنى ${money(offer.minimumMinor / 100, locale)}` : `Minimum spend ${money(offer.minimumMinor / 100, locale)}`) : '', offer.scope !== 'all' ? (ar ? 'على منتجات مختارة' : 'Selected items only') : '', offer.excludesSaleItems ? (ar ? 'لا يشمل المنتجات التي عليها عروض' : 'Not on items already on offer') : '', offer.hasExclusions ? (ar ? 'توجد استثناءات' : 'Some items are excluded') : '', offer.endsAt ? (ar ? `ينتهي ${date(offer.endsAt)}` : `Ends ${date(offer.endsAt)}`) : ''].filter(Boolean);
+          return <li key={offer.code} className="coupon-offer">
+            <h3 className="coupon-offer-title" dir="auto">{offer.title || (ar ? `خصم ${value(offer)}` : `${value(offer)} off`)}</h3>
+            {offer.description ? <p className="coupon-offer-text" dir="auto">{offer.description}</p> : null}
+            {terms.length ? <ul className="coupon-offer-terms">{terms.map(term => <li key={term}>{term}</li>)}</ul> : null}
+            <div className="coupon-offer-use">
+              <bdi dir="ltr" className="coupon-offer-code">{offer.code}</bdi>
+              <button type="button" className="coupon-offer-apply" disabled={disabled} onClick={() => { dialog.current?.close(); onApply(offer.code); }} aria-label={ar ? `تطبيق ${offer.code}` : `Apply ${offer.code}`}>{ar ? 'تطبيق' : 'Apply'}</button>
+            </div>
+          </li>;
+        })}</ul>
       </div>
     </dialog>
   </>;

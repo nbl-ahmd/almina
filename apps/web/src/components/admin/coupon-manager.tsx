@@ -203,7 +203,8 @@ export function CouponManager() {
               <label key={option} className="flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm"><input type="radio" name="scope" checked={draft.scope === option} onChange={() => set('scope', option)} />{label}</label>)}
           </div>
           {draft.scope === 'categories' ? <div className="min-w-0 sm:col-span-2">
-            <CouponCategoryPicker label="Included categories" hint="A product counts if it is listed there, including as an extra place. Choosing a main category follows its sections as they change." options={categories} value={draft.categories} onChange={value => set('categories', value)} />
+            <CouponCategoryPicker label="Included categories" hint="Tick what gets the discount, or select all and untick what should not. A product counts if it is listed there, including as an extra place; one listed in a left-out place gets no discount." options={categories} value={draft.categories} excluded={draft.excludedCategories}
+              onChange={(value, excluded) => { set('categories', value); set('excludedCategories', excluded); }} />
             {oldCategoryRule ? <p className="mt-2 mb-0 rounded-lg bg-soft p-3 text-xs text-ink">This coupon was saved matching each product’s main place only. Saving it now also counts products listed there as an extra place.</p> : null}
           </div> : null}
           {draft.scope === 'products' ? <GrowthProductPicker ids={draft.productIds} onChange={ids => set('productIds', ids)} limit={200} ordering={false} label="Included products" hint="Search by name or brand. Up to 200. Only reviewed general-sale products qualify." /> : null}
