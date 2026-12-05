@@ -30,6 +30,14 @@ customers pay; either editable field updates the others, and turning the switch 
 switch shows an amber line saying what customers will still pay. Lists show `incl. VAT 0.95` or `No VAT` as a muted,
 tabular caption under the price. Never type a rate into a screen: it comes from the commerce policy.
 
+## Rule editor (coupons)
+List on the left, form on the right from 1280px, stacked below. The form is grouped: discount, Which products,
+Exclusions, Limits and dates, What customers see, then a **Summary** in plain sentences directly above Enable and Save.
+Include and exclude use the same two controls: the category tree picker (search, indented main category › section ›
+subcategory, selected paths as removable chips, children of a chosen parent shown as covered) and the product search
+picker without ordering buttons. Optional lists are disclosures that show their count and open when filled. Errors sit
+under their field and repeat beside Save. State who is excluded and when a rule is read differently from how it was saved.
+
 ## Data table
 - Header row soft fill, 12px uppercase-free labels, 13px.
 - Zebra rows on soft fill; hover darkens slightly; the row is a link target when it opens a detail.
@@ -47,3 +55,9 @@ Icon, one-line title, one sentence of help, one action. Errors say what failed a
 
 ## Charts
 Straight-segment line or bars, single forest series plus one muted comparison. Hover and keyboard tooltip. Always accompanied by a text summary for screen readers. Donut only for part-of-whole with three segments or fewer and the percentage printed in the centre.
+
+**Category tree.** Main category › section › subcategory, collapsed until opened, with search, Select all, Clear and Expand
+all. A ticked parent covers its parts and follows them as the catalogue changes. In the included list, unticking a covered
+row records it as left out (shown struck through, with a chip); a partly covered parent shows a mixed checkbox. Product
+search keeps its results open for multiple choices, with "Add all shown" and "Remove all"; Enter never saves the form.
+

@@ -9,12 +9,14 @@ import { Input } from './ui/input';
 import { TagIcon } from './storefront-icons';
 import { CouponOffers } from './coupon-offers';
 
-export function CouponField({ locale, code, disabled = false, busy = false, error = '', onApply, onRemove }: {
+export function CouponField({ locale, code, disabled = false, busy = false, error = '', signIn, onApply, onRemove }: {
   locale: Locale;
   code: string;
   disabled?: boolean;
   busy?: boolean;
   error?: string;
+  /** Present while the shopper is signed out: the code is kept, not checked, until they sign in. */
+  signIn?: { code: string; onSignIn?: () => void } | undefined;
   onApply: (code: string) => void;
   onRemove: () => void;
 }) {
@@ -37,7 +39,10 @@ export function CouponField({ locale, code, disabled = false, busy = false, erro
     if (parsed.success) onApply(parsed.data);
   }
   return <div className="coupon-field my-4 grid gap-2">
-    {code ? <div className="coupon-applied" ref={applied}>
+    {signIn?.code ? <div className="coupon-applied coupon-waiting">
+      <TagIcon className="coupon-applied-icon" aria-hidden="true" /><span className="min-w-0"><bdi dir="ltr" className="coupon-applied-code">{signIn.code}</bdi><small>{ar ? 'لم يُطبَّق بعد' : 'Not applied yet'}</small></span>
+      <Button type="button" variant="ghost" className="coupon-remove min-h-11" disabled={disabled} onClick={() => { setEntry(''); setInvalid(false); onRemove(); }}>{ar ? 'إزالة الرمز' : 'Remove coupon'}</Button>
+    </div> : code ? <div className="coupon-applied" ref={applied}>
       <TagIcon className="coupon-applied-icon" aria-hidden="true" /><span className="min-w-0"><bdi dir="ltr" className="coupon-applied-code">{code}</bdi><small>{ar ? 'تم تطبيق الرمز' : 'Coupon applied'}</small></span>
       <Button type="button" variant="ghost" className="coupon-remove min-h-11" disabled={disabled} onClick={() => { setEntry(''); setInvalid(false); onRemove(); }}>{ar ? 'إزالة الرمز' : 'Remove coupon'}</Button>
     </div> : <>
@@ -50,7 +55,11 @@ export function CouponField({ locale, code, disabled = false, busy = false, erro
         <Button type="button" variant="ghost" className="coupon-apply min-h-11 shrink-0" disabled={disabled || !entry.trim()} onClick={apply}>{ar ? 'تطبيق' : 'Apply'}</Button>
       </div>
     </>}
-    {!code ? <CouponOffers locale={locale} disabled={disabled} onApply={next => { setEntry(next); setInvalid(false); onApply(next); }} /> : null}
+    {signIn ? <p className="coupon-sign-in m-0 grid justify-items-start text-sm">
+      <span>{signIn.code ? (ar ? 'رموز الخصم للعملاء المسجّلين. سلتك ورمزك محفوظان.' : 'Coupon codes are for signed-in customers. Your cart and code are kept.') : (ar ? 'رموز الخصم للعملاء المسجّلين.' : 'Coupon codes are for signed-in customers.')}</span>
+      <a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href="/account?checkout=1" onClick={signIn.onSignIn}>{signIn.code ? (ar ? 'سجّل الدخول لاستخدام الرمز' : 'Sign in to use your code') : (ar ? 'تسجيل الدخول' : 'Sign in')}</a>
+    </p> : null}
+    {!code && !signIn?.code ? <CouponOffers locale={locale} disabled={disabled} onApply={next => { setEntry(next); setInvalid(false); onApply(next); }} /> : null}
     {busy && <p role="status" className="m-0 text-xs">{ar ? 'جارٍ التحقق من الرمز…' : 'Checking coupon…'}</p>}
     {issue && <p role="alert" id={id+'-error'} className="m-0 text-xs">{issue}</p>}
   </div>;

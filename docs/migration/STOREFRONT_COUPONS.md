@@ -1,5 +1,8 @@
 # Storefront coupon codes
 
+**From 5 December 2026** only signed-in customers can use codes, and there are exclusions, an offer-item switch and
+per-customer limits: see [COUPON_RULES_2026-12-05.md](COUPON_RULES_2026-12-05.md).
+
 Administrators manage campaign codes under **Website & growth → Coupons**. Codes can be enabled, disabled or scheduled in UAE time. Configure a fixed AED or percentage discount, a cap on percentage savings, a minimum eligible spend and a total redemption limit. Codes are case-insensitive and remain stable after creation. Admin writes use the saved revision to detect edits by another administrator.
 
 Customers can apply a code in the cart or during checkout. The cart shows estimated savings and checks the code again after basket edits. Checkout checks the complete order and displays the coupon as a separate row before the customer accepts the total. Only reviewed general-sale products qualify. Eligible items use their current selling price, including existing sale prices. One campaign coupon or reward voucher can be applied per retail order. Wholesale checkout stays outside this feature.

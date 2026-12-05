@@ -1,4 +1,5 @@
 import { couponAllocation, consumeCoupon, releaseCoupon } from '../coupons/service.js';
+import { guardCouponAttempts, assertCouponAttempts, recordCouponFailure } from '../coupons/attempts.js';
 import { couponPreviewInputSchema } from '@almina/contracts';
 import { applyZoneQuote, restoreBranch, deliverySettings } from '../delivery/service.js';
 import { resolveDeliveryArea } from '@almina/contracts';
@@ -116,7 +117,7 @@ async function basketProducts(db: Db, items: QuoteInput['items'], session?: Clie
   const queryOptions = { ...options, ...(session ? { session } : {}) };
   const products:Document[] = await db.collection('products').find({ _id: { $in: items.map(item => new ObjectId(item.productId)) } },
     { ...queryOptions, projection: { ...Object.fromEntries(familyFieldNames.map(key=>[key,1])), product_id: 1, barcode: 1, name: 1, price: 1, sale: 1, salePrice: 1, vat: 1,
-      stock: 1, disabled: 1, active: 1, published: 1, audience: 1, wholesaleAudience: 1, wholesaleTypeIds: 1, category: 1, productType:1, contentReviewed:1, archivedAt:1 } }).toArray();
+      stock: 1, disabled: 1, active: 1, published: 1, audience: 1, wholesaleAudience: 1, wholesaleTypeIds: 1, category: 1, subcategory: 1, placements: 1, productType:1, contentReviewed:1, archivedAt:1 } }).toArray();
   const categories = await db.collection('categories').find({ _id: { $in: products.map(product => product.category) }, disabled: { $ne: true } }, queryOptions).toArray();
   const visible = new Set(categories.map(category => String(category._id)));
   if (products.some(product => !visible.has(String(product.category)))) throw new HttpError(409, 'PRODUCT_UNAVAILABLE');
@@ -131,9 +132,10 @@ async function quoteFrom(db: Db, input: QuoteInput, session?: ClientSession, cus
   if (input.couponCode && input.voucherCode) throw new HttpError(422, 'COUPON_COMBINATION');
   if(wholesale){if(input.voucherCode||input.couponCode||input.customer.email.trim().toLowerCase()!==wholesale.email.toLowerCase())throw new HttpError(403,'FORBIDDEN');products=(await prepareWholesaleProducts(db,wholesale,products,normalizeItems(input.items),session)).products;}
   if (!wholesale && products.some(product => !visibleToRetail(product))) throw new HttpError(409, 'PRODUCT_UNAVAILABLE');
+  if (input.couponCode && !customerId) throw new HttpError(401, 'COUPON_SIGN_IN_REQUIRED');
   const policy=await policyFrom(db,session),base=calculateQuote(input,products,policy);
   if (input.couponCode) {
-    const { allocation } = await couponAllocation(db, input.couponCode, products, base.lines, session);
+    const { allocation } = await couponAllocation(db, input.couponCode, products, base.lines, customerId!, session);
     const quote = await applyZoneQuote(db, input.customer, calculateQuote(input, products, policy, undefined, { code: input.couponCode, allocation }), session);
     if (input.customer.payment === 'stripe' && quote.totalMinor < 200) throw new HttpError(422, 'COUPON_PAYMENT_MINIMUM');
     return quote;
@@ -151,19 +153,22 @@ function requestHash(input: CheckoutInput,customerId?:string,wholesale?:Wholesal
 }
 export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{beforeTransition:(id:string,input:{status:OrderStatus},staff:Staff)=>Promise<void>}) {
   return {
-    async previewCoupon(raw: unknown) {
+    async previewCoupon(raw: unknown, customerId?: string) {
       const { items, couponCode } = parse(couponPreviewInputSchema, raw);
+      // Refused before any lookup, so a signed-out caller learns nothing about which codes exist.
+      if (!customerId) throw new HttpError(401, 'COUPON_SIGN_IN_REQUIRED');
       const db = await getDb();
       const products = await basketProducts(db, items);
       if (products.some(product => !visibleToRetail(product))) throw new HttpError(409, 'PRODUCT_UNAVAILABLE');
       const policy = await policyFrom(db);
       const { lines } = calculateQuote({ items, customer: { emirate: policy.delivery[0]!.emirate } }, products, { ...policy, minimumOrderMinor: 0 });
-      const { discountMinor } = await couponAllocation(db, couponCode, products, lines);
+      const { discountMinor } = await guardCouponAttempts(db, customerId, () => couponAllocation(db, couponCode, products, lines, customerId));
       return { code: couponCode, discountMinor };
     },
     async quote(raw: unknown,customerId?:string,wholesale?:WholesaleCustomer) {
       const input = parse(quoteInputSchema, raw);
-      return quoteFrom(await getDb(), input,undefined,customerId,wholesale);
+      const db = await getDb(), build = () => quoteFrom(db, input,undefined,customerId,wholesale);
+      return input.couponCode && customerId && !wholesale ? guardCouponAttempts(db, customerId, build) : build();
     },
     async checkout(raw: unknown,customerId?:string,wholesale?:WholesaleCustomer, stripeReservation?: {sessionId:string; attemptId:string; expiresAt:Date; testMode?:boolean}) {
       const input = parse(checkoutInputSchema, raw);
@@ -181,6 +186,9 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
         if (receipt.fingerprint !== fingerprint) throw new HttpError(409, 'IDEMPOTENCY_CONFLICT');
         const order = await db.collection('orders').findOne({ _id: receipt.orderId }, { ...options, ...(session ? { session } : {}) });
         if (!order) throw new HttpError(503, 'COMMERCE_UNAVAILABLE');
+        // Another account may not take over a coupon order. A retry after the session ended still replays, so it cannot
+        // be mistaken for a refusal and ordered twice.
+        if (customerId && typeof order.couponCustomerId === 'string' && order.couponCustomerId !== customerId) throw new HttpError(409, 'IDEMPOTENCY_CONFLICT');
         return checkoutResult(order, true);
       }
       let outcome: ReturnType<typeof checkoutResult> | undefined;
@@ -192,13 +200,15 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
           const previous = await prior(session);
           if (previous) { outcome = previous; return; }
           if (stripeReservation && stripeReservation.expiresAt.getTime() <= Date.now()) throw new HttpError(409, 'INVALID_TRANSITION');
+          // After the replay check: a retry of a placed order is never blocked by the code-attempt limit.
+          if (input.couponCode && customerId && !wholesale) await assertCouponAttempts(db, customerId);
           const totals = await quoteFrom(db, input, session,customerId,wholesale);
           if (input.acceptedQuoteHash && input.acceptedQuoteHash !== quoteHash(totals)) {
             throw new HttpError(409, 'PRICE_CHANGED');
           }
           const _id = new ObjectId();
           const now = new Date();
-          if (totals.coupon) await consumeCoupon(db, session, totals.coupon.code);
+          if (totals.coupon) await consumeCoupon(db, session, totals.coupon.code, customerId!);
           if(input.voucherCode)await consumeVoucher(db,session,input.voucherCode,customerId!,_id);
           // Claim key before stock changes. _id has a built-in unique index; receipt and order commit together.
           await db.collection<Document & { _id: string }>('checkout_requests').insertOne({ _id: key, fingerprint, orderId: _id, createdAt: now }, { session });
@@ -220,7 +230,7 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
           }
           // Reporting only: sanitized by the contract, retail only, and outside the fingerprint, totals, stock and replay result.
           const marketing = wholesale ? undefined : input.marketingAttribution;
-          const order = { _id, ...(marketing ? { marketingAttribution: marketing } : {}), ...(totals.delivery ? { deliveryAssignment: totals.delivery } : {}), routing: { version: 1, areaId: resolveDeliveryArea(input.customer), revision: 0 }, ...(stripeReservation ? {payment: {provider:'stripe', testMode:stripeReservation.testMode??true, state:'awaiting_payment', ...stripeReservation}} : {}), ...(wholesaleAccess?{channel:'wholesale',wholesale:{...Object.fromEntries(Object.keys(wholesaleBusinessFields).filter(key=>wholesaleAccess.account[key]!==undefined).map(key=>[key,wholesaleAccess.account[key]])),accountId:wholesaleAccess.account._id,typeId:wholesaleAccess.type._id,businessName:wholesaleAccess.account.businessName,accountRevision:wholesaleAccess.account.revision}}:{}), customerEmailKey:input.customer.email.trim().toLowerCase(), ...(customerId?{customerId}:{}), schemaVersion: 2, orderId, status: 'pending', statusHistory: [{ status: 'pending', at: now }],
+          const order = { _id, ...(marketing ? { marketingAttribution: marketing } : {}), ...(totals.delivery ? { deliveryAssignment: totals.delivery } : {}), routing: { version: 1, areaId: resolveDeliveryArea(input.customer), revision: 0 }, ...(stripeReservation ? {payment: {provider:'stripe', testMode:stripeReservation.testMode??true, state:'awaiting_payment', ...stripeReservation}} : {}), ...(wholesaleAccess?{channel:'wholesale',wholesale:{...Object.fromEntries(Object.keys(wholesaleBusinessFields).filter(key=>wholesaleAccess.account[key]!==undefined).map(key=>[key,wholesaleAccess.account[key]])),accountId:wholesaleAccess.account._id,typeId:wholesaleAccess.type._id,businessName:wholesaleAccess.account.businessName,accountRevision:wholesaleAccess.account.revision}}:{}), customerEmailKey:input.customer.email.trim().toLowerCase(), ...(customerId?{customerId}:{}), ...(totals.coupon?{couponCustomerId:customerId}:{}), schemaVersion: 2, orderId, status: 'pending', statusHistory: [{ status: 'pending', at: now }],
             createdAt: now, lines: totals.lines, totals, inventory: { source: 'main', deducted: true, restored: false },
             cancellationRestocks: (await policyFrom(db, session)).cancellationRestocks,
             // Compatibility values are derived only here, never from the browser.
@@ -253,6 +263,7 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
           const previous = await prior();
           if (previous) return previous;
         }
+        if (input.couponCode && customerId && !wholesale) await recordCouponFailure(db, customerId, error);
         throw error;
       } finally { await session.endSession(); }
     },
@@ -275,7 +286,6 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
           if(order.payment?.provider==='stripe'){
             if(order.payment.testMode!==false||!paymentGuard)throw new HttpError(409,'INVALID_TRANSITION');
             if(current===input.status){outcome={status:input.status};return;}
-            if (input.status === 'cancelled') await releaseCoupon(db, session, order);
           if(['cancelled','refunded'].includes(input.status)){
               if(order.payment.refundRequested&&order.payment.state==='refund_pending'&&current!=='legacy_conflict'){outcome={status:current};return;}
               throw new HttpError(409,'INVALID_TRANSITION');

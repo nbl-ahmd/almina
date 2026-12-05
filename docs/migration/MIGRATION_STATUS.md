@@ -1,3 +1,20 @@
+## 2026-12-05 — Coupons: sign-in required, exclusions, per-customer limits, clearer editor (branch `claude/coupon-improvements`, not deployed)
+
+Only signed-in customers can use coupon codes, enforced in the commerce domain. Adds exclusions by product and category,
+an offer-item switch, main category and subcategory rules, per-customer limits, a code-attempt limit and change history,
+and rebuilds the admin editor. Fixes a repeated cancel on a paid card order lowering a coupon's use count. Existing
+coupons keep their rules. No dependency, setting, index or backfill. Disable new-rule coupons before any rollback. Design,
+release order and rollback: [COUPON_RULES_2026-12-05.md](COUPON_RULES_2026-12-05.md).
+
+Checks (5 December, local, disposable data): lint of source folders, typecheck, commerce and foundation builds, unit (421
+passed, 3 skipped), API 180, database integration 264 and release 7 passed. The full browser run had 303 passed and 2
+failed (an analytics consent test and a staff notifications test); both files passed on rerun, after later fixes, with
+the coupon, checkout, card checkout and storefront admin files (66 passed). A last small editor change was followed by the
+coupon, storefront admin and admin workflow files (17 passed). The full browser run was not repeated after those changes.
+
+After the follow-up (category tree, offer cards, cookie row): typecheck, source lint, foundation build, unit (422 passed, 3
+skipped) and the whole browser suite (305 passed) were clean. API and database code did not change.
+
 ## 2026-12-03 — A product listed in several categories (branch `claude/multi-category`, not deployed)
 
 A product keeps its main category and optional subcategory and can also be listed in up to 10 extra places
