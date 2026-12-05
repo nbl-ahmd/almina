@@ -127,6 +127,14 @@ try {
     const html = await (await fetch(`${origin}/categories/empty-shelf--eeeeeeeeeeeeeeeeeeeeeeee`)).text();
     assert.match(html.match(/<head>([\s\S]*?)<\/head>/)?.[1] ?? '', /name="robots" content="noindex, follow"/);
   }
+  // Clearing filters links the listing itself, never a bare "?" that duplicates it.
+  for (const path of ['/products?inStock=true', '/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa?inStock=true']) {
+    const html = await (await fetch(origin + path)).text();
+    assert.ok(html.includes('filter-reset') && !html.includes('href="?"'), path);
+  }
+  // A discounted product marks up the struck-through list price the page shows.
+  const discounted = await (await fetch(`${origin}/products/daily-care--PD0001`)).text();
+  assert.ok(discounted.includes('<del') && discounted.includes('StrikethroughPrice'));
   for (const path of ['/cart', '/checkout', '/search?q=Daily', '/admin', '/login', '/register', '/auth/login', '/foundation/status', '/products?category=aaaaaaaaaaaaaaaaaaaaaaaa', '/products/daily-care--PD0001?sort=price', '/offers?q=Daily']) {
     const response = await fetch(`${origin}${path}`);
     assert.equal(response.headers.get('x-robots-tag'), path.startsWith('/admin') ? 'noindex, nofollow' : 'noindex, follow', path);

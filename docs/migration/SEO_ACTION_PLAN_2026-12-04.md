@@ -122,3 +122,20 @@ Verified locally: typecheck, lint, 395 unit tests, sitemap database test, produc
 290 browser tests, and a one-off browser check of the footer, image loading and collection 404. The brand `noindex` and
 the empty-category sitemap exclusion were not exercised in a running app: check both URLs after deploy.
 `updatedAt` also changes on stock edits; confirm the dates in the live sitemap look plausible.
+
+## Second round — branch `claude/seo-schema-local` (5 December, not merged or deployed)
+
+| Item | Change |
+|---|---|
+| Organization schema | Adds the map link. Licence and street address are added only once the pharmacy profile is verified in admin |
+| Branch schema | One `Pharmacy` node on `/ras-al-khaimah` per verified branch with an address; none from the hard-coded fallback cards; no hours or rating |
+| Sale price | `StrikethroughPrice` specification when the page shows a struck-through price |
+| Bare `?` links | "Clear filters" and filter chips link the listing's own path |
+| Home title | No longer repeats the pharmacy name |
+
+Still needs staff or owner input: verified pharmacy profile and branch directory; official social profile URLs; the titles in
+`SEO_TITLE_MISMATCHES_2026-12-05.csv` (product form, SEO title); photos, brand, GTIN and descriptions; medicine safety copy;
+shipping delivery rows; Vicks VapoRub product type. The mobile first-visit sheet, Arabic URLs and HSTS `includeSubDomains`
+need a decision. Keyword and competitor notes: `SEO_KEYWORDS_COMPETITORS_2026-12-05.md`.
+
+The production feed `sale_price`, `/llms.txt`, long titles, category linking, font and preconnect work were not changed.
