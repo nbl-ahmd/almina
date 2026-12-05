@@ -60,6 +60,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ kin
       const mains = await withProducts(tree.mains, main => ({ mainCategory: main._id }));
       entries.push(...[...mains.map(nodeHref), ...[...tree.mains.flatMap(main => main.sections), ...tree.unplaced]
         .flatMap(section => section.subcategories.filter(item => stocked.has(item._id)).map(nodeHref))].map(path => ({ path })));
+      // The page that links every category not yet placed in a main category; it only exists in this state.
+      if (tree.mains.length && tree.unplaced.length) entries.push({ path: '/categories/more' });
     }
     return xmlResponse('urlset', entries.map(entry => ({ url: new URL(entry.path, env.WEB_ORIGIN).href, lastmod: entry.lastmod })));
   } catch { return unavailableSitemap(); }

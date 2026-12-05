@@ -38,3 +38,6 @@ outputs/
 .agents/skills/
 .claude/
 .codex/
+
+# Local SEO research and analytics notes. This repository is public, so they stay on this machine.
+docs/seo/

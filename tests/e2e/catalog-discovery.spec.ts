@@ -13,3 +13,11 @@ for(const width of [390,1280])test(`category-first discovery and sorting preserv
  await expect.poll(()=>new URL(page.url()).searchParams.has('minPrice')).toBe(false);await expect(sort).toHaveValue('price-asc');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('streamed listings reserve a screen of height so the footer does not shift into view',async({page})=>{
+ await page.setViewportSize({width:1280,height:900});
+ for(const path of ['/search?q=Daily','/products']){
+  await page.goto(path);
+  expect(await page.locator('#main-content').evaluate(main=>parseFloat(getComputedStyle(main).minHeight))).toBeGreaterThanOrEqual(900);
+ }
+});
