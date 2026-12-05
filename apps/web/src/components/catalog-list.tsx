@@ -71,8 +71,10 @@ export async function CatalogList({ title, params, offers = false, category, sub
   if(inStock)sortQuery.inStock='true';
   if(minPrice!==undefined)sortQuery.minPrice=String(minPrice);
   if(maxPrice!==undefined)sortQuery.maxPrice=String(maxPrice);
-  function removeFilter(key:string){const query=new URLSearchParams(sortQuery);query.delete(key);if(sort!=='relevance')query.set('sort',sort);return query.size?`?${query}`:'?';}
+  function removeFilter(key:string){const query=new URLSearchParams(sortQuery);query.delete(key);if(sort!=='relevance')query.set('sort',sort);return query.size?`?${query}`:basePath;}
   const chips=[...(brand?[{key:'brand',label:brand}]:[]),...Object.entries(extraFilters).map(([key,label])=>({key,label})),...(q?[{key:'q',label:q}]:[]),...(!category&&selected?[{key:'category',label:''}]:[]),...(inStock?[{key:'inStock',label:u(locale,'In stock')}]:[]),...(minPrice!==undefined?[{key:'minPrice',label:`${locale==='ar'?'من':'From'} AED ${minPrice}`}]:[]),...(maxPrice!==undefined?[{key:'maxPrice',label:`${locale==='ar'?'إلى':'To'} AED ${maxPrice}`}]:[])];
+  // The listing without a query string, so clearing filters never links to a bare "?".
+  const basePath = path ?? '/products';
   const filterControl = '  px-3 text-sm  ';
   const editorial = category && editorialName ? categoryContent(editorialName, locale, title) : null;
   const [result, categories, tree] = await Promise.all([getProducts({ page, q, offers,locale,brand,literal,...extraFilters, category: selected, ...(subcategory?{subcategory}:{}), ...(mainCategory?{mainCategory}:{}), ...(inStock!==undefined?{inStock}:{}), ...(minPrice!==undefined?{minPrice}:{}), ...(maxPrice!==undefined?{maxPrice}:{}), sort }), getCategories(), getCategoryTree()]);
@@ -112,7 +114,7 @@ export async function CatalogList({ title, params, offers = false, category, sub
           <FieldGroup className="gap-5">
             <div className="filter-panel-heading hidden min-h-11 items-center justify-between gap-3 border-b pb-4 lg:flex">
               <h2 className="m-0 flex items-center gap-2 text-base font-semibold"><span className="hidden lg:inline">{u(locale,"Filters")}</span><span className="lg:hidden">{u(locale,"Refine")}</span>{activeFilters ? <span className="hidden min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs tabular-nums lg:inline-flex">{activeFilters}</span>:null}</h2>
-              {activeFilters ? <Link className="filter-reset inline-flex min-h-11 items-center rounded-lg px-1 text-xs font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2" href="?">{u(locale,"Clear filters")}</Link>:null}
+              {activeFilters ? <Link className="filter-reset inline-flex min-h-11 items-center rounded-lg px-1 text-xs font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2" href={basePath}>{u(locale,"Clear filters")}</Link>:null}
             </div>
             <Field className="gap-2"><FieldLabel className="text-[13px] font-medium" htmlFor="catalog-list-field-1">{u(locale,"Search products")}</FieldLabel><Input id="catalog-list-field-1" className={filterControl} type="search" placeholder={u(locale,"Search products")} name="q" defaultValue={q} maxLength={80} /></Field>
             <Field className="gap-2"><FieldLabel className="text-[13px] font-medium" htmlFor="catalog-list-field-2">{u(locale,"Category")}</FieldLabel><NativeSelect id="catalog-list-field-2" className={filterControl} name="category" disabled={Boolean(category)} defaultValue={selected}><option value="">{u(locale,"All categories")}</option>{listed.map(cat=><option value={cat._id} key={cat._id}>{localName(cat,locale)}</option>)}</NativeSelect></Field>
@@ -126,7 +128,7 @@ export async function CatalogList({ title, params, offers = false, category, sub
               </div>
             </fieldset>
             <input type="hidden" name="sort" value={sort} />{Object.entries(extraFilters).map(([key,value])=><input key={key} type="hidden" name={key} value={value}/>)}{brand?<input type="hidden" name="brand" value={brand}/>:null}{literal?<input type="hidden" name="literal" value="true"/>:null}
-            <div className="flex items-center gap-3"><Button className="min-w-0 flex-1 px-4" type="submit">{u(locale,"Apply filters")}</Button>{activeFilters ? <Link className="filter-reset inline-flex min-h-12 shrink-0 items-center rounded-lg px-2 text-xs font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden" href="?">{u(locale,"Clear filters")}</Link>:null}</div>
+            <div className="flex items-center gap-3"><Button className="min-w-0 flex-1 px-4" type="submit">{u(locale,"Apply filters")}</Button>{activeFilters ? <Link className="filter-reset inline-flex min-h-12 shrink-0 items-center rounded-lg px-2 text-xs font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 lg:hidden" href={basePath}>{u(locale,"Clear filters")}</Link>:null}</div>
             <details className="group/categories hidden border-t pt-1 lg:block"><summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">{u(locale,"Explore categories")}<ChevronDownIcon aria-hidden="true" className="size-3.5 group-open/categories:rotate-180" /></summary><nav aria-label={u(locale,"Explore categories")} className="flex flex-col pt-1">{listed.map(cat=><Link className="flex min-h-11 items-center rounded-lg px-2 text-sm transition-colors focus-visible:outline-2" href={categoryHref(cat)} key={cat._id} aria-current={selected===cat._id?'page':undefined}>{localName(cat,locale)}</Link>)}</nav></details>
           </FieldGroup>
         </CatalogFilterForm>
