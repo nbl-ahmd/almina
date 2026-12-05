@@ -106,9 +106,14 @@ try {
   assert.equal(requests.length, before, 'A refused crawler must not reach the catalog API');
   assert.equal((await fetch(`${origin}/robots.txt`, { headers: crawler })).status, 200);
   assert.equal((await fetch(`${origin}/products/daily-care--PD0001`, { headers: { 'user-agent': 'facebookexternalhit/1.1' } })).status, 200);
-  for (const path of ['/missing', '/products/missing', '/categories/missing', '/categories/cccccccccccccccccccccccc', '/productdetails/PD9999', '/_next/mcp', '/api/orders']) {
+  for (const path of ['/missing', '/products/missing', '/categories/missing', '/categories/gone--cccccccccccccccccccccccc', '/productdetails/PD9999', '/_next/mcp', '/api/orders']) {
     assert.equal((await fetch(`${origin}${path}`)).status, 404, path);
   }
+  // An old bare-ID address for a category that no longer exists goes to the category list, temporarily.
+  const gone = await fetch(`${origin}/categories/cccccccccccccccccccccccc?utm_source=shared`, { redirect: 'manual' });
+  assert.equal(gone.status, 307);
+  const list = new URL(gone.headers.get('location'), origin);
+  assert.equal(list.pathname + list.search, '/categories?utm_source=shared');
   // Verify targets before testing permanent redirects against the same synthetic catalog.
   for (const [oldPath, target] of [['/productdetails/PD0001?utm_source=shared', '/products/daily-care--PD0001?utm_source=shared'], ['/categories/aaaaaaaaaaaaaaaaaaaaaaaa?utm_source=shared&utm_source=repeat', '/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa?utm_source=shared&utm_source=repeat']]) {
     const response = await fetch(`${origin}${oldPath}`, { redirect: 'manual' });
@@ -121,7 +126,7 @@ try {
   const failedRedirect = await fetch(`${origin}/productdetails/PD0001`, { redirect: 'manual' });
   assert.equal(failedRedirect.status, 503); assert.equal(failedRedirect.headers.get('location'), null);
   assert.ok(requests.every(request => request.method === 'GET'), 'Storefront must never write to fixture API');
-  console.log('Compiled storefront smoke passed: nine routes, server HTML, literal search, real 404s, gated 308s with shared query parameters, outage handling, no API writes and no production MCP.');
+  console.log('Compiled storefront smoke passed: nine routes, server HTML, literal search, real 404s, gated 307/308s with shared query parameters, outage handling, no API writes and no production MCP.');
 } finally {
   if (web && web.exitCode === null) { web.kill('SIGTERM'); await Promise.race([once(web, 'exit'), delay(5000)]); if (web.exitCode === null && web.signalCode === null) web.kill('SIGKILL'); }
   fixture.closeAllConnections(); await new Promise(resolve => fixture.close(resolve));

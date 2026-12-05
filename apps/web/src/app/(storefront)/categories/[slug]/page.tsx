@@ -1,5 +1,6 @@
 import { categoryContent } from '../../../../lib/catalog/category-content';
-import { notFound, permanentRedirect } from 'next/navigation';
+import { notFound, permanentRedirect, redirect } from 'next/navigation';
+import { objectId } from '../../../../lib/catalog/model';
 import { categoryHasNoProducts, getCategoryArtwork, resolveCategoryPlace } from '../../../../lib/server/catalog';
 import { categoryTrail, localName, nodeHref } from '../../../../lib/catalog/taxonomy';
 import { getWebEnvironment } from '../../../../lib/server/env';
@@ -11,9 +12,25 @@ import { breadcrumbData } from '../../../../lib/seo';
 import { StructuredData } from '../../../../components/structured-data';
 /** One address form for every level, each listing its products: a whole main category, a section or a subcategory. */
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
+/** Bare-ID addresses are the old site's, and some name categories that no longer exist. Send those to the category list
+ *  rather than a dead end; temporary, because a hidden category can come back. Everything else unknown stays a 404. */
+async function missingCategory(slug: string, searchParams: Promise<SearchParams>): Promise<never> {
+  if (!objectId.test(slug) || !getWebEnvironment().STOREFRONT_REDIRECTS_VERIFIED) notFound();
+  const query = retainedQuery(await searchParams);
+  redirect(`/categories${query}`);
+}
+function retainedQuery(query: SearchParams) {
+  const retained = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (typeof value === 'string') retained.append(key, value);
+    else if (Array.isArray(value)) for (const item of value) retained.append(key, item);
+  }
+  return retained.size ? `?${retained}` : '';
+}
 export async function generateMetadata({ params, searchParams }: Props) {
-  const place = await resolveCategoryPlace((await params).slug);
-  if (!place) notFound();
+  const { slug } = await params;
+  const place = await resolveCategoryPlace(slug);
+  if (!place) return missingCategory(slug, searchParams);
   const { main, section, subcategory } = place, node = subcategory ?? section ?? main!;
   const description = subcategory
     ? `Explore ${subcategory.name} in ${section!.name} at Al Mina Pharmacy in Ras Al Khaimah. Compare current prices, pack sizes and availability.`
@@ -26,16 +43,11 @@ export async function generateMetadata({ params, searchParams }: Props) {
 export default async function CategoryPage({ params, searchParams }: Props) {
   const { slug } = await params;
   const place = await resolveCategoryPlace(slug);
-  if (!place) notFound();
+  if (!place) return missingCategory(slug, searchParams);
   const { main, section, subcategory } = place, node = subcategory ?? section ?? main!;
   const query = await searchParams;
   if (`/categories/${slug}` !== nodeHref(node) && getWebEnvironment().STOREFRONT_REDIRECTS_VERIFIED) {
-    const retained = new URLSearchParams();
-    for (const [key, value] of Object.entries(query)) {
-      if (typeof value === 'string') retained.append(key, value);
-      else if (Array.isArray(value)) for (const item of value) retained.append(key, item);
-    }
-    permanentRedirect(`${nodeHref(node)}${retained.size ? `?${retained}` : ''}`);
+    permanentRedirect(`${nodeHref(node)}${retainedQuery(query)}`);
   }
   const locale = await getLocale();
   const index = { name: locale === 'ar' ? 'الفئات' : 'Categories', path: '/categories' };
