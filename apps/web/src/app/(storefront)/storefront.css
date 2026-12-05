@@ -112,7 +112,8 @@ body:has(.storefront-shell) {
   main {
     inline-size: 100%;
     max-inline-size: 1344px;
-    min-block-size: 50vh;
+    /* A full screen, so the footer does not shift into view when streamed results replace the loading state. */
+    min-block-size: 100vh;
     margin-inline: auto;
     padding: 24px 16px 48px;
   }
