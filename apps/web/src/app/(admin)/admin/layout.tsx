@@ -5,7 +5,7 @@ import "./admin.css";
 // Administration uses the approved Manrope family. It is loaded as its own
 // instance and never preloaded: this is a post-login, non-indexed surface.
 const adminFont = localFont({
-  src: "../../fonts/market-green/Manrope.ttf",
+  src: "../../fonts/market-green/Manrope.woff2",
   weight: "400 700",
   display: "swap",
   preload: false,
