@@ -235,7 +235,7 @@ export function CouponManager() {
 
         <Section title="What customers see">
           {input('title', 'Customer-facing title', { maxLength: 80, placeholder: 'e.g. 15% off skincare' }, 'Shown in the cart’s offers list.', true)}
-          <label className="grid gap-1.5 text-sm font-medium text-ink sm:col-span-2">Description and terms<textarea className={`${inputClass} h-auto py-2`} maxLength={400} rows={3} value={draft.description} onChange={event => set('description', event.target.value)} placeholder="e.g. Valid on skincare products. One use per customer." /></label>
+          <label className="grid gap-1.5 text-sm font-medium text-ink sm:col-span-2">Description and terms<textarea className={`${inputClass} h-auto py-2`} maxLength={400} rows={3} value={draft.description} onChange={event => set('description', event.target.value)} placeholder="e.g. Valid on skincare products. One use per customer." /><span className="text-xs font-normal text-mute">Minimum spend, end date and offer-item rules are listed for customers automatically.</span></label>
           {toggle('listed', 'Show in the customer offers list (cart “View offers”)')}
         </Section>
 

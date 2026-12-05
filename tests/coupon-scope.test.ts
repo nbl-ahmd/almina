@@ -95,8 +95,12 @@ test('category tree: take everything under a parent, then leave parts out', () =
   assert.deepEqual([back.value.categoryIds, back.excluded.categoryIds], [[], []]);
   const parent = toggleCategory(options, { ...noCategories(), subcategoryIds: ['c'] }, noCategories(), row('m'), true);
   assert.deepEqual([parent.value.mainCategoryIds, parent.value.subcategoryIds], [['m'], []]);
-  const cleared = toggleCategory(options, out.value, out.excluded, row('m'), false);
-  assert.deepEqual([cleared.value, cleared.excluded], [noCategories(), noCategories()]);
+  // Exclusions set elsewhere survive ticking and unticking a parent; only a mixed parent's click takes everything.
+  const unticked = toggleCategory(options, out.value, out.excluded, row('m'), false);
+  assert.deepEqual([unticked.value, unticked.excluded], [noCategories(), out.excluded]);
+  const ticked = toggleCategory(options, noCategories(), out.excluded, row('m'), true);
+  assert.deepEqual([ticked.value.mainCategoryIds, ticked.excluded], [['m'], out.excluded]);
+  assert.deepEqual(toggleCategory(options, ticked.value, ticked.excluded, row('m'), true, true).excluded, noCategories());
   // Without a left-out list a covered row cannot be removed on its own.
   assert.deepEqual(toggleCategory(options, all, null, row('s'), false).value.mainCategoryIds, ['m']);
 });

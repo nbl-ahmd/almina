@@ -43,8 +43,8 @@ export function CouponCategoryPicker({ label, hint, options, value, onChange, ex
   const picked = [...selectedCategories(value, options).map(item => ({ ...item, out: false })),
     ...(excluded ? selectedCategories(excluded, options).map(item => ({ ...item, out: true })) : [])];
 
-  function change(option: CouponCategoryOption, on: boolean) {
-    const next = toggleCategory(options, value, excluded ?? null, option, on);
+  function change(option: CouponCategoryOption, on: boolean, everything = false) {
+    const next = toggleCategory(options, value, excluded ?? null, option, on, everything);
     setFull(next.full);
     onChange(next.value, next.excluded);
   }
@@ -73,7 +73,7 @@ export function CouponCategoryPicker({ label, hint, options, value, onChange, ex
           onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }} />
         <div className="flex flex-wrap items-center gap-1">
           <button type="button" className={quiet} disabled={!options.length} onClick={() => { const all = selectAllCategories(options); setFull(all.full); onChange(all.value, excluded ?? noCategories()); }}>Select all</button>
-          <button type="button" className={quiet} disabled={!picked.some(item => !item.out)} onClick={() => { setFull(false); onChange(noCategories(), noCategories()); }}>Clear</button>
+          <button type="button" className={quiet} disabled={!picked.some(item => !item.out)} onClick={() => { setFull(false); onChange(noCategories(), excluded ?? noCategories()); }}>Clear</button>
           {parents.size && !needle ? <button type="button" className={`${quiet} ms-auto`} onClick={() => setOpen(open.size ? new Set() : parents)}>{open.size ? 'Collapse all' : 'Expand all'}</button> : null}
         </div>
       </div>
@@ -94,7 +94,7 @@ export function CouponCategoryPicker({ label, hint, options, value, onChange, ex
               : <span aria-hidden="true" className="size-11 shrink-0" /> : null}
             <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 px-2 text-sm">
               <input type="checkbox" className="size-4 shrink-0 accent-ink" checked={checked && !partial} disabled={locked}
-                ref={node => { if (node) node.indeterminate = partial; }} onChange={event => change(option, partial ? true : event.target.checked)} />
+                ref={node => { if (node) node.indeterminate = partial; }} onChange={event => change(option, partial || event.target.checked, partial)} />
               <span className={`min-w-0 flex-1 wrap-anywhere ${option.level === 'main' ? 'font-medium' : ''} ${leftOutBy ? 'text-mute line-through' : ''}`}>{needle ? categoryPath(option, byId) : option.name}</span>
               <span className={`max-w-[40%] shrink-0 text-end text-xs text-mute ${leftOutBy || partial ? '' : 'max-sm:hidden'}`}>{note}</span>
             </label>

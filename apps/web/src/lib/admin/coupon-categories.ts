@@ -33,14 +33,15 @@ function add(value: CategorySelection, option: CouponCategoryOption): CategorySe
 export type CategoryChange = { value: CategorySelection; excluded: CategorySelection; full: boolean };
 
 /** Ticks or unticks one row. `excluded` is given only by the included-categories list: unticking something covered by a
- *  chosen parent then leaves it out, so staff can take everything and remove what they do not want. */
-export function toggleCategory(options: CouponCategoryOption[], value: CategorySelection, excluded: CategorySelection | null, option: CouponCategoryOption, on: boolean): CategoryChange {
+ *  chosen parent then leaves it out, so staff can take everything and remove what they do not want.
+ *  A left-out entry is only removed when staff act on it: ticking that row, or ticking a mixed parent (`everything`). */
+export function toggleCategory(options: CouponCategoryOption[], value: CategorySelection, excluded: CategorySelection | null, option: CouponCategoryOption, on: boolean, everything = false): CategoryChange {
   const byId = new Map(options.map(row => [row.id, row]));
   const kept = excluded ?? noCategories();
   const below = descendants(option.id, options);
   const covered = ancestors(option, byId).some(parent => isChosen(value, parent));
   if (on) {
-    const restored = excluded ? without(kept, [option, ...below]) : kept;
+    const restored = excluded ? without(kept, everything ? [option, ...below] : [option]) : kept;
     if (covered) return { value, excluded: restored, full: false };
     const next = add(without(value, below), option);
     return next ? { value: next, excluded: restored, full: false } : { value, excluded: kept, full: true };
@@ -49,8 +50,8 @@ export function toggleCategory(options: CouponCategoryOption[], value: CategoryS
     const next = add(without(kept, below), option);
     return next ? { value: without(value, [option, ...below]), excluded: next, full: false } : { value, excluded: kept, full: true };
   }
-  // Removing a chosen parent also drops the carve-outs made inside it.
-  return { value: without(value, [option, ...below]), excluded: excluded ? without(kept, below) : kept, full: false };
+  // Left-out entries stay: they may have been set in the Exclusions section, and they only narrow the discount.
+  return { value: without(value, [option, ...below]), excluded: kept, full: false };
 }
 
 /** Every top-level category. Anything already left out stays left out. */
