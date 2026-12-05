@@ -24,8 +24,9 @@ export function wasPaid(input: CheckoutInput) {
   try { return sessionStorage.getItem(paidKey) === input.idempotencyKey; } catch { return false; }
 }
 
-/** After a card payment that did not go through, checkout starts again with the details already typed. */
-export function saveDraft(customer: CheckoutInput['customer'], payment: 'cash' | 'stripe') {
+/** After a card payment that did not go through, or a visit to sign in for a coupon, checkout starts again with the
+ *  details already typed. */
+export function saveDraft(customer: CheckoutInput['customer'], payment: CheckoutInput['customer']['payment']) {
   try { sessionStorage.setItem(draftKey, JSON.stringify({ ...customer, payment })); } catch { /* The customer types the details again. */ }
 }
 /** Read once: later visits start from the saved delivery place as usual. */

@@ -2,13 +2,13 @@
 import { customerRead } from '../lib/account/session-hint';
 import { CurrencyAmount } from './currency-amount';
 import { CouponField } from './coupon-field';
-import { couponError, readCoupon, saveCoupon } from '../lib/checkout/coupon';
+import { couponError, couponRateLimited, readCoupon, saveCoupon } from '../lib/checkout/coupon';
 import { DeliveryPinPicker } from './delivery-pin-picker';
 import type { DeliveryPoint } from '@almina/contracts';
 import {searchAttributions,reportSearchEvent} from '../lib/search/attribution';
 import { orderSource } from '../lib/attribution/order-source';
 import { track } from '../lib/analytics/client';
-import { clearPending, readPending, savePending, takeDraft, wasPaid } from '../lib/checkout/pending';
+import { clearPending, readPending, saveDraft, savePending, takeDraft, wasPaid } from '../lib/checkout/pending';
 import { CheckoutFailure, sendCheckoutRequest as send } from '../lib/checkout/send';
 import { Input } from './ui/input';
 import { GoogleCustomerReviews } from './google-customer-reviews';
@@ -121,6 +121,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   const [paymentMethod,setPaymentMethod]=useState('cash');
   const [voucherCode,setVoucherCode]=useState('');
   const [couponCode, setCouponCode] = useState('');
+  /** Set when the server refuses a code because the session has ended since the page loaded. */
+  const [couponSignedOut, setCouponSignedOut] = useState(false);
   const [savedAddresses,setSavedAddresses]=useState<SavedDeliveryAddress[]>([]);
   const [addressesLoaded,setAddressesLoaded]=useState(false);
   const [account,setAccount]=useState<{email:string;name?:string;mobile?:string}|null>(null);
@@ -327,6 +329,15 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
     if (coordinates) setCoordinates(null);
     if (maplink) { setMaplink(''); say(t(locale, 'checkoutAddressChanged')); }
   }
+  const couponNeedsSignIn = accountChecked && (!account || couponSignedOut);
+  /** Typed delivery details survive the visit to sign in; the cart and the code are already stored. */
+  function keepForSignIn() {
+    try { const current = intent(''); saveDraft(current.customer, current.customer.payment); } catch { /* Incomplete details are typed again. */ }
+  }
+  function couponIssue(code: string) {
+    if (code === 'COUPON_SIGN_IN_REQUIRED') setCouponSignedOut(true);
+    return code === 'RATE_LIMITED' && couponCode ? couponRateLimited(locale) : couponError(code, locale);
+  }
   function intent(code = couponCode) {
     if (!form.current) throw new Error('Form unavailable');
     const data=Object.fromEntries(new FormData(form.current));
@@ -334,7 +345,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
     const customer = customerInputSchema.parse({...data,...(coordinates?{coordinates}:{})});
     const items = storedCart().map(line => ({ productId: line.id, quantity: line.quantity }));
     if (!items.length) throw new InputError('CART_EMPTY');
-    return { customer, items, ...(voucherCode.trim()?{voucherCode:voucherCode.trim().toUpperCase()}:{} ), ...(code ? { couponCode: code } : {}) };
+    return { customer, items, ...(voucherCode.trim()?{voucherCode:voucherCode.trim().toUpperCase()}:{} ), ...(code && !couponNeedsSignIn ? { couponCode: code } : {}) };
   }
   function focusDetails(name?:string) {
     setStage('details');
@@ -363,7 +374,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       if(JSON.stringify(input.items)!==JSON.stringify(storedCart().map(line=>({productId:line.id,quantity:line.quantity}))))throw new InputError('CART_CHANGED');
       setReviewed({...response,...input});setOrderExpanded(true);
       recordCommerceEvent('checkout_reviewed');return true;
-    }catch(failure){recordCommerceEvent('checkout_failed',undefined,failureDetails(failure));setError(failure instanceof CheckoutFailure?(couponError(failure.code, locale) || errors[failure.code] || t(locale,'checkoutErrorReviewGeneric')):failure instanceof InputError?inputs[failure.code]:t(locale,'checkoutErrorCheckDetails'));return false;}
+    }catch(failure){recordCommerceEvent('checkout_failed',undefined,failureDetails(failure));setError(failure instanceof CheckoutFailure?(couponIssue(failure.code) || errors[failure.code] || t(locale,'checkoutErrorReviewGeneric')):failure instanceof InputError?inputs[failure.code]:t(locale,'checkoutErrorCheckDetails'));return false;}
     finally{busy.current=false;setWorking(false);}
   }
   async function review(event:FormEvent<HTMLFormElement>){
@@ -420,10 +431,10 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       } catch { /* Committed order remains successful; cart storage cannot undo it. */ }
     } catch (failure) {
       recordCommerceEvent('checkout_failed',undefined,failureDetails(failure));
-      if (failure instanceof CheckoutFailure && failure.definite && (!stripeSubmission||['COUPON_UNAVAILABLE','COUPON_NOT_APPLICABLE','COUPON_MINIMUM','COUPON_COMBINATION','COUPON_PAYMENT_MINIMUM','PRICE_CHANGED','INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','MINIMUM_ORDER','INVALID_TRANSITION','COMMERCE_UNAVAILABLE'].includes(failure.code))) {
+      if (failure instanceof CheckoutFailure && failure.definite && (!stripeSubmission||['COUPON_UNAVAILABLE','COUPON_NOT_APPLICABLE','COUPON_MINIMUM','COUPON_COMBINATION','COUPON_PAYMENT_MINIMUM','COUPON_SIGN_IN_REQUIRED','COUPON_ALREADY_USED','RATE_LIMITED','PRICE_CHANGED','INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','MINIMUM_ORDER','INVALID_TRANSITION','COMMERCE_UNAVAILABLE'].includes(failure.code))) {
         clearPending();
         setAttempt(null); setReviewed(null);
-        setError(couponError(failure.code, locale) || errors[failure.code] || t(locale, 'checkoutErrorRejected'));
+        setError(couponIssue(failure.code) || errors[failure.code] || t(locale, 'checkoutErrorRejected'));
       } else setError(submitted ? t(locale, 'checkoutErrorUncertain')
         : failure instanceof InputError ? inputs[failure.code] : t(locale, 'checkoutErrorNotSaved'));
     } finally { busy.current = false; setWorking(false); }
@@ -447,8 +458,10 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       {totalValue?<><span className="pay-button-total" aria-hidden="true"><strong>{totalValue}</strong><small>{totalLabel}</small></span><span className="pay-button-label">{content}</span></>:content}
     </Button>;
   }
-  const couponField = !attempt && <CouponField locale={locale} code={couponCode} disabled={working || locating}
+  const couponField = !attempt && <CouponField locale={locale} code={couponNeedsSignIn ? '' : couponCode} disabled={working || locating}
+    signIn={couponNeedsSignIn ? { code: couponCode, onSignIn: keepForSignIn } : undefined}
     onApply={code => {
+      if (couponNeedsSignIn) { setCouponCode(code); saveCoupon(code); setError(''); return; }
       if (voucherCode.trim() && paymentMethod !== 'stripe') {
         setError(couponError('COUPON_COMBINATION', locale));
         return;
@@ -546,7 +559,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
               <div className={showContactRow?'hidden':'grid gap-5 sm:grid-cols-2'}>
                 <Field><FieldLabel htmlFor={fieldIds.name}>{labels.name}</FieldLabel><Input id={fieldIds.name} name="name" defaultValue={attempt?.customer.name??draft?.name??account?.name} required maxLength={200} autoComplete="name" placeholder={t(locale,'checkoutNamePlaceholder')} {...fieldState('name')}/>{fieldIssue('name')}</Field>
                 <Field><FieldLabel htmlFor={fieldIds.mobile}>{labels.mobile}</FieldLabel><Input id={fieldIds.mobile} name="mobile" defaultValue={attempt?.customer.mobile??draft?.mobile??account?.mobile} required type="tel" inputMode="tel" pattern="\+?[0-9]{9,15}" autoComplete="tel" maxLength={32} placeholder={t(locale,'checkoutMobilePlaceholder')} {...fieldState('mobile')}/>{fieldIssue('mobile')}</Field>
-                <Field className="sm:col-span-2"><FieldLabel htmlFor={fieldIds.email}>{labels.email}</FieldLabel><Input id={fieldIds.email} name="email" defaultValue={attempt?.customer.email??draft?.email??account?.email} required type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" maxLength={254} autoComplete="email" placeholder={t(locale,'checkoutEmailPlaceholder')} {...fieldState('email')}/>{fieldIssue('email')}</Field>
+                <Field className="sm:col-span-2"><FieldLabel htmlFor={fieldIds.email}>{labels.email}</FieldLabel><Input id={fieldIds.email} name="email" defaultValue={attempt?.customer.email??account?.email??draft?.email} required type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" maxLength={254} autoComplete="email" placeholder={t(locale,'checkoutEmailPlaceholder')} {...fieldState('email')}/>{fieldIssue('email')}</Field>
                 {account&&contactEditing?<div className="sm:col-span-2"><Button type="button" variant="outline" onClick={()=>{readContact();setContactEditing(false);}}>{ar?'تم':'Done'}</Button></div>:null}
               </div>
               {accountChecked&&!account?<p className="pf-muted mt-3"><Link className="font-bold text-ink underline underline-offset-4" href="/account">{ar?'سجّل الدخول':'Sign in'}</Link> {ar?'لاستخدام تفاصيلك وعناوينك المحفوظة وإتمام الطلب أسرع.':'to use your saved details and addresses and check out faster.'}</p>:null}

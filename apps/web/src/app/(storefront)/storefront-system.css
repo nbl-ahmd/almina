@@ -772,6 +772,7 @@
   .coupon-applied-icon { inline-size: 22px; block-size: 22px; color: var(--qc-save); }
   .coupon-applied-code { display: block; color: var(--qc-ink); font-weight: 800; letter-spacing: .04em; }
   .coupon-applied small { display: block; color: var(--qc-save); font-size: var(--qc-fs-12); font-weight: 700; }
+  .coupon-waiting { border-color: currentColor; background: transparent; } .coupon-waiting .coupon-applied-icon, .coupon-waiting small { color: inherit; }
   .coupon-remove { color: var(--qc-ink-2) !important; font-size: var(--qc-fs-13) !important; }
   .coupon-field [role="alert"] { color: var(--qc-danger); font-size: var(--qc-fs-13); font-weight: 600; }
   .coupon-field [role="status"] { color: var(--qc-muted); }

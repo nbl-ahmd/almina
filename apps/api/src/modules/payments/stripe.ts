@@ -186,7 +186,7 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
   return {
     enabled:!!options,
     async availability(){const ready=!!options&&(testMode||await accountReady());return {available:ready&&options?.acceptingPayments!==false,ready,testMode};},
-    async start(raw:unknown){
+    async start(raw:unknown,customerId?:string){
       const config=configured();
       const parsed=checkoutInputSchema.safeParse(raw);
       if(!parsed.success||parsed.data.customer.payment!=='stripe'||!parsed.data.acceptedQuoteHash||parsed.data.voucherCode)throw new HttpError(400,'INVALID_REQUEST');
@@ -195,20 +195,20 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
       const db=await getDb(),attempts=db.collection<Document&{_id:string}>(collection);
       let attempt=await attempts.findOne({_id:key});
       if(attempt){
-        if(attempt.fingerprint!==fingerprint)throw new HttpError(409,'IDEMPOTENCY_CONFLICT');
+        if(attempt.fingerprint!==fingerprint||(customerId&&attempt.customerId&&attempt.customerId!==customerId))throw new HttpError(409,'IDEMPOTENCY_CONFLICT');
         if(await db.collection('orders').findOne({...selector,'payment.attemptId':key},{projection:{_id:1}})){await synchronize(key);return response(key);}
       }
       if(config.acceptingPayments===false)throw new HttpError(409,'COMMERCE_UNAVAILABLE');
       if(!testMode&&!await accountReady())throw new HttpError(409,'COMMERCE_UNAVAILABLE');
       if(!attempt){
-        const totals=await commerce.quote({customer:input.customer,items:input.items,...(input.couponCode ? {couponCode:input.couponCode} : {})});
+        const totals=await commerce.quote({customer:input.customer,items:input.items,...(input.couponCode ? {couponCode:input.couponCode} : {})},customerId);
         if(quoteHash(totals)!==input.acceptedQuoteHash)throw new HttpError(409,'PRICE_CHANGED');
         if(totals.totalMinor<200||totals.totalMinor>99999999)throw new HttpError(400,'INVALID_REQUEST');
         const expiresAt=new Date(Math.floor(Date.now()/1000)*1000+3600000);
-        try{await attempts.updateOne({_id:key},{$setOnInsert:{fingerprint,totals,expiresAt,testMode,createdAt:new Date()}},{upsert:true});}catch(error){if(!(typeof error==='object'&&error!==null&&'code' in error&&error.code===11000))throw error;}
+        try{await attempts.updateOne({_id:key},{$setOnInsert:{fingerprint,totals,expiresAt,testMode,createdAt:new Date(),...(customerId?{customerId}:{})}},{upsert:true});}catch(error){if(!(typeof error==='object'&&error!==null&&'code' in error&&error.code===11000))throw error;}
         attempt=await attemptFor(key);
       }
-      if(attempt.fingerprint!==fingerprint)throw new HttpError(409,'IDEMPOTENCY_CONFLICT');
+      if(attempt.fingerprint!==fingerprint||(customerId&&attempt.customerId&&attempt.customerId!==customerId))throw new HttpError(409,'IDEMPOTENCY_CONFLICT');
       if(!attempt.sessionId){
         if(attempt.expiresAt.getTime()<Date.now()+30*60000)throw new HttpError(409,'INVALID_TRANSITION');
         const created=sessionSchema.safeParse(await config.transport.create({mode:'payment',adaptive_pricing:{enabled:false},automatic_tax:{enabled:false},allowed_payment_method_types:['card'],
@@ -221,7 +221,7 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
         if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com'||url.username||url.password)throw new HttpError(503,'SERVICE_UNAVAILABLE');
         await attempts.updateOne({_id:key},{$set:{sessionId:created.data.id,checkoutUrl:url.href}});attempt=await attemptFor(key);
       }
-      await commerce.checkout(input,undefined,undefined,{sessionId:attempt.sessionId,attemptId:key,expiresAt:attempt.expiresAt,testMode});
+      await commerce.checkout(input,customerId,undefined,{sessionId:attempt.sessionId,attemptId:key,expiresAt:attempt.expiresAt,testMode});
       await synchronize(key);return response(key);
     },
     async status(raw:unknown,cancel=false){

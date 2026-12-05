@@ -30,6 +30,14 @@ customers pay; either editable field updates the others, and turning the switch 
 switch shows an amber line saying what customers will still pay. Lists show `incl. VAT 0.95` or `No VAT` as a muted,
 tabular caption under the price. Never type a rate into a screen: it comes from the commerce policy.
 
+## Rule editor (coupons)
+List on the left, form on the right from 1280px, stacked below. The form is grouped: discount, Which products,
+Exclusions, Limits and dates, What customers see, then a **Summary** in plain sentences directly above Enable and Save.
+Include and exclude use the same two controls: the category tree picker (search, indented main category › section ›
+subcategory, selected paths as removable chips, children of a chosen parent shown as covered) and the product search
+picker without ordering buttons. Optional lists are disclosures that show their count and open when filled. Errors sit
+under their field and repeat beside Save. State who is excluded and when a rule is read differently from how it was saved.
+
 ## Data table
 - Header row soft fill, 12px uppercase-free labels, 13px.
 - Zebra rows on soft fill; hover darkens slightly; the row is a link target when it opens a detail.

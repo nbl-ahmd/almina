@@ -14,6 +14,7 @@ import {growthMetrics} from '../apps/api/src/modules/growth/metrics.js';
 import {demandUnits} from '../apps/api/src/modules/catalog/quality.js';
 import {operationsSnapshot} from '../apps/api/src/modules/operations/snapshot.js';
 import {createOperationalMetrics} from '../apps/api/src/modules/operations/metrics.js';
+import {saveCoupon} from '../apps/api/src/modules/coupons/service.js';
 const uri=process.env.COMMERCE_TEST_URI;assert.ok(uri||process.env.REQUIRE_DATABASE_TESTS!=='1');
 test('live-mode state machine with simulated provider and real isolated replica set', {skip:!uri},async t=>{
   assert.match(uri!,/^mongodb:\/\/127\.0\.0\.1:\d+\/\?replicaSet=almina_test$/);
@@ -166,6 +167,19 @@ test('live-mode state machine with simulated provider and real isolated replica 
       const wrong=raw.replace('"livemode":true','"livemode":false');await assert.rejects(payments.webhook(Buffer.from(wrong),sdk.webhooks.generateTestHeaderString({payload:wrong,secret})),{code:'INVALID_REQUEST'});
       let sent=0;await db.collection('order_outbox').deleteMany({orderId:{$ne:doc._id}});await db.collection('order_outbox').updateOne({orderId:doc._id},{$set:{state:'pending'}});
       const worker=orderOutbox(async()=>db,{send:async()=>{sent++;},onFailure:()=>assert.fail('Unexpected notification failure')});try{await worker.tick();}finally{await worker.stop();}assert.equal(sent,0);
+    });
+    await t.test('cancelling a paid card order keeps its coupon use, however often the cancel is repeated',async()=>{
+      await saveCoupon(db,{code:'PAID5',revision:0,enabled:true,discount:{type:'fixed',amountMinor:500},scope:{type:'all'},minimumMinor:0,startsAt:null,endsAt:null,maximumUses:5,perCustomerLimit:1},'synthetic');
+      const base=await intent(),shopper=String(new ObjectId());
+      await db.collection('products').updateOne({_id:new ObjectId(base.items[0]!.productId)},{$set:{productType:'general',contentReviewed:true}});
+      const body={customer,items:base.items,couponCode:'PAID5'};
+      const input={...base,couponCode:'PAID5',acceptedQuoteHash:quoteHash(await commerce.quote(body,shopper))};
+      const started=await payments.start(input,shopper),doc=await order(started.orderId);pay(await remoteFor(started.orderId));await payments.status({idempotencyKey:input.idempotencyKey});
+      const uses=async()=>({total:(await db.collection<{_id:string;uses:number}>('checkout_coupons').findOne({_id:'PAID5'}))!.uses,customer:(await db.collection<{_id:string;count:number}>('coupon_customer_uses').findOne({_id:'PAID5:'+shopper}))!.count});
+      assert.deepEqual(await uses(),{total:1,customer:1});
+      for(let attempt=0;attempt<3;attempt++)await commerce.transition(String(doc._id),{status:'cancelled'},admin);
+      await payments.reconcile();await payments.reconcile();await commerce.transition(String(doc._id),{status:'cancelled'},admin);
+      assert.equal((await order(started.orderId)).status,'cancelled');assert.deepEqual(await uses(),{total:1,customer:1});
     });
   }finally{assert.match(db.databaseName,/^almina_live_test_[a-f0-9]{32}$/);await db.dropDatabase();await client.close();}
 });

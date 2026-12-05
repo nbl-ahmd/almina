@@ -1,8 +1,8 @@
 import { categoryArtwork } from '../modules/catalog/compatibility-reads.js';
 import { adminHomeLayout, catalogueBrandNames, publicBrandNames, publishedHomeLayout, saveHomeLayout } from '../modules/growth/home-layout.js';
 import { homeLayoutAdminSchema, homeLayoutSchema } from '@almina/contracts';
-import { appliedCouponSchema, couponListQuerySchema, couponListSchema, couponRecordSchema, publicCouponListSchema } from '@almina/contracts';
-import { listCoupons, listPublicCoupons, saveCoupon } from '../modules/coupons/service.js';
+import { appliedCouponSchema, couponCategoryTreeSchema, couponListQuerySchema, couponListSchema, couponRecordSchema, publicCouponListSchema } from '@almina/contracts';
+import { couponCategoryTree, listCoupons, listPublicCoupons, saveCoupon } from '../modules/coupons/service.js';
 import { deliveryPointSchema } from '@almina/contracts';
 import {stripeCheckoutDtoSchema} from '@almina/contracts';
 import type {StripePayments} from '../modules/payments/stripe.js';
@@ -176,7 +176,7 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
   router.post('/growth/coupon-preview', async (req, res) => {
     validate(emptyQuerySchema, req.query);
     verifyBrowserMutation(req, origins);
-    send(res, appliedCouponSchema, await commerce.previewCoupon(req.body));
+    send(res, appliedCouponSchema, await commerce.previewCoupon(req.body, await couponCustomer(req)));
   });
   // Public "Coupons & offers": only codes staff marked as listed, live now. Short shared cache; prices are never in it.
   router.get('/growth/coupons', async (req, res) => {
@@ -190,6 +190,10 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
     const query = validate(couponListQuerySchema, req.query);
     send(res, couponListSchema, await listCoupons(await getDb(), query.after));
   });
+  read('/admin/growth/category-tree', async (req, res) => {
+    await identity(req, true); validate(emptyQuerySchema, req.query);
+    send(res, couponCategoryTreeSchema, await couponCategoryTree(await getDb()));
+  });
   router.post('/admin/growth/coupons', async (req, res) => {
     const user = await identity(req, true);
     verifyBrowserMutation(req, origins);
@@ -199,18 +203,18 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
   router.post('/checkout/quote', async (req, res) => {
     validate(emptyQuerySchema, req.query);
     verifyBrowserMutation(req, origins, () => new HttpError(403, 'FORBIDDEN'));
-    send(res, quoteDtoSchema, await commerce.quote(req.body,req.body?.voucherCode?(await sessionCustomer(req)).id:undefined));
+    send(res, quoteDtoSchema, await commerce.quote(req.body,await orderCustomer(req)));
   });
   for(const action of ['start','status','cancel'] as const) router.post('/payments/stripe/'+action,async(req,res)=>{
     validate(emptyQuerySchema,req.query);verifyBrowserMutation(req,origins,()=>new HttpError(403,'FORBIDDEN'));
     if(!payments)throw new HttpError(404,'NOT_FOUND');
-    const result=action==='start'?await payments.start(req.body):await payments.status(req.body,action==='cancel');
+    const result=action==='start'?await payments.start(req.body,req.body?.couponCode?await couponCustomer(req):undefined):await payments.status(req.body,action==='cancel');
     send(res,stripeCheckoutDtoSchema,result);
   });
   router.post('/checkout', async (req, res) => {
     validate(emptyQuerySchema, req.query);
     verifyBrowserMutation(req, origins, () => new HttpError(403, 'FORBIDDEN'));
-    const result = await commerce.checkout(req.body,req.body?.voucherCode?(await sessionCustomer(req)).id:undefined);
+    const result = await commerce.checkout(req.body,await orderCustomer(req));
     res.status(result.replayed ? 200 : 201);
     send(res, checkoutDtoSchema, result);
     if (!result.replayed) onOrderCreated?.({ id: result.id, orderId: result.orderId });
@@ -246,6 +250,16 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
   const customerAuthLimit=rateLimit({windowMs:15*60*1000,limit:20,keyGenerator:req=>growthHash('sha256').update(String(req.body?.email??req.body?.challenge??req.body?.idToken??'invalid').trim().toLowerCase()).digest('hex'),standardHeaders:'draft-8',legacyHeaders:false,handler:(_req,_res,next)=>next(new HttpError(429,'RATE_LIMITED'))});
   const limitedCustomer=async(req:Request)=>{const db=await getDb(),customer=await sessionCustomer(req);await customerMutationQuota(db,customer.id);return customer;};
   const sessionCustomer=async(req:Request)=>customerIdentity(await getDb(),customerToken(req.headers.cookie,development));
+  /** The signed-in shopper for a coupon, or nothing; the commerce domain refuses a coupon without one. */
+  async function couponCustomer(req:Request){
+    if(!customerToken(req.headers.cookie,development))return undefined;
+    try{return (await sessionCustomer(req)).id;}catch(error){if(error instanceof HttpError&&error.code==='UNAUTHORIZED')return undefined;throw error;}
+  }
+  // Orders without a coupon or voucher stay anonymous, as before.
+  async function orderCustomer(req:Request){
+    if(req.body?.voucherCode)return (await sessionCustomer(req)).id;
+    return req.body?.couponCode?couponCustomer(req):undefined;
+  }
   router.get('/customers/reminders',(req,_res,next)=>{noBody(req);next();},async(req,res)=>{validate(emptyQuerySchema,req.query);const customer=await sessionCustomer(req);send(res,growthZ.array(reminderDtoSchema),await customerReminders(await getDb(),customer.id));});
   router.post('/customers/reminders',async(req,res)=>{verifyBrowserMutation(req,origins);validate(emptyQuerySchema,req.query);const customer=await limitedCustomer(req);send(res,growthZ.array(reminderDtoSchema),await updateCustomerReminder(await getDb(),customer.id,req.body));});
   router.all('/customers/reminders',(_req,res,next)=>{res.set('Allow','GET, HEAD, POST');next(new HttpError(405,'METHOD_NOT_ALLOWED'));});

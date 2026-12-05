@@ -102,8 +102,8 @@ test('a product names a subcategory of its own section only, and section behavio
     assert.equal((await adminCatalogue(db, { category: hair, subcategory: shampoo })).total, 1);
     // A coupon limited to the section still covers a product placed in a subcategory.
     const products = [await read(placed._id), await read(plain._id)].map(product => ({ ...product, productType: 'general', contentReviewed: true }));
-    assert.equal(eligibleProductIds({ type: 'categories', categoryIds: [hair] }, products).size, 2);
-    assert.equal(eligibleProductIds({ type: 'categories', categoryIds: [shampoo] }, products).size, 0, 'coupons stay limited by section');
+    assert.equal(eligibleProductIds({ scope: { type: 'categories', categoryIds: [hair] } }, products).size, 2);
+    assert.equal(eligibleProductIds({ scope: { type: 'categories', categoryIds: [shampoo] } }, products).size, 0, 'coupons stay limited by section');
 
     const update = (id: ObjectId, body: Record<string, unknown>) => updateProductInventory(db, String(id), body, actor);
     await assert.rejects(update(placed._id, { subcategory: serum }), { code: 'INVALID_REQUEST' });

@@ -27,7 +27,7 @@ export function CouponOffers({ locale, onApply, disabled = false }: { locale: Lo
   return <>
     <button type="button" className="coupon-offers-row" disabled={disabled} onClick={() => dialog.current?.showModal()}>
       <TagIcon className="coupon-offers-icon" aria-hidden="true" />
-      <span><strong>{ar ? 'عرض العروض المتاحة' : 'View available offers'}</strong><small>{ar ? `${offers.length} من الرموز المتاحة` : `${offers.length} ${offers.length === 1 ? 'code' : 'codes'} you can use`}</small></span>
+      <span><strong>{ar ? 'عرض العروض المتاحة' : 'View available offers'}</strong><small>{ar ? `${offers.length} من الرموز للعملاء المسجّلين` : `${offers.length} ${offers.length === 1 ? 'code' : 'codes'} for signed-in customers`}</small></span>
       <ChevronRightIcon className="pdp-info-chevron rtl:rotate-180" aria-hidden="true" />
     </button>
     <dialog ref={dialog} className="qc-sheet coupon-offers-sheet" aria-labelledby="coupon-offers-title" onClick={event => { if (event.target === dialog.current) dialog.current?.close(); }}>
@@ -43,7 +43,7 @@ export function CouponOffers({ locale, onApply, disabled = false }: { locale: Lo
           {offer.description ? <p className="coupon-offer-text">{offer.description}</p> : null}
           <p className="coupon-offer-meta">
             <bdi dir="ltr" className="coupon-offer-code">{offer.code}</bdi>
-            <span>{[offer.minimumMinor > 0 ? (ar ? `الحد الأدنى ${money(offer.minimumMinor / 100, locale)}` : `Min. spend ${money(offer.minimumMinor / 100, locale)}`) : '', offer.scope !== 'all' ? (ar ? 'على منتجات مختارة' : 'On selected items') : '', offer.endsAt ? (ar ? `ينتهي ${date(offer.endsAt)}` : `Ends ${date(offer.endsAt)}`) : ''].filter(Boolean).join(' · ')}</span>
+            <span>{[offer.minimumMinor > 0 ? (ar ? `الحد الأدنى ${money(offer.minimumMinor / 100, locale)}` : `Min. spend ${money(offer.minimumMinor / 100, locale)}`) : '', offer.scope !== 'all' ? (ar ? 'على منتجات مختارة' : 'On selected items') : '', offer.excludesSaleItems ? (ar ? 'لا يشمل المنتجات التي عليها عروض' : 'Not on items already on offer') : '', offer.hasExclusions ? (ar ? 'توجد استثناءات' : 'Exclusions apply') : '', ar ? 'يتطلب تسجيل الدخول' : 'Sign-in required', offer.endsAt ? (ar ? `ينتهي ${date(offer.endsAt)}` : `Ends ${date(offer.endsAt)}`) : ''].filter(Boolean).join(' · ')}</span>
           </p>
         </li>)}</ul>
       </div>
