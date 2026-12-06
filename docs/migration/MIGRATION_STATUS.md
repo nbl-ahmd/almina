@@ -1,3 +1,116 @@
+## 2026-12-06 — Product names and search words in analytics (owner decision, not deployed)
+
+General-sale and OTC products are named to PostHog and GA4, and filtered search words are sent, with permission.
+Intimate and health-condition items stay withheld. No legal review. Details: [analytics](ANALYTICS_2026-11-27.md).
+
+## 2026-12-06 — Search reports join the analytics choice (branch `claude/ga4-measurement`, not deployed)
+
+One permission instead of two; wording updated. Until released, the live site keeps the separate checkbox described
+below. Details: [analytics](ANALYTICS_2026-11-27.md).
+
+## 2026-12-06 — Search improvement reports switched on (production setting)
+
+At the owner's request: `SEARCH_ANALYTICS_ENABLED` and `COMMERCE_TELEMETRY_ENABLED` on the API, and
+`COMMERCE_TELEMETRY_ENABLED` on the Vercel web project; no code change. Shoppers must still allow optional analytics and
+then the separate search control in Cookie settings. TTL indexes rest on the 27 October activation record (not rechecked).
+Rollback: set the three variables to `false` and redeploy.
+
+## 2026-12-05 — Google Analytics 4 beside PostHog (branch `claude/ga4-measurement`, not deployed)
+
+GA4 received nothing since the Next.js cutover removed the legacy tag. It is now a second destination of the same filtered,
+consented events, off until `GA4_MEASUREMENT_ID` is set. Earlier analytics approval is asked again. Turn the stream's
+Enhanced Measurement off before switching on. Legal review is still outstanding. Details: [analytics](ANALYTICS_2026-11-27.md).
+
+## 2026-12-05 — Coupons: sign-in required, exclusions, per-customer limits, clearer editor (branch `claude/coupon-improvements`, not deployed)
+
+Only signed-in customers can use coupon codes, enforced in the commerce domain. Adds exclusions by product and category,
+an offer-item switch, main category and subcategory rules, per-customer limits, a code-attempt limit and change history,
+and rebuilds the admin editor. Fixes a repeated cancel on a paid card order lowering a coupon's use count. Existing
+coupons keep their rules. No dependency, setting, index or backfill. Disable new-rule coupons before any rollback. Design,
+release order and rollback: [COUPON_RULES_2026-12-05.md](COUPON_RULES_2026-12-05.md).
+
+Checks (5 December, local, disposable data): lint of source folders, typecheck, commerce and foundation builds, unit (421
+passed, 3 skipped), API 180, database integration 264 and release 7 passed. The full browser run had 303 passed and 2
+failed (an analytics consent test and a staff notifications test); both files passed on rerun, after later fixes, with
+the coupon, checkout, card checkout and storefront admin files (66 passed). A last small editor change was followed by the
+coupon, storefront admin and admin workflow files (17 passed). The full browser run was not repeated after those changes.
+
+After the follow-up (category tree, offer cards, cookie row): typecheck, source lint, foundation build, unit (422 passed, 3
+skipped) and the whole browser suite (305 passed) were clean. API and database code did not change.
+
+## 2026-12-03 — A product listed in several categories (branch `claude/multi-category`, not deployed)
+
+A product keeps its main category and optional subcategory and can also be listed in up to 10 extra places
+(`product.placements`, each a section and optional subcategory), in other sections or main categories. Section,
+subcategory and main category pages, the menu and search list it once; its address, breadcrumbs, prices, stock, coupons
+and analytics stay with the main place. Admin: an "Also listed in" picker with chips in the product editor and a bulk
+"Also list in". Additive and optional everywhere: no backfill, no stored document changes until staff save one. Two
+indexes are planned and not applied. Design, rules, release order and rollback:
+[PRODUCT_PLACEMENTS_2026-12-03.md](PRODUCT_PLACEMENTS_2026-12-03.md).
+
+## 2026-12-02 — Product VAT in the admin console (branch `claude/admin-product-vat`, not deployed)
+
+The product editor has a **VAT applies** switch with the price before VAT, the VAT amount and the price including VAT;
+the product list shows VAT for administrators and staff, and its export includes it. The API now saves a VAT change on
+an existing product, which it previously ignored. Nothing stored changes until someone saves it; no migration or new
+setting. Also fixes the editor showing earlier values after a save, which a second save would restore, and opening a
+switched-off sale price as an offer, which any save would switch on. Products created
+in the editor since the 23 October redesign were saved without VAT and need checking. Design, release order and
+rollback: [ADMIN_PRODUCT_VAT_2026-12-02.md](ADMIN_PRODUCT_VAT_2026-12-02.md).
+
+Checks (2 December, local, disposable data): lint, typecheck, builds, the foundation, API and SEO smoke checks, unit
+(414 passed, 3 skipped), release 7, API 179 and database integration 262 passed. The full browser run had 300 passed and
+2 failed: one test opened a section before the editor had rebuilt (test corrected), and one sign-in page load in the
+branch accounts test was aborted; both files then passed three times each. The sale price fix and that test correction
+came after the full run and were covered by the product, editor and category browser files. The product editor and list
+were checked in screenshots at 360, 390, 768 and 1440 pixels. Not verified: any deployed environment or signed-in live
+screen.
+
+## 2026-12-01 — Cookie popup reworded and lowered (released, pull request 147)
+
+Owner-supplied wording ("Your privacy matters") with **Accept all**, **Reject optional** and **Customize**; the provider is
+named only on the privacy page; the footer control is now **Cookie settings**. The popup sits on the phone tab bar (a
+default section margin had lifted it) and at the bottom left on wider screens. Consent storage, what is sent and the
+default of nothing optional are unchanged. Arabic wording has not been read by a native speaker; no legal review.
+
+Release (1 December): merged by the owner as `1f52c01`; the API reported that commit ready, the website deployment
+passed and the live footer showed Cookie settings. All 294 browser tests had passed locally on the released code.
+
+## 2026-12-01 — Starter categories from the admin console (released, pull request 146)
+
+Categories → **Add starter categories** previews and adds the suggested hierarchy without database credentials: one main
+category per request, safe to continue after an interruption, administrator only and audited under that person. Offered
+only to a shop with no main category (or an unfinished run) and never again once finished. Also fixes the script adding
+an empty main category when staff had placed all of its categories elsewhere. No new dependency, index or setting. See
+[CATEGORY_HIERARCHY_2026-12-01.md](CATEGORY_HIERARCHY_2026-12-01.md#starter-hierarchy).
+
+Checks (1 December, local, disposable data): typecheck, lint, builds, the three smoke checks, unit (405 passed, 3
+skipped), API 179, database integration 261, and the 27 browser tests in the category, storefront-admin, wholesale and
+public-route files. The rest of the browser suite was not run locally. On a preview holding the 29 public category names
+the button added 7 main categories, 6 sections and 98 subcategories. Not verified: timing against the live database.
+
+Release (1 December): merged by the owner as `f9a4a6b`; the API reported that commit ready and the website deployment
+passed. All 293 browser tests had passed locally on the released code. A later public read of the live shop showed 7 main
+categories, 35 sections and 98 subcategories, so the button has been used. The two optional indexes are not applied.
+
+## 2026-12-01 — Category hierarchy: main category, section, subcategory (released, pull request 145)
+
+Existing categories become the middle level and keep their identifiers, addresses and commerce behaviour. Adds main
+categories and subcategories (new collections), an optional `product.subcategory`, a desktop category menu, main
+category pages listing all their products, storefront browsing in English and Arabic, an admin tree manager, a single most-precise category picker with guided creation, and bulk placement. API before
+website; two additive indexes; an optional starter tree with dry run and rollback is **not applied**. Design, rules,
+release order, rollback and open items: [CATEGORY_HIERARCHY_2026-12-01.md](CATEGORY_HIERARCHY_2026-12-01.md).
+
+Checks (1 December, local, disposable data): typecheck, lint, builds and the three smoke checks passed; unit 711
+(597 passed, 114 database tests skipped there), API 177, database integration 258 and all 292 browser tests passed. The
+category menu, main category pages, browse view and admin screens were checked by eye in English and Arabic on a local
+preview seeded with a public sample of the catalogue. Not verified: production data volumes and timing, Atlas Search with
+the new category filters, real Cloudinary uploads, a native reading of the Arabic text, and any deployed environment.
+
+Release (1 December, at the owner's request): merged after five passing checks as `24ea20b`; the API reported that commit
+ready and the website deployment passed its read-only smoke check. The live shop was unchanged, with no main categories.
+The two indexes and the starter tree were **not** applied. Signed-in admin screens were not checked on the live site.
+
 ## 2026-12-01 — Storefront analytics switched on (branch `claude/analytics-essentials`)
 
 The owner asked for PostHog on the live site: `POSTHOG_PROJECT_KEY` is set for production with this release; anonymous counting

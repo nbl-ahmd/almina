@@ -84,6 +84,10 @@ export function catalogueBrands(products: Product[]) {
 export function sitemapBrands(products: Product[], minimum = 3) {
   return [...brandProductCounts(products)].filter(([, count]) => count >= minimum).map(([name]) => name).sort((a, b) => a.localeCompare(b));
 }
+/** A brand page too thin to submit for search: the same rule the sitemap applies. */
+export function isThinBrand(products: Product[], slug: string) {
+  return !sitemapBrands(products).some((name) => brandSlug(name) === slug);
+}
 function brandProductCounts(products: Product[]) {
   const counts = new Map<string, number>();
   for (const product of uniqueProducts(products).filter(

@@ -3,11 +3,12 @@ import { cloudinaryImage } from '@almina/contracts';
 import {searchProducts,type SearchMetadata} from './search';
 import { cache } from 'react';
 import { getWebEnvironment } from './env';
-import { readCategory, readProduct, objectId, publicId, slugIdentity, type Product } from '../catalog/model';
+import { readCategory, readProduct, objectId, publicId, slugIdentity, type Category, type Product } from '../catalog/model';
 import { catalogContentTags, catalogReadPolicy, windowedReadPolicy } from '../catalog/cache-policy';
 import { bannerDestination } from '../catalog/merchandising';
 import { publicImage } from '../catalog/image-delivery';
 import { CatalogUnavailable, catalogArray, readCatalogResponse } from './catalog-response';
+import { buildCategoryTree, emptyTaxonomy, findInTree, readTaxonomyData, type CategoryPlace } from '../catalog/taxonomy';
 import { fetchRead } from './api-read';
 
 export async function legacyRead(path: string, content = false, allowMissing = false, browse = false, view?: 'card'): Promise<unknown> {
@@ -31,17 +32,22 @@ export const getCategories = cache(async () => array(await legacyRead('/api/cate
   .map(readCategory).filter(category => category !== null));
 const getFreshCategories = cache(async () => array(await legacyRead('/api/category'))
   .map(readCategory).filter(category => category !== null));
+/** Main categories and subcategories (names, order and artwork only), shared and purged like the category list. An API
+ *  from before the hierarchy answers "not found", which reads as an empty hierarchy. A failed request throws. */
+export const getTaxonomy = cache(async () => readTaxonomyData(await legacyRead('/api/taxonomy', true, true)));
+/** For menus and breadcrumbs, which stay useful without the hierarchy. */
+export const getCategoryTree = cache(async () => buildCategoryTree(await getTaxonomy().catch(() => emptyTaxonomy)));
 export async function getCategory(identity: string) {
   if (!objectId.test(identity)) return null;
   // The legacy single-category handler returns 500 for missing IDs. Resolve against the public list instead.
   // Identity/visibility and cart checks bypass the presentation cache.
   return (await getFreshCategories()).find(category => category._id === identity) ?? null;
 }
-export async function getProducts(options: { page?: number; category?: string; offers?: boolean; featured?: boolean; q?: string; inStock?: boolean; minPrice?: number; maxPrice?: number; sort?: 'relevance'|'price-asc'|'price-desc'|'name'; brand?:string;locale?:'en'|'ar';literal?:boolean;form?:string;size?:string;audience?:string;bodyArea?:string;concern?:string;feature?:string; /** The storefront chose this search term, so its result may be shared for the browse cache window. */ sharedSearch?:boolean } = {}) {
+export async function getProducts(options: { page?: number; category?: string; subcategory?: string; mainCategory?: string; offers?: boolean; featured?: boolean; q?: string; inStock?: boolean; minPrice?: number; maxPrice?: number; sort?: 'relevance'|'price-asc'|'price-desc'|'name'; brand?:string;locale?:'en'|'ar';literal?:boolean;form?:string;size?:string;audience?:string;bodyArea?:string;concern?:string;feature?:string; /** The storefront chose this search term, so its result may be shared for the browse cache window. */ sharedSearch?:boolean } = {}) {
   const page = Math.max(1, Math.min(options.q?10:1000, options.page ?? 1));
   if(options.q){
     try{return await searchProducts({q:options.q.slice(0,80),page,locale:options.locale??'en',sort:options.sort??'relevance',
-      ...(options.category&&objectId.test(options.category)?{category:options.category}:{}),...(options.brand?{brand:options.brand}:{}),
+      ...(options.category&&objectId.test(options.category)?{category:options.category}:{}),...(options.subcategory&&objectId.test(options.subcategory)?{subcategory:options.subcategory}:{}),...(options.mainCategory&&objectId.test(options.mainCategory)?{mainCategory:options.mainCategory}:{}),...(options.brand?{brand:options.brand}:{}),
       ...Object.fromEntries((['form','size','audience','bodyArea','concern','feature'] as const).flatMap(key=>options[key]?[[key,options[key]]]:[])),
       ...(options.featured?{featured:'true'}:{}),...(options.offers?{offers:'true'}:{}),...(options.inStock===undefined?{}:{inStock:String(options.inStock)}),
       ...(options.minPrice===undefined?{}:{minPrice:options.minPrice}),...(options.maxPrice===undefined?{}:{maxPrice:options.maxPrice}),...(options.literal?{literal:'true'}:{})},options.sharedSearch===true);}
@@ -49,6 +55,8 @@ export async function getProducts(options: { page?: number; category?: string; o
   }
   const filter: Record<string, boolean | string> = { disabled: false };
   if (options.category && objectId.test(options.category)) filter.category = options.category;
+  if (options.subcategory && objectId.test(options.subcategory)) filter.subcategory = options.subcategory;
+  if (options.mainCategory && objectId.test(options.mainCategory)) filter.mainCategory = options.mainCategory;
   if (options.offers) filter.sale = true;
   if (options.featured) filter.featured = true;
   const params = new URLSearchParams({ disabledCat: 'false', groupFamilies:'true', limit: '30', offset: String((page - 1) * 30) });
@@ -61,6 +69,12 @@ export async function getProducts(options: { page?: number; category?: string; o
   const browse = page <= 5 && options.minPrice === undefined && options.maxPrice === undefined;
   const raw = array(await legacyRead(`/api/products?${params}`, false, false, browse, 'card'));
   return { products: raw.map(readProduct).filter(product => product !== null), hasNext: raw.length === 30, page,search:undefined as SearchMetadata|undefined,searchUnavailable:false };
+}
+/** A category with nothing to show is a soft 404: keep it out of the index and the sitemap until products are listed.
+ *  Reads the same first page the listing renders; if the catalogue cannot answer, the page keeps its normal indexing. */
+export async function categoryHasNoProducts(filter: { category?: string; subcategory?: string; mainCategory?: string }) {
+  const first = await getProducts({ ...filter, sort: 'relevance' }).catch(() => null);
+  return first !== null && first.products.length === 0;
 }
 const getProductDetail = cache(async (id: string) => {
   if (!publicId.test(id)) return {product:null,variants:[] as Product[],related:[] as Product[]};
@@ -89,6 +103,24 @@ export async function resolveProduct(slug: string) {
 export async function resolveCategory(slug: string) {
   const id = slugIdentity(slug) ?? slug;
   return getCategory(id);
+}
+/** What a category address names. A section is resolved exactly as before, from the live category list. Main categories
+ *  and subcategories come from the hierarchy; if it cannot be read the request fails rather than answering "not found". */
+export async function resolveCategoryPlace(slug: string): Promise<(CategoryPlace & { category: Category | null }) | null> {
+  const id = slugIdentity(slug) ?? slug;
+  if (!objectId.test(id)) return null;
+  const category = await getCategory(id);
+  if (category) {
+    const place = findInTree(await getCategoryTree(), id);
+    return { main: place?.main ?? null, section: place?.section ?? { ...category, subcategories: [] }, subcategory: null, category };
+  }
+  const place = findInTree(buildCategoryTree(await getTaxonomy()), id);
+  if (!place) return null;
+  if (!place.section) return { ...place, category: null };
+  // A section address that the live list no longer has is hidden, whatever the shared hierarchy still says.
+  if (!place.subcategory) return null;
+  const section = await getCategory(place.section._id);
+  return section ? { ...place, category: section } : null;
 }
 function fileName(value: string | undefined) {
   return value && /^[a-zA-Z0-9_.-]+$/.test(value) ? value : null;

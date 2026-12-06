@@ -4,7 +4,7 @@ import { OrderCosts } from './order-costs';
 import { feedIssues } from '../../lib/catalog/feed';
 import { readProduct } from '../../lib/catalog/model';
 import { productImages } from '../../lib/server/catalog';
-import { storePublicationIssues, cloudinaryImage, type CatalogueContext } from "@almina/contracts";
+import { storePublicationIssues, cloudinaryImage, productPlacementSchema, type CatalogueContext, type VatPolicy } from "@almina/contracts";
 import { getWebEnvironment } from "../../lib/server/env";
 import { randomUUID } from "node:crypto";
 import { ProductPhotos } from "./product-photos";
@@ -16,6 +16,7 @@ import { AdminForm, type Field } from "./forms";
 import { Badge, Card, PageHeader, buttonVariants, orderStatusTone } from "./ui";
 import { orderLinePresentation } from '../../lib/admin/order-lines';
 import Link from '../app-link';
+import type { Taxonomy } from '@almina/contracts';
 export function record(value: unknown): AdminRecord {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as AdminRecord)
@@ -118,13 +119,21 @@ export function ProductForm({
   product,
   categories,
   selectedCategory,
+  selectedSubcategory,
+  taxonomy,
   queue,
+  vatPolicy,
 }: {
   product?: AdminRecord | undefined;
   categories: AdminRecord[];
   selectedCategory?: string | undefined;
+  selectedSubcategory?: string | undefined;
+  /** The category hierarchy; without it (an older server) the plain category list is offered. */
+  taxonomy?: Taxonomy | null;
   /** The product list this editor is working through. */
   queue?: { context: CatalogueContext; nextId: string | null } | undefined;
+  /** The shop's VAT rule; null when it could not be read. */
+  vatPolicy: VatPolicy | null;
 }) {
   const edit = !!product;
   const section = (
@@ -200,7 +209,7 @@ export function ProductForm({
     ),
     ...section(
       "Pricing & stock",
-      "Prices are VAT-inclusive AED amounts. The server recalculates order totals.",
+      "Prices are AED amounts. The server recalculates order totals.",
       [
         {
           name: "price",
@@ -228,7 +237,8 @@ export function ProductForm({
           type: "number",
           min: 0,
           step: "0.01",
-          value: product?.salePrice == null ? "" : display(product.salePrice),
+          // A sale price kept while the offer is off is not an offer: filling it in would switch it on at the next save.
+          value: product?.sale !== true || product.salePrice == null ? "" : display(product.salePrice),
           hint: "Leave blank when the product is not on sale. The store shows the sale price automatically.",
           prefix: "AED",
         },
@@ -417,14 +427,14 @@ export function ProductForm({
       : []),
   ];
   const sectionOf = (name: string) =>
-    ['name', 'brand', 'category', 'productType'].includes(name) ? 'Basics'
+    ['name', 'brand', 'category', 'placements', 'productType'].includes(name) ? 'Basics'
     : ['price', 'salePrice', 'stock', 'stockReason'].includes(name) ? 'Pricing'
     : ['packLabel', 'summary', 'description'].includes(name) ? 'Listing'
     : ['ingredients', 'usage', 'warnings', 'storage'].includes(name) ? 'Care & usage'
     : ['barcode', 'gtin', 'mpn', 'manufacturer', 'identifierStatus', 'saleUnit'].includes(name) ? 'Identifiers'
     : ['familyKey', 'familyName', 'familyBrand', 'familyForm', 'familyStrength', 'variantSize', 'variantFlavour', 'variantPackSize'].includes(name) ? 'Variants'
     : 'Catalogue feeds';
-  const order = ['name', 'brand', 'category', 'productType', 'price', 'stock', 'stockReason', 'salePrice', 'packLabel', 'summary', 'description'];
+  const order = ['name', 'brand', 'category', 'placements', 'productType', 'price', 'stock', 'stockReason', 'salePrice', 'packLabel', 'summary', 'description'];
   // A new product starts as General. An existing product whose type was never confirmed starts with none selected, so no
   // save or queue shortcut can classify it: a person has to choose.
   const typeConfirmed = typeof product?.productType === 'string' && ['general', 'otc', 'prescription'].includes(product.productType);
@@ -434,10 +444,12 @@ export function ProductForm({
   const overrides: Record<string, Partial<Field>> = {
     name: { required: true, span: 'full', placeholder: 'e.g. Panadol Extra 500mg' },
     brand: { kind: 'combobox', creatable: 'brand', required: true, placeholder: 'Choose or add a brand' },
-    category: { kind: 'combobox', creatable: 'category', required: true, placeholder: 'Choose or add a category', hint: '' },
+    category: taxonomy
+      ? { kind: 'category', required: true, taxonomy, subcategory: typeof product?.subcategory === 'string' ? product.subcategory : selectedSubcategory, hint: '' }
+      : { kind: 'combobox', creatable: 'category', required: true, placeholder: 'Choose or add a category', hint: '' },
     productType: { kind: 'segmented', label: 'Type', required: !typeUnconfirmed, span: 'full', value: productTypeValue, hint: typeUnconfirmed ? 'Not confirmed yet. Check the pack and choose a type before publishing. Prescription items are never sold online.' : 'Prescription items are never sold online.',
       options: [{ value: 'general', label: 'General' }, { value: 'otc', label: 'Pharmacy medicine (OTC)' }, { value: 'prescription', label: 'Prescription' }] },
-    price: { label: 'Price (AED)', required: true, prefix: 'AED', min: 0, step: '0.01' },
+    price: { kind: 'vat-price', label: 'Price (AED)', required: true, span: 'full' },
     salePrice: { kind: 'offer', label: 'Offer', span: 'full' },
     stock: { label: 'Stock', required: true, min: 0, step: '1' },
     stockReason: { kind: 'select', label: 'Reason for stock change', required: false, value: 'Stock count', options: stockReasons, hint: '' },
@@ -445,7 +457,13 @@ export function ProductForm({
     summary: { span: 'full', hint: '' },
     description: { required: false, rows: 4, span: 'full', placeholder: 'Optional' },
   };
-  const compactFields = fields.filter(field => field.name !== 'imageSource').map((field): Field => ({
+  // Extra places: offered when creating, and when the API sent the list (an API without placements does not).
+  const savedPlacements = Array.isArray(product?.placements) ? product.placements.flatMap((item: unknown) => {
+    const place = productPlacementSchema.safeParse(item);
+    return place.success ? [place.data] : [];
+  }) : null;
+  const placementsField: Field[] = taxonomy && (!edit || savedPlacements) ? [{ name: 'placements', label: 'Also listed in', kind: 'placements', taxonomy, placements: savedPlacements ?? [], span: 'full' } as Field] : [];
+  const compactFields = [...fields.filter(field => field.name !== 'imageSource'), ...placementsField].map((field): Field => ({
     ...field, section: sectionOf(field.name), advanced: false, sectionDescription: '', ...(overrides[field.name] ?? {}),
   })).sort((left, right) => (order.indexOf(left.name) + 1 || 99) - (order.indexOf(right.name) + 1 || 99));
   const readinessProduct = edit ? readProduct({...product,disabled:false,category:typeof product.category==='object'?product.category:categories.find(category=>String(category._id)===String(product.category))}) : null;
@@ -458,6 +476,7 @@ export function ProductForm({
       multipart
       productAudience={{ audience: typeof product?.audience === 'string' ? product.audience : undefined, wholesaleAudience: typeof product?.wholesaleAudience === 'string' ? product.wholesaleAudience : undefined, wholesaleTypeIds: Array.isArray(product?.wholesaleTypeIds) ? product.wholesaleTypeIds.filter((id): id is string => typeof id === 'string') : [] }}
       fields={compactFields}
+      productVat={{ saved: product?.vat === true, isNew: !edit, policy: vatPolicy }}
       label="Save & publish"
       publishDefault={edit ? product.disabled !== true : true}
       productLive={edit ? product.disabled !== true : true}

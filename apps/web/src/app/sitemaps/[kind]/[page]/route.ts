@@ -1,12 +1,23 @@
 import { getGrowthPages } from '../../../../lib/server/growth';
 import { growthPagePath } from '@almina/contracts';
 import { homeCollections, collectionHref, sitemapBrands, brandSlug } from '../../../../lib/catalog/merchandising';
-import { getProducts } from '../../../../lib/server/catalog';
+import { categoryHasNoProducts, getCategoryArtwork, getCategoryTree, getProducts } from '../../../../lib/server/catalog';
+import { nodeHref } from '../../../../lib/catalog/taxonomy';
 import { getCollectionProducts } from '../../../../lib/server/collections';
 import { getWebEnvironment } from '../../../../lib/server/env';
 import { sitemapPage, xmlResponse, unavailableSitemap } from '../../../../lib/server/sitemap';
 import { policyPaths } from '../../../../lib/policies';
 export const dynamic = 'force-dynamic';
+/** The same rule that marks a category page noindex, so the sitemap never submits one. A few reads at a time. */
+async function withProducts<T>(items: readonly T[], filter: (item: T) => Parameters<typeof categoryHasNoProducts>[0]) {
+  const kept: T[] = [];
+  for (let start = 0; start < items.length; start += 6) {
+    const batch = items.slice(start, start + 6);
+    const empty = await Promise.all(batch.map(item => categoryHasNoProducts(filter(item))));
+    kept.push(...batch.filter((_, index) => !empty[index]));
+  }
+  return kept;
+}
 export async function GET(_request: Request, { params }: { params: Promise<{ kind: string; page: string }> }) {
   if (new URL(_request.url).search) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   const { kind, page } = await params;
@@ -37,8 +48,21 @@ export async function GET(_request: Request, { params }: { params: Promise<{ kin
     }
     const staticPaths = ['/', '/products', '/categories', '/offers', '/about', '/contact', '/ras-al-khaimah', '/brands',
       ...(hasGuides ? ['/health-guides'] : []), policyPaths.returns, policyPaths.shipping, policyPaths.terms, policyPaths.privacy];
-    const paths = staticKind ? [...new Set([...staticPaths, ...editorial, ...eligibleCollections, ...brandPaths])]
-      : (await sitemapPage(kind as 'products' | 'categories', page === 'first.xml' ? undefined : page.slice(0, -4))).paths;
-    return xmlResponse('urlset', paths.map(path => new URL(path, env.WEB_ORIGIN).href));
+    let entries: { path: string; lastmod?: string | undefined }[];
+    if (staticKind) entries = [...new Set([...staticPaths, ...editorial, ...eligibleCollections, ...brandPaths])].map(path => ({ path }));
+    else {
+      const listed = (await sitemapPage(kind as 'products' | 'categories', page === 'first.xml' ? undefined : page.slice(0, -4))).entries;
+      entries = kind === 'categories' ? await withProducts(listed, item => ({ category: item.id })) : listed;
+    }
+    // Main categories and subcategories join the first category page. A subcategory is listed once it has an in-stock product.
+    if (kind === 'categories' && page === 'first.xml') {
+      const [tree, stocked] = await Promise.all([getCategoryTree(), getCategoryArtwork().catch(() => new Map<string, string>())]);
+      const mains = await withProducts(tree.mains, main => ({ mainCategory: main._id }));
+      entries.push(...[...mains.map(nodeHref), ...[...tree.mains.flatMap(main => main.sections), ...tree.unplaced]
+        .flatMap(section => section.subcategories.filter(item => stocked.has(item._id)).map(nodeHref))].map(path => ({ path })));
+      // The page that links every category not yet placed in a main category; it only exists in this state.
+      if (tree.mains.length && tree.unplaced.length) entries.push({ path: '/categories/more' });
+    }
+    return xmlResponse('urlset', entries.map(entry => ({ url: new URL(entry.path, env.WEB_ORIGIN).href, lastmod: entry.lastmod })));
   } catch { return unavailableSitemap(); }
 }

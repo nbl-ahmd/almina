@@ -5,14 +5,16 @@ import { z } from 'zod';
 import { ObjectId, type Db, type Document } from 'mongodb';
 import { familyFieldNames, familyProfile, sameFamilyIdentity, productBusinessIdSchema } from '@almina/contracts';
 import { HttpError } from '../../errors.js';
+import { mainCategorySections } from './taxonomy.js';
+import { listedIn } from './placements.js';
 
 const mongo = z.string().regex(/^[a-f0-9]{24}$/i);
 const page = z.string().regex(/^\d{1,5}$/).transform(Number);
 const fields = z.object({ disabled: z.boolean().optional(), featured: z.boolean().optional(), sale: z.boolean().optional(),
-  category: mongo.optional(), stock: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional() }).strict();
+  category: mongo.optional(), subcategory: mongo.optional(), mainCategory: mongo.optional(), stock: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional() }).strict();
 const options = { maxTimeMS: 3000, allowDiskUse: false };
-const categoryProjection = { _id: 1, name: 1, image: 1, cloudinaryImages: 1, gdriveFileId: 1, color: 1, disabled: 1, createdAt: 1 };
-export const compatibilityProductProjection = { ...Object.fromEntries([...familyFieldNames,...productContentNames,'catalogManaged','stockReviewedAt','websiteStockProposed'].map(key=>[key,1])), _id: 1, product_id: 1, category: 1, name: 1, barcode: 1, image: 1, images: 1, cloudinaryImages: 1,
+const categoryProjection = { _id: 1, name: 1, nameAr: 1, mainCategory: 1, position: 1, image: 1, cloudinaryImages: 1, gdriveFileId: 1, color: 1, disabled: 1, createdAt: 1 };
+export const compatibilityProductProjection = { ...Object.fromEntries([...familyFieldNames,...productContentNames,'catalogManaged','stockReviewedAt','websiteStockProposed'].map(key=>[key,1])), _id: 1, product_id: 1, category: 1, subcategory: 1, placements: 1, name: 1, barcode: 1, image: 1, images: 1, cloudinaryImages: 1,
   gdriveFileId: 1, gdriveFileIds: 1, price: 1, stock: 1, vat: 1, sale: 1, featured: 1, disabled: 1, published: 1,
   salePrice: 1, salePercent: 1, saleBadge: 1, saleType: 1, description: 1, familyOptionCount:1,familyPriceVaries:1, createdAt: 1, updatedAt: 1, mediaRevision: 1 };
 function validate<T extends z.ZodType>(schema: T, raw: unknown): z.infer<T> {
@@ -44,12 +46,13 @@ export function retainedCatalogQuery(raw: unknown, kind: 'products' | 'search' |
 }
 type Query = Omit<ReturnType<typeof retainedCatalogQuery>,'groupFamilies'> & {groupFamilies?:boolean};
 const published = { ...retailAudienceFilter, disabled: { $ne: true }, published: { $ne: false }, active: { $ne: false } };
-function match(query: Query, staff: boolean): Document {
-  const { category, ...filters } = query.filter;
+/** `sections` are the ones behind a requested main category; with none, nothing matches. */
+function match(query: Query, staff: boolean, sections?: ObjectId[]): Document {
+  const { category, subcategory, mainCategory, ...filters } = query.filter;
   const priceBounds = query.minPrice !== undefined || query.maxPrice !== undefined
     ? { ...(query.minPrice !== undefined ? { $gte: query.minPrice } : {}), ...(query.maxPrice !== undefined ? { $lte: query.maxPrice } : {}) } : undefined;
   const currentPrice = { $cond: [{ $and: [{ $eq: ['$sale', true] }, { $isNumber: '$salePrice' }, { $gte: ['$salePrice', 0] }, { $lte: ['$salePrice', '$price'] }] }, '$salePrice', '$price'] };
-  return { $and: [{ ...filters, ...(category ? { category: new ObjectId(category) } : {}) },
+  return { $and: [filters, ...listedIn({ category, subcategory, ...(mainCategory ? { sections: sections ?? [] } : {}) }),
     ...(priceBounds ? [{ price: { $type: 'number', $gte: 0 } }, { $expr: { $and: [
       ...(priceBounds.$gte !== undefined ? [{ $gte: [currentPrice, priceBounds.$gte] }] : []),
       ...(priceBounds.$lte !== undefined ? [{ $lte: [currentPrice, priceBounds.$lte] }] : []),
@@ -85,12 +88,14 @@ export async function retainedProductList(db: Db, query: Query, staff = false, c
     const {searchService}=await import('../search/runtime.js');
     const {publicSearchProduct}=await import('../search/search-service.js');
     const {searchQuerySchema}=await import('@almina/contracts/search');
-    const execution=await searchService(db).search(searchQuerySchema.parse({q:query.q,offset:query.offset,groupFamilies:String(query.groupFamilies??false),limit:Math.min(30,query.limit),sort:query.sort,
-      ...(query.filter.category?{category:query.filter.category}:{}),...(query.filter.featured===undefined?{}:{featured:String(query.filter.featured)}),...(query.filter.stock===undefined?{}:{stock:query.filter.stock}),...(query.inStock===undefined?{}:{inStock:String(query.inStock)}),
-      ...(query.minPrice===undefined?{}:{minPrice:query.minPrice}),...(query.maxPrice===undefined?{}:{maxPrice:query.maxPrice}),...(query.filter.sale?{offers:'true'}:{})}));
+    const {withSections}=await import('../search/policy.js');
+    const execution=await searchService(db).search(await withSections(db,searchQuerySchema.parse({q:query.q,offset:query.offset,groupFamilies:String(query.groupFamilies??false),limit:Math.min(30,query.limit),sort:query.sort,
+      ...(query.filter.category?{category:query.filter.category}:{}),...(query.filter.subcategory?{subcategory:query.filter.subcategory}:{}),...(query.filter.mainCategory?{mainCategory:query.filter.mainCategory}:{}),...(query.filter.featured===undefined?{}:{featured:String(query.filter.featured)}),...(query.filter.stock===undefined?{}:{stock:query.filter.stock}),...(query.inStock===undefined?{}:{inStock:String(query.inStock)}),
+      ...(query.minPrice===undefined?{}:{minPrice:query.minPrice}),...(query.maxPrice===undefined?{}:{maxPrice:query.maxPrice}),...(query.filter.sale?{offers:'true'}:{})})));
     return execution.candidates.filter(candidate=>query.filter.disabled===undefined||candidate.product.disabled===query.filter.disabled).slice(query.offset,query.offset+query.limit).flatMap(candidate=>{const product=publicSearchProduct(candidate.product);return product?[product]:[];});
   }
-  return db.collection('products').aggregate([{ $match: match(query, staff) }, ...categoryJoin(staff, query.disabledCategory),
+  const sections=query.filter.mainCategory?await mainCategorySections(db,query.filter.mainCategory,staff):undefined;
+  return db.collection('products').aggregate([{ $match: match(query, staff, sections) }, ...categoryJoin(staff, query.disabledCategory),
     ...(!query.groupFamilies && (query.sort === 'price-asc' || query.sort === 'price-desc') ? [{$set:{_familySortPrice:{$cond:[{$and:[{$eq:['$sale',true]},{$isNumber:'$salePrice'},{$gte:['$salePrice',0]},{$lte:['$salePrice','$price']}]},'$salePrice','$price']}}}] : []),
     ...(query.groupFamilies&&!staff?familyListingStages():[]),
     ...(!staff && query.sort === 'relevance' ? listingRankStages(query.q) : []),
@@ -104,7 +109,8 @@ export async function retainedProductDetail(db: Db, identifier: { id: string } |
   const filter = 'id' in identifier ? { _id: new ObjectId(validate(mongo, identifier.id)) }
     : { product_id: validate(productBusinessIdSchema, identifier.productId) };
   const products = await db.collection('products').aggregate([{ $match: { ...filter, archivedAt: { $exists: false }, ...(staff ? {} : published) } },
-    ...categoryJoin(staff), { $limit: 1 }, { $project: compatibilityProductProjection }], options).toArray();
+    // Staff always get the list (empty when none): the admin editor reads it to know the API supports extra places.
+    ...categoryJoin(staff), { $limit: 1 }, { $project: staff ? { ...compatibilityProductProjection, placements: { $ifNull: ['$placements', []] } } : compatibilityProductProjection }], options).toArray();
   const product = products[0]; if (!product) throw new HttpError(404, 'NOT_FOUND');
   if ('id' in identifier) return { ...product, category: product.category?._id ?? null };
   // Recommendations are merchandising only: reviewed general-sale products in the same category.
@@ -132,13 +138,16 @@ export async function retainedCategoryDetail(db: Db, id: string, staff = false) 
   if (!category) throw new HttpError(404, 'NOT_FOUND'); return category;
 }
 
-/** One bounded catalogue scan for category artwork, without fetching product details per tile. */
+/** One bounded catalogue scan for category artwork, without fetching product details per tile. Rows are keyed by section,
+ *  followed by rows keyed by subcategory; identifiers never collide, so one list serves both. */
 export async function categoryArtwork(db: Db) {
- return db.collection('products').aggregate([
-  {$match:{$and:[published,{archivedAt:{$exists:false},stock:{$gt:0}},{$or:[{image:{$type:'string',$ne:''}},{'cloudinaryImages.0':{$type:'string'}},{'images.0':{$type:'string'}}]}]}},
+ const first=(key:'$category'|'$subcategory'):Document[]=>[
+  {$match:{$and:[published,{archivedAt:{$exists:false},stock:{$gt:0},...(key==='$subcategory'?{subcategory:{$type:'objectId'}}:{})},{$or:[{image:{$type:'string',$ne:''}},{'cloudinaryImages.0':{$type:'string'}},{'images.0':{$type:'string'}}]}]}},
   {$sort:{_id:1}},
-  {$group:{_id:'$category',image:{$first:'$image'},images:{$first:'$images'},cloudinaryImages:{$first:'$cloudinaryImages'}}},
-  {$lookup:{from:'categories',localField:'_id',foreignField:'_id',as:'category',pipeline:[{$match:{disabled:{$ne:true},archivedAt:{$exists:false}}},{$project:{_id:1}}]}},
-  {$match:{'category.0':{$exists:true}}},{$limit:1000},{$project:{category:0}}
- ],options).toArray();
+  {$group:{_id:key,category:{$first:'$category'},image:{$first:'$image'},images:{$first:'$images'},cloudinaryImages:{$first:'$cloudinaryImages'}}},
+  {$lookup:{from:'categories',localField:'category',foreignField:'_id',as:'section',pipeline:[{$match:{disabled:{$ne:true},archivedAt:{$exists:false}}},{$project:{_id:1}}]}},
+  {$match:{'section.0':{$exists:true}}},{$limit:1000},{$project:{section:0,category:0}}
+ ];
+ const [sections,subcategories]=await Promise.all((['$category','$subcategory'] as const).map(key=>db.collection('products').aggregate(first(key),options).toArray()));
+ return [...sections!,...subcategories!];
 }

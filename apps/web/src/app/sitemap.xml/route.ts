@@ -12,7 +12,7 @@ export async function GET(request: Request) {
       let cursor: string | undefined;
       do {
         const page = await sitemapPage(kind, cursor);
-        if (page.paths.length) urls.push(`${env.WEB_ORIGIN}/sitemaps/${kind}/${cursor ?? 'first'}.xml`);
+        if (page.entries.length) urls.push(`${env.WEB_ORIGIN}/sitemaps/${kind}/${cursor ?? 'first'}.xml`);
         if (urls.length > 49999) throw new Error('Sitemap index capacity exceeded');
         cursor = page.nextCursor ?? undefined;
         if (cursor && seen.has(cursor)) throw new Error('Repeated sitemap cursor');

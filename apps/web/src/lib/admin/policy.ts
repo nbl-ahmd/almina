@@ -1,7 +1,7 @@
 import { artworkResultSchema, artworkTicketSchema, qualityReportSchema, enrichmentQueueSchema, enrichmentQuerySchema, enrichmentExportQuerySchema, barcodeGtinResultSchema, enrichmentPreviewResultSchema, enrichmentApplyResultSchema } from '@almina/contracts';
 import { staffAlertQuerySchema,staffAlertFeedSchema,staffAlertPreferencesSchema,staffAlertRulesSchema } from '@almina/contracts';
 import {searchQuerySchema,searchAdminSchema,searchTestSchema} from '@almina/contracts/search';
-import { catalogueListQuerySchema, catalogueQueueQuerySchema, catalogueListSchema, catalogueQueueSchema, catalogueVisibilityResultSchema, productContentNames } from '@almina/contracts';
+import { catalogueListQuerySchema, catalogueQueueQuerySchema, catalogueListSchema, catalogueQueueSchema, catalogueVisibilityResultSchema, productContentNames, subcategoryAssignResultSchema, starterPreviewSchema, starterStepSchema, isTaxonomyConflict } from '@almina/contracts';
 import { z } from "zod";
 import { branchLoginAvailabilitySchema,branchLoginAvailabilityQuerySchema,storeAccountRouteAllowed, operationsSnapshotSchema,branchWorkspaceSchema } from '@almina/contracts';
 export const identitySchema = z.object({
@@ -89,6 +89,17 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ["PUT", `category/${id}`, "admin"],
   ["PUT", `category/disable/${id}`, "admin"],
   ["DELETE", `category/${id}`, "admin"],
+  ["GET", "taxonomy", "admin"],
+  ...["main-categories", "sections", "subcategories"].map(level => ["POST", `taxonomy/${level}`, "admin"] as [string, string, "admin"]),
+  ...["main-categories", "sections", "subcategories"].map(level => ["PUT", `taxonomy/${level}/${id}`, "admin"] as [string, string, "admin"]),
+  ["DELETE", `taxonomy/main-categories/${id}`, "admin"],
+  ["DELETE", `taxonomy/subcategories/${id}`, "admin"],
+  ["PUT", "taxonomy/order", "admin"],
+  ["POST", "taxonomy/images/remove", "admin"],
+  ["POST", "taxonomy/products", "admin"],
+  ["POST", "taxonomy/placements", "admin"],
+  ["GET", "taxonomy/starter", "admin"],
+  ["POST", "taxonomy/starter", "admin"],
   ["GET", "banners", "admin"],
   ["POST", "banners", "admin"],
   ["DELETE", `banners/${id}`, "admin"],
@@ -132,6 +143,7 @@ export function upstreamQuery(path: string, input: URLSearchParams): string {
   if (new Set(input.keys()).size !== [...input.keys()].length)
     throw new Error("Invalid query");
   const values = Object.fromEntries(input);
+  if(path==='taxonomy')return new URLSearchParams(z.object({counts:z.literal('1').optional()}).strict().parse(values) as Record<string,string>).toString();
   if(path==='orders/notifications')return new URLSearchParams(Object.entries(staffAlertQuerySchema.parse(values)).filter((entry):entry is [string,string]=>typeof entry[1]==='string')).toString();
   if(path==='auth/branch-login-availability')return new URLSearchParams(branchLoginAvailabilityQuerySchema.parse(values)).toString();
   if(path==='search/test'){const query=searchQuerySchema.parse(values);return new URLSearchParams(Object.entries(query).filter(([,value])=>value!==undefined).map(([key,value])=>[key,String(value)])).toString();}
@@ -335,6 +347,9 @@ const fields = new Set([
   "success",
   "count",
   "message", "cloudinaryImages", "mediaRevision", "rows", "errors", "row", "field", "previewId", "hash", "batch", "created", "replayed",
+  // Category hierarchy
+  "subcategory", "placements", "mainCategories", "sections", "subcategories", "mainCategory", "nameAr", "position", "iconImage", "bannerImage",
+  "hiddenWithMain", "productCount", "sectionCount", "sectionsChanged", "ordered", "starterAvailable",
 ]);
 export function project(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(project);
@@ -369,8 +384,14 @@ export function projectAdminResponse(path: string, value: unknown): unknown {
   if (path === 'products/catalogue') return catalogueListSchema.parse(value);
   if (path === 'products/queue') return catalogueQueueSchema.parse(value);
   if (path === 'products/visibility' || path === 'products/type') return catalogueVisibilityResultSchema.parse(value);
+  if (path === 'taxonomy/products' || path === 'taxonomy/placements') return subcategoryAssignResultSchema.parse(value);
+  // The preview (GET) and one step of adding it (POST) share this address.
+  if (path === 'taxonomy/starter') return z.union([starterPreviewSchema, starterStepSchema]).parse(value);
   return path === 'operations' ? operationsSnapshotSchema.parse(value) : project(value);
 }
+
+/** A category change the server refused for a reason the administrator can fix. */
+export function categoryConflict(path:string,body:unknown):string|null{if(!/^(?:taxonomy\/|category\/disable\/)/.test(path)||!body||typeof body!=='object'||!('code' in body))return null;return isTaxonomyConflict(body.code)?body.code:null;}
 
 /** Return only reviewed, non-sensitive setup conflict codes for their own routes. */
 export function branchSetupConflict(path:string,body:unknown):string|null{if(!body||typeof body!=='object'||!('code' in body))return null;const code=body.code;if(code==='BRANCH_LOGIN_CONFLICT'&&['auth/branches','auth/branch-login'].includes(path))return code;if(code==='BRANCH_STOCK_CONFLICT'&&(path==='auth/branch-inventory'||/^products\/[a-f0-9]{24}$/i.test(path)))return code;if(code==='DELIVERY_SETUP_REQUIRED'&&path==='auth/delivery-settings')return code;if(path==='auth/order-routing'&&['INVALID_TRANSITION','IDEMPOTENCY_CONFLICT','DELIVERY_SETUP_REQUIRED'].includes(String(code)))return String(code);if(/^orders\/[a-f0-9]{24}\/branch$/i.test(path)&&['INVALID_TRANSITION','IDEMPOTENCY_CONFLICT','PRICE_CHANGED'].includes(String(code)))return String(code);return null;}

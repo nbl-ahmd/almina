@@ -116,6 +116,8 @@ body:has(.storefront-shell) {
     margin-inline: auto;
     padding: 24px 16px 48px;
   }
+  /* Product listings hold a full screen, so the footer does not shift into view when results replace the loading state. */
+  main:has(.product-grid) { min-block-size: 100vh; }
   section { margin-block-end: 32px; }
   .button, .button-secondary, [data-slot="button"] {
     display: inline-flex;

@@ -3,13 +3,14 @@ import { z } from 'zod';
 export const requestIdSchema = z.uuid();
 export const errorCodeSchema = z.enum([
   'DELIVERY_SETUP_REQUIRED','DELIVERY_LOCATION_REQUIRED','BRANCH_STOCK_CONFLICT','BRANCH_STOCK_RETIRED','BRANCH_LOGIN_CONFLICT',
-  'COUPON_UNAVAILABLE','COUPON_NOT_APPLICABLE','COUPON_MINIMUM','COUPON_COMBINATION','COUPON_PAYMENT_MINIMUM',
+  'COUPON_UNAVAILABLE','COUPON_NOT_APPLICABLE','COUPON_MINIMUM','COUPON_COMBINATION','COUPON_PAYMENT_MINIMUM', 'COUPON_SIGN_IN_REQUIRED', 'COUPON_ALREADY_USED',
   'VOUCHER_UNAVAILABLE','VOUCHER_MINIMUM',
   'REMINDERS_UNAVAILABLE', 'REMINDER_PRODUCT_INELIGIBLE', 'REMINDER_LIMIT',
   'INVALID_REQUEST', 'NOT_FOUND', 'METHOD_NOT_ALLOWED', 'SERVICE_UNAVAILABLE', 'INTERNAL_ERROR',
   'UNAUTHORIZED', 'FORBIDDEN', 'PAYLOAD_TOO_LARGE', 'UNSUPPORTED_MEDIA_TYPE', 'RATE_LIMITED', 'REQUEST_TIMEOUT', 'COMMERCE_UNAVAILABLE', 'PRODUCT_UNAVAILABLE', 'INSUFFICIENT_STOCK', 'STOCK_CHANGED', 'RECOVERY_IMPORT_REQUIRED',
   'CATALOG_REVIEW_REQUIRED', 'PRODUCT_FAMILY_CONFLICT', 'MINIMUM_ORDER', 'IDEMPOTENCY_CONFLICT', 'INVALID_TRANSITION', 'PRICE_CHANGED', 'DELIVERY_UNCERTAIN',
   'LOCATION_NOT_FOUND', 'LOCATION_OUTSIDE_UAE', 'ADDRESS_NOT_SERVICEABLE',
+  'TAXONOMY_NAME_TAKEN', 'TAXONOMY_NOT_EMPTY', 'TAXONOMY_MAIN_HIDDEN', 'TAXONOMY_CHANGED', 'TAXONOMY_STARTER_UNAVAILABLE',
 ]);
 export const apiErrorSchema = z.object({
   error: z.object({ code: errorCodeSchema, message: z.string().max(200) }).strict(),
@@ -56,6 +57,7 @@ export { productFamilyFields, productFamilySchema, familyFieldNames, optionField
 
 export * from './product-content';
 export * from './admin-catalogue';
+export * from './vat';
 export * from './catalogue-quality';
 export * from './artwork';
 
@@ -79,3 +81,4 @@ export * from './staff-notifications';
 
 export * from './home-layout';
 export * from './marketing-attribution';
+export * from './taxonomy';

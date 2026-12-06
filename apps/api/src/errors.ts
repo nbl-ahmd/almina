@@ -1,4 +1,4 @@
-import type { ErrorCode } from '@almina/contracts';
+import { taxonomyConflictMessages, type ErrorCode } from '@almina/contracts';
 
 export class HttpError extends Error {
   constructor(readonly status: number, readonly code: ErrorCode) {
@@ -8,6 +8,7 @@ export class HttpError extends Error {
 }
 
 export const errorMessages: Record<ErrorCode, string> = {
+  ...taxonomyConflictMessages,
   BRANCH_LOGIN_CONFLICT: 'Choose an available branch login. Existing credentials were not changed.',
   BRANCH_STOCK_RETIRED: 'All branches use the main catalogue stock. Update stock from Products.',
   BRANCH_STOCK_CONFLICT: 'Review branch allocations before changing available stock.',
@@ -21,6 +22,8 @@ export const errorMessages: Record<ErrorCode, string> = {
   COUPON_NOT_APPLICABLE: 'This coupon does not apply to the items in this basket.',
   COUPON_COMBINATION: 'Use one coupon or reward voucher per order.',
   COUPON_PAYMENT_MINIMUM: 'The discounted total is below the online card payment minimum.',
+  COUPON_SIGN_IN_REQUIRED: 'Sign in to use a coupon.',
+  COUPON_ALREADY_USED: 'This account has already used this coupon the maximum number of times.',
   VOUCHER_UNAVAILABLE: 'This voucher is expired, already used or not available to this account.',
   VOUCHER_MINIMUM: 'Add enough eligible products to meet this voucher’s minimum spend.',
   CATALOG_REVIEW_REQUIRED: 'Choose the product type (General or Pharmacy medicine) and give it a complete name before publishing. Prescription items are never sold online.',

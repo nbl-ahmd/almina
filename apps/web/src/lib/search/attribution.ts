@@ -3,12 +3,10 @@ import { usageChoice,privacyBlocked } from '../telemetry/browser';
 import type { SearchEvent } from '@almina/contracts/search';
 import { searchAttributionsFrom } from '../browser-validation';
 const key='almina.search-attribution.v1';
-export const searchConsentKey='almina.optional-search-usage.v1';
-let storageFailure=false;
-export function searchUsageAllowed(){try{return !storageFailure&& usageChoice()==='allowed'&&!privacyBlocked()&&localStorage.getItem(searchConsentKey)==='allowed';}catch{return false;}}
+/** Search reports are part of the one optional analytics permission. */
+export function searchUsageAllowed(){return usageChoice()==='allowed'&&!privacyBlocked();}
 const active=new Set<AbortController>();let listening=false,minute=-1,sent=0;
 function listen(){if(listening)return;listening=true;const changed=()=>{if(searchUsageAllowed())return;for(const controller of active)controller.abort();active.clear();try{sessionStorage.removeItem(key);sessionStorage.removeItem('almina.last-search.v1');}catch{/* Optional storage. */}};window.addEventListener('storage',changed);window.addEventListener('almina-usage-change',changed);}
-export function chooseSearchUsage(allowed:boolean){try{localStorage.setItem(searchConsentKey,allowed?'allowed':'declined');storageFailure=false;window.dispatchEvent(new Event('almina-usage-change'));return true;}catch{storageFailure=true;window.dispatchEvent(new Event('almina-usage-change'));return false;}}
 export function reportSearchEvent(event:SearchEvent){
  if(!searchUsageAllowed())return;listen();const current=Math.floor(Date.now()/60000);if(current!==minute){minute=current;sent=0;}if(sent>=60||active.size>=4)return;sent++;const controller=new AbortController();active.add(controller);const timeout=setTimeout(()=>controller.abort(),2500);
  void fetch('/api/search/events',{method:'POST',keepalive:true,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json','X-CSRF-Protection':'1','X-Search-Consent':'1'},body:JSON.stringify(event),signal:controller.signal}).catch(()=>{}).finally(()=>{clearTimeout(timeout);active.delete(controller);});

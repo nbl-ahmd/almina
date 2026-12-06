@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { track } from '../lib/analytics/client';
 import { shopText as u } from '../lib/i18n-storefront';
 import type { Locale } from '../lib/i18n';
 import { currentSaved, loadSavedAccount, changeSaved } from '../lib/catalog/saved-account';
 import { HeartIcon } from './storefront-icons';
+import { notify } from '../lib/ui/notify';
 
 export function SaveProduct({ id, name, locale = 'en', iconOnly = false }: {
   id: string;
@@ -13,7 +15,6 @@ export function SaveProduct({ id, name, locale = 'en', iconOnly = false }: {
   iconOnly?: boolean;
 }) {
   const [saved, setSaved] = useState(false);
-  const [error, setError] = useState('');
 
   useEffect(() => {
     function update() {
@@ -32,9 +33,9 @@ export function SaveProduct({ id, name, locale = 'en', iconOnly = false }: {
   async function toggle() {
     try {
       await changeSaved(id, saved);
-      setError('');
+      if (!saved) track('product_saved');
     } catch {
-      setError(u(locale, 'Unable to update your saved list. Please try again.'));
+      void notify(u(locale, 'Unable to update your saved list. Please try again.'));
     }
   }
 
@@ -55,8 +56,5 @@ export function SaveProduct({ id, name, locale = 'en', iconOnly = false }: {
       <HeartIcon aria-hidden="true" weight={saved ? 'fill' : 'regular'} className={iconOnly ? 'size-5' : 'size-4'} />
       {!iconOnly && u(locale, saved ? 'Saved' : 'Save for later')}
     </button>
-    {error && <p role="status" className={iconOnly
-      ? 'absolute end-0 top-full z-10 w-32 rounded-md bg-white p-2 text-xs text-sale shadow-sm'
-      : 'text-xs'}>{error}</p>}
   </>;
 }

@@ -363,7 +363,7 @@
   .brand-rail>a { min-inline-size: 0; min-block-size: 48px; gap: 8px; padding: 6px 8px; border-radius: 8px; font-size: .8125rem; }
   .brand-rail>a>span:first-child { inline-size: 32px; block-size: 32px; padding: 3px; }
   .currency-visual { display: inline-flex; align-items: baseline; gap: .22em; white-space: nowrap; }
-  .dirham-symbol { display: inline-block; inline-size: .9em; block-size: .8em; min-block-size: 12px; background: currentColor; mask: url('/currency/dirham.svg') center / contain no-repeat; }
+  .dirham-symbol { display: inline-block; flex: none; inline-size: .83em; block-size: .72em; background: currentColor; mask: url('/currency/dirham.svg') center / contain no-repeat; }
 }
 @media (max-width:599px) { @scope (.storefront-shell) {
   .product-card-identity :is(h2,h3) { font-size: .875rem; line-height: 1.4; }

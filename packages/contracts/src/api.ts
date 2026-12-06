@@ -14,9 +14,11 @@ export const cursorQuerySchema = z.object({
 export const sitemapQuerySchema = z.object({
   kind: z.enum(['products', 'categories']),
   cursor: cursorQuerySchema.shape.cursor,
+  // Opt-in, so an older web build (strict response schema) never receives the extra field.
+  lastmod: booleanQuery.optional(),
 }).strict();
 export const sitemapPageSchema = z.object({
-  items: z.array(z.object({ id, name: z.string().min(1), productId: productBusinessIdSchema.optional() }).strict()).max(1000),
+  items: z.array(z.object({ id, name: z.string().min(1), productId: productBusinessIdSchema.optional(), updatedAt: z.string().datetime().optional() }).strict()).max(1000),
   nextCursor: z.string().max(512).regex(/^[A-Za-z0-9_-]+$/).nullable(),
 }).strict();
 export const catalogQuerySchema = cursorQuerySchema.extend({

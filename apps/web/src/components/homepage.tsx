@@ -8,6 +8,7 @@ import type { GrowthPage } from '@almina/contracts';
 import { getLocale } from '../lib/server/i18n';
 import { shopText as u } from '../lib/i18n-storefront';
 import { CategoryTile } from "./category-tile";
+import { localName, offeredCategories } from "../lib/catalog/taxonomy";
 import Image, { getImageProps } from "next/image";
 import Link from './app-link';
 import {
@@ -26,7 +27,7 @@ import {
   type Category,
   type Product,
 } from "../lib/catalog/model";
-import { productImage } from "../lib/server/catalog";
+import { getCategoryTree, productImage } from "../lib/server/catalog";
 
 type Banner = { image: string; mobileImage?: string; name: string; href: string | null };
 
@@ -68,7 +69,7 @@ export async function HomeHero({ products, banners = [], campaigns = [] }: { pro
   const heroCampaigns = campaigns.filter(page => page.homepagePlacement === 'hero');
   void products;
   return <section className="home-hero" aria-label={u(locale, 'Discover Al Mina')}>
-    <CampaignSlider locale={locale} label={u(locale, 'Pharmacy promotions')} controlLabel={u(locale, 'promotion')}>
+    <CampaignSlider locale={locale} label={u(locale, 'Pharmacy promotions')} autoplayMs={5500} controlLabel={u(locale, 'promotion')}>
       {[
         ...heroCampaigns.map((page, index) => <HeroBanner cloudName={getWebEnvironment().CLOUDINARY_CLOUD_NAME} key={page.slug} page={page} eager={index === 0} />),
         // Legacy banners from /admin/banners use the same fixed-height frame (finished artwork, cover-fitted).
@@ -96,10 +97,10 @@ export async function HomeHero({ products, banners = [], campaigns = [] }: { pro
 }
 
 export async function HomeCategories({ categories, photos }: { categories: Category[]; photos?: Map<string, string> }) {
-  const locale=await getLocale();if(!categories.length)return null;
+  const [locale,tree]=await Promise.all([getLocale(),getCategoryTree()]);if(!categories.length)return null;
   return <section aria-label={u(locale, 'Shop by care')}>
     <SectionHeading title={u(locale, 'Shop by care')} href="/categories" link={u(locale, 'All categories')} />
-    <div className="home-categories">{categories.slice(0, 8).map(category => <CategoryTile key={category._id} category={category} fallback={photos?.get(category._id)} />)}</div>
+    <div className="home-categories">{offeredCategories(tree, categories).slice(0, 8).map(category => <CategoryTile key={category._id} category={category} fallback={photos?.get(category._id)} label={localName(category, locale)} />)}</div>
   </section>;
 }
 

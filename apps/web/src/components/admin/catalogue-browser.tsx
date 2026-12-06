@@ -11,8 +11,10 @@ const toolOrder: CatalogueFilter[] = ['ready', 'missing-photo', 'classification'
   'missing-brand', 'missing-gtin', 'missing-pack', 'missing-manufacturer', 'missing-description'];
 
 
-export function CatalogueFiltersBar({ list, context, limit, categories }: {
+export function CatalogueFiltersBar({ list, context, limit, categories, subcategories = [] }: {
   list: CatalogueList; context: CatalogueContext; limit: number; categories: { id: string; name: string }[];
+  /** The subcategories of the chosen category. */
+  subcategories?: { id: string; name: string }[];
 }) {
   const href = (patch: Partial<CatalogueContext>) => listHref({ ...context, ...patch }, 0, limit);
   return (
@@ -43,6 +45,10 @@ export function CatalogueFiltersBar({ list, context, limit, categories }: {
           <select id="category" name="category" key={context.category ?? ''} defaultValue={context.category ?? ''} className={selectClass}>
             <option value="">All categories</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
           </select></div> : context.category ? <input type="hidden" name="category" value={context.category} /> : null}
+        {context.category && subcategories.length ? <div className="w-52 max-sm:w-full"><label htmlFor="subcategory" className="sr-only">Subcategory</label>
+          <select id="subcategory" name="subcategory" key={`${context.category}:${context.subcategory ?? ''}`} defaultValue={context.subcategory ?? ''} className={selectClass}>
+            <option value="">All subcategories</option><option value="none">Not in a subcategory</option>{subcategories.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select></div> : null}
         {context.view !== 'all' ? <input type="hidden" name="view" value={context.view} /> : null}
         {context.filter !== 'all' ? <input type="hidden" name="filter" value={context.filter} /> : null}
         {limit !== 25 ? <input type="hidden" name="limit" value={limit} /> : null}

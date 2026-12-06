@@ -57,13 +57,17 @@ test('Stripe test payments on disposable replica set', {skip:!uri},async t=>{
       await db.collection('products').updateOne({ _id: new ObjectId(body.items[0]!.productId) }, { $set: { productType: 'general', contentReviewed: true } });
       await saveCoupon(db, { code: 'CARD5', revision: 0, enabled: true, discount: { type: 'fixed', amountMinor: 500 },
         minimumMinor: 0, maximumUses: 1, startsAt: null, endsAt: null }, String(new ObjectId()));
-      const input = { ...body, couponCode: 'CARD5' };
-      const quote = await commerce.quote({ customer: input.customer, items: input.items, couponCode: input.couponCode });
+      const input = { ...body, couponCode: 'CARD5' }, shopper = String(new ObjectId());
+      const quote = await commerce.quote({ customer: input.customer, items: input.items, couponCode: input.couponCode }, shopper);
       const payload = { ...input, acceptedQuoteHash: quoteHash(quote) };
-      const order = await payments.start(payload);
+      const before = createCalls;
+      await assert.rejects(payments.start(payload), { code: 'COUPON_SIGN_IN_REQUIRED' });
+      assert.equal(createCalls, before, 'a guest never reaches the payment provider');
+      const order = await payments.start(payload, shopper);
       assert.equal(order.totals.coupon?.discountMinor, 500);
       assert.equal((await remoteFor(order.orderId)).amount_total, quote.totalMinor);
-      assert.equal((await payments.start(payload)).orderId, order.orderId);
+      assert.equal((await payments.start(payload, shopper)).orderId, order.orderId);
+      await assert.rejects(payments.start(payload, String(new ObjectId())), { code: 'IDEMPOTENCY_CONFLICT' });
       assert.equal((await listCoupons(db)).items[0]!.uses, 1);
       await Promise.all([payments.status({ idempotencyKey: body.idempotencyKey }, true), payments.status({ idempotencyKey: body.idempotencyKey }, true)]);
       assert.equal((await listCoupons(db)).items[0]!.uses, 0);

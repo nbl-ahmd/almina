@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ToggleGroup, ToggleGroupItem } from './shadcn/toggle-group';
 import { inputClass } from './shadcn/styles';
+import { OfferVat } from './product-vat';
 
 type Mode = 'none' | 'percent' | 'amount' | 'price';
 const labels: Record<Mode, string> = { none: 'No offer', percent: '% off', amount: 'AED off', price: 'Set price' };
@@ -44,6 +45,7 @@ export function OfferField({ name, label, initial }: { name: string; label: stri
             </div>
             {valid ? <p className="m-0 text-[13px] text-ink-2" role="status">Customers pay <strong>AED {sale.toFixed(2)}</strong> <span className="text-mute">· {off}% off</span></p> : null}
           </div>
+          {valid ? <OfferVat saleMinor={Math.round(sale * 100)} /> : null}
           {problem ? <p role="alert" className="m-0 text-xs font-medium text-bad">{problem}</p> : <p className="m-0 text-xs text-mute">{hints[mode]}</p>}
         </div>
       ) : null}

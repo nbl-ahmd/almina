@@ -18,9 +18,13 @@ checkout, and how fast pages feel. Orders in MongoDB remain the authoritative re
 | Allowed | Events with a random identifier in local storage | Same |
 | Do Not Track or Global Privacy Control | Nothing sent, SDK not downloaded | Same |
 
-- A first-visit bar (English and Arabic) offers equally weighted **Allow** and **Decline**. It is hidden on checkout and while the
-  delivery sheet or another dialog is open, and steps aside for the phone purchase docks. The footer usage preferences change the
-  choice later.
+- A first-visit popup (English and Arabic; reworded 1 December) offers equally weighted **Accept all** and **Reject
+  optional**, with **Customize** showing Essential (always on) and an Analytics switch that starts off. It rests on the phone
+  tab bar, is hidden on checkout and while the delivery sheet or another dialog is open, and steps aside for the phone
+  purchase docks. **Cookie settings** in the footer changes the choice later.
+- At the owner's request the popup and footer no longer name PostHog; the privacy page still names it, its EU storage and
+  what it receives. The popup says analytics does not collect prescription or card details; the chosen payment method
+  (not card data) is among the events, as the privacy page says.
 - With anonymous counting on, visitors who have not answered are counted from their first page, before they may have read the bar.
 - Withdrawing permission opts out, resets the SDK and removes its stored keys.
 - The consent record moved to `almina.optional-usage.v2`: permission given before covered only first-party counts, so it is asked
@@ -50,14 +54,20 @@ All filtering is in `apps/web/src/lib/analytics/policy.ts`, which drops any even
 |---|---|
 | `$pageview`, `$pageleave` | page type, language, scroll depth |
 | `$web_vitals` | LCP, INP, CLS, FCP or TTFB value |
-| `product_viewed` | general-sale products in named categories only (below): ID, name, category, brand, price |
+| `product_viewed` | general-sale and OTC products (exclusions below): ID, name, category, brand, price |
 | `product_added_to_cart` | quantity, plus the same product fields for the same products |
-| `cart_updated`, `checkout_reviewed` | none |
+| `cart_updated` | none |
+| `checkout_reviewed` | payment method (GA4 `add_payment_info`) |
+| `cart_viewed` | item count and value (cart page, once per visit) |
+| `product_removed_from_cart` | quantity, plus product fields where the product is named |
+| `customer_signed_in` | `email` or `google` |
+| `product_saved` | none |
 | `checkout_started` | item count; once per checkout page with a basket |
-| `search_result_clicked` | position, plus product fields for named products; never the search words |
+| `search_result_clicked` | position, plus product fields for named products |
 | `checkout_confirmed` | order value, item count, payment method (test card payments excluded) |
 | `checkout_failed` | refusal code |
-| `search_performed`, `search_matched` | none (never the search words) |
+| `search_performed` | search words, with permission only (filtered, below) |
+| `search_matched` | none |
 | `campaign_viewed`, `campaign_clicked` | published, non-health campaign slug |
 | `contact_clicked` | `phone`, `whatsapp` or `email` |
 | `client_error` | none; only where the footer usage controls are mounted |
@@ -65,18 +75,19 @@ All filtering is in `apps/web/src/lib/analytics/policy.ts`, which drops any even
 Common to all: device and browser description, time zone, referring site (origin only), `utm_source`, `utm_medium`,
 `utm_campaign`, `utm_content`.
 
-Named categories (1 December 2026): Baby Care, Baby Feeding, Baby Milk & Nutrition, Body Care, Cosmetics, Deodorants, First Aid,
-Foot Care, Fragrances, Hair Care, Lip Care, Lozenges & Oral Refreshers, Medical Equipment, Medical Supplies, Nail Care, Nutrition,
-Oral Care, Skincare, Sun Care, Supports & Braces and Vitamins & Supplements. Not named: Condoms, Sexual Wellness, Feminine Care,
-Diaper (adult incontinence products), General (mixed, including pregnancy tests) and any new or renamed category. Names that
-mention pregnancy, fertility, diabetes, blood pressure, incontinence, sample containers, tests or intimate use are withheld in
-every category. Change the lists in `policy.ts` and the privacy page together. Medicines are never named; demand for every
-product comes from orders: the admin dashboard's top products. Whether UAE health-data law (Federal Law 2 of 2019, including
-its storage location rule) covers pharmacy product interest has **not** had legal review; the shop's own database and API are
-also outside the UAE.
+**Owner decision, 6 December 2026 (not yet deployed):** the shop sells only OTC and cosmetic products and wants product
+names and search words measured. This replaces the 1 December category list and the "medicines are never named" rule.
+General-sale and OTC products are named. Still withheld: prescription and unclassified products; the Condoms, Sexual
+Wellness, Feminine Care, Diaper (includes adult incontinence) and General (mixed, includes pregnancy tests) categories; and names or search words that mention pregnancy, fertility, conception, diabetes,
+blood pressure, incontinence, sample containers, tests or intimate use (a word list in `policy.ts`, not a guarantee; Arabic
+coverage is partial). Search words are also dropped when they contain `@` or seven or more digits, or exceed 80 characters.
+Search words and OTC product details are sent only with permission, never in anonymous counting. Change `policy.ts`, the
+consent wording and the privacy page together. This is now an exclusion list: a new or renamed category is named by
+default. Whether UAE health-data law (Federal Law 2 of 2019, including its storage
+location rule) covers this has **not** had legal review; PostHog (EU), Google and the shop's database are outside the UAE.
 
-Never sent: medicine, pharmacy-only or unclassified product details; products in other categories; search words; `utm_term` and other query strings; slugs
-(addresses become page types such as `/products/:product`); names, phone numbers, emails, addresses; order numbers; screen text.
+Never sent: details of withheld products; withheld search words; `utm_term` and other query strings; slugs (addresses
+become page types such as `/products/:product`); names, phone numbers, emails, addresses; order numbers; screen text.
 Autocapture, session recording, heatmaps, surveys, feature-flag requests and remote scripts are disabled.
 
 Because addresses are reduced to page types, per-page SEO analysis comes from Search Console, not PostHog.
@@ -129,6 +140,10 @@ Name campaign links with lowercase `utm_source`, `utm_medium` and `utm_campaign`
   switched on, the first-visit question carries one more sentence and earlier permission is asked again.
 - Session recording and feature flags.
 
+With the category hierarchy ([1 December 2026](CATEGORY_HIERARCHY_2026-12-01.md)), `product_category` is still the
+section name. Main category and subcategory names are never sent, and category pages at every level report as
+`/categories/:category`.
+
 ## Verification
 
 Unit tests: `tests/analytics.test.ts`. Browser tests: `tests/e2e/analytics.spec.ts`, which intercepts the provider. Delivery to the
@@ -137,3 +152,54 @@ EU project was checked from a local copy on 1 December 2026; cookieless ingestio
 ## Rollback
 
 Unset `POSTHOG_PROJECT_KEY` and redeploy: no SDK download, connection, banner or privacy section. The consent key stays at v2.
+
+## Google Analytics 4 (added 5 December 2026, off until configured)
+
+**Why GA4 had stopped:** the legacy storefront loaded `gtag.js` for `G-Z482GSGXYM` from `frontend/public/index.html`
+(commit `ba8642b`). The Next.js storefront had no Google tag.
+
+**Roles.** One set of `track()` calls and one filter (`policy.ts`) feed both. PostHog is for the funnel, product and fault
+diagnosis. GA4 is for acquisition and the Google links (Search Console, Merchant Center, Ads). GA4 gets page views, shopping,
+search (filtered words as GA4's `search` event; `site_search` when withheld), campaign, checkout-failure and contact events (`lib/analytics/ga4.ts`). Expect the two to
+disagree: GA4 counts only visitors who allowed analytics. Orders in MongoDB remain the record of sales.
+
+**Consent.** The tag is not requested before permission (no cookieless pings), never with Do Not Track or Global Privacy
+Control, and never on staff or wholesale screens. Withdrawal disables it and removes the `_ga` cookies. The consent record
+moved to `almina.optional-usage.v3`, so earlier approval is asked again; earlier refusals stand.
+
+**Limits.** No `transaction_id` (the order number stays on the device; the card return is counted once per tab) and no
+`gclid`, so Google Ads click attribution would need a separate decision. GA4 needs PostHog to be configured too.
+
+**Most Enhanced Measurement options must stay off.** Scrolls may stay on (it carried only the page type). Keep off: site
+search (the code sends its own filtered `search` event instead), page views on history changes, outbound clicks, form interactions, downloads and video. A local run of the real tag with this stream's settings (collection
+intercepted, 5 December) sent search words (`view_search_results`), scroll events, and a second history-change page view
+whose referrer held the product address and search words. The code cannot override these. Nobody with GA4 edit access may
+switch those back on. The committed browser test stubs Google's script, so it cannot detect this.
+
+**Switch on, in this order:**
+1. GA4 web stream: turn off the Enhanced Measurement options listed above (all still on as of 5 December).
+2. Repeat the real-tag check with intercepted collection: only the mapped events (and `user_engagement`), no withheld search words
+   or product addresses in any field, one page view per navigation. **Not yet passed.**
+3. Keep Google signals off. Set data retention as the owner decides.
+4. Deploy, then set `GA4_MEASUREMENT_ID` on the Vercel web project and redeploy.
+5. Accept analytics on the site and check GA4 Realtime. Then link Search Console and Merchant Center.
+   Check that `search_term` appears in reports; if not, register it as an event-scoped custom dimension.
+
+**Rollback:** remove `GA4_MEASUREMENT_ID` and redeploy.
+
+The unrecorded legal review above also applies to sending data to Google.
+
+## Search reports under the one permission (6 December 2026, not deployed)
+
+At the owner's request the separate search-report checkbox is gone: allowing analytics now also allows the shop's own
+search reports (`COMMERCE_TELEMETRY_ENABLED` on the web, `SEARCH_ANALYTICS_ENABLED` on the API). Phrases stay in the
+shop's database for seven days. Analytics providers receive only the filtered words described above. The popup, footer and privacy page say so while the
+reports are on. The `v3` consent record asks everyone again, so nobody's earlier approval is widened; the old
+`almina.optional-search-usage.v1` value is ignored. Supersedes "separate search control" in the search document and status.
+
+## Funnel events (6 December 2026, not deployed)
+
+Added `cart_viewed` (GA4 `view_cart`), `product_removed_from_cart` (`remove_from_cart`), `checkout_reviewed` with payment method
+(`add_payment_info`), `customer_signed_in` (`login`) and `product_saved` (`add_to_wishlist`), all filtered by `policy.ts`.
+Together with existing events GA4 now sees the full shopping path. After GA4 is live, mark `purchase` and `begin_checkout` as key
+events in its Admin. Not yet done: error tracking, session recording and server-side purchase events (each a separate decision).

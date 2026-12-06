@@ -1,6 +1,7 @@
 import { getLocale } from '../lib/server/i18n';
 import { shopText as u } from '../lib/i18n-storefront';
 import { CategoryTile } from './category-tile';
+import { localName } from '../lib/catalog/taxonomy';
 import { ProductCard } from './product-card';
 import Link from './app-link';
 import { type Category, type Product } from '../lib/catalog/model';
@@ -10,15 +11,15 @@ export async function StockState({ stock }: { stock: number }) {
   const locale = await getLocale();
   return <p className={`stock-state mb-3 flex items-center gap-1.5 text-xs leading-relaxed ${stock > 0 ? 'in-stock ' : 'out-stock '}`}>{stock > 0 ? <><span className="stock-dot size-1.5 shrink-0 rounded-full" />{u(locale,"In stock")}</> : u(locale,"Out of stock")}</p>;
 }
-export async function ProductGrid({ products, headingLevel = 2, variant: _variant = 'catalog' }: { products: Product[]; headingLevel?: 2 | 3; variant?: 'catalog' | 'home' }) {
+export async function ProductGrid({ products, headingLevel = 2, variant: _variant = 'catalog', eagerCount = 0 }: { products: Product[]; headingLevel?: 2 | 3; variant?: 'catalog' | 'home'; /** Cards visible without scrolling, when the grid opens the page. */ eagerCount?: number }) {
   const locale = await getLocale();
   void _variant;
   const Heading = headingLevel === 3 ? 'h3' : 'h2';
-  return products.length ? <div className="product-grid grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">{products.map(product=><ProductCard key={product._id} product={product} headingLevel={headingLevel} />)}</div> : <div className="empty-state rounded-2xl"><Icon name="search" /><Heading>{u(locale,"No products found.")}</Heading><p>{u(locale,"Try a different search or explore another category.")}</p><Link className="button button-secondary" href="/categories">{u(locale,"Browse categories")}</Link></div>;
+  return products.length ? <div className="product-grid grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">{products.map((product,index)=><ProductCard key={product._id} product={product} headingLevel={headingLevel} eager={index<eagerCount} priority={eagerCount>0&&index===0} />)}</div> : <div className="empty-state rounded-2xl"><Icon name="search" /><Heading>{u(locale,"No products found.")}</Heading><p>{u(locale,"Try a different search or explore another category.")}</p><Link className="button button-secondary" href="/categories">{u(locale,"Browse categories")}</Link></div>;
 }
 export async function CategoryGrid({ categories, rail = false, photos }: { categories: Category[]; rail?: boolean; photos?: Map<string,string> }) {
   const locale = await getLocale();
-  return categories.length ? <div className={rail ? 'scrollbar-none grid auto-cols-[160px] grid-flow-col grid-rows-2 gap-3 overflow-x-auto pb-2 md:auto-cols-[220px]' : 'category-grid grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8'}>{categories.map(category => <CategoryTile key={category._id} category={category} fallback={photos?.get(category._id)} />)}</div> : <div className="empty-state rounded-2xl"><h2>{u(locale,"Categories are not available yet")}</h2><Link className="button button-secondary" href="/categories">{u(locale,"Browse categories")}</Link></div>;
+  return categories.length ? <div className={rail ? 'scrollbar-none grid auto-cols-[160px] grid-flow-col grid-rows-2 gap-3 overflow-x-auto pb-2 md:auto-cols-[220px]' : 'category-grid grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8'}>{categories.map(category => <CategoryTile key={category._id} category={category} fallback={photos?.get(category._id)} label={localName(category, locale)} />)}</div> : <div className="empty-state rounded-2xl"><h2>{u(locale,"Categories are not available yet")}</h2><Link className="button button-secondary" href="/categories">{u(locale,"Browse categories")}</Link></div>;
 }
 export async function Breadcrumb({ title, parents = [] }: { title: string; parents?: { name: string; path: string }[] }) {
   const locale = await getLocale();

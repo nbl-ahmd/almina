@@ -55,16 +55,32 @@ export function serializeJsonLd(value: unknown) {
 }
 // No SearchAction: Google retired the sitelinks search box, and /search is disallowed in robots.txt.
 export function websiteData(origin:string){return {'@context':'https://schema.org','@type':'WebSite','@id':origin+'/#website',name:siteName,url:origin,inLanguage:'en-AE',publisher:{'@id':`${origin}/#organization`}};}
-export function organizationData(origin: string) {
+export function organizationData(origin: string, profile?: { verified: boolean; licence: string; address: string } | null) {
+  // Licence and street address only once staff have verified the pharmacy profile.
+  const verified = profile?.verified ? profile : null;
   return { '@context': 'https://schema.org', '@type': ['Organization','Pharmacy'], '@id': `${origin}/#organization`, name: siteName, url: origin,
     description: siteDescription,
     telephone: businessContact.telephone,
     email: businessContact.email,
-    address: { '@type': 'PostalAddress', addressLocality: businessContact.addressLocality, addressRegion: businessContact.addressLocality, addressCountry: businessContact.addressCountry },
+    address: { '@type': 'PostalAddress', ...(verified?.address ? { streetAddress: verified.address } : {}), addressLocality: businessContact.addressLocality, addressRegion: businessContact.addressLocality, addressCountry: businessContact.addressCountry },
     areaServed: { '@type': 'Country', name: 'United Arab Emirates' },
     contactPoint: { '@type': 'ContactPoint', contactType: 'customer service', telephone: businessContact.telephone, email: businessContact.email, availableLanguage: ['English', 'Arabic'] },
-    currenciesAccepted: 'AED', paymentAccepted: 'Cash, Credit Card',
+    currenciesAccepted: 'AED', hasMap: businessContact.mapUrl,
+    ...(verified?.licence ? { hasCredential: { '@type': 'EducationalOccupationalCredential', credentialCategory: 'license', identifier: verified.licence } } : {}), paymentAccepted: 'Cash, Credit Card',
     logo: new URL('/logo.png', origin).href, image: new URL('/logo.png', origin).href };
+}
+/** One Pharmacy per branch, only from a branch directory staff verified. Free-text hours are not turned into openingHours. */
+export function branchData(origin: string, directory: { verified: boolean; items: { branchId?: string | undefined; name: string; phone: string; address: string; mapUrl: string; areas: string[]; verified: boolean }[] } | null) {
+  if (!directory?.verified) return [];
+  return directory.items.flatMap((branch, index) => branch.verified && branch.address ? [{
+    '@context': 'https://schema.org', '@type': 'Pharmacy', '@id': `${origin}/ras-al-khaimah#branch-${branch.branchId ?? index + 1}`,
+    name: branch.name, url: `${origin}/ras-al-khaimah`, parentOrganization: { '@id': `${origin}/#organization` },
+    address: { '@type': 'PostalAddress', streetAddress: branch.address, addressCountry: businessContact.addressCountry },
+    ...(branch.phone ? { telephone: branch.phone } : {}),
+    ...(branch.mapUrl ? { hasMap: branch.mapUrl } : {}),
+    ...(branch.areas.length ? { areaServed: branch.areas } : {}),
+    image: new URL('/logo.png', origin).href,
+  }] : []);
 }
 export function breadcrumbData(origin: string, items: { name: string; path: string }[]) {
   return { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map((item, i) => ({
@@ -97,6 +113,8 @@ function baseProductData(origin: string, product: Product, images: string[], shi
     offers: { '@type': 'Offer', url: productUrl,
       ...(product.condition?{itemCondition:`https://schema.org/${{new:'NewCondition',used:'UsedCondition',refurbished:'RefurbishedCondition'}[product.condition]}`}:{}) ,
       priceCurrency: 'AED', price: displayPrice(product).toFixed(2),
+      // The struck-through list price, under the same rule the page uses to show it.
+      ...(product.sale && displayPrice(product) < product.price ? { priceSpecification: { '@type': 'UnitPriceSpecification', priceType: 'https://schema.org/StrikethroughPrice', price: product.price.toFixed(2), priceCurrency: 'AED' } } : {}),
       // The catalog stock value is the same state rendered beside the price; it
       // is not a checkout reservation or a promise that the basket will pass.
       availability: `https://schema.org/${product.stock>0?'InStock':'OutOfStock'}`,

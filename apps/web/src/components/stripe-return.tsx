@@ -20,7 +20,7 @@ type Payment=z.infer<typeof stripeCheckoutDtoSchema>;
 /** `missing`: this tab holds no payment. `unverified`: the outcome is unknown. `not_started`: no payment was ever opened. */
 type Problem='missing'|'unverified'|'not_started';
 /** Refusals that need the customer to look at the order again before another payment can start. */
-const needsReview=new Set(['PRICE_CHANGED','INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','MINIMUM_ORDER','INVALID_TRANSITION','IDEMPOTENCY_CONFLICT','COMMERCE_UNAVAILABLE','COUPON_UNAVAILABLE','COUPON_NOT_APPLICABLE','COUPON_MINIMUM','COUPON_COMBINATION','COUPON_PAYMENT_MINIMUM','DELIVERY_LOCATION_REQUIRED','ADDRESS_NOT_SERVICEABLE']);
+const needsReview=new Set(['PRICE_CHANGED','INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','MINIMUM_ORDER','INVALID_TRANSITION','IDEMPOTENCY_CONFLICT','COMMERCE_UNAVAILABLE','COUPON_UNAVAILABLE','COUPON_NOT_APPLICABLE','COUPON_MINIMUM','COUPON_COMBINATION','COUPON_PAYMENT_MINIMUM','COUPON_SIGN_IN_REQUIRED','COUPON_ALREADY_USED','DELIVERY_LOCATION_REQUIRED','ADDRESS_NOT_SERVICEABLE']);
 
 function pendingCard():CheckoutInput|null{
   const pending=readPending();

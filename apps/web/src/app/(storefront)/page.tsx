@@ -46,7 +46,7 @@ export async function generateMetadata({
   searchParams: Promise<Query>;
 }) {
   return metadataFor(
-    "Al Mina Pharmacy Ras Al Khaimah",
+    "Health & Skincare in Ras Al Khaimah",
     "Shop health, skincare and everyday essentials at Al Mina Pharmacy in Ras Al Khaimah. Explore products, prices and current offers.",
     "/",
     await searchParams,

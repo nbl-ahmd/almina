@@ -24,15 +24,14 @@ test('mobile, Arabic, loading and suggestion failure preserve accessible search'
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
 });
 
-test('existing usage consent does not enable query reports; separate consent batches impressions and stops on withdrawal',async({page})=>{
+test('one analytics permission covers search reports, which stop on withdrawal',async({page})=>{
  const events:{event:string;items:{productId:string;position:number}[];query?:string}[]=[];
- await page.addInitScript(()=>localStorage.setItem('almina.optional-usage.v2','allowed'));
  await page.route('**/api/search/events',async route=>{events.push(route.request().postDataJSON());await route.fulfill({status:204});});
  await page.goto('/search?q=Daily+Care');await expect(page.locator('.product-card')).toHaveCount(1);await page.waitForTimeout(500);expect(events).toEqual([]);
- await page.evaluate(()=>{localStorage.setItem('almina.optional-search-usage.v1','allowed');window.dispatchEvent(new Event('almina-usage-change'));});
+ await page.evaluate(()=>{localStorage.setItem('almina.optional-usage.v3','allowed');window.dispatchEvent(new Event('almina-usage-change'));});
  await page.locator('.product-card').scrollIntoViewIfNeeded();await expect.poll(()=>events.filter(e=>e.event==='search_result_impression').length).toBe(1);
  const impression=events.find(e=>e.event==='search_result_impression')!;expect(impression.items).toEqual([{productId:'bbbbbbbbbbbbbbbbbbbbbbbb',position:1}]);expect(impression.query).toBeUndefined();
- await page.evaluate(()=>{localStorage.setItem('almina.optional-search-usage.v1','declined');window.dispatchEvent(new Event('almina-usage-change'));});
+ await page.evaluate(()=>{localStorage.setItem('almina.optional-usage.v3','declined');window.dispatchEvent(new Event('almina-usage-change'));});
  const count=events.length;await page.locator('.product-card a').first().click();await page.waitForTimeout(300);expect(events).toHaveLength(count);
 });
 

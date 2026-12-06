@@ -33,6 +33,10 @@ export const indexPlan: Readonly<Record<string, readonly IndexDescription[]>> = 
     { name: 'retained_product_image', key: { image: 1 } },
     { name: 'retained_product_images', key: { images: 1 } },
     { name: 'v1_product_category_page', key: { category: 1, _id: -1, disabled: 1 } },
+    { name: 'v1_product_subcategory_page', key: { subcategory: 1, _id: -1, disabled: 1 } },
+    // Extra places (`product.placements`): multikey, so a category page can find the products listed there besides their own.
+    { name: 'v1_product_placement_category', key: { 'placements.category': 1, _id: -1 } },
+    { name: 'v1_product_placement_subcategory', key: { 'placements.subcategory': 1, _id: -1 } },
     { name: 'v1_product_featured_page', key: { featured: 1, _id: -1, disabled: 1 } },
     { name: 'v1_product_sale_page', key: { sale: 1, _id: -1, disabled: 1 } },
     { name: 'v1_product_search', key: { name: 'text', description: 'text' }, default_language: 'none', weights: { name: 5, description: 1 } },
@@ -84,6 +88,7 @@ export const indexPlan: Readonly<Record<string, readonly IndexDescription[]>> = 
   whatsappposters: [{ name: 'whatsapp_poster_filename', key: { image: 1 } }],
   catalog_import_changes:[{name:'catalog_import_change_report',key:{previewId:1,rolledBack:1,_id:1}}],
   categories: [{ name: 'retained_category_image', key: { image: 1 } }],
+  subcategories: [{ name: 'taxonomy_subcategory_section', key: { category: 1, position: 1 } }],
   banners: [{ name: 'retained_banner_image', key: { image: 1 } }],
   auth_rate_limits: [{ name: 'auth_quota_expiry', key: { expiresAt: 1 }, expireAfterSeconds: 0 }],
   geocoding_cache: [{ name: 'geocoding_cache_expiry', key: { expiresAt: 1 }, expireAfterSeconds: 0 }],

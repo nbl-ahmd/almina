@@ -1,7 +1,8 @@
 import Image from 'next/image';
 import Link from './app-link';
-import { getCategories } from '../lib/server/catalog';
-import { categoryHref } from '../lib/catalog/model';
+import { getCategories, getCategoryTree } from '../lib/server/catalog';
+import { getWebEnvironment } from '../lib/server/env';
+import { localName, nodeHref } from '../lib/catalog/taxonomy';
 import { t, type Locale, type MessageKey } from '../lib/i18n';
 import { businessContact, policyLinks } from '../lib/policies';
 import { StorefrontMenu } from './storefront-menu';
@@ -14,9 +15,11 @@ import { LanguageSwitcher } from './language-switcher';
 import { PhoneIcon, UserCircleIcon, EnvelopeIcon, ArrowUpIcon, ChatBubbleLeftRightIcon } from './storefront-icons';
 
 export async function Navigation({ locale = 'en' }: { locale?: Locale }) {
-  const categories = (await getCategories().catch(() => []))
-    .filter(category => !category.disabled)
-    .map(category => ({ name: category.name, href: categoryHref(category) }));
+  // The menu lists main categories once they exist; until then it lists the categories themselves.
+  const [list, tree] = await Promise.all([getCategories().catch(() => []), getCategoryTree()]);
+  const entries = tree.mains.length ? tree.mains : list.filter(category => !category.disabled);
+  const categories = entries.map(category => ({ name: localName(category, locale), href: nodeHref(category) }));
+  const mega = tree.mains.length ? { mains: tree.mains.map(main => ({ id: main._id, name: localName(main, locale), href: nodeHref(main) })), cloudName: getWebEnvironment().CLOUDINARY_CLOUD_NAME } : undefined;
 
   return <>
     <a className="skip-link" href="#main-content">{t(locale, 'skipToContent')}</a>
@@ -42,7 +45,7 @@ export async function Navigation({ locale = 'en' }: { locale?: Locale }) {
         </div>
       </div>
       <div className="header-departments chrome-container">
-        <StorefrontMenu categories={categories} locale={locale} />
+        <StorefrontMenu categories={categories} locale={locale} {...(mega ? { mega } : {})} />
       </div>
       <NavigationLinks locale={locale} />
     </header>
@@ -51,7 +54,7 @@ export async function Navigation({ locale = 'en' }: { locale?: Locale }) {
 
 const groups: { title: MessageKey; aria: MessageKey; links: [MessageKey, string][] }[] = [
   { title: 'footerShop', aria: 'footerShopAria', links: [['linkCategories', '/categories'], ['linkOffers', '/offers'], ['linkShopBrands', '/brands']] },
-  { title: 'footerHelp', aria: 'footerHelpAria', links: [['linkGuides', '/health-guides'], ['linkAbout', '/about'], ['linkContact', '/contact'], ['linkDelivery', '/contact#delivery']] },
+  { title: 'footerHelp', aria: 'footerHelpAria', links: [['linkGuides', '/health-guides'], ['linkAbout', '/about'], ['linkContact', '/contact'], ['linkBranches', '/ras-al-khaimah'], ['linkDelivery', '/contact#delivery']] },
   { title: 'footerAccount', aria: 'footerAccountAria', links: [['linkSaved', '/saved'], ['linkAccount', '/account'], ['linkCart', '/cart']] },
 ];
 
@@ -64,7 +67,7 @@ export function Footer({ telemetryEnabled = false, analytics, orderSource = fals
         </Link>
         <p>{t(locale, 'footerTagline')}</p>
         <span>{t(locale, 'footerLocation')}</span>
-        <Link href="/map">{t(locale, 'footerMap')}</Link>
+        <a href={businessContact.mapUrl} target="_blank" rel="noopener noreferrer">{t(locale, 'footerMap')}</a>
       </div>
       {groups.map(group => <nav key={group.title} aria-label={t(locale, group.aria)}>
         <h2>{t(locale, group.title)}</h2>

@@ -127,6 +127,14 @@ try {
     const html = await (await fetch(`${origin}/categories/empty-shelf--eeeeeeeeeeeeeeeeeeeeeeee`)).text();
     assert.match(html.match(/<head>([\s\S]*?)<\/head>/)?.[1] ?? '', /name="robots" content="noindex, follow"/);
   }
+  // Clearing filters links the listing itself, never a bare "?" that duplicates it.
+  for (const path of ['/products?inStock=true', '/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa?inStock=true']) {
+    const html = await (await fetch(origin + path)).text();
+    assert.ok(html.includes('filter-reset') && !html.includes('href="?"'), path);
+  }
+  // A discounted product marks up the struck-through list price the page shows.
+  const discounted = await (await fetch(`${origin}/products/daily-care--PD0001`)).text();
+  assert.ok(discounted.includes('<del') && discounted.includes('StrikethroughPrice'));
   for (const path of ['/cart', '/checkout', '/search?q=Daily', '/admin', '/login', '/register', '/auth/login', '/foundation/status', '/products?category=aaaaaaaaaaaaaaaaaaaaaaaa', '/products/daily-care--PD0001?sort=price', '/offers?q=Daily']) {
     const response = await fetch(`${origin}${path}`);
     assert.equal(response.headers.get('x-robots-tag'), path.startsWith('/admin') ? 'noindex, nofollow' : 'noindex, follow', path);
@@ -182,12 +190,15 @@ try {
   for (const path of maps) {
     const response = await fetch(`${origin}${path}`); assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type'), /application\/xml/);
-    const xml = await response.text(); allUrls.push(...[...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]));
+    const xml = await response.text();
+    if (path.includes('/products/')) assert.match(xml, /<lastmod>2026-12-01T10:00:00\.000Z<\/lastmod>/);
+    allUrls.push(...[...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]));
   }
   assert.deepEqual(allUrls.sort(), ['/', '/products', '/categories', '/offers', '/about', '/contact', '/brands', '/ras-al-khaimah',
     '/returns', '/shipping', '/terms', '/privacy',
     '/products/daily-care--PD0001', '/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa', ...recoveredPaths].map(path => `${canonical}${path}`).sort());
   assert.equal((await fetch(`${origin}/sitemaps/orders/first.xml`)).status, 404);
+  assert.equal((await fetch(`${origin}/collections/not-a-collection`)).status, 404, 'an unknown collection is a real 404');
   const measurements = [];
   for (const path of ['/products', '/search?q=Recovery', ...recoveredPaths]) {
     const durations = []; let htmlBytes = 0;

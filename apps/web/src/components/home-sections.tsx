@@ -8,6 +8,7 @@ import { bannerPhoneMedia } from '../lib/storefront/artwork';
 import { ProductCard } from './product-card';
 import { ProductShelf } from './product-shelf';
 import { CategoryTile } from './category-tile';
+import { localName } from '../lib/catalog/taxonomy';
 import { CampaignSlider } from './campaign-slider';
 import { ChevronRightIcon } from './storefront-icons';
 import type { Locale } from '../lib/i18n';
@@ -69,7 +70,7 @@ export async function CustomHomeSection({ section, locale, cloudName, categories
       const product = (await getProducts({ category: category._id }).catch(() => ({ products: [] as Product[] }))).products.find(item => item.stock > 0 && productImage(item) !== '/product-placeholder.svg');
       if (product) photos.set(category._id, productImage(product));
     }));
-    content = <div className="home-categories qc-section-categories">{chosen.map(category => <CategoryTile key={category._id} category={category} fallback={photos.get(category._id)} />)}</div>;
+    content = <div className="home-categories qc-section-categories">{chosen.map(category => <CategoryTile key={category._id} category={category} fallback={photos.get(category._id)} label={localName(category, locale)} />)}</div>;
   } else if (section.type === 'brands') {
     content = <div className="qc-brand-rail">{section.brands.map(name => { const slug = brandSlug(name), logo = logos.get(slug); return <Link key={slug} className="qc-brand" href={'/brands/' + slug}>
       {logo ? <span className="qc-brand-mark"><Image src={logo} alt="" width={120} height={120} sizes="84px" /></span> : <span className="qc-brand-mark qc-brand-initial">{name.slice(0, 1).toUpperCase()}</span>}

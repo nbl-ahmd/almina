@@ -2,7 +2,7 @@
  *  The sanitizer denies by default: a property or event that is not listed here is never sent. */
 import { validCampaignTag as campaignTag } from '@almina/contracts/marketing-attribution';
 
-export type AnalyticsConfig = { key: string; host: string; cookieless: boolean };
+export type AnalyticsConfig = { key: string; host: string; cookieless: boolean; ga4?: string | undefined };
 export type AnalyticsMode = 'full' | 'anonymous' | 'off';
 
 /** `full` needs permission. `anonymous` stores nothing on the device and needs the owner to switch cookieless counting on. */
@@ -50,7 +50,7 @@ export function safeUrl(value: unknown): string | undefined {
 }
 
 /** Another site is reduced to its origin: its path can carry search words. */
-function safeReferrer(value: unknown, origin: string): string | undefined {
+export function safeReferrer(value: unknown, origin: string): string | undefined {
   if (value === '$direct') return value;
   const url = parseUrl(value);
   if (!url) return undefined;
@@ -61,7 +61,7 @@ const domain = (value: unknown) => value === '$direct' || (typeof value === 'str
 const events = new Set(['$pageview', '$pageleave', '$web_vitals', 'product_viewed', 'product_added_to_cart', 'cart_updated',
   'checkout_reviewed', 'checkout_confirmed', 'checkout_failed', 'client_error', 'search_performed', 'search_matched',
   'campaign_viewed', 'campaign_clicked', 'contact_clicked',
-  'checkout_started', 'search_result_clicked']);
+  'checkout_started', 'search_result_clicked', 'cart_viewed', 'product_removed_from_cart', 'customer_signed_in', 'product_saved']);
 
 /** Set by the SDK: identifiers, device description and scroll depth. None carries page content. */
 const sdkKeys = new Set(['token', 'distinct_id', '$device_id', '$session_id', '$window_id', '$lib', '$lib_version', '$insert_id', '$time',
@@ -81,7 +81,7 @@ const shopKeys: Record<string, (value: unknown) => unknown> = {
   payment_method: matching(/^[a-z_]{1,20}$/), error_code: matching(/^[A-Z_]{1,40}$/), campaign: matching(/^[a-z0-9-]{1,100}$/),
   channel: matching(/^(phone|whatsapp|email)$/), locale: matching(/^(en|ar)$/),
   ...Object.fromEntries(['LCP', 'INP', 'CLS', 'FCP', 'TTFB'].map(name => [`$web_vitals_${name}_value`, amount])),
-  test_payment: flag,
+  test_payment: flag, product_otc: flag, sign_in_method: matching(/^(email|google)$/), search_term: value => searchTerm(value),
 };
 
 export type Capture = { event: string; properties: Record<string, unknown>; $set?: unknown; $set_once?: unknown };
@@ -116,24 +116,36 @@ export function sanitizeCapture<T extends Capture>(capture: T | null, origin: st
   return result as T;
 }
 
-export type ProductSignal = { product_id: string; product_name: string; product_category: string; product_brand?: string; price_aed: number };
+export type ProductSignal = { product_id: string; product_name: string; product_category: string; product_brand?: string; price_aed: number; product_otc?: boolean };
 
-/** Categories whose general-sale products may be named, compared without spaces or punctuation. A new or renamed category is
- *  not named until it is added here. Left out: sexual health, feminine care, diapers and the mixed General category. */
-const namedCategories = new Set(['babycare', 'babyfeeding', 'babymilknutrition', 'bodycare', 'cosmetics', 'deodorants', 'firstaid',
-  'footcare', 'fragrances', 'haircare', 'lipcare', 'lozengesoralrefreshers', 'medicalequipment', 'medicalsupplies', 'nailcare',
-  'nutrition', 'oralcare', 'skincare', 'suncare', 'supportsbraces', 'vitaminssupplements']);
+/** Owner's decision, 6 December 2026: general-sale and OTC products are named, and search words are measured, except
+ *  where they point to a health condition or intimate use. Prescription and unclassified products are never named. */
+const withheldCategories = new Set(['condoms', 'sexualwellness', 'sexualhealth', 'femininecare', 'diaper', 'general']);
+const sensitiveName = /diabet|gluco(se|meter)|insulin|lancet|needle|syringe|blood pressure|\bbpm?\b|pregnan|ovulat|fertil|conception|prenatal|pre-natal|condom|lubric|\bdelay\b|erect|libido|desensiti|incontinen|catheter|ostomy|adult (dry|diaper|pant)|\bhiv\b|stool|urine|menstr|sanitary|maternity|\btest\b|حمل|واقي|سكري|[اأإ]نسولين|الدورة الشهرية|الانتصاب|فحص/i;
 
-/** Within those categories, names that point to a health condition or intimate use are still withheld. */
-const sensitiveName = /diabet|gluco(se|meter)|insulin|lancet|needle|syringe|blood pressure|\bbpm?\b|pregnan|ovulat|fertil|conception|prenatal|pre-natal|condom|lubric|\bdelay\b|erect|libido|desensiti|incontinen|catheter|ostomy|adult (dry|diaper|pant)|\bhiv\b|stool|urine|menstr|sanitary|maternity|\btest\b/i;
+/** The shopper's search words, or nothing when they could hold a phone, email or ID number, or name a withheld matter. */
+export function searchTerm(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const term = value.trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!term || term.length > 80 || term.includes('@') || (term.match(/\p{Nd}/gu)?.length ?? 0) >= 7 || sensitiveName.test(term)) return undefined;
+  return term;
+}
 
-/** Only confirmed general-sale products in those categories may be named. */
 export function productSignal(product: { _id: string; name: string; productType?: string | undefined; brand?: string | undefined; familyBrand?: string | undefined; category: { name: string } }, price: number): ProductSignal | undefined {
-  if (product.productType !== 'general' || !namedCategories.has(product.category.name.toLowerCase().replace(/[^a-z]/g, ''))
-    || sensitiveName.test(product.name)) return undefined;
+  if ((product.productType !== 'general' && product.productType !== 'otc')
+    || withheldCategories.has(product.category.name.toLowerCase().replace(/[^a-z]/g, '')) || sensitiveName.test(product.name)) return undefined;
   const brand = (product.brand || product.familyBrand)?.slice(0, 100);
   return { product_id: product._id, product_name: product.name.slice(0, 200), product_category: product.category.name.slice(0, 100),
-    ...(brand ? { product_brand: brand } : {}), price_aed: price };
+    ...(brand ? { product_brand: brand } : {}), price_aed: price, ...(product.productType === 'otc' ? { product_otc: true } : {}) };
+}
+
+/** Without permission, anonymous counts carry no search words and no medicine details. */
+export function withoutPermission<T extends Capture>(capture: T | null): T | null {
+  if (!capture) return null;
+  const properties = { ...capture.properties };
+  delete properties.search_term;
+  if (properties.product_otc) for (const key of ['product_otc', 'product_id', 'product_name', 'product_category', 'product_brand', 'price_aed']) delete properties[key];
+  return { ...capture, properties };
 }
 
 export function contactChannel(href: string): 'phone' | 'whatsapp' | 'email' | undefined {

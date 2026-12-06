@@ -10,6 +10,10 @@ const shapes: Record<ArtworkKind, ImageShape> = {
   marketing: {},
   banner: { width: 2400, height: 2000 },
   category: { width: 500, height: 500, cover: true },
+  'main-category-icon': { width: 500, height: 500, cover: true },
+  // The banner frame above a main category is four times as wide as it is tall.
+  'main-category-banner': { width: 1600, height: 400, cover: true },
+  subcategory: { width: 500, height: 500, cover: true },
   // WhatsApp template headers accept JPEG or PNG, not WebP.
   poster: { type: 'image/jpeg' },
 };

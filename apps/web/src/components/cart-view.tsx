@@ -17,6 +17,7 @@ import { storedCart, saveCart } from '../lib/catalog/browser-cart';
 import { writeCartCookie } from '../lib/catalog/cart-cookie';
 import { t, tf, itemCountText, type Locale } from '../lib/i18n';
 import CheckoutLink from './checkout-link';
+import { notify } from '../lib/ui/notify';
 type Items = Awaited<ReturnType<typeof loadCart>>['items'];
 export function CartView({ checkout = false, recommendations, cloudName, locale = 'en', initialLines, initialItems }: { checkout?: boolean; recommendations?: ReactNode; cloudName?: string | undefined; locale?: Locale; initialLines?: CartLine[]; initialItems?: Items }) {
   const [lines, setLines] = useState<CartLine[]>(initialLines ?? []);
@@ -55,19 +56,27 @@ export function CartView({ checkout = false, recommendations, cloudName, locale 
       const latest = storedCart();
       if (quantity > 0) {
         const message = await checkAddition(id, quantity);
-        if (message) { setError(message); return; }
+        if (message) { void notify(message); return; }
       }
-      if (JSON.stringify(latest) !== JSON.stringify(storedCart())) { setError(t(locale, 'cartChanged')); return; }
+      if (JSON.stringify(latest) !== JSON.stringify(storedCart())) { void notify(t(locale, 'cartChanged')); return; }
       saveCart(quantity === 0 ? latest.filter(line => line.id !== id) : latest.map(line => line.id === id ? { id, quantity } : line));
       recordCommerceEvent('cart_updated');
       const before = latest.find(line => line.id === id)?.quantity ?? 0;
       if (quantity > before) track('product_added_to_cart', { quantity: quantity - before });
-    } catch { setError(t(locale, 'cartSaveError')); }
+      else if (quantity < before) track('product_removed_from_cart', { quantity: before - quantity });
+    } catch { void notify(t(locale, 'cartSaveError')); }
     finally { setPending(false); }
   }
   // Catalogue savings (former price minus sale price) for display; checkout confirms the actual amounts.
   const savings = items.reduce((sum, item) => sum + (item.formerPrice !== null && item.price !== null ? (item.formerPrice - item.price) * item.quantity : 0), 0);
   const itemsTotal = items.length && items.every(item => item.price !== null) ? items.reduce((sum, item) => sum + (item.price ?? 0) * item.quantity, 0) : null;
+  // Once per visit to the cart page, with the basket's size and value (value only when every price is known).
+  const viewed = useRef(false);
+  useEffect(() => {
+    if (checkout || !ready || !items.length || viewed.current) return;
+    viewed.current = true;
+    track('cart_viewed', { item_count: items.reduce((sum, item) => sum + item.quantity, 0), ...(itemsTotal !== null ? { value_aed: itemsTotal } : {}) });
+  }, [checkout, ready, items, itemsTotal]);
   if (!ready) return <div className="empty-state purchase-loading">{!checkout ? <h1>{t(locale, 'cartPageTitle')}</h1> : null}<p role="status">{t(locale, 'cartLoading')}</p><div aria-hidden="true" className="skeleton skeleton-line" /></div>;
   return <>{!checkout && !items.length ? <h1>{t(locale, 'cartPageTitle')}</h1> : null}{error ? <div className="notice error-notice"><p role="alert">{error}</p><p>{t(locale, 'cartSavedNotRemoved')}</p><button type="button" className="button-secondary" onClick={() => { serverLines.current = undefined; setReady(false); setRetry(value => value + 1); }}>{t(locale, 'cartTryAgain')}</button></div> : null}
     {!lines.length && !error ? <><div className="grid items-center gap-5 overflow-hidden rounded-2xl p-5 md:grid-cols-2 md:p-8"><div><h2 className="mb-3 text-2xl font-semibold md:text-3xl">{t(locale, 'cartEmptyTitle')}</h2><p className="mb-5 text-sm leading-6">{t(locale, 'cartEmptyBody')}</p><Link className="button rounded-full text-sm" href="/products">{t(locale, 'cartStartShopping')} <Icon name="arrow" /></Link></div></div>{recommendations}</> : items.length ? <>

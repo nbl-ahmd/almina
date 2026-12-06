@@ -64,6 +64,21 @@ The temporary `/api/image-review` routes were retired on 29 November 2026 (see [
 | PUT | /api/category/disable/:id | admin | Maintained transactional visibility and actor audit |
 | PUT | /api/category/:id | admin | Maintained metadata validation and reference-preserving replacement; retained Drive upload |
 | DELETE | /api/category/:id | admin | maintained media/retention.ts archive; references retained |
+| GET | /api/taxonomy | public | Hierarchy read; shoppers get visible records, staff sessions get hidden ones; product counts only with counts=1 |
+| POST | /api/taxonomy/main-categories | admin | Maintained catalog/taxonomy.ts transaction and audit |
+| PUT | /api/taxonomy/main-categories/:id | admin | Maintained catalog/taxonomy.ts; hide and show carry to its sections |
+| DELETE | /api/taxonomy/main-categories/:id | admin | Archive when empty; record retained |
+| POST | /api/taxonomy/sections | admin | Creates a categories record in the hierarchy |
+| PUT | /api/taxonomy/sections/:id | admin | Rename, Arabic name and main category |
+| POST | /api/taxonomy/subcategories | admin | Maintained catalog/taxonomy.ts transaction and audit |
+| PUT | /api/taxonomy/subcategories/:id | admin | Rename, hide, or move while empty |
+| DELETE | /api/taxonomy/subcategories/:id | admin | Archive when no product is assigned |
+| PUT | /api/taxonomy/order | admin | Complete ordering of one group |
+| POST | /api/taxonomy/images/remove | admin | Unlinks a picture; audited, storage retained |
+| POST | /api/taxonomy/products | admin | Places products of one section in a subcategory |
+| POST | /api/taxonomy/placements | admin | Lists products in one more category, or takes them out of one (extra places) |
+| GET | /api/taxonomy/starter | admin | Read-only list of what the suggested starting hierarchy would add |
+| POST | /api/taxonomy/starter | admin | Adds its next step (empty body); refused once finished or when staff made their own main categories |
 | POST | /api/banners | admin | Maintained metadata/destination validation/reference creation; retained Drive upload |
 | GET | /api/banners | public | Maintained bounded banner list or exact current/history raster lookup; bounded Drive provider |
 | GET | /api/banners/images/:filename | public | Maintained bounded banner list or exact current/history raster lookup; bounded Drive provider |

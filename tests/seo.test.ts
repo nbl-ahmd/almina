@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { pageMetadata, hasDuplicateQuery, isPublicPath, productData, breadcrumbData, serializeJsonLd, aggregateRatingData, reviewListData, websiteData } from '../apps/web/src/lib/seo';
+import { pageMetadata, hasDuplicateQuery, isPublicPath, productData, breadcrumbData, serializeJsonLd, aggregateRatingData, reviewListData, websiteData, organizationData, branchData } from '../apps/web/src/lib/seo';
 import { formatAedMinor, lowestDeliveryFeeMinor, countryDeliveryFeeMinor, merchantReturnPolicyData, shippingDetailsData, type ShippingPolicy } from '../apps/web/src/lib/policies';
 import { readWebEnvironment } from '@almina/config/env';
 import { sitemapQuerySchema } from '@almina/contracts';
@@ -114,4 +114,37 @@ test('WebSite schema names the site without a search action pointing at the robo
   assert.equal(data['@id'], 'https://shop.example.invalid/#website');
   assert.ok(!('potentialAction' in data));
   assert.ok(!serializeJsonLd(data).includes('/search'));
+});
+
+test('licence, address and branches are marked up only from verified records', () => {
+  const origin = 'https://shop.example.invalid';
+  const read = (value: unknown) => JSON.parse(serializeJsonLd(value));
+  const profile = { verified: false, licence: 'TEST-LICENCE', address: 'Test Street' };
+  const hidden = read(organizationData(origin, profile));
+  assert.ok(!hidden.hasCredential && !hidden.address.streetAddress);
+  assert.ok(hidden.hasMap);
+  const shown = read(organizationData(origin, { ...profile, verified: true }));
+  assert.equal(shown.hasCredential.identifier, 'TEST-LICENCE');
+  assert.equal(shown.address.streetAddress, 'Test Street');
+  const branch = { name: 'Branch', phone: '+971500000000', address: 'Test Street', mapUrl: '', areas: [], verified: true };
+  const items = [branch, { ...branch, verified: false }, { ...branch, address: '' }];
+  assert.deepEqual(branchData(origin, { verified: false, items }), []);
+  assert.deepEqual(branchData(origin, null), []);
+  const nodes = read(branchData(origin, { verified: true, items }));
+  assert.equal(nodes.length, 1);
+  assert.equal(nodes[0]['@type'], 'Pharmacy');
+  assert.equal(nodes[0].parentOrganization['@id'], origin + '/#organization');
+  assert.ok(!('aggregateRating' in nodes[0]) && !('openingHours' in nodes[0]));
+});
+
+test('the struck-through price appears only when the page shows one', () => {
+  const product = { _id: 'b'.repeat(24), product_id: 'PD1', name: 'Cleanser', productType: 'general' as const,
+    price: 25, sale: true, salePrice: 20, stock: 4, category: { _id: 'a'.repeat(24), name: 'Skin care' } };
+  const spec = (change: Partial<typeof product>) =>
+    JSON.parse(serializeJsonLd(productData('https://shop.example.invalid', { ...product, ...change }, []))).offers.priceSpecification;
+  assert.equal(spec({}).price, '25.00');
+  assert.equal(spec({}).priceType, 'https://schema.org/StrikethroughPrice');
+  assert.equal(spec({ sale: false }), undefined);
+  assert.equal(spec({ salePrice: 25 }), undefined);
+  assert.equal(spec({ salePrice: 30 }), undefined);
 });

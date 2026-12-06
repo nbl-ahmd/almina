@@ -1,14 +1,22 @@
 import {familyProfile,strengthSignature} from '@almina/contracts';
-import { ObjectId,type Document } from 'mongodb';
+import type { Db, Document } from 'mongodb';
+import { mainCategorySections } from '../catalog/taxonomy.js';
+import { listedIn } from '../catalog/placements.js';
 import { retailAudienceFilter } from '../catalog/audience.js';
 import type { SearchInput } from '@almina/contracts/search';
 import type { SearchIntent } from './query-intent.js';
 export const publicSearchFilter={archivedAt:{$exists:false},disabled:{$ne:true},published:{$ne:false},active:{$ne:false},...retailAudienceFilter};
 export const currentPriceExpression={$cond:[{$and:[{$eq:['$sale',true]},{$isNumber:'$salePrice'},{$gte:['$salePrice',0]},{$lte:['$salePrice','$price']}]},'$salePrice','$price']};
 export function currentPrice(product:Document){return product.sale===true&&typeof product.salePrice==='number'&&product.salePrice>=0&&product.salePrice<=product.price?product.salePrice:typeof product.price==='number'?product.price:Infinity;}
-export function currentFilter(input:SearchInput,intent:SearchIntent={} as SearchIntent):Document{
+export type ScopedSearchInput=SearchInput&{sectionIds?:string[]};
+/** Looks up the sections behind a requested main category once, before retrieval. */
+export async function withSections(db:Db,input:SearchInput):Promise<ScopedSearchInput>{
+ return input.mainCategory?{...input,sectionIds:(await mainCategorySections(db,input.mainCategory)).map(String)}:input;
+}
+export function currentFilter(input:ScopedSearchInput,intent:SearchIntent={} as SearchIntent):Document{
  const min=input.minPrice??intent.minPrice,max=input.maxPrice??intent.maxPrice,stock=input.inStock??intent.inStock;
- return {$and:[publicSearchFilter,...(input.stock===undefined?[]:[{stock:input.stock}]),...(input.featured===undefined?[]:[{featured:input.featured}]),...(input.category?[{category:new ObjectId(input.category)}]:[]),
+ return {$and:[publicSearchFilter,...(input.stock===undefined?[]:[{stock:input.stock}]),...(input.featured===undefined?[]:[{featured:input.featured}]),...listedIn({category:input.category,subcategory:input.subcategory,...(input.mainCategory?{sections:input.sectionIds??[]}:{})}),
+ // A main category that has not been looked up matches nothing, never everything (see listedIn).
  ...(input.brand?[{$or:[{brand:input.brand},{familyBrand:input.brand}]}]:[]),...(input.form?[{productForm:input.form}]:[]),...(input.size?[{packLabel:input.size}]:[]),...((input.offers??intent.offers)?[{sale:true}]:[]),
  ...(stock===undefined?[]:[{stock:stock?{$gt:0}:{$lte:0}}]),
  ...(min===undefined&&max===undefined?[]:[{price:{$type:'number',$gte:0}},{$expr:{$and:[...(min===undefined?[]:[{$gte:[currentPriceExpression,min]}]),...(max===undefined?[]:[{$lte:[currentPriceExpression,max]}])]}}]) ]};

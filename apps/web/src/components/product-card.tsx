@@ -8,12 +8,13 @@ import { ProductImage } from './product-image';
 import { AddToCart } from './cart-controls';
 import { productSignal } from '../lib/analytics/policy';
 import { SaveProduct } from './save-product';
-import { productImage } from '../lib/server/catalog';
+import { getCategoryTree, productImage } from '../lib/server/catalog';
+import { productPlaceChips } from '../lib/catalog/taxonomy';
 import { getWebEnvironment } from '../lib/server/env';
 import { cartQuantities } from '../lib/server/cart-quantities';
 import { displayPrice, productHref, productOptionLabel, type Product } from '../lib/catalog/model';
 
-export async function ProductPhoto({ product, eager = false }: { product: Product; eager?: boolean }) {
+export async function ProductPhoto({ product, eager = false, priority = false }: { product: Product; eager?: boolean; priority?: boolean }) {
   const locale = await getLocale();
   const src = productImage(product);
   if (src === '/product-placeholder.svg') {
@@ -31,38 +32,43 @@ export async function ProductPhoto({ product, eager = false }: { product: Produc
     height={480}
     sizes="(max-width:599px) 42vw, (max-width:1199px) 26vw, 240px"
     loading={eager ? 'eager' : 'lazy'}
+    {...(priority ? { fetchPriority: 'high' as const } : {})}
     className="product-pack"
   />;
 }
 
 export async function ProductPrice({ product }: { product: Product }) {
   const locale = await getLocale();
-  return <p className="product-price" data-price>
+  const onSale = Boolean(product.sale) && displayPrice(product) < product.price;
+  return <p className={cn('product-price', onSale && 'product-price-sale')} data-price>
     <span>{product.familyPriceVaries ? u(locale, 'From ') : ''}<CurrencyAmount value={displayPrice(product)} locale={locale} /></span>
-    {product.sale && displayPrice(product) < product.price ? <del><CurrencyAmount value={product.price} locale={locale} /></del> : null}
+    {onSale ? <del><CurrencyAmount value={product.price} locale={locale} /></del> : null}
   </p>;
 }
 
-export async function ProductCard({ product, headingLevel = 3, className }: {
+export async function ProductCard({ product, headingLevel = 3, className, eager = false, priority = false }: {
   product: Product;
   headingLevel?: 2 | 3;
   className?: string;
+  eager?: boolean;
+  priority?: boolean;
 }) {
   const locale = await getLocale();
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const options = Boolean(product.familyKey && (product.familyOptionCount ?? 0) > 1);
   const pack = productOptionLabel(product) || product.packLabel;
   const saving = product.sale ? Math.max(0, product.price - displayPrice(product)) : 0;
+  const places = productPlaceChips(await getCategoryTree(), product, locale);
   const discount = product.price > 0 ? Math.floor(saving / product.price * 100 + 1e-8) : 0;
 
   return <article
     data-product-id={product._id}
-    className={cn('product-card relative flex min-w-0 flex-col gap-2', className)}
+    className={cn('product-card relative flex min-w-0 flex-col gap-1', className)}
   >
     <div className="product-tile-media relative aspect-square shrink-0">
       <Link href={productHref(product)} aria-label={locale === 'ar' ? `عرض ${product.name}` : `View ${product.name}`} className="product-media absolute inset-0 rounded-card bg-surface">
         <div className="absolute inset-[11%] grid grid-rows-[minmax(0,1fr)] place-items-center">
-          <ProductPhoto product={product} />
+          <ProductPhoto product={product} eager={eager} priority={priority} />
         </div>
       </Link>
       <div className="pointer-events-none absolute start-1 top-1 flex max-w-[calc(100%-52px)] flex-wrap items-start gap-1">
@@ -75,12 +81,15 @@ export async function ProductCard({ product, headingLevel = 3, className }: {
         <SaveProduct id={product._id} name={product.name} locale={locale} iconOnly />
       </div>
     </div>
+    {places.length ? <ul className="product-places" aria-label={locale === 'ar' ? 'مدرج في' : 'Listed in'}>
+      {places.map(place => <li key={place.id}><Link href={place.href} className="product-place">{place.label}</Link></li>)}
+    </ul> : null}
     <div className="product-card-identity grid min-w-0 gap-1">
       <Heading><Link href={productHref(product)}>{product.name}</Link></Heading>
       {(pack || product.brand) && <p className="product-tile-meta">{pack || product.brand}</p>}
       {options && <p className="product-tile-meta">{locale === 'ar' ? `${product.familyOptionCount} خيارات متاحة` : `${product.familyOptionCount} options available`}</p>}
     </div>
-    <div className="product-card-purchase mt-auto pt-1">
+    <div className="product-card-purchase mt-auto">
       <div className="product-card-buy-row">
         <ProductPrice product={product} />
         {options ? <Link className="tile-options" href={productHref(product)}>{u(locale, 'Choose options')}</Link> : <AddToCart locale={locale} signal={productSignal(product, displayPrice(product))} id={product._id} stock={product.stock} name={product.name} compact initialInCart={(await cartQuantities()).get(product._id) ?? 0} />}

@@ -21,8 +21,15 @@ Title and primary action, filter chips, search field, table with footer paginati
 - **Orders**: status chips, search by order number or customer, date range, export.
 - **Products**: view tabs with counts (All, Live, Hidden, Out of stock, On sale), filter chips for what needs work (ready to go live,
   missing photo, type, name, details, prescription), search and category, clickable thumbnail that accepts dropped photos, bulk
-  upload, bulk go-live, bulk product type behind a confirming dialog, numbered pagination. The former Needs action screen is this list with filters.
+  upload, bulk go-live, bulk product type behind a confirming dialog, numbered pagination. Each price carries its VAT caption (see
+  Price with VAT in components.md) for administrators and staff. The former Needs action screen is this list with filters.
 - **Categories and banners**: image thumbnail column; banners show which eight are live in the carousel.
+
+## Category tree
+One card per main category with its sections as rows and subcategories disclosed beneath. Each row: picture, English name,
+Arabic name or "No Arabic name", counts, move up and down, the add-child action and an overflow menu. Only hidden records
+carry a badge. The product editor offers one searchable list of full paths with "Add a category", which creates missing
+levels in a dialog and selects the result.
 
 ## Catalogue quality
 Completeness meters with a scope switch (live, in stock, whole catalogue), Google readiness and barcode health side by side, then the

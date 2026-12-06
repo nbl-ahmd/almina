@@ -1,5 +1,8 @@
+import type { Page } from '@playwright/test';
 import { test, expect, checkoutOrigin, nextCheckoutPage, reset, state, commerceOrigin } from './fixtures';
-const key = 'almina.optional-usage.v2';
+const key = 'almina.optional-usage.v3';
+/** The footer controls, apart from the first-visit popup that offers the same answers. */
+const settings = (page: Page) => page.getByRole('region', { name: 'Cookie settings' });
 test.beforeEach(async ({ request }) => { await reset(request); });
 for (const width of [360, 390, 768, 1280]) test(`optional usage at ${width}px requires consent and withdrawal stops reports`, async ({ page, request }) => {
   await page.setViewportSize({ width, height: 900 });
@@ -7,9 +10,9 @@ for (const width of [360, 390, 768, 1280]) test(`optional usage at ${width}px re
   page.on('request', req => { if (new URL(req.url()).pathname === '/api/commerce-events') reports.push(req.postDataJSON()); });
   await nextCheckoutPage(page);
   expect(reports).toEqual([]);
-  const allow = page.getByRole('button', { name: 'Allow optional reports', exact: true });
+  const allow = settings(page).getByRole('button', { name: 'Accept all', exact: true });
   await allow.focus(); await page.keyboard.press('Enter');
-  await expect(page.getByText('Optional usage reports: on.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Optional analytics: on.', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   const received = page.waitForResponse(res => new URL(res.url()).pathname === '/api/commerce-events' && res.status() === 204);
   await page.getByRole('button', { name: 'Place order — AED 40.00', exact: true }).click();
@@ -17,10 +20,10 @@ for (const width of [360, 390, 768, 1280]) test(`optional usage at ${width}px re
   await received;
   expect(reports).toEqual([{ event: 'checkout_confirmed', consent: true }]);
   expect((await state(request)).orders).toHaveLength(1);
-  await page.getByRole('button', { name: 'Usage preferences', exact: true }).click();
-  await page.getByRole('button', { name: 'Decline optional reports', exact: true }).click();
+  await settings(page).getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await settings(page).getByRole('button', { name: 'Reject optional', exact: true }).click();
   await page.evaluate(() => window.dispatchEvent(new Event('error')));
-  await page.reload(); await expect(page.getByText('Optional usage reports: off.', { exact: true })).toBeVisible();
+  await page.reload(); await expect(page.getByText('Optional analytics: off.', { exact: true })).toBeVisible();
   expect(await page.evaluate(storageKey => localStorage.getItem(storageKey), key)).toBe('declined');
   await page.evaluate(() => window.dispatchEvent(new Event('error')));
   expect(reports).toHaveLength(1);
@@ -30,29 +33,29 @@ test('browser privacy signal overrides stored opt-in and blocks collection', asy
   const reports: unknown[] = [];
   page.on('request', req => { if (new URL(req.url()).pathname === '/api/commerce-events') reports.push(req.postDataJSON()); });
   await page.goto(checkoutOrigin + '/cart');
-  await expect(page.getByText('Optional usage reports: off.', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Usage preferences', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Allow optional reports', exact: true })).toBeDisabled();
+  await expect(page.getByText('Optional analytics: off.', { exact: true })).toBeVisible();
+  await settings(page).getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await expect(settings(page).getByRole('button', { name: 'Accept all', exact: true })).toBeDisabled();
   await page.evaluate(() => window.dispatchEvent(new Event('error')));
   expect(reports).toEqual([]);
 });
 test('consented client errors expose only a coarse enum and storage withdrawal is honored', async ({ page }) => {
   await page.goto(checkoutOrigin + '/cart');
-  await page.getByRole('button', { name: 'Allow optional reports', exact: true }).click();
+  await settings(page).getByRole('button', { name: 'Accept all', exact: true }).click();
   const received = page.waitForResponse(res => new URL(res.url()).pathname === '/api/commerce-events');
   await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', { message: 'synthetic private order marker' })));
   const response = await received; expect(response.status()).toBe(204);
   expect(response.request().postDataJSON()).toEqual({ event: 'client_error', consent: true });
   await page.evaluate(storageKey => { localStorage.removeItem(storageKey); window.dispatchEvent(new StorageEvent('storage', { key: storageKey })); }, key);
-  await expect(page.getByRole('button', { name: 'Allow optional reports', exact: true })).toBeVisible();
+  await expect(settings(page).getByRole('button', { name: 'Accept all', exact: true })).toBeVisible();
 });
 test('default-off storefront provides no analytics controls and rejects collector requests', async ({ page, request }) => {
-  await page.goto('/'); await expect(page.getByRole('region', { name: 'Optional usage reports' })).toHaveCount(0);
+  await page.goto('/'); await expect(settings(page)).toHaveCount(0);
   expect((await request.post('http://127.0.0.1:4710/api/commerce-events', { data: { event: 'client_error', consent: true } })).status()).toBe(404);
 });
 test('consented cart, quote and checkout failure events never replace authoritative order state', async ({ page, request }) => {
   await nextCheckoutPage(page);
-  await page.getByRole('button', { name: 'Allow optional reports', exact: true }).click();
+  await settings(page).getByRole('button', { name: 'Accept all', exact: true }).click();
   const reports: unknown[] = [];
   page.on('request', req => { if (new URL(req.url()).pathname === '/api/commerce-events') reports.push(req.postDataJSON()); });
   await page.goto(checkoutOrigin + '/cart');

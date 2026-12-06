@@ -1,10 +1,11 @@
 "use client";
 import { buttonVariants, inputClass, selectClass, textareaClass } from './shadcn/styles';
 import { ProductAudienceFields, type ProductAudience } from "./product-audience";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { SwitchRow } from "./kit";
 import { OfferField } from "./offer-field";
+import { ProductVatProvider, VatPriceFields, VatSwitch, type ProductVatSetup } from "./product-vat";
 import { PendingPhotosContext } from "./photo-context";
 import { uploadWithReceipt } from '../../lib/admin/photo-upload';
 import { uploadArtwork } from '../../lib/admin/artwork-upload';
@@ -19,7 +20,9 @@ import { CloudArrowUpIcon } from "@heroicons/react/24/outline";
 import { adminRequest } from "./controls";
 import { useConfirm } from "./confirm-dialog";
 import { whatsappRetryKey } from '../../lib/admin/whatsapp-retry';
-import { readCatalogueContext, type CatalogueContext } from '@almina/contracts';
+import { readCatalogueContext, type CatalogueContext, type ProductPlacement, type Taxonomy } from '@almina/contracts';
+import { CategoryPicker } from './category-picker';
+import { PlacementsPicker } from './placements-picker';
 import { editorHref, listHref } from '../../lib/admin/catalogue-links';
 import { nextInQueue } from '../../lib/admin/catalogue-client';
 
@@ -37,7 +40,10 @@ export type FieldKind =
   | "toggle"
   | "tags"
   | "combobox"
+  | "category"
+  | "placements"
   | "offer"
+  | "vat-price"
   | "file"
   | "hidden";
 
@@ -62,6 +68,11 @@ export type Field = {
   suffix?: string;
   placeholder?: string;
   rows?: number;
+  /** Category picker: the hierarchy, the saved subcategory and the name shown if the saved category is unavailable. */
+  taxonomy?: Taxonomy;
+  subcategory?: string | undefined;
+  /** Placements picker: the extra places the product is saved in. */
+  placements?: ProductPlacement[];
   /** Combobox: "brand" or "category" lets the admin add a missing value from the dropdown. */
   creatable?: "brand" | "category";
   accept?: string;
@@ -315,7 +326,11 @@ function ComboField({ id, field }: { id: string; field: Field }) {
 
 function renderField(field: Field) {
   if (field.kind === "offer") return <OfferField key={field.name} name={field.name} label={field.label} initial={field.value} />;
+  if (field.kind === "vat-price") return <VatPriceFields key={field.name} saved={field.value ?? ""} />;
   if (field.kind === "combobox") return <ComboField key={field.name} id={`field-${field.name}`} field={field} />;
+  if (field.kind === "placements" && field.taxonomy) return <PlacementsPicker key={field.name} id={`field-${field.name}`} label={field.label} taxonomy={field.taxonomy} placements={field.placements ?? []} />;
+  if (field.kind === "category" && field.taxonomy) return <CategoryPicker key={field.name} id={`field-${field.name}`} label={field.label} taxonomy={field.taxonomy}
+    category={field.value} subcategory={field.subcategory} fallbackLabel={field.options?.find(option => option.value === field.value)?.label} />;
   const id = `${field.name}-${Math.abs(hash(field.name + (field.label ?? "")))}`;
   const kind = resolveKind(field);
   if (kind === "hidden") {
@@ -466,6 +481,7 @@ export function AdminForm({
   multipart = false,
   confirm,
   productAudience,
+  productVat,
   footerNote,
   productMedia,
   productChecks,
@@ -485,6 +501,8 @@ export function AdminForm({
   multipart?: boolean;
   confirm?: string;
   productAudience?: ProductAudience;
+  /** Product editor: the saved VAT flag and the shop's VAT rule, for the switch and price fields. */
+  productVat?: ProductVatSetup;
   footerNote?: ReactNode;
   productMedia?: ReactNode;
   productChecks?: ReactNode;
@@ -501,7 +519,10 @@ export function AdminForm({
 }) {
   const router = useRouter();
   const { ask, dialog } = useConfirm();
-  const [pending, setPending] = useState(false);
+  const [saving, setPending] = useState(false);
+  // A saved product stays locked until its fields have been rebuilt, so nothing typed in between is thrown away.
+  const [refreshing, startRefresh] = useTransition();
+  const pending = saving || refreshing;
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   useEffect(() => { if (message) toast.success(message); }, [message]);
@@ -677,7 +698,9 @@ export function AdminForm({
         if (mode === 'next' && productId) await openNext(productId);
         else if (mode === 'another') router.push('/admin/products/new');
         else if (path === 'products') router.push(`/admin/products/${savedProductId}`);
-        else { setPublished(publish); router.refresh(); setVersion(value => value + 1); setStockChanged(false); }
+        // The fields are rebuilt together with the saved record. Rebuilt any sooner they take the values from before this
+        // save, and saving again would put those back.
+        else startRefresh(() => { setPublished(publish); router.refresh(); setVersion(value => value + 1); setStockChanged(false); });
         return;
       }
       setMessage(
@@ -740,15 +763,17 @@ export function AdminForm({
     <div className="[&_h2]:m-0 [&_h2]:text-base [&_h2]:font-semibold [&_p]:m-0 [&_p]:mt-0.5 [&_p]:text-[13px] [&_p]:text-mute"><h2>{title}</h2>{description ? <p>{description}</p> : null}</div>{body}
   </section>;
   const stockFieldNames = ['stock', 'stockReason'];
+  const priceAndStock = (body: ReactNode) => productVat ? <ProductVatProvider {...productVat}>{body}</ProductVatProvider> : body;
   const moreGroups = ['Care & usage', 'Identifiers', 'Variants', 'Catalogue feeds'].filter(name => named(name).length);
   const productBody = <>
     {card('Basics', '', grid(named('Basics')))}
-    {card('Price & stock', '', <>
-      {/* Stock is shared by every channel, so only the retail price and offer follow the Retail switch. */}
+    {card('Price & stock', '', priceAndStock(<>
+      {/* VAT and stock are shared by every channel, so only the retail price and offer follow the Retail switch. */}
+      <VatSwitch />
       <fieldset disabled={!pricing.trade.retail} hidden={!pricing.trade.retail} className="m-0 min-w-0 border-0 p-0">{grid(named('Pricing').filter(field => !stockFieldNames.includes(field.name)))}</fieldset>
       {!pricing.trade.retail ? <p className="m-0 text-[13px] text-mute">Retail is off for this product. Turn it on under More details to set a retail price.</p> : null}
       {grid(named('Pricing').filter(field => stockFieldNames.includes(field.name)))}
-    </>)}
+    </>))}
     {card('Listing', 'Optional. A pack size and description help customers choose.', grid(named('Listing')))}
     <details className="group rounded-xl border border-line bg-surface" onInvalidCapture={event => { (event.target as HTMLElement).closest('details')?.setAttribute('open', ''); }}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
