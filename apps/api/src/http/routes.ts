@@ -27,8 +27,8 @@ import { branchDirectorySchema, serviceabilityPolicySchema } from '@almina/contr
 import { commercePolicySchema, customerOrderDtoSchema } from '@almina/contracts';
 import { indexSearchBatch,suggestProducts } from '../modules/growth/search.js';
 import { saveCustomerProfile,customerAuthOptions,customerCookie,customerToken,requestEmailCode,verifyEmailCode,googleSignIn,customerIdentity,customerLogout,customerOrders,saveCustomerPreferences,customerAddresses,updateCustomerAddresses } from '../modules/growth/customers.js';
-import { growthPageSchema, pharmacyProfileSchema, growthKinds, growthSlug } from '@almina/contracts';
-import { growthPages, growthPage, saveGrowthPage, saveLegacyGrowthPage, pharmacyProfile, savePharmacyProfile } from '../modules/growth/repository.js';
+import { growthPageSchema, pharmacyProfileSchema, assistedItemsSchema, growthKinds, growthSlug } from '@almina/contracts';
+import { growthPages, growthPage, saveGrowthPage, saveLegacyGrowthPage, pharmacyProfile, savePharmacyProfile, assistedItems, saveAssistedItems } from '../modules/growth/repository.js';
 import { z as growthZ } from 'zod';
 import { orderCostInputSchema,orderCostViewSchema,growthMetricsResponseSchema } from '@almina/contracts';
 import { orderCosts,recordOrderCosts } from '../modules/growth/economics.js';
@@ -351,6 +351,11 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
     router.post(`/admin/growth/${part}`,async(req,res)=>{const user=await identity(req,true);const query=validate(part==='page'?growthZ.object({merchandising:growthZ.literal('1').optional()}).strict():emptyQuerySchema,req.query);verifyBrowserMutation(req,origins);if(part==='page'){const modern='merchandising' in query&&query.merchandising==='1';send(res,modern?growthPageSchema:legacyGrowthPageSchema,await (modern?saveGrowthPage:saveLegacyGrowthPage)(await getDb(),req.body,user.id));}else send(res,pharmacyProfileSchema,await savePharmacyProfile(await getDb(),req.body,user.id));});
     router.all(`/admin/growth/${part}`,(_req,res,next)=>{res.set('Allow',part==='profile'?'GET, HEAD, POST':'POST');next(new HttpError(405,'METHOD_NOT_ALLOWED'));});
   }
+  // Items supplied only through the pharmacist: removed pages for them ask the shopper to message the pharmacy.
+  read('/growth/assisted',async(req,res)=>{validate(emptyQuerySchema,req.query);send(res,assistedItemsSchema,await assistedItems(await getDb()));});
+  router.get('/admin/growth/assisted',async(req,res)=>{noBody(req);await identity(req,true);validate(emptyQuerySchema,req.query);send(res,assistedItemsSchema,await assistedItems(await getDb()));});
+  router.post('/admin/growth/assisted',async(req,res)=>{const user=await identity(req,true);validate(emptyQuerySchema,req.query);verifyBrowserMutation(req,origins);send(res,assistedItemsSchema,await saveAssistedItems(await getDb(),req.body,user.id));});
+  router.all('/admin/growth/assisted',(_req,res,next)=>{res.set('Allow','GET, HEAD, POST');next(new HttpError(405,'METHOD_NOT_ALLOWED'));});
   // Homepage sections (Website & growth → Homepage). Public read returns the published layout or 404 (use built-in homepage).
   const layoutQuery=growthZ.object({locale:growthZ.enum(['en','ar']).default('en')}).strict();
   read('/growth/home-layout',async(req,res)=>{const query=validate(layoutQuery,req.query);const layout=await publishedHomeLayout(await getDb(),query.locale);if(!layout)throw new HttpError(404,'NOT_FOUND');send(res,homeLayoutSchema,layout);});

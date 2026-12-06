@@ -1,6 +1,6 @@
 import 'server-only';
 import { cache } from 'react';
-import { commercePolicySchema, growthPageSchema, homeLayoutAdminSchema, homeLayoutSchema, pharmacyProfileSchema, branchDirectorySchema, type GrowthPage } from '@almina/contracts';
+import { commercePolicySchema, growthPageSchema, homeLayoutAdminSchema, homeLayoutSchema, pharmacyProfileSchema, branchDirectorySchema, assistedItemsSchema, type GrowthPage } from '@almina/contracts';
 import { z } from 'zod';
 import { getWebEnvironment } from './env';
 import { catalogContentTags, windowedReadPolicy } from '../catalog/cache-policy';
@@ -14,6 +14,8 @@ async function read(path:string) {
   return (await response.json() as {data:unknown}).data;
 }
 export const getPharmacyProfile=cache(async()=>pharmacyProfileSchema.parse(await read('profile')??{}));
+/** Items supplied only through the pharmacist. A failed read means none are treated as listed. */
+export const getAssistedItems=cache(async()=>{try{return assistedItemsSchema.parse(await read('assisted')??{}).items;}catch{return [];}});
 export const getBranchDirectory=cache(async()=>{try{return branchDirectorySchema.parse(await read('branches')??{});}catch{return branchDirectorySchema.parse({});}});
 export async function getGrowthPages(kind?:GrowthPage['kind'],locale='en',offset=0){const query=new URLSearchParams({merchandising:'1',locale,offset:String(offset),...(kind?{kind}:{})});return z.object({items:z.array(growthPageSchema),hasNext:z.boolean()}).parse(await read('pages?'+query)??{items:[],hasNext:false});}
 export const getGrowthPage=cache(async(kind:GrowthPage['kind'],slug:string,locale='en')=>{const row=await read('page?'+new URLSearchParams({kind,slug,locale,merchandising:'1'}));return row?growthPageSchema.parse(row):null;});

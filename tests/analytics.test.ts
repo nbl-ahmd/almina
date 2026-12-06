@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { analyticsMode, contactChannel, productSignal, searchTerm, withoutPermission, safePath, safeUrl, sanitizeCapture } from '../apps/web/src/lib/analytics/policy';
+import { analyticsMode, contactChannel, productSignal, searchTerm, withoutPermission, safePath, safeUrl, sanitizeCapture, contactContext } from '../apps/web/src/lib/analytics/policy';
 import { ga4Event, ga4Page } from '../apps/web/src/lib/analytics/ga4';
 import { purchaseDetails } from '../apps/web/src/lib/analytics/purchase';
 import { readWebEnvironment } from '@almina/config/env';
@@ -154,4 +154,16 @@ test('the Google measurement ID is optional and a mistyped one only switches it 
   assert.equal(readWebEnvironment({}).GA4_MEASUREMENT_ID, undefined);
   assert.equal(readWebEnvironment({ GA4_MEASUREMENT_ID: 'G-ABC1234567' }).GA4_MEASUREMENT_ID, 'G-ABC1234567');
   assert.equal(readWebEnvironment({ GA4_MEASUREMENT_ID: 'UA-1234' }).GA4_MEASUREMENT_ID, undefined);
+});
+
+test('a dead link is counted by its section and cleaned words only, and a chat click carries where it sat', () => {
+  const view = capture('not_found_viewed', { missing_section: 'brands', missing_term: 'viagra', assisted: true, locale: 'en', $current_url: `${origin}/brands/viagra?utm_term=x`, $pathname: '/brands/viagra', message: 'hello', phone: '971500000000' });
+  assert.deepEqual(view?.properties, { missing_section: 'brands', missing_term: 'viagra', assisted: true, locale: 'en', $current_url: `${origin}/brands/:brand`, $pathname: '/brands/:brand' });
+  assert.equal(capture('not_found_viewed', { missing_term: 'a@b.invalid', missing_section: 'https://evil.invalid' })?.properties.missing_term, undefined);
+  assert.equal(capture('not_found_viewed', { missing_term: 'x'.repeat(61) })?.properties.missing_term, undefined);
+  assert.equal(capture('not_found_viewed', { missing_term: 'فيجرا 50' })?.properties.missing_term, 'فيجرا 50');
+  const attributes: Record<string, string> = { 'data-contact-source': 'not_found', 'data-missing-section': 'brands', 'data-missing-term': 'viagra', 'data-assisted': 'true' };
+  assert.deepEqual(contactContext(name => attributes[name] ?? null), { contact_source: 'not_found', missing_term: 'viagra', missing_section: 'brands', assisted: true });
+  assert.deepEqual(contactContext(() => null), {});
+  assert.equal(contactContext(name => name === 'data-contact-source' ? 'search_empty' : name === 'data-missing-term' ? 'x'.repeat(61) : null).missing_term, undefined);
 });

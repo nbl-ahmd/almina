@@ -60,7 +60,7 @@ const domain = (value: unknown) => value === '$direct' || (typeof value === 'str
 
 const events = new Set(['$pageview', '$pageleave', '$web_vitals', 'product_viewed', 'product_added_to_cart', 'cart_updated',
   'checkout_reviewed', 'checkout_confirmed', 'checkout_failed', 'client_error', 'search_performed', 'search_matched',
-  'campaign_viewed', 'campaign_clicked', 'contact_clicked',
+  'campaign_viewed', 'campaign_clicked', 'contact_clicked', 'not_found_viewed',
   'checkout_started', 'search_result_clicked', 'cart_viewed', 'product_removed_from_cart', 'customer_signed_in', 'product_saved']);
 
 /** Set by the SDK: identifiers, device description and scroll depth. None carries page content. */
@@ -79,7 +79,11 @@ const shopKeys: Record<string, (value: unknown) => unknown> = {
   product_id: matching(/^[a-fA-F0-9]{24}$/), product_name: text(200), product_category: text(100), product_brand: text(100),
   price_aed: amount, quantity: amount, value_aed: amount, item_count: amount, position: amount,
   payment_method: matching(/^[a-z_]{1,20}$/), error_code: matching(/^[A-Z_]{1,40}$/), campaign: matching(/^[a-z0-9-]{1,100}$/),
-  channel: matching(/^(phone|whatsapp|email)$/), locale: matching(/^(en|ar)$/),
+  channel: matching(/^(phone|whatsapp|email)$/),
+  // Where the shopper was stopped and the words of the address they came to (letters, digits and spaces, 60 at most): the owner sees which
+  // dead links bring demand. Never the message, number or full address.
+  contact_source: matching(/^(not_found|search_empty|out_of_stock)$/), missing_section: matching(/^(products|brands|categories|offers|other)$/),
+  missing_term: matching(/^(?=.{1,60}$)[\p{L}\p{N}]+( [\p{L}\p{N}]+)*$/u), assisted: flag, locale: matching(/^(en|ar)$/),
   ...Object.fromEntries(['LCP', 'INP', 'CLS', 'FCP', 'TTFB'].map(name => [`$web_vitals_${name}_value`, amount])),
   test_payment: flag, product_otc: flag, sign_in_method: matching(/^(email|google)$/), search_term: value => searchTerm(value),
 };
@@ -121,7 +125,7 @@ export type ProductSignal = { product_id: string; product_name: string; product_
 /** Owner's decision, 6 December 2026: general-sale and OTC products are named, and search words are measured, except
  *  where they point to a health condition or intimate use. Prescription and unclassified products are never named. */
 const withheldCategories = new Set(['condoms', 'sexualwellness', 'sexualhealth', 'femininecare', 'diaper', 'general']);
-const sensitiveName = /diabet|gluco(se|meter)|insulin|lancet|needle|syringe|blood pressure|\bbpm?\b|pregnan|ovulat|fertil|conception|prenatal|pre-natal|condom|lubric|\bdelay\b|erect|libido|desensiti|incontinen|catheter|ostomy|adult (dry|diaper|pant)|\bhiv\b|stool|urine|menstr|sanitary|maternity|\btest\b|حمل|واقي|سكري|[اأإ]نسولين|الدورة الشهرية|الانتصاب|فحص/i;
+export const sensitiveName = /diabet|gluco(se|meter)|insulin|lancet|needle|syringe|blood pressure|\bbpm?\b|pregnan|ovulat|fertil|conception|prenatal|pre-natal|condom|lubric|\bdelay\b|erect|libido|desensiti|incontinen|catheter|ostomy|adult (dry|diaper|pant)|\bhiv\b|stool|urine|menstr|sanitary|maternity|\btest\b|حمل|واقي|سكري|[اأإ]نسولين|الدورة الشهرية|الانتصاب|فحص/i;
 
 /** The shopper's search words, or nothing when they could hold a phone, email or ID number, or name a withheld matter. */
 export function searchTerm(value: unknown): string | undefined {
@@ -152,4 +156,13 @@ export function contactChannel(href: string): 'phone' | 'whatsapp' | 'email' | u
   if (href.startsWith('tel:')) return 'phone';
   if (href.startsWith('mailto:')) return 'email';
   return /^https:\/\/(wa\.me|api\.whatsapp\.com)\//.test(href) ? 'whatsapp' : undefined;
+}
+
+/** What a contact link says about where it sat, from the attributes the shop puts on it. Anything else is left out. */
+export function contactContext(read: (name: string) => string | null): Record<string, unknown> {
+  const source = read('data-contact-source');
+  if (!source) return {};
+  const term = read('data-missing-term');
+  return { contact_source: source, ...(term && term.length <= 60 ? { missing_term: term } : {}),
+    ...(read('data-missing-section') ? { missing_section: read('data-missing-section') } : {}), ...(read('data-assisted') === 'true' ? { assisted: true } : {}) };
 }

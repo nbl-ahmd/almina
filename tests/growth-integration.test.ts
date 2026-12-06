@@ -60,6 +60,15 @@ test('growth content, authentication and search on disposable replica set',{skip
  const hostileLogout=await fetch(origin+'/api/v1/customers/logout',{method:'POST',headers:{...browser,Origin:'https://evil.invalid'},body:'{}'});assert.equal(hostileLogout.status,403);
  // GET registration must not shadow these POST routes with a premature 405.
  const profile=await fetch(origin+'/api/v1/admin/growth/profile',{method:'POST',headers:{...browser,Cookie:cookie},body:JSON.stringify({address:'Synthetic address',revision:1})});assert.equal(profile.status,200);
+ // The pharmacist-assisted list: public read, admin-only write, optimistic revision, unchanged pharmacy details.
+ const assistedBody=JSON.stringify({items:[{name:'Synthetic medicine',nameAr:''}],revision:0});
+ assert.equal((await fetch(origin+'/api/v1/admin/growth/assisted',{method:'POST',headers:browser,body:assistedBody})).status,401);
+ assert.equal((await fetch(origin+'/api/v1/admin/growth/assisted',{method:'POST',headers:{...browser,Cookie:cookie,Origin:'https://evil.invalid'},body:assistedBody})).status,403);
+ assert.equal((await fetch(origin+'/api/v1/admin/growth/assisted',{method:'POST',headers:{...browser,Cookie:cookie},body:JSON.stringify({items:[{name:'x',price:1}],revision:0})})).status,400);
+ assert.equal((await fetch(origin+'/api/v1/admin/growth/assisted',{method:'POST',headers:{...browser,Cookie:cookie},body:assistedBody})).status,200);
+ assert.equal((await fetch(origin+'/api/v1/admin/growth/assisted',{method:'POST',headers:{...browser,Cookie:cookie},body:assistedBody})).status,409);
+ const listed=await (await fetch(origin+'/api/v1/growth/assisted')).json() as {data:{items:{name:string}[];revision:number}};assert.deepEqual([listed.data.items.map(item=>item.name),listed.data.revision],[['Synthetic medicine'],1]);
+ assert.equal(JSON.stringify(await (await fetch(origin+'/api/v1/growth/profile')).json()).includes('assisted'),false);
  const delivery=await fetch(origin+'/api/v1/admin/growth/delivery',{method:'POST',headers:{...browser,Cookie:cookie},body:'{}'});assert.equal(delivery.status,400);
  const saved=await fetch(origin+'/api/v1/customers/saved',{method:'POST',headers:browser,body:'{}'});assert.equal(saved.status,401);
  const hostile=await fetch(origin+'/api/v1/admin/growth/rewards',{method:'POST',headers:{...browser,Cookie:cookie,Origin:'https://evil.invalid'},body:'{}'});assert.equal(hostile.status,403);

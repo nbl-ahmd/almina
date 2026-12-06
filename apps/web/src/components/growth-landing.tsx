@@ -46,7 +46,9 @@ async function resolve(kind:GrowthPage['kind'],slug:string,locale='en') {
   return {kind:'brand',slug,locale:'en',title:name,description:`Explore ${name} products, current AED prices and availability at Al Mina Pharmacy in Ras Al Khaimah.`,body:`Browse the available ${name} range below. Compare pack sizes and product details to find the option that suits your routine.\n\nEach product page includes its current price and available details. Check the packaging directions and ask the pharmacy if you need help choosing. Delivery charges and the final total are confirmed at checkout.`,image:'',imageAlt:'',mobileImage:'',homepagePlacement:'none',priority:0,ctaLabel:'',heroLayout:'image',textTone:'dark',ctaHref:'',stripSlot:'home-middle',popupLayout:'card',productIds:[],categories:[],faqs:[],published:true,healthContent:false,reviewer:'',startsAt:null,endsAt:null,bundle:false,bundleReason:'',terms:'',revision:0,sections:[]} satisfies GrowthPage;
 }
 export async function growthMetadata(kind:GrowthPage['kind'],slug:string,locale='en') {
-  const page=await resolve(kind,slug,locale);if(!page)notFound();
+  const page=await resolve(kind,slug,locale);
+  // The page itself throws not-found; doing it here would leave the server-rendered body empty.
+  if(!page)return {title:'Page not found'};
   // Generated brand pages (no staff page yet) use the search phrasing; staff pages keep the title they wrote.
   const generated=kind==='brand'&&page.revision===0;
   const metadata=metadataFor(generated?`${page.title} Products in Ras Al Khaimah`:page.title,page.description,growthPagePath(page),{});
