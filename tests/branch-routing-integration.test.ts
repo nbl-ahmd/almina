@@ -8,10 +8,12 @@ import { saveOrderRouting, previewOrderRouting } from '../apps/api/src/modules/o
 import { readOrderRouting, routingRecipients } from '../apps/api/src/modules/orders/routing';
 import { retainedOrderList, retainedOrderDetail } from '../apps/api/src/modules/orders/compatibility-reads';
 import { saveZone, saveZoneSettings, deliverySettings, reassignDelivery, coverageAt } from '../apps/api/src/modules/delivery/service';
+import { recordOrderAlert } from '../apps/api/src/modules/notifications/center';
 import { migrateCommerce } from '../scripts/migrations/commerce';
 import { backfillBranchRouting, rollbackBranchRouting } from '../scripts/migrations/branch-routing';
 const uri = process.env.COMMERCE_TEST_URI;
 assert.ok(uri || process.env.REQUIRE_DATABASE_TESTS !== '1', 'Disposable database required');
+function owner2(order: Record<string, unknown> | null) { return (order?.branchRouting as { branchId?: string | null } | undefined)?.branchId ?? null; }
 test('every new order is stamped with one owner and a reason; visibility, reassignment and the outside-zone opt-in follow the stamp', { skip: !uri }, async () => {
   assert.match(uri!, /^mongodb:\/\/127\.0\.0\.1:\d+\/\?replicaSet=almina_test$/);
   const client = await new MongoClient(uri!).connect(), db = client.db('almina_branchroute_' + randomUUID().replaceAll('-', ''));
@@ -104,12 +106,24 @@ test('every new order is stamped with one owner and a reason; visibility, reassi
     const race = await Promise.allSettled([a, c].map(target => reassignDelivery(db, String(inB.order._id), { branchId: target === a ? c : b, expectedBranchId: a, reason }, adminId)));
     assert.equal(race.filter(row => row.status === 'fulfilled').length, 1, 'concurrent reassignments cannot both win');
     // A branch with no receiving login cannot be chosen.
+    await db.collection('orders').updateOne({ _id: inB.order._id }, { $set: { 'branchRouting.branchId': a } }); // the race above may have left it with any owner
     await db.collection('users').updateOne({ _id: new ObjectId(staffB.id) }, { $set: { disabled: true } });
     const owner = (await db.collection('orders').findOne({ _id: inB.order._id }))!.branchRouting.branchId as string;
     await assert.rejects(reassignDelivery(db, String(inB.order._id), { branchId: b, expectedBranchId: owner, reason }, adminId), { code: 'INVALID_TRANSITION' });
     // ...and an area whose branch has no login falls to the default branch instead of becoming unowned.
     assert.equal((await place(customer(areaB!.name))).order.branchRouting.branchId, c);
     await db.collection('users').updateOne({ _id: new ObjectId(staffB.id) }, { $unset: { disabled: '' } });
+
+    // An order that predates stamping has no owner on record: reassigning it expects `null`, then it is stamped manual.
+    const legacyBody: Record<string, unknown> = { ...(await db.collection('orders').findOne({ _id: inB.order._id }))! };
+    for (const key of ['_id', 'branchRouting', 'deliveryAssignment']) delete legacyBody[key];
+    const legacyId = (await db.collection('orders').insertOne({ ...legacyBody, orderId: `legacy-${randomUUID()}`, assignmentHistory: [] })).insertedId;
+    await assert.rejects(reassignDelivery(db, String(legacyId), { branchId: c, expectedBranchId: a, reason }, adminId), { code: 'IDEMPOTENCY_CONFLICT' });
+    await reassignDelivery(db, String(legacyId), { branchId: c, expectedBranchId: null, reason }, adminId);
+    assert.deepEqual([(await db.collection('orders').findOne({ _id: legacyId }))!.branchRouting.branchId, (await db.collection('orders').findOne({ _id: legacyId }))!.branchRouting.rule], [c, 'manual']);
+    // Alerts follow the stamp, not the polygon assignment.
+    await recordOrderAlert(db, (await db.collection('orders').findOne({ _id: inB.order._id }))!);
+    assert.equal((await db.collection('staff_alerts').findOne({ entityId: String(inB.order._id), kind: 'order', resolved: false }))?.branchId, owner2(await db.collection('orders').findOne({ _id: inB.order._id })));
 
     // Nearest mode uses the pin; without one it falls back to the area rule.
     await saveOrderRouting(db, { ...(await readOrderRouting(db)), mode: 'nearest' }, adminId);

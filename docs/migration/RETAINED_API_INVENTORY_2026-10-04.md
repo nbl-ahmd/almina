@@ -158,6 +158,7 @@ Marketing artwork (2026-10-23): staff may upload a bounded, decoded raster throu
 | --- | --- | --- | --- |
 | GET | /api/auth/order-routing | admin | Maintained routing health |
 | PUT | /api/auth/order-routing | admin | Revision-checked audited routing configuration |
+| POST | /api/auth/order-routing/preview | admin | Read-only address test using the saved routing policy |
 | PUT | /api/auth/users/:id/assignment | admin | Serialized staff branch assignment |
 | GET | /api/orders/receiving | orders | Scoped receiving signals |
 | GET | /api/orders/events | orders | Data-free order-change stream (server-sent events) fed by one change stream per API process |

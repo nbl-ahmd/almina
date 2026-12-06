@@ -56,7 +56,7 @@ export function BranchRoutingView({ data, onSaved, onOpenBranch }: { data: Branc
         await adminRequest('auth/order-routing', 'PUT', { revision: saved.revision, mode, branches, fallbackBranchId: fallback || null });
       await onSaved();
       toast.success('Routing saved. It applies to new orders only.');
-    } catch (failure) { toast.error(failure instanceof Error ? failure.message : 'Could not save routing. Please try again.'); }
+    } catch (failure) { toast.error(failure instanceof Error ? failure.message : 'Could not save routing. Please try again.'); await onSaved().catch(() => undefined); }
     finally { setBusy(false); }
   }
   if (!saved.branches.length) return <Card title="Order routing" description="Decide which branch receives each order."><EmptyState title="Add a branch first">Create a branch and its store login on the Branches tab, then come back to choose how orders reach it.</EmptyState></Card>;

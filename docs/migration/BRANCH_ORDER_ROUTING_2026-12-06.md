@@ -104,10 +104,17 @@ effect is a no-op. Writes `branchRouting` (rule `manual`, revision +1), `assignm
   `rule:'zone'` only on orders that already have `deliveryAssignment.branchId` and no `branchRouting`; rollback removes
   only stamps carrying `backfilledAt`. **It has not been run against production.** Tested on disposable databases only.
 - Deploy API and web together (the web gateway allow-lists the new fields and the preview route).
-- Rollback of behaviour: set the mode to **Off** in Branches → Order routing (or `mode: 'legacy'`). Stamped orders keep
-  their owner and stay visible to it. Code rollback is safe because old code ignores `mode`, `priority`,
-  `branchRouting` and `acceptOutside`; old code would then use `active`, which this release keeps in step with `mode`
-  (note: `nearest` and `all` read as `active: false` to old code, i.e. old behaviour).
+- Rollback of behaviour: set the mode to **Off** in Branches → Order routing (or `mode: 'legacy'`). New orders stop being
+  stamped; stamped orders keep their owner.
+- Rollback of code: **do not roll back the code while routed orders are open.** Old code ignores `branchRouting`, so a
+  branch would stop seeing orders that were routed by *nearest*, *all branches*, the *default branch* or a manual
+  reassignment (only orders matching the old read-time area rule stay visible). Administrators still see everything.
+  Safe procedure: switch the mode to Off, let open orders drain (or reassign them), then roll back the code. Old code
+  otherwise tolerates the new optional fields and reads `active`, which this release keeps in step with `mode`
+  (`nearest` and `all` read as `active: false`).
+- Alerts and push follow the stamp too (`staff_alerts.branchId`, push recipients); in All mode alerts are unscoped and the
+  feed re-checks per-order visibility.
+- Wholesale orders were already area-routed before this release and are stamped the same way.
 - No index was added: staff order reads are already bounded by `createdAt` pagination. If order volume grows, add
   `{ 'branchRouting.branchId': 1, createdAt: -1 }`.
 

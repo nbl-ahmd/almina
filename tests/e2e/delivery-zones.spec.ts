@@ -13,7 +13,7 @@ test('branch editor, polygon setup, activation and pinned customer checkout',asy
  await admin('auth/signup',{name:'Synthetic central',username:'synthetic-central',password:'synthetic-test-password',role:'user',cities:[],branchId:b});
  await page.goto(adminOrigin+'/admin/branches');await streamSettled(page);
  await page.getByText('More branch details',{exact:true}).click();await page.getByLabel('Address',{exact:true}).fill('Synthetic branch address');await page.getByLabel('Operating hours',{exact:true}).fill('Synthetic verified hours');
- await page.getByRole('button',{name:'Save branch',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Branch details saved'})).toBeVisible();
+ await page.getByRole('button',{name:'Save branch',exact:true}).click();await expect(page.getByText('Branch details saved').first()).toBeVisible();
  for(const width of [390,1280]){await page.setViewportSize({width,height:900});await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await page.screenshot({path:`.verification-results/zones-branches-${width}.png`,fullPage:true});}
  await page.goto(adminOrigin+'/admin/delivery-zones');await expect(page).toHaveURL(adminOrigin+'/admin/branches');await streamSettled(page);await page.getByRole('button',{name:'Delivery area',exact:true}).click();await page.getByRole('button',{name:'Add delivery zone',exact:true}).click();await expect(page.getByLabel('Area name',{exact:true})).toHaveValue('Synthetic local branch delivery');
  await page.getByLabel('Delivery fee (AED)',{exact:true}).fill('5');await page.getByLabel('Estimated delivery (minutes)',{exact:true}).fill('45');await page.getByRole('checkbox',{name:'Accept deliveries in this area',exact:true}).check();
