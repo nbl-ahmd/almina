@@ -89,7 +89,7 @@ test('the looked-for words come from the address and nothing else', () => {
 test('markup, links and long text in an address cannot reach the message', () => {
   const found = missingTerm('/brands/%3Cscript%3Ealert(1)%3C%2Fscript%3E-https%3A%2F%2Fevil.test%2F' + 'a'.repeat(200))!;
   assert.match(found.term, /^[\p{L}\p{N} ]{1,60}$/u);
-  const message = assistMessage('en', found.term);
+  const message = assistMessage('en', found.term, 'search');
   assert.doesNotMatch(message, /[<>()]|https?:/);
 });
 test('the message names what they looked for, in English and Arabic, or stays general', () => {

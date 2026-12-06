@@ -92,3 +92,13 @@ by older code. No collection, price, stock or URL changed. The storefront 404 st
   Rollback: set those three back to false/null in project settings.
 - GA4 property `414471023` had only about 65 page views in 28 days and none of the new events (not deployed yet). Custom dimensions and key events must be
   registered in the GA4 admin UI (the available connector is read-only): `contact_source`, `missing_section`, `missing_term`, `assisted`; mark `generate_lead` as a key event.
+
+## Generic removed-page copy (2026-12-06, owner request)
+
+A removed page never names the product. Title, body and the prefilled WhatsApp message are the same for every removed address
+("Can't find what you need? Ask our pharmacist" / "I couldn't find the product I was looking for on your website"), in English and Arabic.
+The words from the address still go to analytics (`missing_term`), so demand per removed page stays visible. The visitor's own words
+are used only where they typed or chose them: the empty-search card, the sold-out card, and the page of an item the pharmacist lists
+(which is the page about that item). Copy follows plain conversion practice: say what happened in one clause, give the benefit
+(check it, suggest an alternative, point to the right product), one primary action, one line removing friction (no sign-up, the message
+goes to the pharmacy). No stock, speed or price promises, and no medical claims.
