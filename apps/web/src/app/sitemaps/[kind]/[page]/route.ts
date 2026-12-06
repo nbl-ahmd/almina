@@ -1,6 +1,6 @@
 import { getGrowthPages, getAssistedItems } from '../../../../lib/server/growth';
 import { growthPagePath } from '@almina/contracts';
-import { homeCollections, collectionHref, sitemapBrands, brandSlug, hasBrand } from '../../../../lib/catalog/merchandising';
+import { homeCollections, collectionHref, sitemapBrands, brandSlug } from '../../../../lib/catalog/merchandising';
 import { categoryHasNoProducts, getCategoryArtwork, getCategoryTree, getProducts } from '../../../../lib/server/catalog';
 import { nodeHref } from '../../../../lib/catalog/taxonomy';
 import { getCollectionProducts } from '../../../../lib/server/collections';
@@ -49,7 +49,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ kin
       // is left out: that page is noindex, and a sitemap must never submit an excluded address.
       for (const item of await getAssistedItems()) {
         const slug = brandSlug(item.name);
-        if (slug && !hasBrand(products, slug)) brandPaths.push('/brands/' + slug);
+        if (!slug) continue;
+        // Decide the way the page itself does: it serves the assisted page only when a brand search finds no product of that brand.
+        const found = (await getProducts({ q: item.name }).catch(() => ({ products: [] }))).products.some(product => brandSlug((product.brand || product.familyBrand || '').trim()) === slug);
+        if (!found) brandPaths.push('/brands/' + slug);
       }
     }
     const staticPaths = ['/', '/products', '/categories', '/offers', '/about', '/contact', '/ras-al-khaimah', '/brands',
