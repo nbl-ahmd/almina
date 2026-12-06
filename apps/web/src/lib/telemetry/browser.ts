@@ -13,7 +13,7 @@ export function usageChoice(): Choice {
     const value = localStorage.getItem(consentKey);
     if (value === 'allowed' || value === 'declined') return value;
     // An earlier refusal still stands.
-    return localStorage.getItem('almina.optional-usage.v1') === 'declined' ? 'declined' : 'unset';
+    return ['almina.optional-usage.v1', 'almina.optional-usage.v2'].some(old => localStorage.getItem(old) === 'declined') ? 'declined' : 'unset';
   }
   catch { return 'unset'; }
 }

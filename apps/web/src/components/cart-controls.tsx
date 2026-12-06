@@ -60,6 +60,7 @@ export function AddToCart({ id, stock, quantityPicker = false, compact = false, 
       saveCart(next > 0 ? lines.map(line => line.id === id ? { id, quantity: next } : line) : lines.filter(line => line.id !== id));
       recordCommerceEvent('cart_updated');
       if (next > inCart) { track('product_added_to_cart', { ...signal, quantity: next - inCart }); attributeCart(id); }
+      else if (next < inCart) track('product_removed_from_cart', { ...signal, quantity: inCart - next });
     } catch { void notify(u(locale,"Unable to save your cart in this browser.")); }
     finally { setPending(false); }
   }

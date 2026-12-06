@@ -83,7 +83,7 @@ try {
   // The only server with analytics configured; its provider host does not resolve and tests intercept it.
   const analytics = launch([next, 'start', '--hostname', '127.0.0.1', '--port', '4750'], new URL('apps/web/', root), {
     WEB_ORIGIN: 'http://127.0.0.1:4750', API_ORIGIN: 'http://127.0.0.1:4730', LEGACY_API_ORIGIN: 'http://127.0.0.1:4730', CHECKOUT_ENABLED: 'true',
-    POSTHOG_PROJECT_KEY: 'phc_syntheticSyntheticSynthetic000', POSTHOG_HOST: 'https://analytics.example.invalid', POSTHOG_COOKIELESS_ENABLED: 'true',
+    POSTHOG_PROJECT_KEY: 'phc_syntheticSyntheticSynthetic000', POSTHOG_HOST: 'https://analytics.example.invalid', POSTHOG_COOKIELESS_ENABLED: 'true', GA4_MEASUREMENT_ID: 'G-SYNTHETIC0',
   });
   const checkout = launch([next, 'start', '--hostname', '127.0.0.1', '--port', '4740'], new URL('apps/web/', root), {
     WEB_ORIGIN: 'http://127.0.0.1:4740', API_ORIGIN: 'http://127.0.0.1:4730', LEGACY_API_ORIGIN: 'http://127.0.0.1:4730', CHECKOUT_ENABLED: 'true', STRIPE_TEST_ENABLED:'true', COMMERCE_TELEMETRY_ENABLED: 'true',
