@@ -20,7 +20,7 @@ export function SearchJourney({searchId,query,locale,page,products,signals,child
  return()=>{observer.disconnect();if(timer)clearTimeout(timer);flush();};
  },[searchId,query,locale,page,products,consentVersion]);
  return <div ref={ref} onClick={event=>{const target=event.target as Element,article=target.closest('[data-product-id]'),id=article?.getAttribute('data-product-id'),position=id?products.indexOf(id)+1:0;
- if(id&&position>0&&target.closest('a')){// Analytics learns which product was opened from search, never the words typed.
+ if(id&&position>0&&target.closest('a')){// The words are measured once, with the search itself.
  track('search_result_clicked',{...signals?.[id],position:(page-1)*30+position});rememberSearch(searchId,id,(page-1)*30+position);reportSearchEvent({searchId,event:'search_result_clicked',items:[{productId:id,position:(page-1)*30+position}]});}
  }} onPointerDown={event=>{const target=event.target as Element,id=target.closest('[data-product-id]')?.getAttribute('data-product-id'),position=id?products.indexOf(id)+1:0;if(id&&position>0)rememberSearch(searchId,id,(page-1)*30+position);}} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){const id=(event.target as Element).closest('[data-product-id]')?.getAttribute('data-product-id'),position=id?products.indexOf(id)+1:0;if(id&&position>0)rememberSearch(searchId,id,(page-1)*30+position);}}}>{children}</div>;
 }

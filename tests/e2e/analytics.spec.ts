@@ -2,7 +2,7 @@ import { test, expect, customer, reset, productId, commerceOrigin } from './fixt
 import type { Page } from '@playwright/test';
 
 const origin = 'http://127.0.0.1:4750';
-const key = 'almina.optional-usage.v2';
+const key = 'almina.optional-usage.v3';
 type Sent = { event: string; properties: Record<string, unknown> };
 // The SDK ignores automated browsers, so these cases present an ordinary one.
 test.use({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' });
@@ -37,10 +37,12 @@ async function products(page: Page) {
     { name: 'Gentle Lotion', brand: 'Calm', productType: 'general', description: 'Synthetic', categoryName: 'Skin Care' },
     { name: 'Insulin Pen', brand: 'Medico', productType: 'otc', description: 'Synthetic' },
     { name: 'Quiet Pack', brand: 'Discreet', productType: 'general', description: 'Synthetic', categoryName: 'Condoms' },
+    { name: 'Allergy Tablets', brand: 'Relief', productType: 'otc', description: 'Synthetic', categoryName: 'Self Medications' },
   ] } });
   const { productIds } = await response.json() as { productIds: string[] };
   return { general: `${origin}/products/gentle-lotion--${productIds[0]}`, medicine: `${origin}/products/insulin-pen--${productIds[1]}`,
-    sensitive: `${origin}/products/quiet-pack--${productIds[2]}` };
+    sensitive: `${origin}/products/quiet-pack--${productIds[2]}`,
+    otc: `${origin}/products/allergy-tablets--${productIds[3]}` };
 }
 
 test('before a choice, counting is anonymous, stores nothing and never names medicines or searches', async ({ page }) => {
@@ -61,15 +63,34 @@ test('before a choice, counting is anonymous, stores nothing and never names med
   await sent.arrives('product_viewed', 3);
   expect(sent.named('product_viewed')[2]!.properties.product_name).toBeUndefined();
   expect(sent.named('product_viewed')[2]!.properties.product_category).toBeUndefined();
+  await page.goto(pages.otc);
+  await sent.arrives('product_viewed', 4);
+  expect(sent.named('product_viewed')[3]!.properties.product_name).toBeUndefined();
   await page.goto(`${origin}/search?q=insulin+pen`);
   await sent.arrives('search_performed');
+  await page.goto(`${origin}/search?q=allergy`);
+  await sent.arrives('search_performed', 2);
+  expect(sent.named('search_performed')[1]!.properties.search_term).toBeUndefined();
   for (const item of sent.events) expect(item.properties.$cookieless_mode).toBe(true);
   expect(await deviceKeys(page)).toEqual([]);
   const wire = sent.bodies.join('\n').toLowerCase();
-  for (const secret of ['insulin', 'metformin', 'medico', 'insulin-pen', 'gentle-lotion', 'quiet pack', 'discreet', 'condom']) expect(wire).not.toContain(secret);
+  for (const secret of ['insulin', 'metformin', 'medico', 'insulin-pen', 'gentle-lotion', 'quiet pack', 'discreet', 'condom', 'allergy tablets', 'relief']) expect(wire).not.toContain(secret);
 });
 
-test('opening a search result and starting checkout are counted without the search words', async ({ page }) => {
+test('with permission, OTC names and search words are sent but sensitive and personal words are not', async ({ page }) => {
+  const sent = await provider(page), pages = await products(page);
+  await page.addInitScript(storageKey => localStorage.setItem(storageKey, 'allowed'), key);
+  await page.goto(pages.otc);
+  await sent.arrives('product_viewed');
+  expect(sent.named('product_viewed')[0]!.properties).toMatchObject({ product_name: 'Allergy Tablets' });
+  for (const [index, query] of ['lotion', 'insulin', '0501234567'].entries()) {
+    await page.goto(`${origin}/search?q=${query}`);
+    await sent.arrives('search_performed', index + 1);
+  }
+  expect(sent.named('search_performed').map(item => item.properties.search_term)).toEqual(['lotion', undefined, undefined]);
+});
+
+test('opening a search result and starting checkout are counted', async ({ page }) => {
   const sent = await provider(page), pages = await products(page);
   await page.goto(`${origin}/search?q=lotion`);
   await page.locator('.catalog-results a[href*="gentle-lotion"]').first().click();
@@ -78,6 +99,10 @@ test('opening a search result and starting checkout are counted without the sear
   await page.goto(pages.general);
   await page.getByRole('button', { name: 'Add to cart: Gentle Lotion' }).first().click();
   await sent.arrives('product_added_to_cart');
+  await page.goto(`${origin}/cart`);
+  await sent.arrives('cart_viewed');
+  expect(sent.named('cart_viewed')).toHaveLength(1);
+  expect(sent.named('cart_viewed')[0]!.properties).toMatchObject({ item_count: 1 });
   // The sign-in step is not a started checkout; the form behind it is.
   await page.goto(`${origin}/checkout?guest=1`);
   await sent.arrives('checkout_started');
@@ -132,6 +157,38 @@ test('customizing starts with analytics off, and only a switched-on choice store
   await expect.poll(() => sent.bodies.length).toBeGreaterThan(0);
   await page.goto(origin + '/privacy');
   await expect(page.getByRole('article')).toContainText('PostHog');
+});
+
+/** Stands in for Google: the tag is never fetched, so the queue it would read is inspected instead. */
+async function google(page: Page) {
+  const requests: string[] = [];
+  await page.route(/googletagmanager\.com|google-analytics\.com/, async route => {
+    requests.push(route.request().url());
+    await route.fulfill({ status: 200, contentType: 'application/javascript', body: '' });
+  });
+  const queue = () => page.evaluate(() => JSON.stringify(((window as unknown as { dataLayer?: ArrayLike<unknown>[] }).dataLayer ?? []).map(entry => Array.from(entry))));
+  return { requests, queue };
+}
+
+test('Google Analytics loads only after permission and receives page types, never addresses or titles', async ({ page }) => {
+  await provider(page);
+  const tag = await google(page), pages = await products(page);
+  await page.goto(pages.medicine);
+  const banner = page.getByRole('region', { name: 'Cookie consent' });
+  await expect(banner).toBeVisible();
+  await page.waitForTimeout(1000);
+  expect(tag.requests).toEqual([]);
+  await banner.getByRole('button', { name: 'Accept all', exact: true }).click();
+  await expect.poll(() => tag.requests.length).toBe(1);
+  expect(tag.requests[0]).toContain('/gtag/js?id=G-SYNTHETIC0');
+  await expect.poll(tag.queue).toContain('page_view');
+  await page.getByRole('button', { name: 'Add to cart: Insulin Pen' }).first().click();
+  await expect.poll(tag.queue).toContain('add_to_cart');
+  const queued = await tag.queue();
+  expect(queued).toContain('/products/:product');
+  expect(queued.toLowerCase()).not.toContain('insulin');
+  await page.getByRole('link', { name: 'Privacy policy' }).first().click();
+  await expect(page.getByRole('article')).toContainText('Google Analytics');
 });
 
 test('a browser privacy signal and staff screens send nothing', async ({ page }) => {

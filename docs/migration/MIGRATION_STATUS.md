@@ -1,3 +1,26 @@
+## 2026-12-06 — Product names and search words in analytics (owner decision, not deployed)
+
+General-sale and OTC products are named to PostHog and GA4, and filtered search words are sent, with permission.
+Intimate and health-condition items stay withheld. No legal review. Details: [analytics](ANALYTICS_2026-11-27.md).
+
+## 2026-12-06 — Search reports join the analytics choice (branch `claude/ga4-measurement`, not deployed)
+
+One permission instead of two; wording updated. Until released, the live site keeps the separate checkbox described
+below. Details: [analytics](ANALYTICS_2026-11-27.md).
+
+## 2026-12-06 — Search improvement reports switched on (production setting)
+
+At the owner's request: `SEARCH_ANALYTICS_ENABLED` and `COMMERCE_TELEMETRY_ENABLED` on the API, and
+`COMMERCE_TELEMETRY_ENABLED` on the Vercel web project; no code change. Shoppers must still allow optional analytics and
+then the separate search control in Cookie settings. TTL indexes rest on the 27 October activation record (not rechecked).
+Rollback: set the three variables to `false` and redeploy.
+
+## 2026-12-05 — Google Analytics 4 beside PostHog (branch `claude/ga4-measurement`, not deployed)
+
+GA4 received nothing since the Next.js cutover removed the legacy tag. It is now a second destination of the same filtered,
+consented events, off until `GA4_MEASUREMENT_ID` is set. Earlier analytics approval is asked again. Turn the stream's
+Enhanced Measurement off before switching on. Legal review is still outstanding. Details: [analytics](ANALYTICS_2026-11-27.md).
+
 ## 2026-12-05 — Coupons: sign-in required, exclusions, per-customer limits, clearer editor (branch `claude/coupon-improvements`, not deployed)
 
 Only signed-in customers can use coupon codes, enforced in the commerce domain. Adds exclusions by product and category,

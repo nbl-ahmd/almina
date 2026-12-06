@@ -1,5 +1,6 @@
 import type { PostHog, PostHogConfig } from 'posthog-js/dist/module.slim.no-external';
-import { sanitizeCapture, type AnalyticsConfig, type AnalyticsMode } from './policy';
+import { sendGa4, stopGa4 } from './ga4';
+import { sanitizeCapture, withoutPermission, type AnalyticsConfig, type AnalyticsMode } from './policy';
 
 /** The only module that touches the analytics SDK. It is downloaded after the page is idle, and only when something may be sent.
  *  Every failure is swallowed: measurement can never affect shopping or checkout. */
@@ -24,7 +25,11 @@ export function analyticsOptions(settings: AnalyticsConfig, kind: Active): Parti
     // Each event leaves at once, so withdrawing permission leaves nothing queued.
     request_batching: false, disable_compression: true,
     ...(kind === 'anonymous' ? { cookieless_mode: 'always' as const, persistence: 'memory' as const } : { persistence: 'localStorage' as const }),
-    before_send: capture => mode === kind && !privacySignal() ? sanitizeCapture(capture, window.location.origin) : null,
+    before_send: capture => {
+      if (mode !== kind || privacySignal()) return null;
+      const safe = sanitizeCapture(capture, window.location.origin);
+      return kind === 'anonymous' ? withoutPermission(safe) : safe;
+    },
   };
 }
 
@@ -42,7 +47,14 @@ function load(kind: Active, settings: AnalyticsConfig) {
 function send(event: string, properties: Properties) {
   const kind = mode, settings = config;
   if (!settings || !kind || kind === 'off') return;
+  sendToGoogle(event, properties);
   void load(kind, settings).then(client => { if (mode === kind) client.capture(event, properties); }).catch(() => undefined);
+}
+
+/** Google receives events only with permission; there is no anonymous form of it. */
+function sendToGoogle(event: string, properties: Properties) {
+  if (!config?.ga4 || mode !== 'full' || privacySignal()) return;
+  try { sendGa4(config.ga4, event, properties); } catch { /* Measurement is optional. */ }
 }
 
 export function track(event: string, properties: Properties = {}) {
@@ -72,9 +84,12 @@ export function configureAnalytics(settings: AnalyticsConfig, next: AnalyticsMod
     }
     // A visitor who declined earlier must not keep identifiers from an earlier permission.
     if (next !== 'full' && !clients.full) forgetDevice();
+    if (next !== 'full') stopGa4();
   } catch { /* Storage may be unavailable. */ }
   const queued = waiting; waiting = [];
   for (const entry of queued) send(...entry);
   // Permission given on a page that was not being measured: count that page.
   if (previous === 'off' && next === 'full') track('$pageview');
+  // PostHog already counted this page anonymously; Google has not seen it.
+  if (previous === 'anonymous' && next === 'full') sendToGoogle('$pageview', { $current_url: window.location.href, $pathname: window.location.pathname });
 }
