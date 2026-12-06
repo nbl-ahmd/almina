@@ -13,6 +13,7 @@ export { accountRequest, AccountRequestError } from '../lib/account/request';
 import { signInPath } from '../lib/account/signin-path';
 import Script from 'next/script';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { track } from '../lib/analytics/client';
 import { ArrowLeftIcon, ArrowRightIcon, ArrowPathIcon, CheckCircleIcon, PencilSquareIcon, TruckIcon, StarIcon, MapPinIcon } from './storefront-icons';
 import CheckoutLink from './checkout-link';
 
@@ -70,7 +71,8 @@ export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?
  const {a}=useAccountCopy();
 
   const [profile, setProfile] = useState<CustomerContact | null>(null);
-  async function completeSignIn() {
+  async function completeSignIn(method: 'email' | 'google' = 'email') {
+    track('customer_signed_in', { sign_in_method: method });
     if(purpose==='retail') {
       const customer = await accountRequest('me') as Customer;
       if(!customer.name?.trim() || !customer.mobile?.trim()) { setProfile(customer); return; }
@@ -134,7 +136,7 @@ export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?
         {!options && !optionsFailed ? <div role="status" className="grid min-h-40 content-center gap-3 text-sm"><div className="h-12 rounded-full motion-safe:animate-pulse" /><span className="text-center">{a("Loading sign-in options…")}</span></div> : null}
         {optionsFailed ? <div role="alert" className="mb-4 rounded-xl p-4 text-sm"><p>{a("Sign-in is temporarily unavailable.")}</p><Button variant="outline" type="button" onClick={() => { setOptionsFailed(false); void loadOptions(); }}>{a("Try again")}</Button></div> : null}
         {!challenge && options?.googleClientId ? <>
-          <GoogleSignIn clientId={options.googleClientId} nonce={nonce} busy={busy} onUnavailable={() => setGoogleFailed(true)} onCredential={credential => { void perform(async () => { await accountRequest('google', { idToken: credential }); await completeSignIn(); }); }} />
+          <GoogleSignIn clientId={options.googleClientId} nonce={nonce} busy={busy} onUnavailable={() => setGoogleFailed(true)} onCredential={credential => { void perform(async () => { await accountRequest('google', { idToken: credential }); await completeSignIn('google'); }); }} />
           {googleFailed
             ? <p role="status" className="mt-4 rounded-xl border p-4 text-sm leading-6">{a("Google sign-in could not load. ")}{options.emailEnabled ? a("Continue with an email code below.") : a("Refresh this page to try again, or contact the pharmacy for help.")}</p>
             : options.emailEnabled ? <div className="my-5 flex items-center gap-3 text-xs"><span className="h-px flex-1" />{a("or continue with email")}<span className="h-px flex-1" /></div> : null}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { track } from '../lib/analytics/client';
 import { shopText as u } from '../lib/i18n-storefront';
 import type { Locale } from '../lib/i18n';
 import { currentSaved, loadSavedAccount, changeSaved } from '../lib/catalog/saved-account';
@@ -32,6 +33,7 @@ export function SaveProduct({ id, name, locale = 'en', iconOnly = false }: {
   async function toggle() {
     try {
       await changeSaved(id, saved);
+      if (!saved) track('product_saved');
     } catch {
       void notify(u(locale, 'Unable to update your saved list. Please try again.'));
     }

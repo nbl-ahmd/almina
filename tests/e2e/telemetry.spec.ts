@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, checkoutOrigin, nextCheckoutPage, reset, state, commerceOrigin } from './fixtures';
-const key = 'almina.optional-usage.v2';
+const key = 'almina.optional-usage.v3';
 /** The footer controls, apart from the first-visit popup that offers the same answers. */
 const settings = (page: Page) => page.getByRole('region', { name: 'Cookie settings' });
 test.beforeEach(async ({ request }) => { await reset(request); });

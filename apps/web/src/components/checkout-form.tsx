@@ -373,7 +373,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       // A cart modified in another tab cannot become a stale payable review.
       if(JSON.stringify(input.items)!==JSON.stringify(storedCart().map(line=>({productId:line.id,quantity:line.quantity}))))throw new InputError('CART_CHANGED');
       setReviewed({...response,...input});setOrderExpanded(true);
-      recordCommerceEvent('checkout_reviewed');return true;
+      recordCommerceEvent('checkout_reviewed',undefined,{payment_method:input.customer.payment});return true;
     }catch(failure){recordCommerceEvent('checkout_failed',undefined,failureDetails(failure));setError(failure instanceof CheckoutFailure?(couponIssue(failure.code) || errors[failure.code] || t(locale,'checkoutErrorReviewGeneric')):failure instanceof InputError?inputs[failure.code]:t(locale,'checkoutErrorCheckDetails'));return false;}
     finally{busy.current=false;setWorking(false);}
   }

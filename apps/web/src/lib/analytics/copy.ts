@@ -9,13 +9,17 @@ export function orderSourceCopy(locale: Locale) {
 
 /** Shopper-facing wording for the cookie choice, shared by the first-visit popup and the footer's Cookie settings.
  *  It must stay true to `policy.ts` and the privacy page, which is where the analytics provider is named. */
-export function consentCopy(locale: Locale, cookieless: boolean) {
+export function consentCopy(locale: Locale, cookieless: boolean, searchReports = false) {
   const t = (en: string, ar: string) => locale === 'ar' ? ar : en;
+  /** While the shop's own search reports are on, the one analytics permission covers them too. */
+  const searches = searchReports ? t('We also keep the words you search for seven days on our own system, to improve search.',
+    'كما نحتفظ بكلمات بحثك سبعة أيام في نظامنا الخاص لتحسين البحث.') : '';
   return {
     region: t('Cookie consent', 'الموافقة على ملفات تعريف الارتباط'),
     title: t('Your privacy matters', 'خصوصيتك تهمنا'),
-    body: t('We use essential cookies to make Al Mina Pharmacy work properly. With your permission, we also use analytics to understand how visitors use our website and improve your shopping experience.',
-      'نستخدم ملفات تعريف الارتباط الأساسية ليعمل موقع صيدلية المينة بشكل صحيح. وبإذنك نستخدم أيضاً التحليلات لفهم كيفية استخدام الزوار لموقعنا وتحسين تجربة التسوق.'),
+    searches,
+    body: [t('We use essential cookies to make Al Mina Pharmacy work properly. With your permission, we also use analytics to understand how visitors use our website and improve your shopping experience.',
+      'نستخدم ملفات تعريف الارتباط الأساسية ليعمل موقع صيدلية المينة بشكل صحيح. وبإذنك نستخدم أيضاً التحليلات لفهم كيفية استخدام الزوار لموقعنا وتحسين تجربة التسوق.'), searches].filter(Boolean).join(' '),
     never: t('We don’t use analytics to collect your prescription details or card details.', 'لا نستخدم التحليلات لجمع تفاصيل وصفاتك الطبية أو بيانات بطاقتك.'),
     /** Only while anonymous counting is on: what happens without permission. */
     anonymous: cookieless ? t('If you reject or don’t choose, we still count visits and shopping steps anonymously, storing nothing on your device.',
@@ -29,8 +33,8 @@ export function consentCopy(locale: Locale, cookieless: boolean) {
     always: t('Always active', 'مفعّلة دائماً'),
     essentialDetail: t('Needed for your cart, sign-in, delivery area and security.', 'ضرورية للسلة وتسجيل الدخول ومنطقة التوصيل والأمان.'),
     analytics: t('Analytics', 'التحليلات'),
-    analyticsDetail: t('Shows us which pages, everyday products and checkout steps work. Medicine names, search words and your contact details are never included.',
-      'تبيّن لنا الصفحات والمنتجات اليومية وخطوات الشراء المفيدة. لا تتضمن أبداً أسماء الأدوية أو كلمات البحث أو بيانات الاتصال بك.'),
+    analyticsDetail: [t('Shows us which pages, products, searches and checkout steps work. Our analytics providers receive the names of general and over-the-counter products and the words you search, but not your contact details.',
+      'تبيّن لنا الصفحات والمنتجات وعمليات البحث وخطوات الشراء المفيدة. يتلقى مزودو التحليلات أسماء المنتجات العامة والأدوية التي تُصرف دون وصفة وكلمات بحثك، ولا يتلقون بيانات الاتصال بك.'), searches].filter(Boolean).join(' '),
     settings: t('Cookie settings', 'إعدادات ملفات تعريف الارتباط'),
     privacy: t('Privacy Policy', 'سياسة الخصوصية'),
     failed: t('Your choice could not be saved.', 'تعذر حفظ اختيارك.'),

@@ -16,7 +16,7 @@ function reportVital(metric: { name: string; value: number }) {
 }
 
 /** Storefront measurement and the first-visit choice. Mounted only by the storefront layout, never on staff or wholesale screens. */
-export function Analytics({ config, locale = 'en', orderSource = false }: { config: AnalyticsConfig; locale?: Locale; orderSource?: boolean }) {
+export function Analytics({ config, locale = 'en', orderSource = false, searchReports = false }: { config: AnalyticsConfig; locale?: Locale; orderSource?: boolean; searchReports?: boolean }) {
   const pathname = usePathname();
   const [ask, setAsk] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -24,12 +24,12 @@ export function Analytics({ config, locale = 'en', orderSource = false }: { conf
   // Optional cookies start off: nothing is chosen for the shopper.
   const [wanted, setWanted] = useState(false);
   const counted = useRef<string | null>(null);
-  const { key, host, cookieless } = config;
+  const { key, host, cookieless, ga4 } = config;
   useReportWebVitals(reportVital);
   useEffect(() => {
     const synchronize = () => {
       const choice = usageChoice(), blocked = privacyBlocked();
-      configureAnalytics({ key, host, cookieless }, analyticsMode(choice, blocked, cookieless));
+      configureAnalytics({ key, host, cookieless, ga4 }, analyticsMode(choice, blocked, cookieless));
       setAsk(!blocked && shownChoice(orderSource) === 'unset');
     };
     const storage = (event: StorageEvent) => { if (event.key === consentKey || event.key === orderSourceConsentKey || event.key === null) synchronize(); };
@@ -37,7 +37,7 @@ export function Analytics({ config, locale = 'en', orderSource = false }: { conf
     window.addEventListener('storage', storage);
     window.addEventListener('almina-usage-change', synchronize);
     return () => { window.removeEventListener('storage', storage); window.removeEventListener('almina-usage-change', synchronize); };
-  }, [key, host, cookieless, orderSource]);
+  }, [key, host, cookieless, ga4, orderSource]);
   useEffect(() => {
     if (counted.current === pathname) return;
     counted.current = pathname;
@@ -55,7 +55,7 @@ export function Analytics({ config, locale = 'en', orderSource = false }: { conf
   }, []);
   // The question never interrupts a purchase; the same controls stay in the footer.
   if (!ask || pathname.startsWith('/checkout')) return null;
-  const copy = consentCopy(locale, cookieless);
+  const copy = consentCopy(locale, cookieless, searchReports);
   const choose = (value: 'allowed' | 'declined') => {
     if (!chooseUsage(value)) { setFailed(true); setAsk(false); return; }
     if (orderSource) chooseOrderSource(value === 'allowed');
