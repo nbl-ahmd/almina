@@ -1075,7 +1075,7 @@
   /* Overlay text or a taller neighbour never changes a slide's height. */
   .campaign-frame > .qc-hero { flex: 0 0 100%; min-block-size: 0; block-size: auto; align-self: flex-start; }
   /* Contain, never crop: art made at the frame's size fills it exactly; older or off-size art (text baked in) letterboxes on the well. */
-  .qc-banner-art img { object-fit: contain; }
+  .qc-banner-art img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: contain; }
   .qc-banner-empty { display: grid; place-items: center; block-size: 100%; padding: 16px; color: var(--qc-muted); font-size: var(--qc-fs-13); }
   /* Overlay: the copy sits on the start side, inside the safe zone (about 45% of the width) the artwork leaves empty. */
   .qc-hero-copy { position: absolute; inset-block: 0; inset-inline-start: 0; z-index: 1; display: grid; align-content: center; justify-items: start; gap: 6px; inline-size: min(52%, 520px); padding: 16px 18px; }

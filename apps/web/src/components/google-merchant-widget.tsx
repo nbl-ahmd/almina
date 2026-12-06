@@ -12,6 +12,19 @@ type MerchantWindow = Window & { merchantwidget?: { start: (options: Record<stri
 // This module loads with the first storefront page, before any navigation inside the app.
 const openedPath = typeof window === 'undefined' ? null : window.location.pathname;
 
+/** Google's script creates its frame without a title, which screen readers need. The frame appears a moment after start(). */
+function titleFrame() {
+  const label = () => {
+    const frame = document.getElementById('merchantwidgetiframe');
+    if (frame && !frame.getAttribute('title')) frame.setAttribute('title', 'Google store ratings');
+    return Boolean(frame);
+  };
+  if (label()) return;
+  const observer = new MutationObserver(() => { if (label()) observer.disconnect(); });
+  observer.observe(document.body, { childList: true, subtree: true });
+  setTimeout(() => observer.disconnect(), 10000);
+}
+
 /** Public discovery pages only; never load a rating widget in account or purchase flows. */
 export function GoogleMerchantWidget({ config, nonce }: { config: GoogleCommerceConfiguration; nonce?: string | undefined }) {
   const pathname = usePathname();
@@ -34,6 +47,7 @@ export function GoogleMerchantWidget({ config, nonce }: { config: GoogleCommerce
       widget.start({ merchant_id: config.merchantId, position: 'LEFT_BOTTOM', region: 'AE',
         sideMargin: 24, bottomMargin: 24, mobileSideMargin: 16, mobileBottomMargin: 100 });
       started.current = true;
+      titleFrame();
     } catch { /* Optional store quality UI must never block shopping. */ }
   }
   return <Script id="google-merchant-widget" src="https://www.gstatic.com/shopping/merchant/merchantwidget.js" nonce={nonce} strategy="lazyOnload" referrerPolicy="origin" onReady={start} />;

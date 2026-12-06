@@ -75,7 +75,7 @@ export async function HomeHero({ products, banners = [], campaigns = [] }: { pro
         // Legacy banners from /admin/banners use the same fixed-height frame (finished artwork, cover-fitted).
         ...banners.slice(0, 8).map((banner, index) => {
           // Uploaded phone artwork (Banners admin, second image) is used below 768px; otherwise the desktop image is contained.
-          const artwork = <picture className="qc-banner-art">{banner.mobileImage ? <source media={bannerPhoneMedia} srcSet={getImageProps({ src: banner.mobileImage, alt: '', ...heroArtwork.mobile, sizes: '100vw' }).props.srcSet} /> : null}<Image src={banner.image} alt={banner.name} fill sizes="(max-width:899px) 100vw, 1280px" loading={index === 0 && !heroCampaigns.length ? 'eager' : 'lazy'} fetchPriority={index === 0 && !heroCampaigns.length ? 'high' : undefined} /></picture>;
+          const artwork = <picture className="qc-banner-art">{banner.mobileImage ? <source media={bannerPhoneMedia} srcSet={getImageProps({ src: banner.mobileImage, alt: '', ...heroArtwork.mobile, sizes: '100vw' }).props.srcSet} /> : null}<Image src={banner.image} alt={banner.name} width={heroArtwork.mobile.width} height={heroArtwork.mobile.height} sizes="(max-width:899px) 100vw, 1280px" loading={index === 0 && !heroCampaigns.length ? 'eager' : 'lazy'} fetchPriority={index === 0 && !heroCampaigns.length ? 'high' : undefined} /></picture>;
           return banner.href ? <Link href={banner.href} key={banner.image} className="qc-hero" data-layout="image" aria-label={banner.name}>{artwork}</Link> : <div key={banner.image} className="qc-hero" data-layout="image">{artwork}</div>;
         }),
         ...(!heroCampaigns.length && !banners.length ? [<div key="everyday" className="fallback-campaign">

@@ -40,7 +40,7 @@ export function DeliveryLocation({ locale = 'en' }: { locale?: Locale }) {
     return () => { if (timer) clearTimeout(timer); window.removeEventListener(areaEvent, sync); window.removeEventListener('storage', sync); window.removeEventListener(openEvent, open); };
   }, []);
   return <><div className="header-location flex min-w-0 justify-end">
-    <button data-slot="delivery-selector" type="button" className="delivery-selector" onClick={() => window.dispatchEvent(new Event(openEvent))} aria-label={t(locale,'areaChooseAria')}>
+    <button data-slot="delivery-selector" type="button" className="delivery-selector" onClick={() => window.dispatchEvent(new Event(openEvent))}>
       {/* Talabat "Deliver to Apartment ▾": plain text, no pill or pin; the place truncates before it can reach the logo. */}
       <span className="delivery-label" title={area ? `${area.city}, ${emirateLabel(locale,area.emirate)}` : t(locale,'areaChooseYours')}>
         <span className="delivery-eyebrow">{t(locale,'areaDeliverTo')}</span>

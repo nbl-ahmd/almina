@@ -199,7 +199,7 @@ test('location gateway rejects cross-origin, GET and invalid coordinates', async
 test('header delivery selector saves an area, persists on reload and prefills checkout', async ({ page }) => {
   await page.goto(origin + '/');
   await expect(page.getByRole('complementary', { name: 'Choose your delivery area' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Choose delivery area', exact: true }).click();
+  await page.getByRole('button', { name: /^Deliver to/  }).click();
   const dialog = page.getByRole('dialog', { name: 'Where are we delivering?' });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('combobox', { name: 'Delivery emirate', exact: true }).selectOption('Dubai');
@@ -207,9 +207,9 @@ test('header delivery selector saves an area, persists on reload and prefills ch
   await dialog.getByRole('button', { name: 'Save delivery area' }).click();
   await expect(dialog).not.toBeVisible();
   // Talabat header: "Deliver to" above the area name; the emirate stays in the tooltip.
-  await expect(page.getByRole('button', { name: 'Choose delivery area' })).toContainText('Deliver toAl Barsha');
+  await expect(page.getByRole('button', { name: /^Deliver to/  })).toContainText('Deliver toAl Barsha');
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Choose delivery area' })).toContainText('Deliver toAl Barsha');
+  await expect(page.getByRole('button', { name: /^Deliver to/  })).toContainText('Deliver toAl Barsha');
   await expect(page.getByRole('complementary', { name: 'Choose your delivery area' })).toHaveCount(0);
   await page.evaluate(id => localStorage.setItem('almina.cart.v1', JSON.stringify([{id,quantity:1} ])), productId);
   await page.goto(origin + '/checkout?guest=1');
@@ -222,7 +222,7 @@ test('header delivery selector saves an area, persists on reload and prefills ch
 test('delivery area GPS denial explains how to fix it, allows manual selection and Escape returns focus', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: (_success: unknown, fail: (error: { code: number }) => void) => fail({ code: 1 }) } }));
   await page.goto(origin + '/');
-  const trigger = page.getByRole('button', { name: 'Choose delivery area' });
+  const trigger = page.getByRole('button', { name: /^Deliver to/  });
   await trigger.click();
   const dialog = page.getByRole('dialog', { name: 'Where are we delivering?' });
   await dialog.getByRole('button', { name: 'Use current location', exact: true }).click();
@@ -240,7 +240,7 @@ test('storefront location uses consented GPS, shows the pin map, and saves the c
   await context.setGeolocation({ latitude: 25.789, longitude: 55.943, accuracy: 10 });
   const response = await page.goto(origin + '/');
   expect(response!.headers()['permissions-policy']).toContain('geolocation=(self)');
-  await page.getByRole('button', { name: 'Choose delivery area' }).click();
+  await page.getByRole('button', { name: /^Deliver to/  }).click();
   const dialog = page.getByRole('dialog', { name: 'Where are we delivering?' });
   await dialog.getByRole('button', { name: 'Use current location', exact: true }).click();
   // The pin map opens on the customer's position and reads the address under the pin.
@@ -257,7 +257,7 @@ test('storefront location uses consented GPS, shows the pin map, and saves the c
   await details.getByLabel('Flat / floor').fill('Flat 12');
   await details.getByRole('button', { name: 'Save address', exact: true }).click();
   await expect(details).not.toBeVisible();
-  await expect(page.getByRole('button', { name: 'Choose delivery area' })).toContainText('Synthetic area');
+  await expect(page.getByRole('button', { name: /^Deliver to/  })).toContainText('Synthetic area');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('almina.delivery-area.v1')!))).toEqual({ city: 'Synthetic area', emirate: 'Ras al-Khaimah' });
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('almina.delivery-point.v1')!));
   expect(saved.city).toBe('Synthetic area');
