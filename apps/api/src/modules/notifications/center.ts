@@ -154,8 +154,17 @@ function eventDate(value: unknown) {
         : new Date(0);
   return Number.isFinite(parsed.getTime()) ? parsed : new Date(0);
 }
+function alertBranchId(order: Document): string | null {
+  const stamp = order.branchRouting;
+  if (stamp && typeof stamp === "object") {
+    // "all" orders are visible to every branch; the feed re-checks visibility per order.
+    if (stamp.rule === "all") return null;
+    return typeof stamp.branchId === "string" ? stamp.branchId : null;
+  }
+  return order.deliveryAssignment?.branchId ?? null;
+}
 function orderEventId(order: Document) {
-  return `order:${order._id}:${order.deliveryAssignment?.branchId ?? "legacy"}:${Array.isArray(order.assignmentHistory) ? order.assignmentHistory.length : 0}`;
+  return `order:${order._id}:${alertBranchId(order) ?? "legacy"}:${Array.isArray(order.assignmentHistory) ? order.assignmentHistory.length : 0}`;
 }
 export async function recordOrderAlert(db: Db, order: Document) {
   const status = historicalStatus(order),
@@ -165,7 +174,7 @@ export async function recordOrderAlert(db: Db, order: Document) {
         (order.payment.testMode === false &&
           order.payment.state === "paid" &&
           !order.payment.refundRequested));
-  const branchId = order.deliveryAssignment?.branchId ?? null;
+  const branchId = alertBranchId(order);
   const eventId = orderEventId(order);
   await db.collection("staff_alerts").updateMany(
     {

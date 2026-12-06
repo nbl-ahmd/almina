@@ -23,7 +23,7 @@ export const routePolicies = [
   ['GET','/api/auth/delivery-zones','admin'], ['GET','/api/auth/branch-inventory','admin'],
   ...['delivery-zone','delivery-zone-delete','delivery-settings','branch-inventory'].map(path=>['POST','/api/auth/'+path,'admin'] as [string,string,RetainedAccess]),
   ['PUT','/api/orders/:id/branch','admin'],
-  ['GET', '/api/auth/order-routing', 'admin'], ['PUT', '/api/auth/order-routing', 'admin'], ['PUT', '/api/auth/users/:id/assignment', 'admin'],
+  ['GET', '/api/auth/order-routing', 'admin'], ['PUT', '/api/auth/order-routing', 'admin'], ['POST', '/api/auth/order-routing/preview', 'admin'], ['PUT', '/api/auth/users/:id/assignment', 'admin'],
   ['POST', '/api/orders/:id/confirm', 'orders'], ['POST', '/api/orders/:id/pack', 'orders'],
   ['GET', '/api/orders/notification-settings', 'staff'], ['GET', '/api/orders/receiving', 'orders'], ['GET', '/api/orders/events', 'orders'], ['POST', '/api/orders/events/ticket', 'orders'], ['GET', '/api/orders/events/stream', 'stream'], ['PUT', '/api/orders/:id/routing', 'admin'],
   ['POST', '/api/auth/signup', 'admin'], ['GET', '/api/auth/users', 'admin'], ['DELETE', '/api/auth/users/:id', 'admin'],

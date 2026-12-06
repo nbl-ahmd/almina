@@ -1085,3 +1085,10 @@ Retail orders can carry an optional, validated `utm_source`, `utm_medium`, `utm_
 the shopper's permission and outside pricing, stock and idempotency. Administrators get orders and order value by source in the
 growth report. Additive, no migration; off until the web variable `ORDER_ATTRIBUTION_ENABLED=true`, set after the API is deployed.
 See [order attribution](ORDER_ATTRIBUTION_2026-11-27.md) for rollback and coverage limits.
+
+## 2026-12-06 — Branch order routing (not deployed)
+
+Administrators choose how new orders reach branches: by area, nearest branch, all branches, or off (previous behaviour), with a
+default branch, branch priorities and a deterministic fallback to administrators. Every new order stores its branch, rule and reason;
+administrators can reassign with an audit trail. Additive and off until a mode is saved; outside-zone orders are a separate owner opt-in.
+See [branch order routing](BRANCH_ORDER_ROUTING_2026-12-06.md) for the design, rollout, rollback and the optional backfill.

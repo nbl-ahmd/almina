@@ -53,7 +53,7 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ['GET','auth/delivery-zones','admin'], ['GET','auth/branch-inventory','admin'],
   ...['delivery-zone','delivery-zone-delete','delivery-settings','branch-inventory'].map(path=>['POST','auth/'+path,'admin'] as [string,string,'admin']),
   ['PUT',`orders/${id}/branch`,'admin'],
-  ['GET', 'auth/order-routing', 'admin'], ['PUT', 'auth/order-routing', 'admin'], ['PUT', `auth/users/${id}/assignment`, 'admin'],
+  ['GET', 'auth/order-routing', 'admin'], ['PUT', 'auth/order-routing', 'admin'], ['POST', 'auth/order-routing/preview', 'admin'], ['PUT', `auth/users/${id}/assignment`, 'admin'],
   ['POST', `orders/${id}/confirm`, 'staff'], ['POST', `orders/${id}/pack`, 'staff'],
   ['GET', 'orders/notification-settings', 'staff'], ['GET', 'orders/receiving', 'staff'], ['PUT', `orders/${id}/routing`, 'admin'],
   ['GET','search','admin'],['GET','search/test','admin'],...['synonyms','rules','enrichment','query'].map(kind=>['POST','search/'+kind,'admin'] as [string,string,'admin']),
@@ -255,7 +255,7 @@ export function upstreamQuery(path: string, input: URLSearchParams): string {
 }
 // Explicit recursive projection: provider IDs, hashes, subscriptions and unexpected fields never reach a browser.
 const fields = new Set([
-  "logins", "username", "disabled", "items", "reasons", "missingPhoto", "zoneId", "zoneName", "zoneRevision", "deliveryAssignment", "enabled", "kind", "location", "latitude", "longitude", "point", "hours", "geometry", "coordinates", "type", "zones", "settings", "priority", "color", "deliveryFeeMinor", "minimumOrderMinor", "estimatedMinutes", "availableGlobal", "branchStock", "branchId", "branchName", "routing", "areaId", "areaLabel", "needsReview", "revision", "branches", "areaIds", "fallbackBranchId", "staffing", "legacyStaff", "pendingCount", "reviewCount", "oldestPendingAt", "signature", "latestIds",
+  "logins", "username", "disabled", "items", "reasons", "missingPhoto", "zoneId", "zoneName", "zoneRevision", "deliveryAssignment", "enabled", "kind", "location", "latitude", "longitude", "point", "hours", "geometry", "coordinates", "type", "zones", "settings", "priority", "color", "deliveryFeeMinor", "minimumOrderMinor", "estimatedMinutes", "availableGlobal", "branchStock", "branchId", "branchName", "routing", "areaId", "areaLabel", "needsReview", "revision", "branches", "areaIds", "fallbackBranchId", "staffing", "legacyStaff", "pendingCount", "reviewCount", "oldestPendingAt", "signature", "latestIds", "mode", "rule", "reason", "decidedAt", "acceptOutside", "freeRadius", "radiusKm", "label", "distanceM", "trace", "policyRevision",
   ...productContentNames,
   "contactName", "phone", "tradeLicense", "taxRegistrationNumber", "deliveryAddress",
   "published","active","catalogManaged","websiteStockProposed","stockReviewedAt","previewId","errors","warnings","rows","row","field","message","sourceKey","action","productId","total","processed","complete","report","namespace","offset","nextOffset","previousPrice","previousStock","changedFields","unmappedCategories",
@@ -394,7 +394,7 @@ export function projectAdminResponse(path: string, value: unknown): unknown {
 export function categoryConflict(path:string,body:unknown):string|null{if(!/^(?:taxonomy\/|category\/disable\/)/.test(path)||!body||typeof body!=='object'||!('code' in body))return null;return isTaxonomyConflict(body.code)?body.code:null;}
 
 /** Return only reviewed, non-sensitive setup conflict codes for their own routes. */
-export function branchSetupConflict(path:string,body:unknown):string|null{if(!body||typeof body!=='object'||!('code' in body))return null;const code=body.code;if(code==='BRANCH_LOGIN_CONFLICT'&&['auth/branches','auth/branch-login'].includes(path))return code;if(code==='BRANCH_STOCK_CONFLICT'&&(path==='auth/branch-inventory'||/^products\/[a-f0-9]{24}$/i.test(path)))return code;if(code==='DELIVERY_SETUP_REQUIRED'&&path==='auth/delivery-settings')return code;return null;}
+export function branchSetupConflict(path:string,body:unknown):string|null{if(!body||typeof body!=='object'||!('code' in body))return null;const code=body.code;if(code==='BRANCH_LOGIN_CONFLICT'&&['auth/branches','auth/branch-login'].includes(path))return code;if(code==='BRANCH_STOCK_CONFLICT'&&(path==='auth/branch-inventory'||/^products\/[a-f0-9]{24}$/i.test(path)))return code;if(code==='DELIVERY_SETUP_REQUIRED'&&path==='auth/delivery-settings')return code;if(path==='auth/order-routing'&&['INVALID_TRANSITION','IDEMPOTENCY_CONFLICT','DELIVERY_SETUP_REQUIRED'].includes(String(code)))return String(code);if(/^orders\/[a-f0-9]{24}\/branch$/i.test(path)&&['INVALID_TRANSITION','IDEMPOTENCY_CONFLICT','PRICE_CHANGED'].includes(String(code)))return String(code);return null;}
 
 export function canAccessAdminRoute(user: Identity, method: string, path: string) {
   const policy = accessPolicy(method, path);

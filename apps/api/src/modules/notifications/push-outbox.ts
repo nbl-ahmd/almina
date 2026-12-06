@@ -44,7 +44,7 @@ export async function staffPushOutbox(getDb: () => Promise<Db> | Db, options: {
       const release = { $unset: { pushLeaseToken: '', pushLeaseUntil: '', pushNextAttemptAt: '' } };
       const operational=job.kind==='stock-alert'||job.kind==='operational-alert',test=job.kind==='test-notification';
       const alert=operational?await db.collection('staff_alerts').findOne({eventId:job.alertId,resolved:false},query):null;
-      const order=operational||test?null:await db.collection('orders').findOne({_id:job.orderId},{...query,projection:{deliveryAssignment:1,'customer.city':1,'customer.emirate':1,routing:1,payment:1,status:1,canceled:1,dispatched:1}});
+      const order=operational||test?null:await db.collection('orders').findOne({_id:job.orderId},{...query,projection:{deliveryAssignment:1,branchRouting:1,'customer.city':1,'customer.emirate':1,routing:1,payment:1,status:1,canceled:1,dispatched:1}});
       if((operational&&!alert)||(!operational&&!test&&!order)||order&&(historicalStatus(order)!=='pending'||(order.payment?.provider==='stripe'&&(order.payment.testMode!==false||order.payment.state!=='paid'||order.payment.refundRequested)))){
         await jobs.updateOne({_id:job._id,pushLeaseToken:token},{...release,$set:{pushState:'done'}},query);return;
       }

@@ -41,7 +41,7 @@ test('recreating a retired store releases its username without reusing its ident
  try{
   await applyIndexes(db);await db.collection('users').insertMany([{_id:actor,role:'admin',username:'synthetic-owner',name:'Owner',cities:[],password:await hash('synthetic-owner-password',4)},{_id:oldId,role:'user',accountType:'branch',branchId:oldBranch,disabled:true,username:'synthetic-retired',name:'Old store',cities:[],password:await hash('synthetic-old-password',4)}]);
   const next=await createBranch(db,{revision:0,branch:{id:randomUUID(),name:'Recreated store',enabled:false,areaIds:[]},login:{username:'synthetic-retired',password:'synthetic-new-password'}},String(actor));
-  assert.equal(next.logins.length,1);assert.notEqual(next.logins[0]!.id,String(oldId));await assert.rejects(saveOrderRouting(db,{...next.routing,active:true},String(actor)),{code:'INVALID_TRANSITION'});
+  assert.equal(next.logins.length,1);assert.notEqual(next.logins[0]!.id,String(oldId));await assert.rejects(saveOrderRouting(db,{...next.routing,mode:'area'},String(actor)),{code:'INVALID_TRANSITION'});
   const auth=createSessionService(async()=>db);await assert.rejects(auth.login({username:'synthetic-retired',password:'synthetic-old-password'}),{code:'UNAUTHORIZED'});
   assert.equal((await auth.login({username:'synthetic-retired',password:'synthetic-new-password'})).user.accountType,'branch');
   const old=await db.collection('users').findOne({_id:oldId});assert.equal(old!.disabled,true);assert.equal(old!.branchId,oldBranch);assert.equal(old!.retiredUsername,'synthetic-retired');

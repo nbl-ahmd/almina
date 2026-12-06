@@ -441,11 +441,11 @@ export default async function AdminPage({
       </>
     );
   }
-  if(section==='branches'){const setup=await adminRead('auth/branches');return <><PageHeader title="Branches" description="Create a branch login and draw its delivery area. Orders follow the saved polygon." /><BranchWorkspaceView initial={setup as BranchWorkspace} /></>;}
+  if(section==='branches'){const setup=await adminRead('auth/branches');return <><PageHeader title="Branches" description="Create a login for each branch, then choose how new orders are routed to them: by area, to the nearest branch, or to every branch. Administrators always see every order." /><BranchWorkspaceView initial={setup as BranchWorkspace} /></>;}
   if(section==='delivery-zones')redirect('/admin/branches');
   if (section === "orders") {
     if (detail)
-      { const order=record(await adminRead(`orders/${detail}`));const setup=user.role==='admin'&&order.deliveryAssignment?record(await adminRead('auth/order-routing')):null;return <OrderDetail order={order} admin={user.role==='admin'} branches={setup?.branches as Parameters<typeof OrderDetail>[0]['branches']} />; }
+      { const order=record(await adminRead(`orders/${detail}`));const setup=user.role==='admin'?record(await adminRead('auth/order-routing')):null;return <OrderDetail order={order} admin={user.role==='admin'} branches={setup?.branches as Parameters<typeof OrderDetail>[0]['branches']} />; }
     // Status is a presentation filter; city authorization is always applied by the API.
     const orderPage = pageOf(rows(await adminRead("orders", lookahead(qs))));
     const orders = orderPage.items;
@@ -462,7 +462,7 @@ export default async function AdminPage({
             label: status.charAt(0).toUpperCase() + status.slice(1), href: `/admin/orders${status === "all" ? "" : `?status=${status}`}`, active: active === status,
           }))}
         />
-        <OrdersTable orders={orders.map(order => ({ _id: display(order._id), orderId: display(order.orderId), status: display(order.status), ...(typeof order.createdAt === 'string' ? { createdAt: order.createdAt } : {}), customer: { name: display(record(order.customer).name), city: display(record(order.customer).city), totalAmount: display(record(order.customer).totalAmount) }, routing: { branchName: display(record(order.routing).branchName), areaLabel: display(record(order.routing).areaLabel), needsReview: record(order.routing).needsReview === true } }))} />
+        <OrdersTable orders={orders.map(order => ({ _id: display(order._id), orderId: display(order.orderId), status: display(order.status), ...(typeof order.createdAt === 'string' ? { createdAt: order.createdAt } : {}), customer: { name: display(record(order.customer).name), city: display(record(order.customer).city), totalAmount: display(record(order.customer).totalAmount) }, routing: { branchName: display(record(order.routing).branchName), areaLabel: display(record(order.routing).areaLabel), needsReview: record(order.routing).needsReview === true, ...(typeof record(order.routing).rule === 'string' ? { rule: display(record(order.routing).rule) } : {}) } }))} />
         {pagination(section, query, orders.length, orderPage.more)}
       </>
     );

@@ -8,7 +8,7 @@ import { DataTable } from './shadcn/data-table';
 export type OrderRow = {
   _id: string; orderId: string; status: string; createdAt?: string;
   customer: { name?: string; city?: string; totalAmount?: number | string };
-  routing?: { branchName?: string; areaLabel?: string; needsReview?: boolean };
+  routing?: { branchName?: string; areaLabel?: string; needsReview?: boolean; rule?: string };
 };
 
 /** When the order arrived; open orders also say how long they have waited. */
@@ -29,7 +29,8 @@ const columns: ColumnDef<OrderRow, unknown>[] = [
   { id: 'received', accessorFn: row => Date.parse(row.createdAt ?? '') || 0, header: 'Received', meta: { label: 'Received' }, cell: ({ row }) => <Received order={row.original} /> },
   { id: 'customer', accessorFn: row => row.customer?.name ?? '', header: 'Customer', meta: { label: 'Customer' } },
   { id: 'area', accessorFn: row => row.customer?.city ?? '', header: 'Customer area', meta: { label: 'Area' } },
-  { id: 'branch', accessorFn: row => row.routing?.branchName ?? '', header: 'Receiving branch', meta: { label: 'Branch' } },
+  { id: 'branch', accessorFn: row => row.routing?.branchName ?? '', header: 'Receiving branch', meta: { label: 'Branch' },
+    cell: ({ row }) => <>{row.original.routing?.branchName || '—'}{row.original.routing?.rule === 'manual' ? <Badge className="ml-2" tone="info">Reassigned</Badge> : null}{row.original.routing?.rule === 'admin' ? <Badge className="ml-2" tone="warning">Administrators only</Badge> : null}</> },
   { id: 'delivery', accessorFn: row => row.routing?.areaLabel ?? '', header: 'Delivery area', meta: { label: 'Delivery area' },
     cell: ({ row }) => <>{row.original.routing?.areaLabel ?? '—'}{row.original.routing?.needsReview ? <Badge className="ml-2" tone="warning">Review address</Badge> : null}</> },
   { id: 'total', accessorFn: row => Number(row.customer?.totalAmount ?? 0), header: 'Total (AED)', meta: { label: 'Total', align: 'end' } },
