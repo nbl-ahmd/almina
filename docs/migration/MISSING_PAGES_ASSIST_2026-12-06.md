@@ -102,3 +102,7 @@ are used only where they typed or chose them: the empty-search card, the sold-ou
 (which is the page about that item). Copy follows plain conversion practice: say what happened in one clause, give the benefit
 (check it, suggest an alternative, point to the right product), one primary action, one line removing friction (no sign-up, the message
 goes to the pharmacy). No stock, speed or price promises, and no medical claims.
+
+Update (owner request): the page of a pharmacist-listed item uses the same generic title, body and WhatsApp message as every removed
+page. Only the metadata (browser title and search description) names the item, so the page can still rank for it. The one-line
+prescription note stays on listed pages as a safeguard.

@@ -39,18 +39,18 @@ const capital = (value: string) => value.charAt(0).toLocaleUpperCase() + value.s
 export const displayTerm = (term: string) => capital(term);
 
 /** The WhatsApp message a visitor sends. A removed page never names the product: the message is the same for every address, so no
- *  page puts a medicine name in the visitor's mouth. Only an item the pharmacist lists, a search the visitor typed, or a sold-out
+ *  page puts a medicine name in the visitor's mouth. Only a search the visitor typed, or a sold-out
  *  product they were already looking at carries its own words (already cleaned). */
-export function assistMessage(locale: 'en' | 'ar', term: string | null | undefined, reason: 'missing' | 'assisted' | 'search' | 'stock' = 'missing'): string {
+export function assistMessage(locale: 'en' | 'ar', term: string | null | undefined, reason: 'missing' | 'search' | 'stock' = 'missing'): string {
   const word = reason === 'missing' || !term ? '' : clean(term);
   if (locale === 'ar') {
     if (!word) return 'مرحباً صيدلية المينا، لم أجد المنتج الذي أبحث عنه في موقعكم. هل يمكنكم مساعدتي؟';
     if (reason === 'stock') return `مرحباً صيدلية المينا، هل يتوفر ${word}؟`;
-    return reason === 'assisted' ? `مرحباً صيدلية المينا، أود الاستفسار عن ${word}.` : `مرحباً صيدلية المينا، كنت أبحث عن ${word} في موقعكم. هل يمكنكم مساعدتي؟`;
+    return `مرحباً صيدلية المينا، كنت أبحث عن ${word} في موقعكم. هل يمكنكم مساعدتي؟`;
   }
   if (!word) return "Hi Al Mina Pharmacy, I couldn't find the product I was looking for on your website. Can you help me?";
   if (reason === 'stock') return `Hi Al Mina Pharmacy, is ${word} available?`;
-  return reason === 'assisted' ? `Hi Al Mina Pharmacy, I'd like to ask about ${word}.` : `Hi Al Mina Pharmacy, I was looking for ${word} on your website. Can you help me?`;
+  return `Hi Al Mina Pharmacy, I was looking for ${word} on your website. Can you help me?`;
 }
 
 /** The words that reach analytics: short, letters and digits, so no address, number or message text. Medicine names are included on
