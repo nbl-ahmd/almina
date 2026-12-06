@@ -1,7 +1,7 @@
 import { artworkResultSchema, artworkTicketSchema, qualityReportSchema, enrichmentQueueSchema, enrichmentQuerySchema, enrichmentExportQuerySchema, barcodeGtinResultSchema, enrichmentPreviewResultSchema, enrichmentApplyResultSchema } from '@almina/contracts';
 import { staffAlertQuerySchema,staffAlertFeedSchema,staffAlertPreferencesSchema,staffAlertRulesSchema } from '@almina/contracts';
 import {searchQuerySchema,searchAdminSchema,searchTestSchema} from '@almina/contracts/search';
-import { catalogueListQuerySchema, catalogueQueueQuerySchema, catalogueListSchema, catalogueQueueSchema, catalogueVisibilityResultSchema, productContentNames, subcategoryAssignResultSchema, starterPreviewSchema, starterStepSchema, isTaxonomyConflict } from '@almina/contracts';
+import { catalogueListQuerySchema, catalogueQueueQuerySchema, catalogueListSchema, catalogueQueueSchema, catalogueVisibilityResultSchema, productContentNames, subcategoryAssignResultSchema, productMoveResultSchema, starterPreviewSchema, starterStepSchema, isTaxonomyConflict } from '@almina/contracts';
 import { z } from "zod";
 import { branchLoginAvailabilitySchema,branchLoginAvailabilityQuerySchema,storeAccountRouteAllowed, operationsSnapshotSchema,branchWorkspaceSchema } from '@almina/contracts';
 export const identitySchema = z.object({
@@ -98,6 +98,9 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ["POST", "taxonomy/images/remove", "admin"],
   ["POST", "taxonomy/products", "admin"],
   ["POST", "taxonomy/placements", "admin"],
+  ["PUT", "taxonomy/seo", "admin"],
+  ["POST", "taxonomy/move", "admin"],
+  ["POST", "taxonomy/move/undo", "admin"],
   ["GET", "taxonomy/starter", "admin"],
   ["POST", "taxonomy/starter", "admin"],
   ["GET", "banners", "admin"],
@@ -353,7 +356,7 @@ const fields = new Set([
   "message", "cloudinaryImages", "mediaRevision", "rows", "errors", "row", "field", "previewId", "hash", "batch", "created", "replayed",
   // Category hierarchy
   "subcategory", "placements", "mainCategories", "sections", "subcategories", "mainCategory", "nameAr", "position", "iconImage", "bannerImage",
-  "hiddenWithMain", "productCount", "sectionCount", "sectionsChanged", "ordered", "starterAvailable",
+  "hiddenWithMain", "productCount", "sectionCount", "seo", "title", "h1", "body", "unassignedCount", "batch", "dryRun", "changed", "sectionChanges", "sectionsChanged", "ordered", "starterAvailable",
 ]);
 export function project(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(project);
@@ -389,6 +392,7 @@ export function projectAdminResponse(path: string, value: unknown): unknown {
   if (path === 'products/queue') return catalogueQueueSchema.parse(value);
   if (path === 'products/visibility' || path === 'products/type') return catalogueVisibilityResultSchema.parse(value);
   if (path === 'taxonomy/products' || path === 'taxonomy/placements') return subcategoryAssignResultSchema.parse(value);
+  if (path === 'taxonomy/move' || path === 'taxonomy/move/undo') return productMoveResultSchema.parse(value);
   // The preview (GET) and one step of adding it (POST) share this address.
   if (path === 'taxonomy/starter') return z.union([starterPreviewSchema, starterStepSchema]).parse(value);
   return path === 'operations' ? operationsSnapshotSchema.parse(value) : project(value);

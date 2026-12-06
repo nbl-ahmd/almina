@@ -77,6 +77,9 @@ The temporary `/api/image-review` routes were retired on 29 November 2026 (see [
 | POST | /api/taxonomy/images/remove | admin | Unlinks a picture; audited, storage retained |
 | POST | /api/taxonomy/products | admin | Places products of one section in a subcategory |
 | POST | /api/taxonomy/placements | admin | Lists products in one more category, or takes them out of one (extra places) |
+| PUT | /api/taxonomy/seo | admin | Search title, description, heading and page text of one main category, section or subcategory; whole copy replaced, audited |
+| POST | /api/taxonomy/move | admin | Moves products to a section or subcategory (`dryRun` previews); only category and subcategory change; one audit batch |
+| POST | /api/taxonomy/move/undo | admin | Reverses one move batch for products still where it put them |
 | GET | /api/taxonomy/starter | admin | Read-only list of what the suggested starting hierarchy would add |
 | POST | /api/taxonomy/starter | admin | Adds its next step (empty body); refused once finished or when staff made their own main categories |
 | POST | /api/banners | admin | Maintained metadata/destination validation/reference creation; retained Drive upload |

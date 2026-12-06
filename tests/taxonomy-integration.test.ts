@@ -7,7 +7,7 @@ import { categoryArtwork, retainedCatalogQuery, retainedCategoryList, retainedPr
 import { createCatalogProduct } from '../apps/api/src/modules/catalog/creation';
 import {
   archiveMainCategory, archiveSubcategory, assignSubcategory, createMainCategory, editPlacements, createSection, createSubcategory, orderTaxonomy,
-  readTaxonomy, removeTaxonomyImage, updateMainCategory, updateSection, updateSubcategory,
+  readTaxonomy, removeTaxonomyImage, updateMainCategory, updateSection, updateSubcategory, updateTaxonomySeo, moveProducts, undoProductMove,
 } from '../apps/api/src/modules/catalog/taxonomy';
 import { eligibleProductIds } from '../apps/api/src/modules/coupons/service';
 import { updateProductInventory } from '../apps/api/src/modules/inventory/adjustments';
@@ -531,5 +531,84 @@ test('a product is listed in its main place and its extra places, once on every 
     // Hiding a section hides the product there; the product's own section still decides whether it is on sale at all.
     await db.collection('categories').updateOne({ _id: new ObjectId(concern) }, { $set: { disabled: true } });
     assert.equal((await readTaxonomy(db)).sections.some(item => item._id === concern), false);
+  } finally { await close(); }
+});
+
+test('search page copy saves, is whole-replaced, clears, and is validated', { skip: !uri }, async () => {
+  const { db, close } = await database();
+  try {
+    const { _id: main } = await createMainCategory(db, { name: 'Beauty Care' }, actor);
+    const hair = new ObjectId();
+    await db.collection('categories').insertOne({ _id: hair, name: 'Hair Care' });
+    const { _id: shampoo } = await createSubcategory(db, { category: String(hair), name: 'Shampoo' }, actor);
+    const copy = { title: 'Shampoo in Ras Al Khaimah', description: 'Compare shampoo.', h1: 'Shampoo', body: 'Intro.\n\n## Choosing\n- [Hair care](/categories/hair-care--abc)' };
+    for (const [level, id] of [['main', main], ['section', String(hair)], ['subcategory', shampoo]] as const) {
+      assert.equal((await updateTaxonomySeo(db, { level, id, seo: copy }, actor)).changed, true);
+      assert.equal((await updateTaxonomySeo(db, { level, id, seo: copy }, actor)).changed, false, 'repeating changes nothing');
+    }
+    const read = await readTaxonomy(db);
+    assert.deepEqual(read.sections.find(item => item._id === String(hair))!.seo, copy);
+    assert.deepEqual(read.subcategories[0]!.seo, copy);
+    assert.deepEqual(read.mainCategories[0]!.seo, copy);
+    // The whole copy is replaced: a field left out is removed, and empty text clears it.
+    await updateTaxonomySeo(db, { level: 'section', id: String(hair), seo: { title: 'Only a title', body: '   ' } }, actor);
+    assert.deepEqual((await readTaxonomy(db)).sections[0]!.seo, { title: 'Only a title' });
+    await updateTaxonomySeo(db, { level: 'section', id: String(hair), seo: {} }, actor);
+    assert.equal('seo' in (await readTaxonomy(db)).sections[0]!, false);
+    assert.ok(await db.collection('catalog_audit').countDocuments({ reason: 'Update search page copy' }) >= 4);
+    for (const bad of [{ title: 'x'.repeat(71) }, { body: '<script>alert(1)</script>' }, { body: '[x](https://evil.example)' }, { body: '[x](//evil.example)' }, { unknown: 'x' }])
+      await assert.rejects(updateTaxonomySeo(db, { level: 'section', id: String(hair), seo: bad }, actor), { code: 'INVALID_REQUEST' });
+    await assert.rejects(updateTaxonomySeo(db, { level: 'section', id: new ObjectId().toHexString(), seo: {} }, actor), { code: 'NOT_FOUND' });
+    // Naming is untouched by copy edits.
+    assert.equal((await readTaxonomy(db)).sections[0]!.name, 'Hair Care');
+  } finally { await close(); }
+});
+
+test('bulk move previews, applies, repeats safely and undoes without touching price or stock', { skip: !uri }, async () => {
+  const { db, close } = await database();
+  try {
+    const hair = new ObjectId(), skin = new ObjectId();
+    await db.collection('categories').insertMany([{ _id: hair, name: 'Hair Care' }, { _id: skin, name: 'Skin Care' }]);
+    const { _id: shampoo } = await createSubcategory(db, { category: String(hair), name: 'Shampoo' }, actor);
+    const { _id: serum } = await createSubcategory(db, { category: String(skin), name: 'Serum' }, actor);
+    const a = new ObjectId(), b = new ObjectId(), c = new ObjectId();
+    await db.collection('products').insertMany([
+      { _id: a, name: 'A', category: skin, price: 10, salePrice: 8, stock: 4 },
+      { _id: b, name: 'B', category: hair, subcategory: new ObjectId(shampoo), price: 20, stock: 0, disabled: true },
+      { _id: c, name: 'C', category: skin, price: 30, stock: 9, archivedAt: new Date() },
+    ]);
+    const snapshot = async () => (await db.collection('products').find({}, { projection: { price: 1, salePrice: 1, stock: 1, disabled: 1 } }).sort({ _id: 1 }).toArray());
+    const frozen = await snapshot();
+    const request = { category: String(hair), subcategory: shampoo, ids: [String(a), String(b), String(c), new ObjectId().toHexString()] };
+    const preview = await moveProducts(db, { ...request, dryRun: true }, actor);
+    assert.deepEqual([preview.dryRun, preview.changed, preview.sectionChanges, preview.batch], [true, 1, 1, '']);
+    assert.equal(String((await db.collection('products').findOne({ _id: a }))!.category), String(skin), 'a preview writes nothing');
+    assert.equal(await db.collection('catalog_audit').countDocuments({ reason: 'Bulk move' }), 0);
+
+    const applied = await moveProducts(db, request, actor);
+    assert.deepEqual(applied.results.map(item => [item.ok, item.changed]), [[true, true], [true, false], [false, false], [false, false]]);
+    assert.match(applied.batch, /^[a-f0-9]{24}$/);
+    const moved = (await db.collection('products').findOne({ _id: a }))!;
+    assert.equal(String(moved.category), String(hair)); assert.equal(String(moved.subcategory), shampoo);
+    assert.deepEqual(await snapshot(), frozen, 'price, sale price, stock and visibility are unchanged');
+    assert.equal((await moveProducts(db, request, actor)).changed, 0, 'repeating changes nothing');
+    assert.equal((await moveProducts(db, request, actor)).batch, '');
+    await assert.rejects(moveProducts(db, { ...request, subcategory: serum }, actor), { code: 'INVALID_REQUEST' });
+    await assert.rejects(moveProducts(db, { ...request, category: new ObjectId().toHexString(), subcategory: '' }, actor), { code: 'NOT_FOUND' });
+
+    // Staff edit the product after the move: undo leaves it alone.
+    await db.collection('products').updateOne({ _id: a }, { $set: { subcategory: new ObjectId(shampoo), category: skin } });
+    const undone = await undoProductMove(db, { batch: applied.batch }, actor);
+    assert.equal(undone.changed, 0);
+    assert.equal(String((await db.collection('products').findOne({ _id: a }))!.category), String(skin));
+    await db.collection('products').updateOne({ _id: a }, { $set: { subcategory: new ObjectId(shampoo), category: hair } });
+    assert.equal((await undoProductMove(db, { batch: applied.batch }, actor)).changed, 1);
+    const restored = (await db.collection('products').findOne({ _id: a }))!;
+    assert.equal(String(restored.category), String(skin)); assert.equal('subcategory' in restored, false);
+    assert.equal((await undoProductMove(db, { batch: applied.batch }, actor)).changed, 0, 'undoing twice changes nothing');
+    assert.deepEqual(await snapshot(), frozen);
+    await assert.rejects(undoProductMove(db, { batch: new ObjectId().toHexString() }, actor), { code: 'NOT_FOUND' });
+    // Unassigned products are counted per section for staff.
+    assert.equal((await readTaxonomy(db, true, true)).sections.find(item => item._id === String(skin))!.unassignedCount, 1, 'archived products are not counted');
   } finally { await close(); }
 });
