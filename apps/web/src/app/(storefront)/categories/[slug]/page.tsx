@@ -10,6 +10,7 @@ import { MainBanner, SectionChips, SubcategoryChips } from '../../../../componen
 import { metadataFor } from '../../../../lib/server/seo';
 import { breadcrumbData } from '../../../../lib/seo';
 import { StructuredData } from '../../../../components/structured-data';
+import { seoSummary } from '../../../../lib/catalog/category-seo';
 /** One address form for every level, each listing its products: a whole main category, a section or a subcategory. */
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<SearchParams> };
 /** Bare-ID addresses are the old site's, and some name categories that no longer exist. Send those to the category list
@@ -32,11 +33,13 @@ export async function generateMetadata({ params, searchParams }: Props) {
   const place = await resolveCategoryPlace(slug);
   if (!place) return missingCategory(slug, searchParams);
   const { main, section, subcategory } = place, node = subcategory ?? section ?? main!;
-  const description = subcategory
+  const generated = subcategory
     ? `Explore ${subcategory.name} in ${section!.name} at Al Mina Pharmacy in Ras Al Khaimah. Compare current prices, pack sizes and availability.`
     : categoryContent(node.name).description;
   // "Skin Care Products in Ras Al Khaimah | Al Mina Pharmacy": the query people type, the place, then the brand (about 55 characters).
-  const metadata = metadataFor(`${node.name} Products in Ras Al Khaimah`, description, nodeHref(node), await searchParams);
+  // Staff-written copy replaces these defaults field by field; an empty field keeps the default.
+  const { title, description } = seoSummary(node.seo, { title: `${node.name} Products in Ras Al Khaimah`, description: generated, h1: node.name });
+  const metadata = metadataFor(title, description, nodeHref(node), await searchParams);
   const filter = section ? { category: section._id, ...(subcategory ? { subcategory: subcategory._id } : {}) } : { mainCategory: main!._id };
   return await categoryHasNoProducts(filter) ? { ...metadata, robots: { index: false, follow: true } } : metadata;
 }
@@ -52,6 +55,8 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const locale = await getLocale();
   const index = { name: locale === 'ar' ? 'الفئات' : 'Categories', path: '/categories' };
   const trail = categoryTrail(place, locale);
+  const copy = seoSummary(node.seo, { title: '', description: '', h1: node.name });
+  const seo = { ...(node.seo?.h1?.trim() ? { h1: copy.h1 } : {}), body: copy.body };
   const data = <StructuredData data={breadcrumbData(getWebEnvironment().WEB_ORIGIN, [{ name: 'Home', path: '/' }, { name: 'Categories', path: '/categories' }, ...trail.map(step => ({ name: step.englishName, path: step.path }))])} />;
   if (!section) {
     // Everything in the main category, with its sections to narrow by.
@@ -59,12 +64,18 @@ export default async function CategoryPage({ params, searchParams }: Props) {
     const title = localName(main!, locale);
     return <>{data}<CatalogList title={title} mainCategory={main!._id} sectionIds={main!.sections.map(item => item._id)} path={nodeHref(main!)} params={query} parents={[index]}
       description={locale === 'ar' ? `كل منتجات ${title} في صيدلية الميناء برأس الخيمة.` : `Everything in ${title} at Al Mina Pharmacy in Ras Al Khaimah.`}
-      banner={<MainBanner main={main!} className="category-listing-banner" />} subnav={<SectionChips main={main!} photos={photos} locale={locale} />} /></>;
+      seo={seo} banner={<MainBanner main={main!} className="category-listing-banner" />} subnav={<SectionChips main={main!} photos={photos} locale={locale} />} /></>;
   }
+  // Crawlable links up and across the hierarchy: the parent, then the neighbours at the same level.
+  const link = (item: { _id: string; name: string; nameAr?: string | undefined }) => ({ name: localName(item, locale), href: nodeHref(item) });
+  const neighbours = subcategory ? section.subcategories.filter(item => item._id !== subcategory._id && !item.empty) : (main?.sections ?? []).filter(item => item._id !== section._id && !item.empty);
+  const parent = subcategory ? [link(section)] : main ? [link(main)] : [];
+  const related = { heading: locale === 'ar' ? 'تصفح المزيد' : `More in ${localName(subcategory ? section : main ?? section, 'en')}`, links: [...parent, ...neighbours.slice(0, 8).map(link)] };
   // Without anything to offer, the listing keeps its ordinary row of category links.
   const offered = section.subcategories.some(item => !item.empty || item._id === subcategory?._id);
   const photos = offered ? await getCategoryArtwork().catch(() => new Map<string, string>()) : new Map<string, string>();
   return <>{data}<CatalogList title={localName(node, locale)} category={section._id} {...(subcategory ? { subcategory: subcategory._id } : { editorialName: section.name })}
-    path={nodeHref(node)} params={query} parents={[index, ...trail.slice(0, -1)]}
+    seo={seo} path={nodeHref(node)} params={query} parents={[index, ...trail.slice(0, -1)]}
+    {...(related.links.length ? { related } : {})}
     {...(offered ? { subnav: <SubcategoryChips section={section} current={subcategory?._id} photos={photos} locale={locale} /> } : {})} /></>;
 }

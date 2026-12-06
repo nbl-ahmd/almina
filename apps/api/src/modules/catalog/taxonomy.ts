@@ -2,6 +2,7 @@ import {
   placementEditSchema, productPlacementLimit, type ProductPlacement,
   mainCategoryCreateSchema, mainCategoryUpdateSchema, sectionCreateSchema, sectionUpdateSchema,
   subcategoryAssignSchema, subcategoryCreateSchema, subcategoryUpdateSchema, taxonomyImageRemoveSchema, taxonomyOrderSchema,
+  productMoveSchema, productMoveUndoSchema, taxonomySeoUpdateSchema, type ProductMoveResult,
   type SubcategoryAssignResult, type Taxonomy, type TaxonomyConflictCode,
 } from '@almina/contracts';
 import { ObjectId, type ClientSession, type Db, type Document } from 'mongodb';
@@ -88,9 +89,9 @@ export async function starterOffered(db: Db): Promise<boolean> {
   return !await db.collection(mains).findOne(live, { ...options, projection: { _id: 1 } });
 }
 
-const mainProjection = { _id: 1, name: 1, nameAr: 1, position: 1, disabled: 1, iconImage: 1, bannerImage: 1 };
-const sectionProjection = { _id: 1, name: 1, nameAr: 1, mainCategory: 1, position: 1, disabled: 1, image: 1, cloudinaryImages: 1 };
-const subProjection = { _id: 1, category: 1, name: 1, nameAr: 1, position: 1, disabled: 1, cloudinaryImages: 1 };
+const mainProjection = { _id: 1, name: 1, nameAr: 1, position: 1, disabled: 1, iconImage: 1, bannerImage: 1, seo: 1 };
+const sectionProjection = { _id: 1, name: 1, nameAr: 1, mainCategory: 1, position: 1, disabled: 1, image: 1, cloudinaryImages: 1, seo: 1 };
+const subProjection = { _id: 1, category: 1, name: 1, nameAr: 1, position: 1, disabled: 1, cloudinaryImages: 1, seo: 1 };
 const byOrder = (left: Document, right: Document) => (left.position ?? Number.MAX_SAFE_INTEGER) - (right.position ?? Number.MAX_SAFE_INTEGER)
   || String(left.name).localeCompare(String(right.name)) || String(left._id).localeCompare(String(right._id));
 /** Recognised by shape: the database handle may come from another copy of the driver than this bundle, where
@@ -111,7 +112,7 @@ export async function readTaxonomy(db: Db, staff = false, withCounts = false): P
   const mainIds = new Set(main.map(item => String(item._id)));
   const counted = staff && withCounts;
   // Each product counts once per section and once per subcategory, however many of its places fall in the same one.
-  const sectionCounts = new Map<string, number>(), subcategoryCounts = new Map<string, number>();
+  const sectionCounts = new Map<string, number>(), unassignedCounts = new Map<string, number>(), subcategoryCounts = new Map<string, number>();
   if (counted) {
     const keys = (field: 'category' | 'subcategory'): Document[] => [
       { $match: live },
@@ -120,6 +121,8 @@ export async function readTaxonomy(db: Db, staff = false, withCounts = false): P
     ];
     const [bySection, bySubcategory] = await Promise.all((['category', 'subcategory'] as const).map(field =>
       db.collection('products').aggregate<{ _id: unknown; count: number }>(keys(field), { maxTimeMS: 5000, allowDiskUse: false }).toArray()));
+    for (const row of await db.collection('products').aggregate<{ _id: unknown; count: number }>([{ $match: { ...live, subcategory: null } },
+      { $group: { _id: '$category', count: { $sum: 1 } } }], { maxTimeMS: 5000, allowDiskUse: false }).toArray()) unassignedCounts.set(String(row._id), row.count);
     for (const row of bySection!) sectionCounts.set(String(row._id), row.count);
     for (const row of bySubcategory!) subcategoryCounts.set(String(row._id), row.count);
   }
@@ -143,7 +146,7 @@ export async function readTaxonomy(db: Db, staff = false, withCounts = false): P
     // A reference to a hidden or removed main category is not shown, so such a section is listed as unplaced.
     sections: sections.sort(byOrder).map(section => {
       const { mainCategory, ...rest } = stringIds(section);
-      return { ...rest, ...(typeof mainCategory === 'string' && mainIds.has(mainCategory) ? { mainCategory } : {}), ...(counted ? { productCount: sectionCounts.get(String(section._id)) ?? 0 } : {}), ...nothingIn(String(section._id)) };
+      return { ...rest, ...(typeof mainCategory === 'string' && mainIds.has(mainCategory) ? { mainCategory } : {}), ...(counted ? { productCount: sectionCounts.get(String(section._id)) ?? 0, unassignedCount: unassignedCounts.get(String(section._id)) ?? 0 } : {}), ...nothingIn(String(section._id)) };
     }),
     subcategories: subcategories.filter(item => sectionIds.has(String(item.category))).sort(byOrder)
       .map(item => ({ ...stringIds(item), ...(counted ? { productCount: subcategoryCounts.get(String(item._id)) ?? 0 } : {}),
@@ -423,5 +426,80 @@ export async function editPlacements(db: Db, raw: unknown, actor: string): Promi
       results.push({ id, ok: true, changed: true });
     }
     return { results };
+  });
+}
+
+// ---------------------------------------------------------------- search-page copy
+
+const levelCollection = { main: mains, section: 'categories', subcategory: subs } as const;
+/** Saves the search title, description, heading and page copy of one category page. The request carries the whole copy: a
+ *  field left out or empty is removed, and the shop writes its own text in its place. Names, addresses and visibility
+ *  are not touched. The earlier copy is kept in the audit record. */
+export async function updateTaxonomySeo(db: Db, raw: unknown, actor: string) {
+  const input = parse(taxonomySeoUpdateSchema, raw), _id = objectId(input.id), collection = levelCollection[input.level];
+  const seo = Object.fromEntries(Object.entries(input.seo).filter(([, value]) => typeof value === 'string' && value.trim() !== ''));
+  return taxonomyTransaction(db, actor, async session => {
+    const previous = await existing(db, session, collection, _id);
+    if (JSON.stringify(previous.seo ?? {}) === JSON.stringify(seo)) return { _id: input.id, changed: false };
+    // `updatedAt` is what the category sitemap reports as the page's last change.
+    await db.collection(collection).updateOne({ _id }, Object.keys(seo).length ? { $set: { seo, updatedAt: new Date() } } : { $set: { updatedAt: new Date() }, $unset: { seo: '' } }, { session });
+    await audit(db, session, collection, _id, actor, 'Update search page copy', { seo: previous.seo ?? null }, { seo: Object.keys(seo).length ? seo : null });
+    return { _id: input.id, changed: true };
+  });
+}
+
+// ---------------------------------------------------------------- moving products between places
+
+const moveReason = 'Bulk move';
+/** Moves products to one section (and optionally one of its subcategories) from wherever they are now. Price, stock and
+ *  visibility never change. A move to another section changes which coupons and wholesale rules reach the product, so the
+ *  result counts those. Repeating a request changes nothing; a preview (`dryRun`) writes nothing. Every change carries
+ *  one batch id, which `undoProductMove` reverses. */
+export async function moveProducts(db: Db, raw: unknown, actor: string): Promise<ProductMoveResult> {
+  const input = parse(productMoveSchema, raw), category = objectId(input.category);
+  return taxonomyTransaction(db, actor, async session => {
+    await existing(db, session, 'categories', category);
+    const target = input.subcategory ? await productSubcategory(db, input.subcategory, category, session) : null;
+    const batch = new ObjectId();
+    const results: ProductMoveResult['results'] = [];
+    let sectionChanges = 0;
+    for (const id of input.ids) {
+      const product = await db.collection('products').findOne({ _id: new ObjectId(id) }, { session, projection: { category: 1, subcategory: 1, archivedAt: 1 } });
+      if (!product || product.archivedAt) { results.push({ id, ok: false, changed: false, reason: 'Product not found.' }); continue; }
+      const sameSection = String(product.category) === input.category;
+      if (sameSection && String(product.subcategory ?? '') === input.subcategory) { results.push({ id, ok: true, changed: false }); continue; }
+      if (!sameSection) sectionChanges += 1;
+      if (!input.dryRun) {
+        await db.collection('products').updateOne({ _id: product._id }, target ? { $set: { category, subcategory: target } } : { $set: { category }, $unset: { subcategory: '' } }, { session });
+        await db.collection('catalog_audit').insertOne({ entityId: product._id, collection: 'products', actor, reason: moveReason, batch,
+          before: { category: product.category, subcategory: product.subcategory ?? null }, after: { category, subcategory: target }, createdAt: new Date() }, { session });
+      }
+      results.push({ id, ok: true, changed: true });
+    }
+    const changed = results.filter(item => item.changed).length;
+    return { batch: changed && !input.dryRun ? batch.toHexString() : '', dryRun: input.dryRun, changed, sectionChanges, results };
+  });
+}
+/** Reverses one move batch. A product is restored only if it still sits where the batch put it, so a later edit by staff
+ *  is never overwritten, and repeating the undo changes nothing. */
+export async function undoProductMove(db: Db, raw: unknown, actor: string): Promise<ProductMoveResult> {
+  const input = parse(productMoveUndoSchema, raw), batch = objectId(input.batch);
+  return taxonomyTransaction(db, actor, async session => {
+    const rows = await db.collection('catalog_audit').find({ batch, reason: moveReason, collection: 'products' }, { session }).limit(500).toArray();
+    if (!rows.length) throw new HttpError(404, 'NOT_FOUND');
+    const undo = new ObjectId(), results: ProductMoveResult['results'] = [];
+    let sectionChanges = 0;
+    for (const row of rows) {
+      const id = String(row.entityId), product = await db.collection('products').findOne({ _id: row.entityId }, { session, projection: { category: 1, subcategory: 1 } });
+      const here = product && String(product.category) === String(row.after.category) && String(product.subcategory ?? '') === String(row.after.subcategory ?? '');
+      if (!product || !here) { results.push({ id, ok: Boolean(product), changed: false, reason: product ? 'Changed since the move, left as it is.' : 'Product not found.' }); continue; }
+      if (String(row.before.category) !== String(row.after.category)) sectionChanges += 1;
+      await db.collection('products').updateOne({ _id: product._id }, row.before.subcategory
+        ? { $set: { category: row.before.category, subcategory: row.before.subcategory } } : { $set: { category: row.before.category }, $unset: { subcategory: '' } }, { session });
+      await db.collection('catalog_audit').insertOne({ entityId: product._id, collection: 'products', actor, reason: 'Undo bulk move', batch: undo, undoes: batch,
+        before: row.after, after: row.before, createdAt: new Date() }, { session });
+      results.push({ id, ok: true, changed: true });
+    }
+    return { batch: results.some(item => item.changed) ? undo.toHexString() : '', dryRun: false, changed: results.filter(item => item.changed).length, sectionChanges, results };
   });
 }

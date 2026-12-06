@@ -8,6 +8,7 @@ import { ArchiveBoxIcon, ArrowDownTrayIcon, EllipsisHorizontalIcon, EyeIcon, Eye
 import { minorToDecimal, productTypeLabels, type CatalogueContext, type CatalogueItem, type CatalogueList, type CatalogueVisibilityResult, type ProductType, type SubcategoryAssignResult } from '@almina/contracts';
 import { SubcategoryAssignDialog } from './subcategory-assign-dialog';
 import { PlacementEditDialog } from './placement-edit-dialog';
+import { ProductMoveDialog, undoMove } from './product-move-dialog';
 import { BulkTypeDialog } from './bulk-type-dialog';
 import Link from '../app-link';
 import { adminRequest } from './controls';
@@ -143,6 +144,7 @@ export function ProductsTable({ products, admin, context, readyTotal, subcategor
   /** Every place a product can be listed in, as full paths; empty when the category list is unavailable. */
   places?: { value: string; label: string }[] }) {
   const [listing, setListing] = useState<{ rows: ProductRow[]; clear: () => void } | null>(null);
+  const [moving, setMoving] = useState<{ rows: ProductRow[]; clear: () => void } | null>(null);
   const [placing, setPlacing] = useState<{ rows: ProductRow[]; clear: () => void } | null>(null);
   const router = useRouter();
   const { ask, dialog } = useConfirm();
@@ -307,6 +309,15 @@ export function ProductsTable({ products, admin, context, readyTotal, subcategor
           .catch(error => toast.error(error instanceof Error ? error.message : 'The products could not be moved. Try again.'))
           .finally(() => router.refresh());
       }} /> : null}
+      {moving && places.length ? <ProductMoveDialog options={places} ids={moving.rows.map(row => row._id)} onClose={() => setMoving(null)} onDone={(outcome, destination) => {
+        const { clear } = moving;
+        setMoving(null); clear(); router.refresh();
+        const text = `${outcome.changed} ${outcome.changed === 1 ? 'product' : 'products'} moved to ${destination}.`;
+        if (!outcome.batches.length) { toast.info('Nothing needed to move.'); return; }
+        toast.success(text, { duration: 15000, action: { label: 'Undo', onClick: () => {
+          undoMove(outcome.batches).then(restored => toast.success(`${restored} ${restored === 1 ? 'product' : 'products'} put back.`)).catch(error => toast.error(error instanceof Error ? error.message : 'The move could not be undone.')).finally(() => router.refresh());
+        } } });
+      }} /> : null}
       {listing && places.length ? <PlacementEditDialog options={places} count={listing.rows.length} onClose={() => setListing(null)} onApply={(action, place) => {
         const { rows, clear } = listing;
         setListing(null); clear();
@@ -331,6 +342,7 @@ export function ProductsTable({ products, admin, context, readyTotal, subcategor
           <>
             <Button variant="outline" size="sm" disabled={progress !== null} onClick={() => setClassifying({ rows, clear })}><TagIcon className="size-4" aria-hidden="true" />Set type</Button>
             {subcategories.length ? <Button variant="outline" size="sm" disabled={progress !== null} onClick={() => setPlacing({ rows, clear })}><RectangleGroupIcon className="size-4" aria-hidden="true" />Set subcategory</Button> : null}
+            {places.length ? <Button variant="outline" size="sm" disabled={progress !== null} onClick={() => setMoving({ rows, clear })}><RectangleGroupIcon className="size-4" aria-hidden="true" />Move to</Button> : null}
             {places.length ? <Button variant="outline" size="sm" disabled={progress !== null} onClick={() => setListing({ rows, clear })}><RectangleGroupIcon className="size-4" aria-hidden="true" />Also list in</Button> : null}
             <Button variant="primary" size="sm" disabled={progress !== null} onClick={async () => { if (await bulkVisibility(rows, true)) clear(); }}><EyeIcon className="size-4" aria-hidden="true" />Make live</Button>
             <Button variant="outline" size="sm" disabled={progress !== null} onClick={async () => { if (await bulkVisibility(rows, false)) clear(); }}><EyeSlashIcon className="size-4" aria-hidden="true" />Hide</Button>

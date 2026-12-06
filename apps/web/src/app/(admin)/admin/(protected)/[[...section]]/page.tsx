@@ -252,7 +252,7 @@ export default async function AdminPage({
     const subcategories = taxonomy?.subcategories.filter(item => item.category === requested.category).map(item => ({ id: item._id, name: item.disabled ? `${item.name} (hidden)` : item.name })) ?? [];
     // A subcategory kept from another category in the address would only empty the list.
     const { subcategory, ...rest } = requested;
-    const context = subcategory && (subcategory === "none" ? !rest.category : taxonomy && !subcategories.some(item => item.id === subcategory)) ? rest : requested;
+    const context = subcategory && subcategory !== "none" && taxonomy && !subcategories.some(item => item.id === subcategory) ? rest : requested;
     const limit = [50, 100].includes(Number(query.limit)) ? Number(query.limit) : 25;
     const offset = typeof query.offset === "string" && /^[0-9]{1,5}$/.test(query.offset) ? Number(query.offset) : 0;
     const params = catalogueContextParams(context);
