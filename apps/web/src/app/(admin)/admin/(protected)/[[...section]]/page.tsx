@@ -40,7 +40,6 @@ import {
   Callout,
   Card,
   CreatePanel,
-  FilterChips,
   Note,
   PageHeader,
   Pager,
@@ -65,6 +64,7 @@ import { ProductsTable } from '../../../../../components/admin/products-table';
 import { placementOptions, readAdminTaxonomy } from '../../../../../lib/admin/taxonomy-options';
 import { CategoryManager } from '../../../../../components/admin/category-manager';
 import type { Taxonomy } from '@almina/contracts';
+import { OrdersToolbar } from '../../../../../components/admin/orders-toolbar';
 import { OrdersTable } from '../../../../../components/admin/orders-table';
 type Query = Record<string, string | string[] | undefined>;
 /** Thumbnail URL for the product list: catalogue CDN first, legacy media origin as the fallback. */
@@ -447,7 +447,11 @@ export default async function AdminPage({
     if (detail)
       { const order=record(await adminRead(`orders/${detail}`));const setup=user.role==='admin'?record(await adminRead('auth/order-routing')):null;return <OrderDetail order={order} admin={user.role==='admin'} branches={setup?.branches as Parameters<typeof OrderDetail>[0]['branches']} />; }
     // Status is a presentation filter; city authorization is always applied by the API.
-    const orderPage = pageOf(rows(await adminRead("orders", lookahead(qs))));
+    const [orderPage, counts, branchChoices] = await Promise.all([
+      adminRead("orders", lookahead(qs)).then(value => pageOf(rows(value))),
+      adminRead("orders/counts").then(value => { const data = record(value); return { pending: Number(data.pending) || 0, confirmed: Number(data.confirmed) || 0, packed: Number(data.packed) || 0, dispatched: Number(data.dispatched) || 0, review: Number(data.review) || 0 }; }).catch(() => null),
+      user.role === "admin" ? adminRead("auth/order-routing").then(value => rows(record(value).branches).map(branch => ({ id: display(branch.id), name: display(branch.name) }))).catch(() => null) : Promise.resolve(null),
+    ]);
     const orders = orderPage.items;
         const active = typeof query.status === "string" ? query.status : "all";
     return (
@@ -456,12 +460,7 @@ export default async function AdminPage({
           title="Orders"
           description="Review incoming orders, verify delivery details and confirm fulfilment. Administrators see every order; branch staff see their assigned queue."
         />
-        <FilterChips
-          label="Order status views"
-          items={["all", "pending", "confirmed", "packed", "dispatched", "cancelled", "refunded"].map((status) => ({
-            label: status.charAt(0).toUpperCase() + status.slice(1), href: `/admin/orders${status === "all" ? "" : `?status=${status}`}`, active: active === status,
-          }))}
-        />
+        <OrdersToolbar active={active} review={query.review==='1'} q={typeof query.q==='string'?query.q:''} branch={typeof query.branch==='string'?query.branch:''} counts={counts} branches={branchChoices} />
         <OrdersTable orders={orders.map(order => ({ _id: display(order._id), orderId: display(order.orderId), status: display(order.status), ...(typeof order.createdAt === 'string' ? { createdAt: order.createdAt } : {}), customer: { name: display(record(order.customer).name), city: display(record(order.customer).city), totalAmount: display(record(order.customer).totalAmount) }, routing: { branchName: display(record(order.routing).branchName), areaLabel: display(record(order.routing).areaLabel), needsReview: record(order.routing).needsReview === true, ...(typeof record(order.routing).rule === 'string' ? { rule: display(record(order.routing).rule) } : {}) } }))} />
         {pagination(section, query, orders.length, orderPage.more)}
       </>

@@ -140,9 +140,11 @@ test('admin order update reaches the real writer and prevents cancellation after
   await confirmClick(page, page.getByRole('button', { name: 'Dispatch order', exact: true }));
   await expect(savedToast(page)).toBeVisible();
   expect((await state(request)).orders[0]!.status).toBe('dispatched');
+  await page.getByText('Administrator override: set the status manually').click();
   await expect(page.getByRole('combobox', { name: 'Order status', exact: true })).toHaveValue('dispatched');
   await page.reload();
   await streamSettled(page);
+  await page.getByText('Administrator override: set the status manually').click();
   await expect(page.getByRole('combobox', { name: 'Order status', exact: true })).toHaveValue('dispatched');
   await confirmClick(page, page.getByRole('button', { name: 'Cancel order', exact: true }));
   await expect(page.locator('main')).toContainText('This record has changed or the action is unavailable.');

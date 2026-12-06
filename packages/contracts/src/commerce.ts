@@ -3,6 +3,7 @@ import {searchAttributionSchema} from './search';
 import { marketingAttribution } from './marketing-attribution';
 import { z } from 'zod';
 import { couponCodeSchema, appliedCouponSchema } from './coupons';
+import { rakDeliveryAreas } from './rak-delivery-areas';
 
 const id = z.string().regex(/^[a-fA-F0-9]{24}$/).transform(value => value.toLowerCase());
 const shortText = z.string().trim().max(200);
@@ -33,6 +34,8 @@ export const lineSnapshotSchema = z.object({
 export const quoteDtoSchema = z.object({ delivery: zoneDeliverySchema.optional(), deliveryWaiver: z.object({ rule: z.literal('radius'), distanceM: z.number().int().nonnegative() }).strict().optional(), currency: z.literal('AED'), policyVersion: z.string(),
   vatMode: z.enum(['inclusive', 'exclusive']), coupon: appliedCouponSchema.optional(), voucher:z.object({code:z.string().regex(/^AM-[A-F0-9]{24}$/),discountMinor:minor}).strict().optional(), lines: z.array(lineSnapshotSchema),
   subtotalMinor: minor, discountMinor: minor, taxMinor: minor, deliveryFeeMinor: minor,
+  /** Which published rate set the delivery fee. Absent on quotes created before per-place rates. */
+  deliveryRate: z.object({ source: z.enum(['emirate', 'area']), areaId: z.string().max(100).optional() }).strict().optional(),
   minimumOrderMinor: minor, totalMinor: minor,
 }).strict();
 export const checkoutDtoSchema = z.object({ id, orderId: z.string(), status: orderStatusSchema,
@@ -42,6 +45,10 @@ export const commercePolicySchema = z.object({
   vatMode: z.enum(['inclusive', 'exclusive']), vatRateBps: z.number().int().min(0).max(10000),
   minimumOrderMinor: minor, cancellationRestocks: z.boolean(),
   delivery: z.array(z.object({ emirate: shortText.min(1), feeMinor: minor, freeAboveMinor: minor.optional() }).strict()).min(1).max(20),
+  // Optional per-place rates inside Ras al-Khaimah. They replace the emirate fee for that named area (the
+  // free-above threshold is inherited from the emirate when left blank). Older documents have none.
+  areaFees: z.array(z.object({ areaId: z.string().refine(value => rakDeliveryAreas.some(area => area.id === value)), feeMinor: minor, freeAboveMinor: minor.optional() }).strict())
+    .max(400).refine(rows => new Set(rows.map(row => row.areaId)).size === rows.length, 'Each area can have one rate').optional(),
 }).strict();
 export type CheckoutInput = z.infer<typeof checkoutInputSchema>;
 export type QuoteInput = z.infer<typeof quoteInputSchema>;

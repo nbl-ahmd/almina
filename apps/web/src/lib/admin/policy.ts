@@ -55,7 +55,7 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ['PUT',`orders/${id}/branch`,'admin'],
   ['GET', 'auth/order-routing', 'admin'], ['PUT', 'auth/order-routing', 'admin'], ['POST', 'auth/order-routing/preview', 'admin'], ['PUT', `auth/users/${id}/assignment`, 'admin'],
   ['POST', `orders/${id}/confirm`, 'staff'], ['POST', `orders/${id}/pack`, 'staff'],
-  ['GET', 'orders/notification-settings', 'staff'], ['GET', 'orders/receiving', 'staff'], ['PUT', `orders/${id}/routing`, 'admin'],
+  ['GET', 'orders/notification-settings', 'staff'], ['GET', 'orders/receiving', 'staff'], ['GET', 'orders/counts', 'staff'], ['PUT', `orders/${id}/routing`, 'admin'],
   ['GET','search','admin'],['GET','search/test','admin'],...['synonyms','rules','enrichment','query'].map(kind=>['POST','search/'+kind,'admin'] as [string,string,'admin']),
   ['GET', 'products/needs-action', 'admin'],
   ['GET', 'products/catalogue', 'staff'], ['GET', 'products/queue', 'admin'], ['POST', 'products/visibility', 'admin'], ['POST', 'products/type', 'admin'],
@@ -212,6 +212,8 @@ export function upstreamQuery(path: string, input: URLSearchParams): string {
     const query = listQuery
       .extend({
         review: z.literal("1").optional(),
+        q: z.string().trim().min(3).max(40).optional(),
+        branch: z.uuid().optional(),
         status: z
           .enum([
             "pending",
@@ -229,6 +231,8 @@ export function upstreamQuery(path: string, input: URLSearchParams): string {
       offset: String(query.offset),
       ...(query.status ? { status: query.status } : {}),
       ...(query.review ? { review: query.review } : {}),
+      ...(query.q ? { q: query.q } : {}),
+      ...(query.branch ? { branch: query.branch } : {}),
     }).toString();
   }
   if (
@@ -255,7 +259,7 @@ export function upstreamQuery(path: string, input: URLSearchParams): string {
 }
 // Explicit recursive projection: provider IDs, hashes, subscriptions and unexpected fields never reach a browser.
 const fields = new Set([
-  "logins", "username", "disabled", "items", "reasons", "missingPhoto", "zoneId", "zoneName", "zoneRevision", "deliveryAssignment", "enabled", "kind", "location", "latitude", "longitude", "point", "hours", "geometry", "coordinates", "type", "zones", "settings", "priority", "color", "deliveryFeeMinor", "minimumOrderMinor", "estimatedMinutes", "availableGlobal", "branchStock", "branchId", "branchName", "routing", "areaId", "areaLabel", "needsReview", "revision", "branches", "areaIds", "fallbackBranchId", "staffing", "legacyStaff", "pendingCount", "reviewCount", "oldestPendingAt", "signature", "latestIds", "mode", "rule", "reason", "decidedAt", "acceptOutside", "freeRadius", "radiusKm", "label", "emirate", "deliveryWaiver", "distanceM", "trace", "policyRevision",
+  "logins", "username", "disabled", "items", "reasons", "missingPhoto", "zoneId", "zoneName", "zoneRevision", "deliveryAssignment", "enabled", "kind", "location", "latitude", "longitude", "point", "hours", "geometry", "coordinates", "type", "zones", "settings", "priority", "color", "deliveryFeeMinor", "minimumOrderMinor", "estimatedMinutes", "availableGlobal", "branchStock", "branchId", "branchName", "routing", "areaId", "areaLabel", "needsReview", "revision", "branches", "areaIds", "fallbackBranchId", "staffing", "legacyStaff", "pendingCount", "reviewCount", "oldestPendingAt", "signature", "latestIds", "mode", "rule", "reason", "decidedAt", "acceptOutside", "freeRadius", "radiusKm", "label", "emirate", "deliveryWaiver", "totals", "pending", "confirmed", "packed", "review", "deliveryRate", "source", "distanceM", "trace", "policyRevision",
   ...productContentNames,
   "contactName", "phone", "tradeLicense", "taxRegistrationNumber", "deliveryAddress",
   "published","active","catalogManaged","websiteStockProposed","stockReviewedAt","previewId","errors","warnings","rows","row","field","message","sourceKey","action","productId","total","processed","complete","report","namespace","offset","nextOffset","previousPrice","previousStock","changedFields","unmappedCategories",

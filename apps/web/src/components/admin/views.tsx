@@ -1,3 +1,4 @@
+import { OrderOverview } from './order-overview';
 import { ZoneOrderReassignment } from './delivery-management';
 import type { OrderRouting } from '@almina/contracts';
 import { OrderCosts } from './order-costs';
@@ -530,6 +531,7 @@ export function OrderDetail({
       />
 
       {stripePayment?.provider==='stripe'?<div className="mb-3 grid gap-2 rounded-lg bg-fill px-4 py-3 text-[13px] [&_p]:m-0" role="status"><strong>{stripePayment.testMode?'Stripe test payment':'Stripe online payment'} · {display(stripePayment.state)}</strong><p>Only verified paid orders can be fulfilled. Paid-order cancellation requests a refund; cancellation finishes after Stripe confirms it. Dispatched goods are not automatically restocked.</p>{stripePayment.reference?<p>Stripe reference: {stripePayment.reference}</p>:null}{stripePayment.refundIssue?<p>{stripePayment.refundIssue}</p>:null}</div>:null}
+      <OrderOverview order={order} />
       <Table
         caption={
           order.snapshotAvailable
@@ -658,8 +660,9 @@ export function OrderDetail({
           </Command>
         </div>
         {admin ? (
-          <>
-            <hr className="my-5 border-0 border-t border-line" />
+          <details className="mt-5 border-t border-line pt-4 [&>summary]:cursor-pointer [&>summary]:text-[13px] [&>summary]:font-medium [&>summary]:text-ink-2">
+            <summary>Administrator override: set the status manually</summary>
+            <p className="m-0 mt-3 text-[13px] text-mute">Normally use the buttons above. This skips the fulfilment steps and is meant for corrections only.</p>
             <AdminForm
               key={`${id}-${status}`}
               path={`orders/edit/${id}`}
@@ -682,7 +685,7 @@ export function OrderDetail({
               confirm={stripePayment?.provider==='stripe'?"Apply this Stripe order change? Selecting cancelled or refunded on a live order requests a real refund; completion waits for Stripe confirmation.":"Apply this order status change?"}
               label="Update status"
             />
-          </>
+          </details>
         ) : null}
       </Card>
       <Card title="Receiving branch"><p><strong>{display(record(order.routing).branchName)}</strong> · {display(record(order.routing).areaLabel)}</p>{record(order.routing).reason?<p className="m-0 mt-1 text-xs leading-5 text-mute">{({zone:'Delivery zone',area:'Area rule',nearest:'Nearest branch',all:'Shared with all branches',default:'Default branch',priority:'Fallback by priority',admin:'Administrators',manual:'Reassigned by an administrator'} as Record<string,string>)[String(record(order.routing).rule)]??'Routing'}: {display(record(order.routing).reason)}</p>:null}{record(order.routing).needsReview ? <p className="mb-3 rounded-lg bg-bad-soft px-4 py-3 text-[13px] font-medium text-bad">Check this address before dispatch. The order remains visible to administrators.</p> : null}{!order.deliveryAssignment&&!record(order.routing).rule?<p className="text-sm">This older order was received before branch routing was recorded. Verify the original address before dispatch. Administrators retain access.</p>:null}</Card>

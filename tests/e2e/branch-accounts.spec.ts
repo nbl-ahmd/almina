@@ -47,7 +47,7 @@ test('public store listings select an existing branch and save through the prote
  await login(page);const id=randomUUID(),headers={origin:adminOrigin,'x-csrf-protection':'1'};
  expect((await page.request.post(adminOrigin+'/api/admin/auth/branches',{headers,data:{revision:0,branch:{id,name:'Synthetic Public Store',enabled:false,areaIds:[]},login:{username:'synthetic-public-store',password:'synthetic-test-password'}}})).ok()).toBeTruthy();
  await page.goto(adminOrigin+'/admin/branches');await streamSettled(page);
- await page.getByText('Storewide delivery fees & public store finder',{exact:true}).click();
+ await page.getByText('Public store finder & storewide delivery switches',{exact:true}).click();
  await page.getByRole('button',{name:'Load store finder settings',exact:true}).click();
  await page.getByRole('button',{name:'Add public listing',exact:true}).click();
  await page.getByRole('combobox',{name:'Store',exact:true}).selectOption(id);await page.getByLabel('Phone',{exact:true}).fill('+971500000000');

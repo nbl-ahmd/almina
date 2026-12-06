@@ -30,8 +30,9 @@ export function normalizeLocation(raw: unknown): Omit<ReverseLocation, 'maplink'
   }
   const candidates = ['suburb', 'quarter', 'neighbourhood', 'industrial', 'city', 'town', 'village', 'municipality']
     .map(field => fields[field]?.trim()).filter((value): value is string => !!value && value.length <= 200);
-  // In Ras al-Khaimah, prefer the candidate that matches a delivery area and use that area's name, so the order can be routed by area.
-  const areaId = emirate === 'Ras al-Khaimah' ? candidates.map(value => resolveDeliveryArea({ city: value, emirate })).find(Boolean) : null;
+  // In Ras al-Khaimah, when the most specific name is a known delivery area, return that area's canonical name so the order can be routed by area.
+  // A more specific unknown place is kept as it is: swapping it for the broad city would lose what the customer chose.
+  const areaId = emirate === 'Ras al-Khaimah' && candidates[0] ? resolveDeliveryArea({ city: candidates[0], emirate }) : null;
   const city = (areaId ? rakDeliveryAreas.find(area => area.id === areaId)?.name : undefined) ?? candidates[0];
   if (!emirate || !city) throw new HttpError(502, 'LOCATION_NOT_FOUND');
   return { address: parsed.data.display_name, emirate, city };

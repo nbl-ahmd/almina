@@ -55,11 +55,14 @@ export function normalizeItems(input: QuoteInput['items']): QuoteInput['items'] 
   }
   return [...quantities].sort(([a], [b]) => a.localeCompare(b)).map(([productId, quantity]) => ({ productId, quantity }));
 }
-type BasketPricing = { items: QuoteInput['items']; customer: { emirate: string } };
+type BasketPricing = { items: QuoteInput['items']; customer: { emirate: string; city?: string | undefined } };
 type AppliedDiscount = { code: string; allocation: Map<string, number> };
 export function calculateQuote<T extends BasketPricing>(input: T, products: Document[], policy: CommercePolicy, voucher?: AppliedDiscount, coupon?: AppliedDiscount): Quote {
   const fee = policy.delivery.find(rule => rule.emirate === input.customer.emirate);
   if (!fee) throw new HttpError(400, 'INVALID_REQUEST');
+  // A rate set for the customer's named Ras al-Khaimah area replaces the emirate fee; unmatched cities use the emirate fee.
+  const areaId = resolveDeliveryArea({ city: input.customer.city, emirate: input.customer.emirate });
+  const areaRate = areaId ? policy.areaFees?.find(rule => rule.areaId === areaId) : undefined;
   const byId = new Map(products.map(product => [String(product._id), product]));
   const lines = normalizeItems(input.items).map(item => {
     const product = byId.get(item.productId);
@@ -95,9 +98,10 @@ export function calculateQuote<T extends BasketPricing>(input: T, products: Docu
   const taxMinor = sum('taxMinor');
   const subtotalMinor = safe(lines.reduce((total, line) => total + BigInt(line.salePriceMinor ?? line.unitPriceMinor) * BigInt(line.quantity), 0n));
   if (subtotalMinor < policy.minimumOrderMinor) throw new HttpError(422, 'MINIMUM_ORDER');
-  const deliveryFeeMinor = fee.freeAboveMinor !== undefined && subtotalMinor >= fee.freeAboveMinor ? 0 : fee.feeMinor;
+  const freeAbove = areaRate ? areaRate.freeAboveMinor ?? fee.freeAboveMinor : fee.freeAboveMinor;
+  const deliveryFeeMinor = freeAbove !== undefined && subtotalMinor >= freeAbove ? 0 : (areaRate ?? fee).feeMinor;
   return { ...(coupon ? { coupon: { code: coupon.code, discountMinor: lines.reduce((sum, line) => sum + (line.couponDiscountMinor ?? 0), 0) } } : {}), ...(voucher?{voucher:{code:voucher.code,discountMinor:lines.reduce((sum,line)=>sum+(line.voucherDiscountMinor??0),0)}}:{}), currency: 'AED', policyVersion: policy.version, vatMode: policy.vatMode, lines, subtotalMinor,
-    discountMinor: sum('discountMinor'), taxMinor, deliveryFeeMinor, minimumOrderMinor: policy.minimumOrderMinor,
+    discountMinor: sum('discountMinor'), taxMinor, deliveryFeeMinor, ...(areaRate ? { deliveryRate: { source: 'area' as const, areaId: areaRate.areaId } } : {}), minimumOrderMinor: policy.minimumOrderMinor,
     totalMinor: safe(BigInt(sum('lineTotalMinor')) + BigInt(deliveryFeeMinor)) };
 }
 function parse<T>(schema: { safeParse: (input: unknown) => { success: true; data: T } | { success: false } }, input: unknown): T {

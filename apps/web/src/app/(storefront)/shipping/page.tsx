@@ -2,6 +2,7 @@ import Link from '../../../components/app-link';
 import { Breadcrumb } from '../../../components/storefront';
 import { StructuredData } from '../../../components/structured-data';
 import { metadataFor } from '../../../lib/server/seo';
+import { rakDeliveryAreas } from '@almina/contracts';
 import { getShippingPolicy } from '../../../lib/server/growth';
 import { getWebEnvironment } from '../../../lib/server/env';
 import { breadcrumbData, type Query } from '../../../lib/seo';
@@ -43,6 +44,11 @@ export default async function ShippingPage() {
                 <td className="p-3">{rule.emirate}</td>
                 <td className="p-3 tabular-nums">{formatAedMinor(rule.feeMinor)}</td>
                 <td className="p-3">{rule.freeAboveMinor === undefined ? 'Not available' : `On orders of ${formatAedMinor(rule.freeAboveMinor)} or more`}</td>
+              </tr>)}
+              {(policy.areaFees ?? []).map(rule => <tr key={rule.areaId} className="border-t">
+                <td className="p-3">Ras al-Khaimah · {rakDeliveryAreas.find(area => area.id === rule.areaId)?.name ?? rule.areaId}</td>
+                <td className="p-3 tabular-nums">{formatAedMinor(rule.feeMinor)}</td>
+                <td className="p-3">{(rule.freeAboveMinor ?? policy.delivery.find(item => item.emirate === 'Ras al-Khaimah')?.freeAboveMinor) === undefined ? 'Not available' : `On orders of ${formatAedMinor((rule.freeAboveMinor ?? policy.delivery.find(item => item.emirate === 'Ras al-Khaimah')?.freeAboveMinor)!)} or more`}</td>
               </tr>)}
             </tbody>
           </table>

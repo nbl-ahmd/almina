@@ -115,6 +115,26 @@ The whole UAE is serviceable and no map boundary is needed, so the day-to-day se
 - Storefront: reverse geocoding now returns the canonical routable RAK area name where one matches, the checkout city
   field suggests the RAK areas, and the sheet shows the free-delivery hint.
 
+## Delivery fees by place, and the order queue (same day, follow-up)
+
+**Fee model.** `commerce_policies/checkout` keeps its emirate table and gains optional `areaFees: [{areaId, feeMinor,
+freeAboveMinor?}]` (Ras al-Khaimah areas only, one rate per area, max 400). Older documents parse unchanged. `calculateQuote`
+resolves the customer's typed city with the same alias resolver routing uses; a matching place rate replaces the emirate fee
+(its threshold is inherited from the emirate when blank), anything unmatched keeps the emirate fee. The free-delivery
+range is applied afterwards and still wins. The quote records `deliveryRate {source:'area', areaId}` and the order keeps it,
+so staff can see why a customer paid what they paid. Nothing is hard-coded: emirates, thresholds, place rates and the minimum
+order are all edited in **Branches & delivery → Delivery fees** (one save, version-checked, every change kept in
+`commerce_policy_history`). "<Emirate> Emirate" alias rows are edited together with the plain name.
+*Rollback:* remove `areaFees` (or save an empty list); old code ignores the field. Place rates are looked up by an exact
+alias match, so a misspelt city pays the emirate fee rather than guessing.
+
+**Order queue.** `GET /api/orders` accepts `q` (exact order number or customer mobile) and, for administrators only, `branch`;
+both are AND-ed with the staff member's own scope so they can never widen access. New `GET /api/orders/counts` returns the open
+stages (to confirm / pack / dispatch / out for delivery) and the address-review count within the caller's scope (bounded
+`countDocuments`, five small queries). The admin Orders page shows those stages as tiles, a search box, a branch filter and
+Cancelled/Refunded views. The order page starts with a progress bar, the customer's contact buttons (call, WhatsApp, map), the delivery
+address and a plain explanation of the delivery fee; the manual status override is tucked behind "Administrator override".
+
 ## Decisions for the owner
 
 1. **Outside-zone orders.** With map zones on, today a pin outside every polygon is refused. That conflicts with
