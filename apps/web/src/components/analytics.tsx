@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useReportWebVitals } from 'next/web-vitals';
 import Link from './app-link';
-import { configureAnalytics, track } from '../lib/analytics/client';
+import { configureAnalytics, syncReplay, track } from '../lib/analytics/client';
 import { consentCopy, orderSourceCopy } from '../lib/analytics/copy';
 import { chooseOrderSource, orderSourceConsentKey, shownChoice } from '../lib/attribution/order-source';
 import { analyticsMode, contactChannel, contactContext, type AnalyticsConfig } from '../lib/analytics/policy';
@@ -41,6 +41,7 @@ export function Analytics({ config, locale = 'en', orderSource = false, searchRe
   useEffect(() => {
     if (counted.current === pathname) return;
     counted.current = pathname;
+    syncReplay(pathname);
     track('$pageview', { locale });
   }, [pathname, locale]);
   useEffect(() => {

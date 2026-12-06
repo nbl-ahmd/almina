@@ -6,7 +6,7 @@ import { whatsappLink } from '../lib/storefront/contact';
 import { analyticsTerm, cleanTerm, assistMessage, displayTerm, matchAssisted, missingTerm, type AssistedItem, type MissingSection } from '../lib/storefront/missing';
 import { businessContact } from '../lib/policies';
 
-type Source = 'not_found' | 'search_empty' | 'out_of_stock';
+type Source = 'not_found' | 'assisted_page' | 'search_empty' | 'out_of_stock';
 type Props = {
   locale: 'en' | 'ar'; source: Source; profile: { verified: boolean; whatsapp: string } | null; assisted: readonly AssistedItem[];
   /** Given for search and stock; a missing page works it out from its own address. */
@@ -45,23 +45,23 @@ export function AssistActions({ locale, source, profile, assisted, term: given, 
   const t = text[locale];
   const shown = displayTerm(item ? (locale === 'ar' && item.nameAr ? item.nameAr : item.name) : cleanTerm(term));
   const message = assistMessage(locale, term || null, source === 'out_of_stock' ? 'stock' : source === 'search_empty' ? 'search' : 'missing');
-  // Only the words of a dead address are counted. Search words and product names are free text or health information, so those stay in the message.
-  const known = source === 'not_found' ? analyticsTerm(term, item) : '';
+  // The owner chose to count the words, medicine names included: they show which removed pages, searches and sold-out items bring demand.
+  const known = analyticsTerm(term);
   useEffect(() => {
-    if (source === 'not_found') track('not_found_viewed', { missing_section: section, ...(known ? { missing_term: known } : {}), assisted: Boolean(item), locale });
+    if (source === 'not_found' || source === 'assisted_page') track(source === 'assisted_page' ? 'assist_page_viewed' : 'not_found_viewed', { missing_section: section, ...(known ? { missing_term: known } : {}), assisted: Boolean(item), locale });
   }, [source, section, known, item, locale]);
   const [title, body] = source === 'out_of_stock' ? [t.stockTitle, t.stockBody]
     : item ? [t.assistedTitle(shown), t.assistedBody]
     : source === 'search_empty' ? [t.searchTitle(shown), t.searchBody]
     : term ? [t.termTitle(shown), t.termBody] : [t.missingTitle, t.missingBody];
-  const Heading = source === 'not_found' ? 'h1' : 'h2';
+  const Heading = source === 'not_found' || source === 'assisted_page' ? 'h1' : 'h2';
   return <div className="assist-card" data-assisted={item ? 'true' : undefined}>
     <Heading>{title}</Heading>
     <p>{body}</p>
     {item ? <p className="assist-note">{t.assistedNote}</p> : null}
     <div className="assist-actions">
       <a className="assist-whatsapp" href={whatsappLink(profile, message)} target="_blank" rel="noopener noreferrer"
-        data-contact-source={source} data-missing-section={source === 'not_found' ? section : undefined} data-missing-term={known || undefined} data-assisted={item ? 'true' : undefined}>
+        data-contact-source={source} data-missing-section={source === 'not_found' || source === 'assisted_page' ? section : undefined} data-missing-term={known || undefined} data-assisted={item ? 'true' : undefined}>
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.91 11.91 0 0 0 12.05 0C5.49 0 .15 5.34.15 11.9c0 2.1.55 4.15 1.6 5.96L.05 24l6.28-1.65a11.9 11.9 0 0 0 5.7 1.45h.01C18.6 23.8 23.95 18.46 23.95 11.9c0-3.18-1.24-6.17-3.43-8.42Z" /></svg>
         <span>{t.ask}</span><span className="sr-only">{locale === 'ar' ? ' (يفتح في نافذة جديدة)' : ' (opens in a new tab)'}</span>
       </a>

@@ -1,5 +1,3 @@
-import { sensitiveName } from '../analytics/policy';
-
 /** What a visitor was looking for when they reached a page that no longer exists. Pure, so every rule is testable.
  *  The words come from the address in the browser, so they are cleaned to letters, digits and spaces before use anywhere. */
 export type MissingSection = 'products' | 'brands' | 'categories' | 'offers' | 'other';
@@ -51,10 +49,6 @@ export function assistMessage(locale: 'en' | 'ar', term: string | null | undefin
   return reason === 'stock' ? `Hi Al Mina Pharmacy, is ${word} available?` : `Hi, I was looking for ${word} on your site, could you assist me?`;
 }
 
-/** The only form of the words that reaches analytics: short, letters and digits, so no address, number or message text.
- *  Empty for pharmacist-listed items and for names the analytics policy already withholds (health conditions, intimate use): those are
- *  counted by section only, and Search Console shows which medicine addresses get views. */
-export function analyticsTerm(term: string, listed?: AssistedItem): string {
-  const words = clean(term);
-  return listed || sensitiveName.test(words) ? '' : words;
-}
+/** The words that reach analytics: short, letters and digits, so no address, number or message text. Medicine names are included on
+ *  purpose (owner decision, 6 Dec 2026): they show which removed pages, searches and sold-out items bring demand. */
+export const analyticsTerm = (term: string) => clean(term);

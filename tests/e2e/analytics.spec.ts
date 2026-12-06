@@ -50,7 +50,7 @@ test('before a choice, counting is anonymous, stores nothing and never names med
   await page.goto(`${pages.general}?utm_source=newsletter&q=metformin`);
   await expect(page.getByRole('region', { name: 'Cookie consent' })).toBeVisible();
   await sent.arrives('product_viewed');
-  expect(sent.named('product_viewed')[0]!.properties).toMatchObject({ product_name: 'Gentle Lotion', $cookieless_mode: true, $pathname: '/products/:product', utm_source: 'newsletter' });
+  expect(sent.named('product_viewed')[0]!.properties).toMatchObject({ product_name: 'Gentle Lotion', $cookieless_mode: true, $pathname: expect.stringMatching(/^\/products\/[^:]/), utm_source: 'newsletter' });
   await page.goto(pages.medicine);
   await sent.arrives('product_viewed', 2);
   expect(sent.named('product_viewed')[1]!.properties.product_name).toBeUndefined();
@@ -138,7 +138,7 @@ test('customizing starts with analytics off, and only a switched-on choice store
   await page.goto(pages.general);
   const banner = page.getByRole('region', { name: 'Cookie consent' });
   await expect(banner.getByRole('heading', { name: 'Your privacy matters' })).toBeVisible();
-  await expect(banner).toContainText('We don’t use analytics to collect your prescription details or card details.');
+  await expect(banner).toContainText('We don’t use analytics to collect your prescription documents, contact details or card details.');
   // The popup names no provider; the privacy policy does.
   await expect(banner).not.toContainText('PostHog');
   await banner.getByRole('button', { name: 'Customize', exact: true }).click();
@@ -170,7 +170,7 @@ async function google(page: Page) {
   return { requests, queue };
 }
 
-test('Google Analytics loads only after permission and receives page types, never addresses or titles', async ({ page }) => {
+test('Google Analytics loads only after permission and receives cleaned addresses and product names, never search words in the address', async ({ page }) => {
   await provider(page);
   const tag = await google(page), pages = await products(page);
   await page.goto(pages.medicine);
@@ -185,8 +185,9 @@ test('Google Analytics loads only after permission and receives page types, neve
   await page.getByRole('button', { name: 'Add to cart: Insulin Pen' }).first().click();
   await expect.poll(tag.queue).toContain('add_to_cart');
   const queued = await tag.queue();
-  expect(queued).toContain('/products/:product');
-  expect(queued.toLowerCase()).not.toContain('insulin');
+  expect(queued).toContain('/products/');
+  expect(queued).toContain('Insulin Pen');
+  expect(queued).not.toContain('?q=');
   await page.getByRole('link', { name: 'Privacy policy' }).first().click();
   await expect(page.getByRole('article')).toContainText('Google Analytics');
 });

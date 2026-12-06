@@ -9,14 +9,14 @@ import { AssistCard } from './assist-card';
 
 /** The page for an address that no longer leads anywhere. Always a next step: ask the pharmacist, search, or open a live category or brand.
  *  The page keeps its 404 status (the caller threw notFound), so search engines drop the old address while the visitor is still helped. */
-export async function MissingPage() {
+export async function MissingPage({ assisted }: { assisted?: { term: string } } = {}) {
   const [locale, profile, categories, brands] = await Promise.all([getLocale(), getPharmacyProfile().catch(() => null),
     getCategories().catch(() => []), getCatalogueBrands().catch(() => null)]);
   const ar = locale === 'ar';
   const main = categories.filter(item => !item.disabled && !item.mainCategory).slice(0, 8);
   const shownBrands = (brands ?? []).filter(name => brandSlug(name)).slice(0, 8);
-  return <section className="missing-page" aria-labelledby="missing-title">
-    <AssistCard source="not_found" />
+  return <section className="missing-page" aria-label={ar ? 'اسأل الصيدلي' : 'Ask our pharmacist'}>
+    <AssistCard source={assisted ? 'assisted_page' : 'not_found'} {...(assisted ? { term: assisted.term, section: 'brands' as const } : {})} />
     <form className="missing-search" action="/search" role="search" method="get">
       <label htmlFor="missing-q">{ar ? 'أو ابحث في المتجر' : 'Or search the shop'}</label>
       <div><input id="missing-q" name="q" type="search" autoComplete="off" maxLength={80} placeholder={ar ? 'ابحث عن منتج أو علامة تجارية' : 'Search for a product or brand'} />

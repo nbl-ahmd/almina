@@ -18,6 +18,8 @@ import { PhotoCredit } from '../../../../components/photo-credit';
 import Link from '../../../../components/app-link';
 import { permanentRedirect } from 'next/navigation';
 import { getCategoryTree, getProductVariants, getProductRecommendations, productImages } from '../../../../lib/server/catalog';
+import { assistedMetadata, assistedPage } from '../../../../lib/server/assisted-page';
+import { MissingPage } from '../../../../components/missing-page';
 import { findProductRoute, resolveProductRoute } from '../../../../lib/server/product-route';
 import { getProductReviews, getShippingPolicy } from '../../../../lib/server/growth';
 import { metadataFor } from '../../../../lib/server/seo';
@@ -33,7 +35,12 @@ import { productSignal } from '../../../../lib/analytics/policy';
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Query> };
 export async function generateMetadata({ params, searchParams }: Props) {
   const product = await findProductRoute((await params).slug);
-  if (!product) return { title: 'Page not found' };
+  if (!product) {
+    const assisted = await assistedPage(`/products/${(await params).slug}`);
+    if (!assisted) return { title: 'Page not found' };
+    const text = assistedMetadata(assisted, (await getLocale()) === 'ar' ? 'ar' : 'en');
+    return metadataFor(text.title, text.description, assisted.path, {});
+  }
   const image = productImages(product).find(image => !image.startsWith('/'));
   const optionLabel = productOptionLabel(product);
   const title = `${(product.seoTitle || product.name).replace(/\s*\|\s*Al Mina Pharmacy\s*$/i, '')}${optionLabel ? ` — ${optionLabel}` : ''}`;
@@ -42,6 +49,11 @@ export async function generateMetadata({ params, searchParams }: Props) {
 export default async function ProductPage({ params, searchParams }: Props) {
   const locale = await getLocale();
   const { slug } = await params;
+  const found = await findProductRoute(slug);
+  if (!found) {
+    const assisted = await assistedPage(`/products/${slug}`);
+    if (assisted) return <MissingPage assisted={{ term: assisted.term }} />;
+  }
   const product = await resolveProductRoute(slug);
   if (`/products/${slug}` !== productHref(product) && getWebEnvironment().STOREFRONT_REDIRECTS_VERIFIED) {
     const query = new URLSearchParams();

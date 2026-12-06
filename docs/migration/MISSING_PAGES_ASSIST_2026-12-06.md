@@ -8,56 +8,66 @@ Search Console (3 months, `sc-domain:alminapharmacy.com`) shows two addresses fo
 `/search?q=viagra` page returns 200. The rest of the account's traffic is small (brand name and local-pharmacy queries), so this is a
 demand signal worth keeping, not a volume problem.
 
-## Decision: a real 404 page that leads with the pharmacist, not a redirect
+## Decision (revised 6 Dec 2026, owner): listed items rank as a real page, everything else stays a 404
 
-- A redirect to `wa.me` is an off-site redirect from a page address. Google treats it as a poor or soft-404 destination, the
-  visitor loses the page context, and a crawler follows it to a login-style chat page. It also keeps a prescription medicine
-  address "alive" in the index.
-- The page keeps **404**: the item really is not sold online, Google drops the address, and nothing prescription-only is shown as
-  purchasable. Next.js 16 gives `404` plus `noindex` when `notFound()` runs before streaming. A 410 cannot be produced by a page
-  in the App Router; the difference is negligible for these volumes.
-- The page itself converts: heading from the address ("Looking for Viagra?"), a large WhatsApp button with the message prefilled
-  (`Hi, I was looking for viagra on your site, could you assist me?`), call link, search box, live categories and brands, store
-  details. English and Arabic (the language cookie decides, as on the rest of the storefront).
-- **Pharmacist-assisted items** (Website & growth → Pharmacy details): names the shop only supplies through the pharmacist. A match
-  (whole words, in order, English or Arabic name) changes the copy to "ask our pharmacist": supplied by the pharmacist, not sold on the
-  website, a valid prescription is reviewed first. Status stays 404 and noindex. Stored in its own `growth_settings` document
-  (`_id: 'assisted'`, additive, default empty) with its own endpoints, `GET /api/v1/growth/assisted` (public) and `GET/POST
-  /api/v1/admin/growth/assisted` (admin, revisioned). It is deliberately **not** a field on the pharmacy profile: that schema is strict, so
-  a new key in the profile response would break a storefront or admin that has not been redeployed yet. Deploy order is therefore free
-  (API first or web first): an older API answers 404 for the list and the storefront treats that as "nothing listed".
-- Not done on purpose: an indexable 200 page for a prescription medicine. That would keep the ranking but advertises a
-  prescription medicine to the public; it needs the owner's and the regulator's guidance first.
+Owner's instruction: the pharmacy is licensed and may sell prescription medicines over the counter through the pharmacist, so listed
+items should keep ranking and lead to the WhatsApp flow; they are not sold on the website.
+
+- **Pharmacist-assisted items** (Website & growth → Pharmacy details) now render a **real 200, indexable page** at the old address
+  (`/brands/{name}` and any `/products/{name}--PD…` address whose words contain the item name). Copy: supplied by the pharmacist, not sold
+  through the website, a valid prescription is reviewed first. No price, no cart, no "buy", no Product structured data. Title and
+  description are set for search ("{name}: ask our pharmacist | Al Mina Pharmacy Ras Al Khaimah"), English and Arabic. Product
+  addresses declare the brand-style address as canonical, so the old product URL consolidates onto one ranking page.
+- A 404 status cannot rank, which is why the status changes for listed items only. Anything else that no longer exists (unlisted removed
+  products, brands, categories, unknown addresses) keeps **404 + noindex** and the same funnel, so Google still drops junk.
+- Not done: adding the pages to the sitemap, because the open category-SEO PR (#162) edits the sitemap. After it merges, list
+  `/brands/{slug}` for each assisted item. Until then Google keeps them through the existing ranking and internal links.
+- **Owner's responsibility:** advertising and search visibility of prescription-only medicines is regulated in the UAE (health authority
+  rules, and Google Ads/Merchant Center policies, which this page does not use). The page names the medicine and offers a pharmacist
+  conversation only; it makes no claims. Review the wording with the pharmacy's regulatory contact.
+- Stored in its own `growth_settings` document (`_id: 'assisted'`) with `GET /api/v1/growth/assisted` (public) and `GET/POST
+  /api/v1/admin/growth/assisted` (admin, revisioned). Kept off the strict pharmacy-profile schema so deploy order is free.
 
 ## Where the pharmacist call to action now appears
 
 | Place | Source tag |
 | --- | --- |
-| Any removed page: product, brand, category, offer, unknown address | `not_found` |
+| Listed (pharmacist-assisted) item, old product or brand address: real 200 page | `assisted_page` |
+| Any other removed page: product, brand, category, offer, unknown address (404) | `not_found` |
 | Search with no results (not when search is unavailable) | `search_empty` |
 | Product page that is out of stock | `out_of_stock` |
 
 The WhatsApp number comes from the existing helper `whatsappLink` (verified number under Pharmacy details, otherwise the published
 number in `lib/policies.ts`). Nothing is hard-coded.
 
-## Analytics (PostHog, existing consent rules)
+## Analytics (owner decision, 6 Dec 2026: more data, medicine names included)
 
-- New event `not_found_viewed`: `missing_section` (products, brands, categories, offers, other), `missing_term`, `assisted`, `locale`.
-- `contact_clicked` (existing, `channel`) gains `contact_source`, and for removed pages `missing_section`, `missing_term`, `assisted`.
-- `missing_term` is the cleaned words of a dead address (letters, digits and spaces, at most 60). It is a narrow exception to "slugs
-  never leave the shop": the address came from a public link or search result, not from the shopper. It is **withheld** when the
-  words match a pharmacist-listed item or a name the analytics policy already keeps out (`sensitiveName`: conditions, intimate use):
-  those are counted by `missing_section` and `assisted` only, so a persistent device id is never joined to a medicine name.
-  Search Console shows which medicine addresses get impressions. **Owner decision:** if the owner wants the medicine names in
-  PostHog too, relax `analyticsTerm` in `lib/storefront/missing.ts` (one function) and update the privacy notice first.
-  Search words and product names of out-of-stock pages are never sent (free text or health information); they only go into the
-  message the visitor chooses to send. The sanitizer drops everything else, including message text and phone number. The
-  GA4 mapping ignores the new event and only sees `generate_lead` with the channel.
-- The root `not-found` (addresses that match no route) now mounts `<Analytics>` like the storefront layout, so those dead links are
-  counted too. Edge: a 404 under `/wholesale/...` that matches no route also shows the consent banner; the sanitizer drops its
-  events and the content security policy blocks the provider there.
-- Reading it in PostHog: `not_found_viewed` broken down by `missing_term`; `contact_clicked` with `contact_source = not_found`
-  broken down by `missing_term`.
+PostHog (`lib/analytics/client.ts`, now the full bundle with the recorder, loaded after idle, only when something may be sent):
+- **Session replay**, only with permission ("full" mode), never in anonymous counting. Every input is masked (`maskAllInputs`); elements can
+  be marked `data-ph-mask` / `data-ph-block`; network bodies are not recorded; recording is **stopped on account, cart, checkout, saved,
+  unsubscribe, admin and wholesale screens** (`replayAllowed`), so addresses, phone numbers and card details are never recorded. Page text
+  (product names, prices) is visible in replays by design.
+- **Error tracking** (`$exception`), **rage clicks** and **dead clicks**, web vitals (already on). Heatmaps and network performance stay
+  off (network capture records request URLs).
+- **Medicine names and addresses**: every product is named (prescription medicines included; non-general-sale products only with
+  permission, never in anonymous counts), search words are kept except phone/email/ID-like text, and catalogue addresses
+  (`/products/…`, `/brands/…`, `/categories/…`, offers, guides) keep their real slug. Order, account and unusual addresses stay page
+  types; query strings other than campaign tags are dropped.
+- Events: `not_found_viewed`, `assist_page_viewed`, `contact_clicked` (adds `contact_source`, `missing_section`, `missing_term`,
+  `assisted`), `$exception`, `$snapshot`, `$rageclick`, `$dead_click`. The deny-by-default sanitizer still drops everything not listed;
+  structured fault and replay payloads are accepted only from the SDK's own keys and capped at 2.5 MB.
+- Consent banner and privacy page now describe replay, error reports and named medicines (English and Arabic).
+
+GA4 (`lib/analytics/ga4.ts`) receives, besides the shopping events: `page_view` with `page_type`, `page_not_found`,
+`view_pharmacist_page`, `generate_lead` with `lead_source`, `item_name`, `pharmacist_assisted`, `web_vitals`, `exception`, `rage_click`,
+`dead_click`, and the cleaned address with real slugs. Ad storage, ad user data and personalisation stay denied and Google signals
+stay off (turning them on needs separate advertising consent). **Owner actions in GA4 admin:** register `page_type`, `section`,
+`item_name`, `lead_source`, `pharmacist_assisted`, `metric_name`, `metric_value` as custom dimensions/metrics; mark `generate_lead` as a
+key event; Enhanced Measurement may now be switched on (scrolls, outbound clicks, file downloads).
+
+PostHog reading guide: `not_found_viewed` / `assist_page_viewed` by `missing_term`; `contact_clicked` where `contact_source` is
+`assisted_page`, `not_found`, `search_empty` or `out_of_stock`, by `missing_term`; replays filtered by those events; errors under Error
+tracking.
 
 ## Rollback
 
@@ -67,6 +77,6 @@ by older code. No collection, price, stock or URL changed. The storefront 404 st
 ## Not changed / owner actions
 
 - `http://` and `www.` variants of the home page still show impressions in Search Console; confirm the redirect rules at the host.
-- Search Console recommendation for `/brands/viagra`: nothing to submit; the 404 will drop out over weeks. Do not request removal.
+- Search Console: once deployed, request indexing for `/brands/viagra` and the product address, and add assisted pages to the sitemap after #162.
 - Redirects for renamed or moved addresses already exist (product replacement table, category name slugs 308, legacy ids). No new
   redirect was added because nothing in Search Console points at a moved address.

@@ -203,3 +203,9 @@ Added `cart_viewed` (GA4 `view_cart`), `product_removed_from_cart` (`remove_from
 (`add_payment_info`), `customer_signed_in` (`login`) and `product_saved` (`add_to_wishlist`), all filtered by `policy.ts`.
 Together with existing events GA4 now sees the full shopping path. After GA4 is live, mark `purchase` and `begin_checkout` as key
 events in its Admin. Not yet done: error tracking, session recording and server-side purchase events (each a separate decision).
+
+## Amendment, 6 December 2026 (owner)
+
+The restrictions above on medicine names, sensitive searches, page addresses and screen recording were lifted by the owner the same day:
+see `MISSING_PAGES_ASSIST_2026-12-06.md`, section "Analytics". Replay, error tracking and rage/dead clicks are on (permission needed for replay);
+the SDK is now the full no-external build (recorder and fault capture included, roughly 70-80 KB more gzipped, still loaded after idle).

@@ -18,15 +18,19 @@ const fixedPaths = new Set(['', 'products', 'categories', 'brands', 'offers', 's
 const childPaths: Record<string, string> = { products: ':product', categories: ':category', brands: ':brand', offers: ':offer',
   collections: ':collection', shop: ':page', pages: ':page', routines: ':routine', 'health-guides': ':guide', sections: ':section' };
 
-/** Page type instead of address: slugs, order references and tokens can name a medicine or a person.
- *  `null` marks staff and wholesale screens, which are never measured. */
+/** Catalogue addresses keep their name (owner decision, 6 Dec 2026: product, brand and category names are measured, so the pages
+ *  that show them are named too). Order references, sign-in and account addresses stay page types, and so do tokens and
+ *  anything unusual. `null` marks staff and wholesale screens, which are never measured. */
+const slugOnly = /^[A-Za-z0-9\-_.~%]{1,200}$/;
+const named = new Set(['products', 'categories', 'brands', 'offers', 'collections', 'shop', 'pages', 'routines', 'health-guides']);
 export function safePath(pathname: string): string | null {
   const parts = pathname.split('/').filter(Boolean);
   const first = parts[0] ?? '';
   if (first === 'admin' || first === 'wholesale') return null;
-  if (first === 'ar') return parts.length > 1 ? '/ar/:section/:page' : '/ar';
+  if (first === 'ar') return parts.length === 3 && named.has(parts[1]!) && slugOnly.test(parts[2]!) ? `/${parts.join('/')}` : parts.length > 1 ? '/ar/:section/:page' : '/ar';
   const path = parts.join('/');
   if (fixedPaths.has(path)) return `/${path}`;
+  if (parts.length === 2 && named.has(first) && slugOnly.test(parts[1]!)) return `/${first}/${parts[1]}`;
   if (parts.length === 2 && Object.hasOwn(childPaths, first)) return `/${first}/${childPaths[first]}`;
   if (parts.length === 3 && first === 'account' && parts[1] === 'orders') return '/account/orders/:order';
   return '/other';
@@ -60,7 +64,7 @@ const domain = (value: unknown) => value === '$direct' || (typeof value === 'str
 
 const events = new Set(['$pageview', '$pageleave', '$web_vitals', 'product_viewed', 'product_added_to_cart', 'cart_updated',
   'checkout_reviewed', 'checkout_confirmed', 'checkout_failed', 'client_error', 'search_performed', 'search_matched',
-  'campaign_viewed', 'campaign_clicked', 'contact_clicked', 'not_found_viewed',
+  'campaign_viewed', 'campaign_clicked', 'contact_clicked', 'not_found_viewed', 'assist_page_viewed', '$exception', '$snapshot', '$rageclick', '$dead_click',
   'checkout_started', 'search_result_clicked', 'cart_viewed', 'product_removed_from_cart', 'customer_signed_in', 'product_saved']);
 
 /** Set by the SDK: identifiers, device description and scroll depth. None carries page content. */
@@ -82,7 +86,7 @@ const shopKeys: Record<string, (value: unknown) => unknown> = {
   channel: matching(/^(phone|whatsapp|email)$/),
   // Where the shopper was stopped and the words of the address they came to (letters, digits and spaces, 60 at most): the owner sees which
   // dead links bring demand. Never the message, number or full address.
-  contact_source: matching(/^(not_found|search_empty|out_of_stock)$/), missing_section: matching(/^(products|brands|categories|offers|other)$/),
+  contact_source: matching(/^(not_found|assisted_page|search_empty|out_of_stock)$/), missing_section: matching(/^(products|brands|categories|offers|other)$/),
   missing_term: matching(/^(?=.{1,60}$)[\p{L}\p{N}]+( [\p{L}\p{N}]+)*$/u), assisted: flag, locale: matching(/^(en|ar)$/),
   ...Object.fromEntries(['LCP', 'INP', 'CLS', 'FCP', 'TTFB'].map(name => [`$web_vitals_${name}_value`, amount])),
   test_payment: flag, product_otc: flag, sign_in_method: matching(/^(email|google)$/), search_term: value => searchTerm(value),
@@ -90,7 +94,16 @@ const shopKeys: Record<string, (value: unknown) => unknown> = {
 
 export type Capture = { event: string; properties: Record<string, unknown>; $set?: unknown; $set_once?: unknown };
 
+/** Fault and replay payloads are structured, so they cannot go through the one-value rules. They come from the SDK, never from page
+ *  code, and are bounded in size; the recorder masks every input and blocks account, checkout and saved pages before anything is built. */
+const structuredKeys = new Set(['$exception_list', '$exception_fingerprint', '$exception_level', '$exception_handled', '$exception_personURL',
+  '$exception_types', '$exception_values', '$exception_sources', '$exception_functions', '$exception_synthetic', '$exception_issue_id',
+  '$snapshot_data', '$snapshot_source', '$snapshot_bytes', '$session_recording_start_reason', '$session_recording_canvas_recording',
+  '$sdk_debug_replay_internal_buffer_length', '$sdk_debug_replay_internal_buffer_size', '$lib_rate_limit_remaining_tokens', '$recording_status']);
+const bounded = (value: unknown) => { try { return JSON.stringify(value).length <= 2_500_000 ? value : undefined; } catch { return undefined; } };
+
 function safeProperty(key: string, value: unknown, origin: string): unknown {
+  if (structuredKeys.has(key)) return bounded(value);
   if (sdkKeys.has(key)) return value === null || ['string', 'number', 'boolean'].includes(typeof value) ? value : undefined;
   if (Object.hasOwn(shopKeys, key)) return shopKeys[key]!(value);
   const name = key.replace(/^\$session_entry_/, '$');
@@ -122,25 +135,20 @@ export function sanitizeCapture<T extends Capture>(capture: T | null, origin: st
 
 export type ProductSignal = { product_id: string; product_name: string; product_category: string; product_brand?: string; price_aed: number; product_otc?: boolean };
 
-/** Owner's decision, 6 December 2026: general-sale and OTC products are named, and search words are measured, except
- *  where they point to a health condition or intimate use. Prescription and unclassified products are never named. */
-const withheldCategories = new Set(['condoms', 'sexualwellness', 'sexualhealth', 'femininecare', 'diaper', 'general']);
-export const sensitiveName = /diabet|gluco(se|meter)|insulin|lancet|needle|syringe|blood pressure|\bbpm?\b|pregnan|ovulat|fertil|conception|prenatal|pre-natal|condom|lubric|\bdelay\b|erect|libido|desensiti|incontinen|catheter|ostomy|adult (dry|diaper|pant)|\bhiv\b|stool|urine|menstr|sanitary|maternity|\btest\b|حمل|واقي|سكري|[اأإ]نسولين|الدورة الشهرية|الانتصاب|فحص/i;
-
-/** The shopper's search words, or nothing when they could hold a phone, email or ID number, or name a withheld matter. */
+/** The shopper's search words, or nothing when they could hold a phone, email or ID number. Medicine names are kept (owner decision, 6 Dec 2026). */
 export function searchTerm(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const term = value.trim().replace(/\s+/g, ' ').toLowerCase();
-  if (!term || term.length > 80 || term.includes('@') || (term.match(/\p{Nd}/gu)?.length ?? 0) >= 7 || sensitiveName.test(term)) return undefined;
+  if (!term || term.length > 80 || term.includes('@') || (term.match(/\p{Nd}/gu)?.length ?? 0) >= 7) return undefined;
   return term;
 }
 
+/** Every product is named (owner decision, 6 Dec 2026), prescription medicines included. `product_otc` marks the ones that are not plain
+ *  general-sale goods: they are named only with permission, never in anonymous counts. */
 export function productSignal(product: { _id: string; name: string; productType?: string | undefined; brand?: string | undefined; familyBrand?: string | undefined; category: { name: string } }, price: number): ProductSignal | undefined {
-  if ((product.productType !== 'general' && product.productType !== 'otc')
-    || withheldCategories.has(product.category.name.toLowerCase().replace(/[^a-z]/g, '')) || sensitiveName.test(product.name)) return undefined;
   const brand = (product.brand || product.familyBrand)?.slice(0, 100);
   return { product_id: product._id, product_name: product.name.slice(0, 200), product_category: product.category.name.slice(0, 100),
-    ...(brand ? { product_brand: brand } : {}), price_aed: price, ...(product.productType === 'otc' ? { product_otc: true } : {}) };
+    ...(brand ? { product_brand: brand } : {}), price_aed: price, ...(product.productType !== 'general' ? { product_otc: true } : {}) };
 }
 
 /** Without permission, anonymous counts carry no search words and no medicine details. */

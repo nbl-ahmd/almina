@@ -43,8 +43,8 @@ test('names follow the language while addresses stay stable and share the catego
   assert.equal(nodeHref(place.subcategory!), `/categories/shampoo--${shampoo}`);
   assert.deepEqual(categoryTrail(place, 'ar').map(step => step.path), [`/categories/beauty-care--${beauty}`, `/categories/hair-care--${hair}`, `/categories/shampoo--${shampoo}`]);
   assert.equal(categoryHref({ _id: hair, name: 'Hair Care' }), `/categories/hair-care--${hair}`, 'existing section links are unchanged');
-  // Analytics never receives the name of a category at any level.
-  for (const path of [nodeHref(place.main!), nodeHref(place.subcategory!), '/categories/more']) assert.equal(safePath(path), '/categories/:category');
+  // Category addresses reach analytics by name at every level (owner decision, 6 Dec 2026).
+  for (const path of [nodeHref(place.main!), nodeHref(place.subcategory!), '/categories/more']) assert.equal(safePath(path), path);
 });
 
 test('a product trail uses its subcategory only when it belongs to the product section', () => {

@@ -2,6 +2,9 @@ import { GrowthActivity } from './growth-activity';
 import Image from 'next/image';
 import Link from './app-link';
 import { notFound } from 'next/navigation';
+import { assistedMetadata, assistedPage } from '../lib/server/assisted-page';
+import { getLocale } from '../lib/server/i18n';
+import { MissingPage } from './missing-page';
 import { campaignImageUrl,campaignState,growthPagePath,sectionLive,type GrowthPage } from '@almina/contracts';
 import { getGrowthPage } from '../lib/server/growth';
 import { getCategories, getProductById, getProducts } from '../lib/server/catalog';
@@ -48,7 +51,12 @@ async function resolve(kind:GrowthPage['kind'],slug:string,locale='en') {
 export async function growthMetadata(kind:GrowthPage['kind'],slug:string,locale='en') {
   const page=await resolve(kind,slug,locale);
   // The page itself throws not-found; doing it here would leave the server-rendered body empty.
-  if(!page)return {title:'Page not found'};
+  if(!page){
+    const assisted=kind==='brand'?await assistedPage(`/brands/${slug}`):null;
+    if(!assisted)return {title:'Page not found'};
+    const text=assistedMetadata(assisted,await getLocale()==='ar'?'ar':'en');
+    return metadataFor(text.title,text.description,assisted.path,{});
+  }
   // Generated brand pages (no staff page yet) use the search phrasing; staff pages keep the title they wrote.
   const generated=kind==='brand'&&page.revision===0;
   const metadata=metadataFor(generated?`${page.title} Products in Ras Al Khaimah`:page.title,page.description,growthPagePath(page),{});
@@ -60,7 +68,13 @@ export async function growthMetadata(kind:GrowthPage['kind'],slug:string,locale=
   return {...metadata,...(thin?{robots:{index:false,follow:true}}:{}),...(other?{alternates:{...metadata.alternates,languages:{'en-AE':growthPagePath(locale==='en'?page:other),'ar-AE':growthPagePath(locale==='ar'?page:other),...(english?{'x-default':growthPagePath(english)}:{})}}}:{})};
 }
 export async function GrowthLanding({kind,slug,locale='en'}:{kind:GrowthPage['kind'];slug:string;locale?:string}) {
-  const page=await resolve(kind,slug,locale);if(!page)notFound();
+  const page=await resolve(kind,slug,locale);
+  if(!page){
+    // Something supplied only through the pharmacist keeps a real, indexable page instead of a dead end.
+    const assisted=kind==='brand'?await assistedPage(`/brands/${slug}`):null;
+    if(assisted)return <MissingPage assisted={{term:assisted.term}} />;
+    notFound();
+  }
   const state=campaignState(page);
   const selected=await Promise.all(page.productIds.slice(0,40).map(id=>getProductById(id)));
   // Products carry the brand name as written in English, so a translated page looks them up by the English name.

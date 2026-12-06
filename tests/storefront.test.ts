@@ -114,9 +114,8 @@ test('the chat link uses the configured number and carries the message', () => {
   assert.equal(url.searchParams.get('text'), 'Hi, I was looking for viagra on your site, could you assist me?');
   assert.equal(new URL(whatsappLink({ verified: true, whatsapp: '971500000000' }, 'x')).pathname, '/971500000000');
 });
-test('listed and sensitive words are counted by section only', () => {
-  assert.equal(analyticsTerm('cerave moisturising cream'), 'cerave moisturising cream');
-  assert.equal(analyticsTerm('viagra', { name: 'Viagra' }), '');
-  assert.equal(analyticsTerm('condom ultra thin'), '');
-  assert.equal(analyticsTerm('Pregnancy test kit'), '');
+test('the words counted are cleaned, medicine names included by the owner\'s decision', () => {
+  assert.equal(analyticsTerm('Viagra 50 mg'), 'viagra 50 mg');
+  assert.equal(analyticsTerm('a@b.invalid <b>'), 'a b invalid b');
+  assert.equal(analyticsTerm('x'.repeat(100)).length, 60);
 });
