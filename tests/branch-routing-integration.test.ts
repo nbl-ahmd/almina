@@ -158,12 +158,16 @@ test('every new order is stamped with one owner and a reason; visibility, reassi
     const baseline = await service.quote({ customer: dubai(near), items });
     assert.ok(baseline.deliveryFeeMinor > 0, 'the test policy charges delivery');
     let circle = await deliverySettings(db);
-    await saveZoneSettings(db, { active: false, revision: circle.revision, acceptOutside: false, freeRadius: { enabled: true, latitude: near.latitude, longitude: near.longitude, radiusKm: 5, label: 'City centre' } }, adminId);
+    await saveZoneSettings(db, { active: false, revision: circle.revision, acceptOutside: false, freeRadius: { enabled: true, latitude: near.latitude, longitude: near.longitude, radiusKm: 5, label: 'City centre', emirate: 'Dubai' } }, adminId);
     const freeIn = await service.quote({ customer: dubai(near), items });
     assert.deepEqual([freeIn.deliveryFeeMinor, freeIn.totalMinor], [0, baseline.totalMinor - baseline.deliveryFeeMinor]);
     assert.equal((await service.quote({ customer: dubai(far), items })).deliveryFeeMinor, baseline.deliveryFeeMinor);
     assert.equal((await service.quote({ customer: dubai(), items })).deliveryFeeMinor, baseline.deliveryFeeMinor);
-    assert.equal((await place(dubai(near))).order.totals.deliveryFeeMinor, 0);
+    assert.deepEqual(freeIn.deliveryWaiver?.rule, 'radius');
+    const waived = (await place(dubai(near))).order.totals;
+    assert.deepEqual([waived.deliveryFeeMinor, waived.deliveryWaiver?.rule], [0, 'radius'], 'the order keeps why delivery was free');
+    // The pin comes from the browser: a pin inside the circle does not earn the offer for another emirate.
+    assert.equal((await service.quote({ customer: { ...dubai(near), emirate: 'Sharjah' }, items })).deliveryFeeMinor, 2100);
     // Saving the other settings without mentioning the circle keeps it; turning it off restores the fee.
     circle = await deliverySettings(db);
     await saveZoneSettings(db, { active: false, revision: circle.revision, acceptOutside: false }, adminId);

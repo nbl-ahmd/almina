@@ -30,7 +30,7 @@ export const lineSnapshotSchema = z.object({
   unitPriceMinor: minor, salePriceMinor: minor.nullable(), discountMinor: minor, voucherDiscountMinor:minor.optional(), couponDiscountMinor:minor.optional(),
   taxRateBps: z.number().int().nonnegative(), taxMinor: minor, lineTotalMinor: minor,
 }).strict();
-export const quoteDtoSchema = z.object({ delivery: zoneDeliverySchema.optional(), currency: z.literal('AED'), policyVersion: z.string(),
+export const quoteDtoSchema = z.object({ delivery: zoneDeliverySchema.optional(), deliveryWaiver: z.object({ rule: z.literal('radius'), distanceM: z.number().int().nonnegative() }).strict().optional(), currency: z.literal('AED'), policyVersion: z.string(),
   vatMode: z.enum(['inclusive', 'exclusive']), coupon: appliedCouponSchema.optional(), voucher:z.object({code:z.string().regex(/^AM-[A-F0-9]{24}$/),discountMinor:minor}).strict().optional(), lines: z.array(lineSnapshotSchema),
   subtotalMinor: minor, discountMinor: minor, taxMinor: minor, deliveryFeeMinor: minor,
   minimumOrderMinor: minor, totalMinor: minor,

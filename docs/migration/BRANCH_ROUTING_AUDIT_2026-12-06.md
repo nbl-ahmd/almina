@@ -53,6 +53,10 @@ Deterministic fallback chain with no unrouted order; decision stored once with i
 price, fee and total with the quoted total bound to the order by hash; kill switch (mode Off / All branches); additive,
 idempotent migration with a documented rollback.
 
-## 4. Not changed here
+## 4. Status
 
-Findings 1–3, 5 and 7 are proposed, not implemented. Nothing in production was touched.
+Implemented the same day (owner approved): findings 1 and 2 (the circle also needs the typed emirate to match, default
+Ras al-Khaimah and editable; the order stores `totals.deliveryWaiver = {rule:'radius', distanceM}`), 3 (push devices per
+login raised from 5 to 15), and 5 (the warning now says "old staff logins" and links to Team & access to disable them;
+the safety guard is kept). Findings 4, 6, 7 and 8 are unchanged: 4 and 6 are owner choices, 7 (admin alert when an order
+is not acted on) is the recommended next feature. Nothing in production was touched.

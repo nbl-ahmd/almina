@@ -1,11 +1,14 @@
 import { createHash } from 'node:crypto';
 import { pushSubscription, type PushSubscription } from './push.js';
 
+/** A branch login is shared by every person at that store, so it keeps more devices than a personal account would need. */
+export const maxPushDevices = 15;
+
 /** Read old single-device records without a bulk credential migration. */
 export function pushDevices(user: Record<string, unknown>): PushSubscription[] {
   const candidates = Array.isArray(user.pushSubscriptions) ? user.pushSubscriptions : [user.subscription];
   const devices = new Map<string, PushSubscription>();
-  for (const candidate of candidates.slice(-5)) {
+  for (const candidate of candidates.slice(-maxPushDevices)) {
     try { const value = pushSubscription(candidate); devices.set(value.endpoint, value); } catch { /* A corrupt device must not suppress valid devices. */ }
   }
   return [...devices.values()];
