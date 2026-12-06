@@ -1,3 +1,9 @@
+## 2026-12-06 — Category search copy, bulk move with undo, unassigned products (branch `claude/category-seo-admin`, not deployed)
+
+Staff can write search title, description, heading and page text per main category, section and subcategory (empty keeps
+today's generated text), move products between places with a preview and undo, and list products without a subcategory.
+Additive fields only; no index or backfill. Details: [category SEO](CATEGORY_SEO_ADMIN_2026-12-06.md).
+
 ## 2026-12-06 — Product names and search words in analytics (owner decision, not deployed)
 
 General-sale and OTC products are named to PostHog and GA4, and filtered search words are sent, with permission.

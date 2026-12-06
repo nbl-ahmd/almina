@@ -170,6 +170,8 @@ export function reviewListData(reviews: PublicReviews | null | undefined) {
 export function collectionData(origin: string, page: { name: string; description: string; path: string }, products: { name: string; href: string }[]) {
   return { '@context': 'https://schema.org', '@type': 'CollectionPage', '@id': origin + page.path + '#collection', name: page.name, description: page.description,
     url: origin + page.path, isPartOf: { '@id': origin + '/#website' }, inLanguage: 'en-AE',
+    // The pharmacy is described once, on the home page; every collection points at it.
+    provider: { '@id': origin + '/#organization' },
     ...(products.length ? { mainEntity: { '@type': 'ItemList', numberOfItems: products.length,
       itemListElement: products.slice(0, 48).map((product, index) => ({ '@type': 'ListItem', position: index + 1, url: origin + product.href, name: product.name })) } } : {}) };
 }

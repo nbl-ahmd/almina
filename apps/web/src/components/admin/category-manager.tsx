@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { ArrowDownIcon, ArrowUpIcon, ChevronDownIcon, CameraIcon, ChevronRightIcon, EllipsisHorizontalIcon, PlusIcon, RectangleGroupIcon } from '@heroicons/react/24/outline';
-import type { MainCategory, Subcategory, Taxonomy, TaxonomyLevel } from '@almina/contracts';
+import type { MainCategory, Subcategory, Taxonomy, TaxonomyLevel, TaxonomySeo } from '@almina/contracts';
 import { adminRequest } from './controls';
 import { useConfirm } from './confirm-dialog';
 import { Badge, Card, EmptyState, PageHeader, buttonVariants } from './ui';
@@ -12,6 +12,7 @@ import { Button } from './shadcn/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './shadcn/dropdown-menu';
 import { CategoryDialog, DialogActions, SelectField, TextField, createRecord } from './category-dialog';
 import { StarterTreeDialog } from './starter-tree-dialog';
+import { CategorySeoDialog } from './category-seo-dialog';
 import Link from '../app-link';
 import { uploadArtwork } from '../../lib/admin/artwork-upload';
 import { adminGroups, type AdminSection } from '../../lib/admin/taxonomy-options';
@@ -102,7 +103,7 @@ function EditDialog({ editing, taxonomy, pictures, onClose }: { editing: Editing
     description={level === 'main' ? 'The top level shoppers choose from, for example Beauty Care. It groups sections.' : level === 'section' ? 'A group of products, for example Hair Care. Coupons and wholesale access are set on sections.' : 'The most precise level, for example Shampoo.'}>
     {dialog}
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); void submit(); }}>
-      <TextField label="Name (English)" value={name} onChange={setName} required />
+      <TextField label="Name (English)" value={name} onChange={setName} required {...(record ? { hint: 'Renaming keeps every product in place. The page address changes to match the new name, and the old address redirects to it, so shared links keep working. Catalogue imports match sections by name.' } : {})} />
       <TextField label="Name (Arabic)" value={nameAr} onChange={setNameAr} arabic hint="Shown to Arabic shoppers. Leave empty to show the English name." />
       {level === 'section' ? <SelectField label="Main category" value={parent} onChange={setParent} options={mains} /> : null}
       {level === 'subcategory' ? occupied ? <p className="m-0 text-xs text-mute">To move this subcategory to another section, first move its products out.</p>
@@ -131,6 +132,7 @@ export function CategoryManager({ taxonomy, pictures, createSection = false }: {
   const [open, setOpen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [starter, setStarter] = useState(false);
+  const [seoFor, setSeoFor] = useState<{ level: TaxonomyLevel; id: string; name: string; parent?: string | undefined; seo: TaxonomySeo | undefined } | null>(null);
   const groups = adminGroups(taxonomy);
 
   async function run(done: string, request: () => Promise<unknown>) {
@@ -182,7 +184,7 @@ export function CategoryManager({ taxonomy, pictures, createSection = false }: {
         <Thumb src={pictures[section._id]} name={section.name} onEdit={() => setEditing({ level: 'section', record: section, parent: section.mainCategory ?? '' })} />
         <span className="grid min-w-0 flex-1 basis-40">
           <Link className="truncate font-medium text-ink no-underline hover:underline" href={productsHref(section._id)}>{section.name}</Link>
-          <span className="flex flex-wrap gap-x-2 text-xs text-mute">{arabic(section.nameAr)}<span>· {count(section.productCount ?? 0, 'product')} · {count(section.subcategories.length, 'subcategory', 'subcategories')}</span>{section.mainCategory && !section.productCount ? <span className="text-warn">· Appears in menus once a live product is in it</span> : null}</span>
+          <span className="flex flex-wrap gap-x-2 text-xs text-mute">{arabic(section.nameAr)}<span>· {count(section.productCount ?? 0, 'product')} · {count(section.subcategories.length, 'subcategory', 'subcategories')}</span>{section.subcategories.length && section.unassignedCount ? <Link className="font-medium text-warn underline" href={`${productsHref(section._id)}&subcategory=none`}>· {count(section.unassignedCount, 'product')} without a subcategory</Link> : null}{section.mainCategory && !section.productCount ? <span className="text-warn">· Appears in menus once a live product is in it</span> : null}</span>
         </span>
         <span className="flex items-center gap-1 max-sm:w-full max-sm:justify-end">
           {availability(section.disabled)}
@@ -190,6 +192,7 @@ export function CategoryManager({ taxonomy, pictures, createSection = false }: {
           <Button variant="outline" size="sm" aria-label={`Add subcategory to ${section.name}`} onClick={() => { setOpen(list => [...list, section._id]); setEditing({ level: 'subcategory', parent: section._id }); }}><PlusIcon className="size-4" aria-hidden="true" />Subcategory</Button>
           <Menu name={section.name}>
             <DropdownMenuItem onSelect={() => setEditing({ level: 'section', record: section, parent: section.mainCategory ?? '' })}>Edit {section.name}</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setSeoFor({ level: 'section', id: section._id, name: section.name, seo: section.seo })}>Search copy (SEO) for {section.name}</DropdownMenuItem>
             <DropdownMenuItem asChild><Link href={productsHref(section._id)}>View products in {section.name}</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link href={newProductHref(section._id)}>Create product in {section.name}</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link href={`${productsHref(section._id)}&filter=missing-photo`}>Add missing photos</Link></DropdownMenuItem>
@@ -210,6 +213,7 @@ export function CategoryManager({ taxonomy, pictures, createSection = false }: {
             {arrows('subcategory', section._id, subIds, position, item.name)}
             <Menu name={item.name}>
               <DropdownMenuItem onSelect={() => setEditing({ level: 'subcategory', record: item, parent: section._id })}>Edit {item.name}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setSeoFor({ level: 'subcategory', id: item._id, name: item.name, parent: section.name, seo: item.seo })}>Search copy (SEO) for {item.name}</DropdownMenuItem>
               <DropdownMenuItem asChild><Link href={productsHref(section._id, item._id)}>View products in {item.name}</Link></DropdownMenuItem>
               <DropdownMenuItem asChild><Link href={newProductHref(section._id, item._id)}>Create product in {item.name}</Link></DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void toggleSubcategory(item)}>{item.disabled ? 'Show in shop' : 'Hide from shop'}</DropdownMenuItem>
@@ -229,9 +233,11 @@ export function CategoryManager({ taxonomy, pictures, createSection = false }: {
     {editing ? <EditDialog key={`${editing.level}:${editing.record?._id ?? 'new'}`} editing={editing} taxonomy={taxonomy} pictures={pictures} onClose={() => setEditing(null)} /> : null}
     {/* Stays open through its own refreshes, although the offer ends with the last step. */}
     {starter ? <StarterTreeDialog onClose={() => setStarter(false)} /> : null}
+    {seoFor ? <CategorySeoDialog key={seoFor.id} {...seoFor} onClose={() => setSeoFor(null)} /> : null}
     <PageHeader title="Categories" description="Main categories group sections, and sections hold subcategories. Products are placed in a section or one of its subcategories."
       actions={<>
         {taxonomy.starterAvailable ? <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => setStarter(true)}>Add starter categories</button> : null}
+        <Link className={buttonVariants({ variant: 'outline' })} href="/admin/products?subcategory=none">Products without a subcategory</Link>
         <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => setEditing({ level: 'section', parent: '' })}>Add section</button>
         <button type="button" className={buttonVariants({ variant: 'primary' })} onClick={() => setEditing({ level: 'main' })}><PlusIcon className="size-4" aria-hidden="true" />Add main category</button>
       </>} />
@@ -256,6 +262,7 @@ export function CategoryManager({ taxonomy, pictures, createSection = false }: {
                 <Button variant="outline" size="sm" aria-label={`Add section to ${main.name}`} onClick={() => setEditing({ level: 'section', parent: main._id })}><PlusIcon className="size-4" aria-hidden="true" />Section</Button>
                 <Menu name={main.name}>
                   <DropdownMenuItem onSelect={() => setEditing({ level: 'main', record: main })}>Edit {main.name}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setSeoFor({ level: 'main', id: main._id, name: main.name, seo: main.seo })}>Search copy (SEO) for {main.name}</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => void toggleMain(main)}>{main.disabled ? 'Show in shop' : 'Hide from shop'}</DropdownMenuItem>
                   <DropdownMenuItem variant="danger" onSelect={() => void archive(`taxonomy/main-categories/${main._id}`, main.name, 'Archive this main category? This works only when no section is in it.')}>Archive main category</DropdownMenuItem>
                 </Menu>

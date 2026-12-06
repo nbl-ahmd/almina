@@ -21,11 +21,11 @@ export async function createRecord(path: 'taxonomy/main-categories' | 'taxonomy/
 }
 
 /** The admin dialog frame: a bottom sheet on phones, centred above that. */
-export function CategoryDialog({ title, description, open, onClose, children }: { title: string; description: string; open: boolean; onClose: () => void; children: ReactNode }) {
+export function CategoryDialog({ title, description, open, onClose, children, wide = false }: { title: string; description: string; open: boolean; onClose: () => void; children: ReactNode; wide?: boolean }) {
   return <Dialog.Root open={open} onOpenChange={next => { if (!next) onClose(); }}>
     <Dialog.Portal container={adminPortal()}>
       <Dialog.Overlay className="fixed inset-0 z-[80] bg-ink/40" />
-      <Dialog.Content className="fixed left-1/2 top-1/2 z-[81] max-h-[calc(100dvh-32px)] w-[min(480px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-line bg-surface p-5 text-ink shadow-pop max-sm:bottom-0 max-sm:left-0 max-sm:top-auto max-sm:max-h-[92dvh] max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none">
+      <Dialog.Content className={`fixed left-1/2 top-1/2 z-[81] max-h-[calc(100dvh-32px)] ${wide ? 'w-[min(720px,calc(100vw-32px))]' : 'w-[min(480px,calc(100vw-32px))]'} -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-line bg-surface p-5 text-ink shadow-pop max-sm:bottom-0 max-sm:left-0 max-sm:top-auto max-sm:max-h-[92dvh] max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none`}>
         <div className="mb-4 flex items-start justify-between gap-3">
           <div><Dialog.Title className="m-0 text-lg font-semibold">{title}</Dialog.Title><Dialog.Description className="m-0 mt-1 text-[13px] leading-5 text-mute">{description}</Dialog.Description></div>
           <Dialog.Close asChild><button type="button" aria-label="Close" className="grid size-8 shrink-0 place-items-center rounded-lg border-0 bg-transparent text-ink hover:bg-fill"><XMarkIcon className="size-5" aria-hidden="true" /></button></Dialog.Close>

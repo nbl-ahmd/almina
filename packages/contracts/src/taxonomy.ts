@@ -11,9 +11,22 @@ export const taxonomyNameSchema = z.string().trim().min(1).max(80);
 /** An empty Arabic name removes it, and the English name is shown. */
 const arabicName = z.string().trim().max(80);
 
+/** Search-page copy staff write for one category page. Plain text only: the shop renders paragraphs, `##` headings, `-`
+ *  lists and links to its own pages (`[words](/categories/…)`), never HTML. Empty values fall back to generated text. */
+export const taxonomySeoLimits = { title: 70, description: 170, h1: 80, body: 3000 } as const;
+const noMarkup = (value: string) => !/<\/?[a-z!]/i.test(value) && !/\]\((?!\/(?!\/))/i.test(value);
+const seoText = (max: number) => z.string().trim().max(max).refine(noMarkup, 'Plain text only; links must start with /');
+export const taxonomySeoSchema = z.object({
+  title: seoText(taxonomySeoLimits.title), description: seoText(taxonomySeoLimits.description),
+  h1: seoText(taxonomySeoLimits.h1), body: seoText(taxonomySeoLimits.body),
+}).partial().strict();
+export type TaxonomySeo = z.infer<typeof taxonomySeoSchema>;
+/** Sent whole: a field left out is removed, so the form and the stored copy never drift apart. */
+export const taxonomySeoUpdateSchema = z.object({ level: z.enum(taxonomyLevels), id: objectId, seo: taxonomySeoSchema }).strict();
+
 export const mainCategorySchema = z.object({
   _id: objectId, name: z.string().min(1), nameAr: z.string().optional(), position: z.number().optional(),
-  disabled: z.boolean().optional(), iconImage: z.string().optional(), bannerImage: z.string().optional(),
+  disabled: z.boolean().optional(), iconImage: z.string().optional(), bannerImage: z.string().optional(), seo: taxonomySeoSchema.optional(),
   /** Staff only. */
   sectionCount: z.number().int().nonnegative().optional(),
 });
@@ -21,14 +34,16 @@ export type MainCategory = z.infer<typeof mainCategorySchema>;
 export const taxonomySectionSchema = z.object({
   _id: objectId, name: z.string().min(1), nameAr: z.string().optional(), mainCategory: objectId.optional(), position: z.number().optional(),
   disabled: z.boolean().optional(), image: z.string().optional(), cloudinaryImages: z.array(z.string()).optional(),
-  hiddenWithMain: z.boolean().optional(), productCount: z.number().int().nonnegative().optional(),
+  hiddenWithMain: z.boolean().optional(), productCount: z.number().int().nonnegative().optional(), seo: taxonomySeoSchema.optional(),
+  /** Staff only: products listed here with no subcategory chosen. */
+  unassignedCount: z.number().int().nonnegative().optional(),
   /** Shoppers' reads only: nothing is on sale in it, so menus under main categories do not offer it. */
   empty: z.boolean().optional(),
 });
 export type TaxonomySection = z.infer<typeof taxonomySectionSchema>;
 export const subcategorySchema = z.object({
   _id: objectId, category: objectId, name: z.string().min(1), nameAr: z.string().optional(), position: z.number().optional(),
-  disabled: z.boolean().optional(), cloudinaryImages: z.array(z.string()).optional(), productCount: z.number().int().nonnegative().optional(),
+  disabled: z.boolean().optional(), cloudinaryImages: z.array(z.string()).optional(), productCount: z.number().int().nonnegative().optional(), seo: taxonomySeoSchema.optional(),
   /** Shoppers' reads only: nothing is on sale in it, so the shop offers no tile for it. Its address still works. */
   empty: z.boolean().optional(),
 });
@@ -66,6 +81,23 @@ export const subcategoryAssignResultSchema = z.object({
   results: z.array(z.object({ id: objectId, ok: z.boolean(), changed: z.boolean(), reason: z.string().max(200).optional() }).strict()).max(subcategoryAssignLimit),
 }).strict();
 export type SubcategoryAssignResult = z.infer<typeof subcategoryAssignResultSchema>;
+
+/** Moves products from any place to one section, optionally into one of its subcategories. Only `category` and
+ *  `subcategory` change: price, stock and visibility never do. `dryRun` reports what would change and writes nothing. */
+export const productMoveSchema = z.object({
+  category: objectId, subcategory: z.union([objectId, z.literal('')]).default(''), dryRun: z.boolean().default(false),
+  ids: z.array(objectId).min(1).max(subcategoryAssignLimit).refine(ids => new Set(ids).size === ids.length),
+}).strict();
+export const productMoveResultSchema = z.object({
+  /** Names this change in the audit trail, so it can be undone as one. Empty for a preview or when nothing changed. */
+  batch: z.string().max(40),
+  dryRun: z.boolean(),
+  /** Products that change, and how many of those leave their section (which changes coupon and wholesale scope). */
+  changed: z.number().int().nonnegative(), sectionChanges: z.number().int().nonnegative(),
+  results: z.array(z.object({ id: objectId, ok: z.boolean(), changed: z.boolean(), reason: z.string().max(200).optional() }).strict()).max(subcategoryAssignLimit),
+}).strict();
+export type ProductMoveResult = z.infer<typeof productMoveResultSchema>;
+export const productMoveUndoSchema = z.object({ batch: z.string().regex(/^[a-f0-9]{24}$/i) }).strict();
 
 /** Extra places a product is listed, besides its main section (`product.category`) and subcategory. A placement names a
  *  section and, optionally, one of that section's subcategories. */
