@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cloudinaryImage } from '../apps/web/src/lib/catalog/media';
 import { readProduct, readCategory, productSlug, categorySlug, slugIdentity, displayPrice, decodeStoredCart, cartSchema } from '../apps/web/src/lib/catalog/model';
+import { analyticsTerm, assistMessage, matchAssisted, missingTerm } from '../apps/web/src/lib/storefront/missing';
+import { whatsappLink } from '../apps/web/src/lib/storefront/contact';
 import { readWebEnvironment } from '@almina/config/env';
 import { retainedCatalogQuery } from '../apps/api/src/modules/catalog/compatibility-reads';
 const category = { _id: 'aaaaaaaaaaaaaaaaaaaaaaaa', name: 'Skin Care' };
@@ -72,4 +74,48 @@ test('horizontal rails are positioned so absolutely positioned labels cannot str
   const rule = css.match(/\.storefront-shell :is\(([^)]*)\)\s*\{\s*position:\s*relative/);
   assert.ok(rule, 'rail positioning rule is missing');
   for (const rail of ['.overflow-x-auto', '.home-categories', '.brand-rail', '.home-compact-grid', '.catalog-category-links']) assert.ok(rule[1]!.includes(rail), rail);
+});
+
+test('the looked-for words come from the address and nothing else', () => {
+  assert.deepEqual(missingTerm('/brands/viagra'), { section: 'brands', term: 'viagra' });
+  assert.deepEqual(missingTerm('/products/viagra-50-mg-30-tablets--PD6589'), { section: 'products', term: 'viagra 50 mg 30 tablets' });
+  assert.deepEqual(missingTerm('/ar/shop/%D9%81%D9%8A%D8%AC%D8%B1%D8%A7'), { section: 'categories', term: 'فيجرا' });
+  assert.equal(missingTerm('/categories/64b7f0c2a1b2c3d4e5f60718'), null);
+  assert.equal(missingTerm('/wp-admin/setup.php'), null);
+  assert.equal(missingTerm('/brands/%E0%A4%A'), null);
+  assert.equal(missingTerm('/brands/12345'), null);
+  assert.equal(missingTerm('/'), null);
+});
+test('markup, links and long text in an address cannot reach the message', () => {
+  const found = missingTerm('/brands/%3Cscript%3Ealert(1)%3C%2Fscript%3E-https%3A%2F%2Fevil.test%2F' + 'a'.repeat(200))!;
+  assert.match(found.term, /^[\p{L}\p{N} ]{1,60}$/u);
+  const message = assistMessage('en', found.term);
+  assert.doesNotMatch(message, /[<>()]|https?:/);
+});
+test('the message names what they looked for, in English and Arabic, or stays general', () => {
+  assert.equal(assistMessage('en', 'viagra'), 'Hi, I was looking for viagra on your site, could you assist me?');
+  assert.match(assistMessage('ar', 'فيجرا'), /فيجرا/);
+  assert.doesNotMatch(assistMessage('en', null), /undefined|null/);
+  assert.match(assistMessage('en', 'panadol', 'stock'), /is panadol available/);
+});
+test('listed items match whole words, in order, in either language', () => {
+  const items = [{ name: 'Viagra' }, { name: 'Sildenafil citrate', nameAr: 'سيلدينافيل' }];
+  assert.equal(matchAssisted('viagra 50 mg 30 tablets', items)?.name, 'Viagra');
+  assert.equal(matchAssisted('sildenafil citrate 100', items)?.name, 'Sildenafil citrate');
+  assert.equal(matchAssisted('سيلدينافيل', items)?.name, 'Sildenafil citrate');
+  assert.equal(matchAssisted('sildenafil', items), undefined);
+  assert.equal(matchAssisted('viagrax', items), undefined);
+  assert.equal(matchAssisted('cerave cream', items), undefined);
+});
+test('the chat link uses the configured number and carries the message', () => {
+  const url = new URL(whatsappLink(null, assistMessage('en', 'viagra')));
+  assert.equal(url.hostname, 'wa.me');
+  assert.match(url.pathname, /^\/971504825007$/);
+  assert.equal(url.searchParams.get('text'), 'Hi, I was looking for viagra on your site, could you assist me?');
+  assert.equal(new URL(whatsappLink({ verified: true, whatsapp: '971500000000' }, 'x')).pathname, '/971500000000');
+});
+test('the words counted are cleaned, medicine names included by the owner\'s decision', () => {
+  assert.equal(analyticsTerm('Viagra 50 mg'), 'viagra 50 mg');
+  assert.equal(analyticsTerm('a@b.invalid <b>'), 'a b invalid b');
+  assert.equal(analyticsTerm('x'.repeat(100)).length, 60);
 });

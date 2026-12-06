@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useReportWebVitals } from 'next/web-vitals';
 import Link from './app-link';
-import { configureAnalytics, track } from '../lib/analytics/client';
+import { configureAnalytics, syncReplay, track } from '../lib/analytics/client';
 import { consentCopy, orderSourceCopy } from '../lib/analytics/copy';
 import { chooseOrderSource, orderSourceConsentKey, shownChoice } from '../lib/attribution/order-source';
-import { analyticsMode, contactChannel, type AnalyticsConfig } from '../lib/analytics/policy';
+import { analyticsMode, contactChannel, contactContext, type AnalyticsConfig } from '../lib/analytics/policy';
 import { chooseUsage, consentKey, privacyBlocked, usageChoice } from '../lib/telemetry/browser';
 import type { Locale } from '../lib/i18n';
 
@@ -41,6 +41,7 @@ export function Analytics({ config, locale = 'en', orderSource = false, searchRe
   useEffect(() => {
     if (counted.current === pathname) return;
     counted.current = pathname;
+    syncReplay(pathname);
     track('$pageview', { locale });
   }, [pathname, locale]);
   useEffect(() => {
@@ -48,7 +49,7 @@ export function Analytics({ config, locale = 'en', orderSource = false, searchRe
     const contact = (event: MouseEvent) => {
       const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
       const channel = link ? contactChannel(link.getAttribute('href') ?? '') : undefined;
-      if (channel) track('contact_clicked', { channel });
+      if (channel) track('contact_clicked', { channel, ...contactContext(name => link!.getAttribute(name)) });
     };
     document.addEventListener('click', contact, true);
     return () => document.removeEventListener('click', contact, true);

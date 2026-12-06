@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bannerDestination, catalogueBrands, sitemapBrands, isThinBrand, collectionProducts, findCollection, uniqueProducts, prioritizeShelf } from '../apps/web/src/lib/catalog/merchandising';
+import { bannerDestination, catalogueBrands, sitemapBrands, isThinBrand, hasBrand, collectionProducts, findCollection, uniqueProducts, prioritizeShelf } from '../apps/web/src/lib/catalog/merchandising';
 import type { Product } from '../apps/web/src/lib/catalog/model';
 const base:Product={_id:'aaaaaaaaaaaaaaaaaaaaaaaa',product_id:'PD1',name:'Sebamed Body Wash',category:{_id:'bbbbbbbbbbbbbbbbbbbbbbbb',name:'Personal Care'},price:60,stock:3};
 test('price-point collection uses active sale price and excludes unavailable or hidden products',()=>{
@@ -45,4 +45,12 @@ test('small shopping collections survive overlap while fresh products lead',()=>
   const other={...base,_id:'cccccccccccccccccccccccc',name:'Another product'};
   assert.deepEqual(prioritizeShelf([base], [base]), [base]);
   assert.deepEqual(prioritizeShelf([base,other,base], [base]), [other,base]);
+});
+
+test('an assisted page is only listed when no real brand page would be shadowed',()=>{
+  let next=1000;const items=(brand:string,count:number,stock=3)=>Array.from({length:count},(_,i)=>({...base,_id:(next++).toString(16).padStart(24,'0'),name:`${brand} item ${i}`,brand,stock}));
+  assert.equal(hasBrand(items('Thin',2),'thin'),true);
+  assert.equal(hasBrand(items('Full',3),'full'),true);
+  assert.equal(hasBrand(items('Full',3),'viagra'),false);
+  assert.equal(hasBrand(items('Gone',3,0),'gone'),false);
 });

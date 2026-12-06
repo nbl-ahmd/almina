@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { analyticsMode, contactChannel, productSignal, searchTerm, withoutPermission, safePath, safeUrl, sanitizeCapture } from '../apps/web/src/lib/analytics/policy';
+import { analyticsMode, contactChannel, productSignal, searchTerm, withoutPermission, safePath, safeUrl, sanitizeCapture, contactContext } from '../apps/web/src/lib/analytics/policy';
 import { ga4Event, ga4Page } from '../apps/web/src/lib/analytics/ga4';
 import { purchaseDetails } from '../apps/web/src/lib/analytics/purchase';
 import { readWebEnvironment } from '@almina/config/env';
@@ -17,13 +17,18 @@ test('analytics needs permission unless anonymous counting is switched on, and p
   for (const choice of ['allowed', 'declined', 'unset'] as const) assert.equal(analyticsMode(choice, true, true), 'off');
 });
 
-test('addresses become page types, so slugs, order references and tokens never leave', () => {
-  assert.equal(safePath('/products/insulin-pen--PD0042'), '/products/:product');
-  assert.equal(safePath('/categories/diabetes--aaaaaaaaaaaaaaaaaaaaaaaa'), '/categories/:category');
-  assert.equal(safePath('/health-guides/managing-asthma'), '/health-guides/:guide');
+test('catalogue addresses keep their name while order, account and unusual addresses stay page types', () => {
+  assert.equal(safePath('/products/insulin-pen--PD0042'), '/products/insulin-pen--PD0042');
+  assert.equal(safePath('/categories/diabetes--aaaaaaaaaaaaaaaaaaaaaaaa'), '/categories/diabetes--aaaaaaaaaaaaaaaaaaaaaaaa');
+  assert.equal(safePath('/health-guides/managing-asthma'), '/health-guides/managing-asthma');
+  assert.equal(safePath('/ar/categories/pain-relief'), '/ar/categories/pain-relief');
+  assert.equal(safePath('/brands/%D9%81%D9%8A%D8%AC%D8%B1%D8%A7'), '/brands/%D9%81%D9%8A%D8%AC%D8%B1%D8%A7');
+  assert.equal(safePath('/products/a b'), '/products/:product');
+  assert.equal(safePath('/products/' + 'x'.repeat(201)), '/products/:product');
   assert.equal(safePath('/account/orders/OD1234'), '/account/orders/:order');
-  assert.equal(safePath('/ar/categories/pain-relief'), '/ar/:section/:page');
+  assert.equal(safePath('/ar/account/orders/OD1234'), '/ar/:section/:page');
   assert.equal(safePath('/productdetails/PD0042'), '/other');
+  assert.equal(safePath('/unsubscribe/token123'), '/other');
   assert.equal(safePath('/admin/orders'), null);
   assert.equal(safePath('/wholesale'), null);
   for (const path of ['/', '/search', '/checkout/stripe', '/products/:product', '/account/orders/:order', '/other']) assert.equal(safePath(path), path);
@@ -37,7 +42,7 @@ test('only safe campaign tags survive a query string', () => {
 });
 
 test('the sanitizer denies unknown events and properties and never writes person data', () => {
-  for (const event of ['$identify', '$set', '$autocapture', '$snapshot', '$opt_in', 'anything']) assert.equal(capture(event, {}), null);
+  for (const event of ['$identify', '$set', '$autocapture', '$opt_in', 'anything']) assert.equal(capture(event, {}), null);
   assert.equal(capture('$pageview', { $current_url: `${origin}/admin/orders` }), null);
   assert.equal(capture('$pageleave', { $pathname: '/wholesale/catalogue' }), null);
   const result = capture('$pageview', {
@@ -49,13 +54,23 @@ test('the sanitizer denies unknown events and properties and never writes person
   });
   assert(result);
   assert.deepEqual(result.properties, {
-    token: 'phc_x', distinct_id: 'anonymous', $current_url: `${origin}/products/:product`, $pathname: '/products/:product',
+    token: 'phc_x', distinct_id: 'anonymous', $current_url: `${origin}/products/insulin--PD1`, $pathname: '/products/insulin--PD1',
     $referrer: 'https://www.google.com/', $referring_domain: 'www.google.com', $session_entry_url: `${origin}/search`,
-    $session_entry_pathname: '/products/:product', $prev_pageview_pathname: '/health-guides/:guide', utm_source: 'newsletter', locale: 'en',
+    $session_entry_pathname: '/products/insulin--PD1', $prev_pageview_pathname: '/health-guides/asthma', utm_source: 'newsletter', locale: 'en',
   });
-  assert.equal(JSON.stringify(result).toLowerCase().includes('insulin'), false);
+  assert.equal(JSON.stringify(result).includes('q=insulin'), false);
   assert.equal('$set' in result, false);
   assert.equal('$set_once' in result, false);
+});
+
+test('faults and replay chunks pass as bounded structures, element text and person data do not', () => {
+  const fault = capture('$exception', { $exception_list: [{ type: 'TypeError', value: 'x is undefined', stacktrace: { frames: [] } }], $exception_fingerprint: 'abc', $el_text: 'Insulin', email: 'a@b.invalid' });
+  assert.deepEqual(Object.keys(fault!.properties).sort(), ['$exception_fingerprint', '$exception_list']);
+  const chunk = capture('$snapshot', { $snapshot_data: [{ type: 2 }], $session_id: 's', $window_id: 'w', $snapshot_source: 'web' });
+  assert.deepEqual(Object.keys(chunk!.properties).sort(), ['$session_id', '$snapshot_data', '$snapshot_source', '$window_id']);
+  assert.equal(capture('$snapshot', { $snapshot_data: [{ text: 'x'.repeat(2_600_000) }] })?.properties.$snapshot_data, undefined);
+  assert.equal(capture('$snapshot', { $current_url: `${origin}/admin/orders`, $snapshot_data: [] }), null);
+  assert.ok(capture('$rageclick', {}) && capture('$dead_click', {}));
 });
 
 test('shop event values are validated', () => {
@@ -63,27 +78,18 @@ test('shop event values are validated', () => {
   assert.deepEqual(capture('checkout_failed', { error_code: 'Phone 0501234567 rejected', value_aed: -1, channel: '+971500000000' })?.properties, {});
 });
 
-test('only confirmed general-sale and OTC products are named', () => {
+test('every product is named, and those that are not plain general-sale goods are marked', () => {
   const product = { _id: 'bbbbbbbbbbbbbbbbbbbbbbbb', name: 'Daily care', brand: 'Care', category: { name: 'Skincare' } };
   assert.deepEqual(productSignal({ ...product, productType: 'general' }, 12), { product_id: product._id, product_name: 'Daily care', product_category: 'Skincare', product_brand: 'Care', price_aed: 12 });
-  assert.equal(productSignal({ ...product, productType: 'otc' }, 12)?.product_otc, true);
-  for (const productType of ['prescription', 'unreviewed', '', undefined]) assert.equal(productSignal({ ...product, productType }, 12), undefined);
+  for (const productType of ['otc', 'prescription', 'unreviewed', '', undefined]) assert.equal(productSignal({ ...product, productType }, 12)?.product_otc, true, String(productType));
+  assert.equal(productSignal({ ...product, name: 'Viagra 50 mg', productType: 'prescription', category: { name: 'Sexual Health' } }, 12)?.product_name, 'Viagra 50 mg');
 });
 
-test('products are named except in intimate categories or with a sensitive name', () => {
-  const named = (category: string, name = 'Daily item') => productSignal({ _id: 'bbbbbbbbbbbbbbbbbbbbbbbb', name, productType: 'general', category: { name: category } }, 12) !== undefined;
-  for (const category of ['Skincare', 'Self Medications', 'kids & Infant Medications', 'Medical Supplies']) assert.equal(named(category), true, category);
-  for (const category of ['Condoms', 'Sexual Wellness', 'Feminine Care', 'Diaper', 'General']) assert.equal(named(category), false, category);
-  for (const name of ['Woltest Pregnancy Test Cassette', '21st Diabetic Formula', 'Accu Fine Needle 31G', 'Novamed BP Monitor', 'Omron Complete BPM ECG',
-    'Wellman Conception Tablets', 'Stud 100 Desensitizing Delay Spray', 'Urine Container 60 ml', 'Stool Container', 'Glucose Test Strips']) assert.equal(named('Medical Supplies', name), false, name);
-  for (const name of ['Face Mask 3 Ply', 'Gluco Chondroitin 60', 'Braun Thermometer', 'Perfume Tester']) assert.equal(named('Medical Supplies', name), true, name);
-});
-
-test('search words pass unless they could identify someone or name a sensitive matter', () => {
+test('search words pass unless they could identify someone', () => {
   assert.equal(searchTerm('  Panadol   Extra '), 'panadol extra');
+  assert.equal(searchTerm('Viagra 50mg'), 'viagra 50mg');
   assert.deepEqual(capture('search_performed', { search_term: 'Sunscreen SPF 50' })?.properties, { search_term: 'sunscreen spf 50' });
-  for (const term of ['a@b.com', '050 123 4567', '٠٥٠١٢٣٤٥٦٧', '784-1990-1234567-1', 'pregnancy test', 'insulin pen', 'جهاز سكري', 'x'.repeat(81), ''])
-    assert.equal(searchTerm(term), undefined, term);
+  for (const term of ['a@b.com', '050 123 4567', '٠٥٠١٢٣٤٥٦٧', '784-1990-1234567-1', 'x'.repeat(81), '']) assert.equal(searchTerm(term), undefined, term);
 });
 
 test('anonymous counting carries no search words or medicine details', () => {
@@ -126,7 +132,7 @@ test('analytics settings default to off and a mistyped value cannot stop the sho
   assert.equal(wrong.POSTHOG_COOKIELESS_ENABLED, false);
 });
 
-test('Google receives shopping events under its own names and nothing diagnostic', () => {
+test('Google receives shopping, removed-page and diagnostic events under its own names', () => {
   const product = { product_id: 'bbbbbbbbbbbbbbbbbbbbbbbb', product_name: 'Daily care', product_category: 'Skincare', price_aed: 12, quantity: 2 };
   assert.deepEqual(ga4Event('product_added_to_cart', product), { name: 'add_to_cart', params: { currency: 'AED', value: 24,
     items: [{ item_id: product.product_id, item_name: 'Daily care', item_category: 'Skincare', price: 12, quantity: 2 }] } });
@@ -142,16 +148,36 @@ test('Google receives shopping events under its own names and nothing diagnostic
   assert.deepEqual(ga4Event('customer_signed_in', { sign_in_method: 'google' }), { name: 'login', params: { method: 'google' } });
   assert.equal(ga4Event('product_removed_from_cart', { quantity: 1 })?.name, 'remove_from_cart');
   assert.equal(ga4Event('product_saved', {})?.name, 'add_to_wishlist');
-  for (const event of ['$web_vitals', '$pageleave', 'client_error', 'cart_updated']) assert.equal(ga4Event(event, {}), null);
+  assert.deepEqual(ga4Event('$pageview', { locale: 'en', $pathname: '/products/panadol--PD1' }), { name: 'page_view', params: { language: 'en', page_type: 'products' } });
+  assert.deepEqual(ga4Event('$pageview', { $pathname: '/' }), { name: 'page_view', params: { page_type: 'home' } });
+  assert.deepEqual(ga4Event('not_found_viewed', { missing_section: 'brands', missing_term: 'viagra', assisted: true }), { name: 'page_not_found', params: { section: 'brands', item_name: 'viagra', pharmacist_assisted: true } });
+  assert.deepEqual(ga4Event('contact_clicked', { channel: 'whatsapp', contact_source: 'assisted_page', missing_term: 'viagra', assisted: true }),
+    { name: 'generate_lead', params: { method: 'whatsapp', lead_source: 'assisted_page', item_name: 'viagra', pharmacist_assisted: true } });
+  assert.deepEqual(ga4Event('$web_vitals', { $web_vitals_LCP_value: 1800 }), { name: 'web_vitals', params: { metric_name: 'LCP', metric_value: 1800 } });
+  assert.deepEqual(ga4Event('$exception', { $exception_list: [{ type: 'TypeError', value: 'x is undefined' }] }), { name: 'exception', params: { description: 'TypeError: x is undefined', fatal: false } });
+  assert.equal(ga4Event('$rageclick', {})?.name, 'rage_click');
+  for (const event of ['$pageleave', 'cart_updated', '$snapshot']) assert.equal(ga4Event(event, {}), null);
 });
 
-test('Google never reads the real address, title or referrer path', () => {
-  assert.deepEqual(ga4Page({ $current_url: `${origin}/products/insulin--PD1?q=insulin&utm_source=mail`, $pathname: '/products/:product' }, 'https://www.google.com/search?q=insulin', origin),
-    { page_location: `${origin}/products/:product?utm_source=mail`, page_title: '/products/:product', page_referrer: 'https://www.google.com/' });
+test('Google reads the cleaned address, never a query string or the referrer path', () => {
+  assert.deepEqual(ga4Page({ $current_url: `${origin}/products/insulin--PD1?q=insulin&utm_source=mail`, $pathname: '/products/insulin--PD1' }, 'https://www.google.com/search?q=insulin', origin),
+    { page_location: `${origin}/products/insulin--PD1?utm_source=mail`, page_title: '/products/insulin--PD1', page_referrer: 'https://www.google.com/' });
 });
 
 test('the Google measurement ID is optional and a mistyped one only switches it off', () => {
   assert.equal(readWebEnvironment({}).GA4_MEASUREMENT_ID, undefined);
   assert.equal(readWebEnvironment({ GA4_MEASUREMENT_ID: 'G-ABC1234567' }).GA4_MEASUREMENT_ID, 'G-ABC1234567');
   assert.equal(readWebEnvironment({ GA4_MEASUREMENT_ID: 'UA-1234' }).GA4_MEASUREMENT_ID, undefined);
+});
+
+test('a dead link is counted by its section and cleaned words only, and a chat click carries where it sat', () => {
+  const view = capture('not_found_viewed', { missing_section: 'brands', missing_term: 'viagra', assisted: true, locale: 'en', $current_url: `${origin}/brands/viagra?utm_term=x`, $pathname: '/brands/viagra', message: 'hello', phone: '971500000000' });
+  assert.deepEqual(view?.properties, { missing_section: 'brands', missing_term: 'viagra', assisted: true, locale: 'en', $current_url: `${origin}/brands/viagra`, $pathname: '/brands/viagra' });
+  assert.equal(capture('not_found_viewed', { missing_term: 'a@b.invalid', missing_section: 'https://evil.invalid' })?.properties.missing_term, undefined);
+  assert.equal(capture('not_found_viewed', { missing_term: 'x'.repeat(61) })?.properties.missing_term, undefined);
+  assert.equal(capture('not_found_viewed', { missing_term: 'فيجرا 50' })?.properties.missing_term, 'فيجرا 50');
+  const attributes: Record<string, string> = { 'data-contact-source': 'not_found', 'data-missing-section': 'brands', 'data-missing-term': 'viagra', 'data-assisted': 'true' };
+  assert.deepEqual(contactContext(name => attributes[name] ?? null), { contact_source: 'not_found', missing_term: 'viagra', missing_section: 'brands', assisted: true });
+  assert.deepEqual(contactContext(() => null), {});
+  assert.equal(contactContext(name => name === 'data-contact-source' ? 'search_empty' : name === 'data-missing-term' ? 'x'.repeat(61) : null).missing_term, undefined);
 });

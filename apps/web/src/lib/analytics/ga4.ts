@@ -1,5 +1,5 @@
 /** Google Analytics as a second destination of the same filtered events, never a second set of tracking calls.
- *  It receives shopping, search, campaign and checkout events; page speed and faults stay with PostHog.
+ *  It receives shopping, search, campaign, checkout, removed-page and pharmacist-page events, page speed, faults and frustrated clicks.
  *  Loaded only after permission. The property's Enhanced Measurement must stay off: it reads the page itself. */
 import { safeReferrer, safeUrl, sanitizeCapture } from './policy';
 
@@ -12,6 +12,13 @@ function item(properties: Properties) {
   return { item_id: id, item_name: name, item_category: category, ...(brand ? { item_brand: brand } : {}), price, quantity: quantity ?? 1 };
 }
 
+/** What kind of page, for reports that group pages. The address itself is already cleaned. */
+function pageType(path: unknown) {
+  if (typeof path !== 'string') return undefined;
+  const first = path.split('/').filter(Boolean).find(part => part !== 'ar');
+  return first ? first.replace(/[^a-z-]/g, '').slice(0, 30) || 'other' : 'home';
+}
+
 function shopping(name: string, properties: Properties): Ga4Event {
   const product = item(properties);
   if (!product) return { name, params: {} };
@@ -21,7 +28,7 @@ function shopping(name: string, properties: Properties): Ga4Event {
 /** `properties` must already have passed `sanitizeCapture`. `null` means Google does not receive this event. */
 export function ga4Event(event: string, properties: Properties): Ga4Event | null {
   switch (event) {
-    case '$pageview': return { name: 'page_view', params: properties.locale ? { language: properties.locale } : {} };
+    case '$pageview': return { name: 'page_view', params: { ...(properties.locale ? { language: properties.locale } : {}), ...(pageType(properties.$pathname) ? { page_type: pageType(properties.$pathname) } : {}) } };
     case 'product_viewed': return shopping('view_item', properties);
     case 'product_added_to_cart': return shopping('add_to_cart', properties);
     case 'cart_viewed': return { name: 'view_cart', params: { currency: 'AED', value: properties.value_aed, item_count: properties.item_count } };
@@ -40,7 +47,19 @@ export function ga4Event(event: string, properties: Properties): Ga4Event | null
     case 'campaign_viewed': return { name: 'view_promotion', params: { promotion_id: properties.campaign } };
     case 'campaign_clicked': return { name: 'select_promotion', params: { promotion_id: properties.campaign } };
     case 'checkout_failed': return { name: 'checkout_failed', params: { error_code: properties.error_code } };
-    case 'contact_clicked': return { name: 'generate_lead', params: { method: properties.channel } };
+    case 'contact_clicked': return { name: 'generate_lead', params: { method: properties.channel, ...(properties.contact_source ? { lead_source: properties.contact_source } : {}),
+      ...(properties.missing_term ? { item_name: properties.missing_term } : {}), ...(properties.assisted ? { pharmacist_assisted: true } : {}) } };
+    // Removed pages and pharmacist pages: which names bring visitors, and how many of them ask the pharmacist.
+    case 'not_found_viewed': return { name: 'page_not_found', params: { section: properties.missing_section, ...(properties.missing_term ? { item_name: properties.missing_term } : {}), pharmacist_assisted: Boolean(properties.assisted) } };
+    case 'assist_page_viewed': return { name: 'view_pharmacist_page', params: { section: properties.missing_section, ...(properties.missing_term ? { item_name: properties.missing_term } : {}) } };
+    // Diagnostics Google can chart next to traffic: page speed, faults, and frustrated clicks.
+    case '$web_vitals': { const key = Object.keys(properties).find(name => /^\$web_vitals_[A-Z]+_value$/.test(name));
+      return key ? { name: 'web_vitals', params: { metric_name: key.split('_')[2], metric_value: properties[key] } } : null; }
+    case '$exception': { const first = Array.isArray(properties.$exception_list) ? properties.$exception_list[0] as { type?: unknown; value?: unknown } | undefined : undefined;
+      return { name: 'exception', params: { description: `${String(first?.type ?? 'Error')}: ${String(first?.value ?? '')}`.slice(0, 100), fatal: false } }; }
+    case 'client_error': return { name: 'exception', params: { description: String(properties.error_code ?? 'client_error').slice(0, 100), fatal: false } };
+    case '$rageclick': return { name: 'rage_click', params: {} };
+    case '$dead_click': return { name: 'dead_click', params: {} };
     default: return null;
   }
 }

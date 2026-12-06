@@ -88,6 +88,10 @@ export function sitemapBrands(products: Product[], minimum = 3) {
 export function isThinBrand(products: Product[], slug: string) {
   return !sitemapBrands(products).some((name) => brandSlug(name) === slug);
 }
+/** Whether any in-stock product carries this brand, thin or not: an assisted page must not shadow a real brand page. */
+export function hasBrand(products: Product[], slug: string) {
+  return [...brandProductCounts(products).keys()].some((name) => brandSlug(name) === slug);
+}
 function brandProductCounts(products: Product[]) {
   const counts = new Map<string, number>();
   for (const product of uniqueProducts(products).filter(

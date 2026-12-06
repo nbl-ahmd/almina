@@ -1,6 +1,6 @@
 import { retailAudienceFilter } from '../catalog/audience.js';
 import { ObjectId, type Db, type Document } from 'mongodb';
-import { growthPageSchema, pharmacyProfileSchema, campaignImageUrl, type GrowthPage } from '@almina/contracts';
+import { growthPageSchema, pharmacyProfileSchema, assistedItemsSchema, campaignImageUrl, type GrowthPage } from '@almina/contracts';
 import { HttpError } from '../../errors.js';
 const key=(page:Pick<GrowthPage,'kind'|'locale'|'slug'>)=>`${page.locale}:${page.kind}:${page.slug}`;
 export async function saveGrowthPage(db:Db,raw:unknown,actor:string) {
@@ -46,6 +46,21 @@ export async function savePharmacyProfile(db:Db,raw:unknown,actor:string) {
   if(value.verified&&(!value.address||!value.openingHours||!value.licence))throw new HttpError(400,'INVALID_REQUEST');
   try {
     const result=await db.collection<Document&{_id:string}>('growth_settings').updateOne({_id:'pharmacy',revision:value.revision},{$set:{...value,revision:value.revision+1,updatedAt:new Date(),updatedBy:actor}},{upsert:value.revision===0});
+    if(!result.matchedCount&&!result.upsertedCount)throw new HttpError(409,'IDEMPOTENCY_CONFLICT');
+  }catch(error){if(error instanceof Error&&'code' in error&&error.code===11000)throw new HttpError(409,'IDEMPOTENCY_CONFLICT');throw error;}
+  return {...value,revision:value.revision+1};
+}
+
+export async function assistedItems(db:Db) {
+  const row=await db.collection<Document&{_id:string}>('growth_settings').findOne({_id:'assisted'},{maxTimeMS:3000});
+  return assistedItemsSchema.parse(row?{items:row.items,revision:row.revision}:{});
+}
+export async function saveAssistedItems(db:Db,raw:unknown,actor:string) {
+  if(!ObjectId.isValid(actor))throw new HttpError(400,'INVALID_REQUEST');
+  const parsed=assistedItemsSchema.safeParse(raw);if(!parsed.success)throw new HttpError(400,'INVALID_REQUEST');
+  const value=parsed.data;
+  try {
+    const result=await db.collection<Document&{_id:string}>('growth_settings').updateOne({_id:'assisted',revision:value.revision},{$set:{items:value.items,revision:value.revision+1,updatedAt:new Date(),updatedBy:actor}},{upsert:value.revision===0});
     if(!result.matchedCount&&!result.upsertedCount)throw new HttpError(409,'IDEMPOTENCY_CONFLICT');
   }catch(error){if(error instanceof Error&&'code' in error&&error.code===11000)throw new HttpError(409,'IDEMPOTENCY_CONFLICT');throw error;}
   return {...value,revision:value.revision+1};

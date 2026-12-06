@@ -71,6 +71,13 @@ export const pharmacyProfileSchema=z.object({
   deliveryNote:z.string().trim().max(1000).default(''),verified:z.boolean().default(false),revision:z.number().int().nonnegative().default(0),
 }).strict();
 export type PharmacyProfile=z.infer<typeof pharmacyProfileSchema>;
+/** Medicines and products the pharmacy only supplies through the pharmacist (for example prescription medicines). Kept apart from the
+ *  pharmacy details so that older storefront and API versions, which read those details strictly, are unaffected while this rolls out. */
+export const assistedItemsSchema=z.object({
+  items:z.array(z.object({name:short.min(2).max(80),nameAr:short.max(80).default('')}).strict()).max(60).default([]),
+  revision:z.number().int().nonnegative().default(0),
+}).strict();
+export type AssistedItems=z.infer<typeof assistedItemsSchema>;
 export function campaignState(page:Pick<GrowthPage,'startsAt'|'endsAt'>,now=Date.now()) {
   return page.endsAt&&Date.parse(page.endsAt)<=now?'ended':page.startsAt&&Date.parse(page.startsAt)>now?'upcoming':'active';
 }

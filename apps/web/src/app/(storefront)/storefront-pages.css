@@ -388,3 +388,26 @@
 .checkout-location-status { border-color: var(--color-divider); }
 .go-to-cart { text-decoration: none; }
 .go-to-cart[data-added] .purchase-feedback { color: inherit; }
+
+/* Pages that no longer exist, empty searches and out-of-stock products: one way to ask the pharmacist. */
+.assist-card { display: grid; gap: 12px; padding: 24px; border-radius: var(--qc-r-lg, 16px); background: var(--color-tint, var(--color-surface)); text-align: start; }
+.assist-card h1, .assist-card h2 { margin: 0; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.2; }
+.assist-card p { margin: 0; max-inline-size: 60ch; line-height: 1.7; }
+.assist-card .assist-note { font-size: .875rem; color: var(--color-muted); }
+.assist-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.assist-whatsapp { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-block-size: 52px; padding: 0 24px; border-radius: 999px; background: var(--qc-whatsapp, #25d366); color: #052e16; font-weight: 700; text-decoration: none; }
+.assist-whatsapp:hover { background: #4ade80; color: #052e16; }
+.assist-whatsapp svg { inline-size: 24px; block-size: 24px; }
+.assist-call { display: inline-flex; align-items: center; min-block-size: 44px; font-weight: 600; }
+.missing-page { display: grid; gap: 28px; max-inline-size: 960px; margin-inline: auto; padding-block: 24px 40px; }
+.missing-search { display: grid; gap: 8px; }
+.missing-search > div { display: flex; gap: 8px; }
+.missing-search input { flex: 1; min-inline-size: 0; min-block-size: 48px; padding: 0 16px; border: 1px solid var(--color-divider); border-radius: 12px; background: #fff; font: inherit; }
+.missing-links h2, .missing-store h2 { margin: 0 0 10px; font-size: 1.125rem; }
+.missing-links ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.missing-links a { display: inline-flex; align-items: center; min-block-size: 44px; padding: 0 16px; border: 1px solid var(--color-divider); border-radius: 999px; background: #fff; text-decoration: none; }
+.missing-store p { margin: 0 0 6px; }
+.search-assist, .stock-assist { margin-block: 16px; }
+.stock-assist .assist-card { padding: 16px; gap: 8px; }
+.stock-assist .assist-card h2 { font-size: 1.125rem; }
+.stock-assist .assist-whatsapp { min-block-size: 44px; padding: 0 18px; }

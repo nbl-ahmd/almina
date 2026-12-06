@@ -1,6 +1,6 @@
-import { getGrowthPages } from '../../../../lib/server/growth';
+import { getGrowthPages, getAssistedItems } from '../../../../lib/server/growth';
 import { growthPagePath } from '@almina/contracts';
-import { homeCollections, collectionHref, sitemapBrands, brandSlug } from '../../../../lib/catalog/merchandising';
+import { homeCollections, collectionHref, sitemapBrands, brandSlug, hasBrand } from '../../../../lib/catalog/merchandising';
 import { categoryHasNoProducts, getCategoryArtwork, getCategoryTree, getProducts } from '../../../../lib/server/catalog';
 import { nodeHref } from '../../../../lib/catalog/taxonomy';
 import { getCollectionProducts } from '../../../../lib/server/collections';
@@ -45,6 +45,12 @@ export async function GET(_request: Request, { params }: { params: Promise<{ kin
         if (!result.hasNext) break;
       }
       brandPaths.push(...sitemapBrands(products).map(name => '/brands/' + brandSlug(name)).filter(path => path !== '/brands/'));
+      // Items the pharmacist supplies by WhatsApp rank as their own page. One that shares a name with a thin real brand
+      // is left out: that page is noindex, and a sitemap must never submit an excluded address.
+      for (const item of await getAssistedItems()) {
+        const slug = brandSlug(item.name);
+        if (slug && !hasBrand(products, slug)) brandPaths.push('/brands/' + slug);
+      }
     }
     const staticPaths = ['/', '/products', '/categories', '/offers', '/about', '/contact', '/ras-al-khaimah', '/brands',
       ...(hasGuides ? ['/health-guides'] : []), policyPaths.returns, policyPaths.shipping, policyPaths.terms, policyPaths.privacy];

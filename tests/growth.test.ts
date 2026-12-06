@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { campaignImageUrl,campaignState,growthPageSchema,growthPagePath,pharmacyProfileSchema,branchDirectorySchema,serviceabilityPolicySchema,isServiceable } from '@almina/contracts';
+import { campaignImageUrl,campaignState,growthPageSchema,growthPagePath,pharmacyProfileSchema,assistedItemsSchema,branchDirectorySchema,serviceabilityPolicySchema,isServiceable } from '@almina/contracts';
 import { searchScore,editDistance } from '../apps/api/src/modules/growth/search';
 import { readSaved } from '../apps/web/src/lib/catalog/saved';
 test('editorial publication requires original content and named review for health guidance',()=>{const draft={kind:'guide',slug:'skin-care',title:'Skin care',description:''};assert.equal(growthPageSchema.safeParse(draft).success,true);assert.equal(growthPageSchema.safeParse({...draft,published:true}).success,false);assert.equal(growthPageSchema.safeParse({...draft,description:'Useful guide',body:'Original text',published:true,healthContent:true}).success,false);assert.equal(growthPageSchema.safeParse({...draft,description:'Useful guide',body:'Original text',published:true,healthContent:true,reviewer:'Pharmacy reviewer'}).success,true);assert.equal(growthPageSchema.safeParse({...draft,categories:[{label:'Unsafe',href:'//evil.invalid'}]}).success,false);});
@@ -26,4 +26,13 @@ test('campaign preview and saves share the exact artwork allowlist',()=>{
  const cloud='https://res.cloudinary.com/synthetic/image/upload/banner.webp';assert.equal(campaignImageUrl(cloud,'synthetic'),cloud);assert.equal(campaignImageUrl(cloud,'other'),null);assert.equal(campaignImageUrl(cloud),null);
  const cdn='https://cdn.alminapharmacy.com/cdn/campaign/banner.webp';assert.equal(campaignImageUrl(cdn),cdn);
  for(const value of ['https://evil.invalid/banner.webp',cdn+'?token=private','https://cdn.alminapharmacy.com.evil.invalid/cdn/banner.webp','https://user:pass@cdn.alminapharmacy.com/cdn/banner.webp','javascript:alert(1)','https://cdn.alminapharmacy.com/cdn/../../image.svg'])assert.equal(campaignImageUrl(value),null);
+});
+
+test('the pharmacist-assisted list is optional, bounded and strict, and leaves the pharmacy details unchanged',()=>{
+  assert.deepEqual(assistedItemsSchema.parse({}),{items:[],revision:0});
+  assert.deepEqual(assistedItemsSchema.parse({items:[{name:'Viagra'}]}).items,[{name:'Viagra',nameAr:''}]);
+  assert.equal(assistedItemsSchema.safeParse({items:[{name:'V'}]}).success,false);
+  assert.equal(assistedItemsSchema.safeParse({items:[{name:'Viagra',price:1}]}).success,false);
+  assert.equal(assistedItemsSchema.safeParse({items:Array.from({length:61},(_,i)=>({name:`Item ${i}`}))}).success,false);
+  assert.equal('assistedItems' in pharmacyProfileSchema.parse({}),false);
 });

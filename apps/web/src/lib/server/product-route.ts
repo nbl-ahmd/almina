@@ -4,12 +4,15 @@ import { cache } from 'react';
 import { getProductByPublicId, resolveProduct } from './catalog';
 import { productReplacement } from './product-replacements';
 import { productHref, slugIdentity } from '../catalog/model';
-export const resolveProductRoute = cache(async (slug: string) => {
+/** The product, a permanent redirect to its replacement, or null. Metadata uses this form: a not-found thrown while building metadata
+ *  leaves the server-rendered page empty, so the funnel on the missing page would only appear after scripts run. */
+export const findProductRoute = cache(async (slug: string) => {
   const product = await resolveProduct(slug);
   if (product) return product;
   const id = slugIdentity(slug);
   const replacementId = id ? productReplacement(id) : undefined;
   const replacement = replacementId ? await getProductByPublicId(replacementId) : null;
   if (replacement) permanentRedirect(productHref(replacement));
-  notFound();
+  return null;
 });
+export const resolveProductRoute = async (slug: string) => (await findProductRoute(slug)) ?? notFound();

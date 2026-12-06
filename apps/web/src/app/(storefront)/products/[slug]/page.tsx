@@ -1,3 +1,4 @@
+import { AssistCard } from '../../../../components/assist-card';
 import { CurrencyAmount } from '../../../../components/currency-amount';
 import { TruckIcon, ChevronRightIcon, ArrowReturnIcon } from '../../../../components/storefront-icons';
 import { brandSlug } from '../../../../lib/catalog/merchandising';
@@ -17,7 +18,9 @@ import { PhotoCredit } from '../../../../components/photo-credit';
 import Link from '../../../../components/app-link';
 import { permanentRedirect } from 'next/navigation';
 import { getCategoryTree, getProductVariants, getProductRecommendations, productImages } from '../../../../lib/server/catalog';
-import { resolveProductRoute } from '../../../../lib/server/product-route';
+import { assistedMetadata, assistedPage } from '../../../../lib/server/assisted-page';
+import { MissingPage } from '../../../../components/missing-page';
+import { findProductRoute, resolveProductRoute } from '../../../../lib/server/product-route';
 import { getProductReviews, getShippingPolicy } from '../../../../lib/server/growth';
 import { metadataFor } from '../../../../lib/server/seo';
 import { getWebEnvironment } from '../../../../lib/server/env';
@@ -31,7 +34,13 @@ import { AddToCart } from '../../../../components/cart-controls';
 import { productSignal } from '../../../../lib/analytics/policy';
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Query> };
 export async function generateMetadata({ params, searchParams }: Props) {
-  const product = await resolveProductRoute((await params).slug);
+  const product = await findProductRoute((await params).slug);
+  if (!product) {
+    const assisted = await assistedPage(`/products/${(await params).slug}`);
+    if (!assisted) return { title: 'Page not found' };
+    const text = assistedMetadata(assisted, (await getLocale()) === 'ar' ? 'ar' : 'en');
+    return metadataFor(text.title, text.description, assisted.path, {});
+  }
   const image = productImages(product).find(image => !image.startsWith('/'));
   const optionLabel = productOptionLabel(product);
   const title = `${(product.seoTitle || product.name).replace(/\s*\|\s*Al Mina Pharmacy\s*$/i, '')}${optionLabel ? ` — ${optionLabel}` : ''}`;
@@ -40,6 +49,11 @@ export async function generateMetadata({ params, searchParams }: Props) {
 export default async function ProductPage({ params, searchParams }: Props) {
   const locale = await getLocale();
   const { slug } = await params;
+  const found = await findProductRoute(slug);
+  if (!found) {
+    const assisted = await assistedPage(`/products/${slug}`);
+    if (assisted) return <MissingPage assisted={{ term: assisted.term }} />;
+  }
   const product = await resolveProductRoute(slug);
   if (`/products/${slug}` !== productHref(product) && getWebEnvironment().STOREFRONT_REDIRECTS_VERIFIED) {
     const query = new URLSearchParams();
@@ -117,6 +131,8 @@ export default async function ProductPage({ params, searchParams }: Props) {
           </ProductPurchaseDock>
           {product.warnings && <p className="product-purchase-warnings text-sm leading-relaxed">{product.warnings}</p>}
           {product.summary && <p className="product-summary my-4 text-sm leading-relaxed">{product.summary}</p>}
+
+          {product.stock <= 0 && <div className="stock-assist"><AssistCard source="out_of_stock" term={product.name} /></div>}
 
           {/* 1mg product page: delivery and returns as two quiet rows, each opening its policy. */}
           <ul className="pdp-info-rows" aria-label={u(locale, 'Delivery & returns')}>

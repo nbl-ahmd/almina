@@ -1,4 +1,4 @@
-import type { PostHog, PostHogConfig } from 'posthog-js/dist/module.slim.no-external';
+import type { PostHog, PostHogConfig } from 'posthog-js/dist/module.full.no-external';
 import { sendGa4, stopGa4 } from './ga4';
 import { sanitizeCapture, withoutPermission, type AnalyticsConfig, type AnalyticsMode } from './policy';
 
@@ -18,15 +18,21 @@ const privacySignal = () => navigator.doNotTrack === '1' || (navigator as Naviga
 export function analyticsOptions(settings: AnalyticsConfig, kind: Active): Partial<PostHogConfig> {
   return {
     api_host: settings.host, ui_host: 'https://eu.posthog.com',
-    // Nothing is collected automatically: screens contain medicine names, addresses and contact details.
-    autocapture: false, capture_pageview: false, capture_pageleave: true, capture_heatmaps: false, capture_dead_clicks: false,
-    rageclick: false, capture_performance: false, capture_exceptions: false, disable_session_recording: true, disable_surveys: true,
+    // Page content is never collected automatically (no autocapture). Owner decision, 6 Dec 2026: faults, rage and dead clicks are
+    // reported, and with permission pages are replayed. Replay masks every input (and any element marked data-ph-mask) and is stopped on account, checkout
+    // and saved pages (see `replayAllowed`), so addresses, phone numbers and card details are never recorded.
+    autocapture: false, capture_pageview: false, capture_pageleave: true, capture_heatmaps: false, capture_dead_clicks: true,
+    rageclick: true, capture_performance: false, capture_exceptions: true, disable_session_recording: true, disable_surveys: true,
+    session_recording: { maskAllInputs: true, maskTextSelector: '[data-ph-mask]', blockSelector: '[data-ph-block]', recordCrossOriginIframes: false,
+      maskCapturedNetworkRequestFn: () => undefined },
     advanced_disable_flags: true, disable_external_dependency_loading: true, person_profiles: 'never', cross_subdomain_cookie: false,
     // Each event leaves at once, so withdrawing permission leaves nothing queued.
-    request_batching: false, disable_compression: true,
+    request_batching: false,
     ...(kind === 'anonymous' ? { cookieless_mode: 'always' as const, persistence: 'memory' as const } : { persistence: 'localStorage' as const }),
     before_send: capture => {
       if (mode !== kind || privacySignal()) return null;
+      // Replay needs permission: anonymous counting stores nothing on the device and records no screens.
+      if (kind === 'anonymous' && capture?.event === '$snapshot') return null;
       const safe = sanitizeCapture(capture, window.location.origin);
       return kind === 'anonymous' ? withoutPermission(safe) : safe;
     },
@@ -39,8 +45,9 @@ const idle = () => new Promise<void>(resolve => {
 });
 
 function load(kind: Active, settings: AnalyticsConfig) {
-  return clients[kind] ??= idle().then(() => import('posthog-js/dist/module.slim.no-external')).then(({ default: posthog }) =>
+  return clients[kind] ??= idle().then(() => import('posthog-js/dist/module.full.no-external')).then(({ default: posthog }) =>
     posthog.init(settings.key, analyticsOptions(settings, kind), `almina_${kind}`) as PostHog)
+    .then(client => { if (kind === 'full' && mode === 'full' && replayAllowed(window.location.pathname) && !privacySignal()) client.startSessionRecording(); return client; })
     .catch(error => { delete clients[kind]; throw error; });
 }
 
@@ -92,4 +99,14 @@ export function configureAnalytics(settings: AnalyticsConfig, next: AnalyticsMod
   if (previous === 'off' && next === 'full') track('$pageview');
   // PostHog already counted this page anonymously; Google has not seen it.
   if (previous === 'anonymous' && next === 'full') sendToGoogle('$pageview', { $current_url: window.location.href, $pathname: window.location.pathname });
+}
+
+/** Screens that show a person's own details are never replayed; everything else is, with inputs masked, once permission is given. */
+export const replayAllowed = (pathname: string) => !/^\/(ar\/)?(account|checkout|saved|cart|unsubscribe|admin|wholesale)(\/|$)/.test(pathname);
+
+/** Starts or stops the recording to match the page and the shopper's choice. Called on every page change. */
+export function syncReplay(pathname: string) {
+  const client = mode === 'full' ? clients.full : undefined;
+  if (!client) return;
+  void client.then(posthog => { if (mode === 'full' && replayAllowed(pathname) && !privacySignal()) posthog.startSessionRecording(); else posthog.stopSessionRecording(); }).catch(() => undefined);
 }
