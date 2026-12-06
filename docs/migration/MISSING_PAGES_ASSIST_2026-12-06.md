@@ -80,3 +80,15 @@ by older code. No collection, price, stock or URL changed. The storefront 404 st
 - Search Console: once deployed, request indexing for `/brands/viagra` and the product address, and add assisted pages to the sitemap after #162.
 - Redirects for renamed or moved addresses already exist (product replacement table, category name slugs 308, legacy ids). No new
   redirect was added because nothing in Search Console points at a moved address.
+
+## Sitemap and live-setup follow-up (2026-12-06)
+
+- The static sitemap (`/sitemaps/static/first.xml`) now lists `/brands/{slug}` for every item on the pharmacist-assisted list, so those pages can be
+  discovered and indexed. An item whose name matches a real (even thin, noindex) brand is left out, because a sitemap must not submit an excluded
+  address. Arabic uses the same address (language comes from the cookie), so no extra entries. After deploy: resubmit `https://alminapharmacy.com/sitemap.xml`
+  in Search Console and request indexing for `/brands/viagra`.
+- PostHog project 376797 settings changed on 2026-12-06: `autocapture_exceptions_opt_in` and `capture_dead_clicks` on (error tracking and dead clicks
+  were off at project level, which would have kept the SDK settings from taking effect), and replay minimum duration 2s to skip empty sessions.
+  Rollback: set those three back to false/null in project settings.
+- GA4 property `414471023` had only about 65 page views in 28 days and none of the new events (not deployed yet). Custom dimensions and key events must be
+  registered in the GA4 admin UI (the available connector is read-only): `contact_source`, `missing_section`, `missing_term`, `assisted`; mark `generate_lead` as a key event.
