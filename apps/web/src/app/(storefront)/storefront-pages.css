@@ -394,6 +394,7 @@
 .assist-card h1, .assist-card h2 { margin: 0; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.2; }
 .assist-card p { margin: 0; max-inline-size: 60ch; line-height: 1.7; }
 .assist-card .assist-note { font-size: .875rem; color: var(--color-muted); }
+.assist-card .assist-reassure { margin: 0; font-size: .8125rem; color: var(--color-muted); }
 .assist-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .assist-whatsapp { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-block-size: 52px; padding: 0 24px; border-radius: 999px; background: var(--qc-whatsapp, #25d366); color: #052e16; font-weight: 700; text-decoration: none; }
 .assist-whatsapp:hover { background: #4ade80; color: #052e16; }

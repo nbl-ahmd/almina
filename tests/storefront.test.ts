@@ -93,8 +93,12 @@ test('markup, links and long text in an address cannot reach the message', () =>
   assert.doesNotMatch(message, /[<>()]|https?:/);
 });
 test('the message names what they looked for, in English and Arabic, or stays general', () => {
-  assert.equal(assistMessage('en', 'viagra'), 'Hi, I was looking for viagra on your site, could you assist me?');
-  assert.match(assistMessage('ar', 'فيجرا'), /فيجرا/);
+  assert.equal(assistMessage('en', 'viagra'), "Hi Al Mina Pharmacy, I couldn't find the product I was looking for on your website. Can you help me?");
+  assert.doesNotMatch(assistMessage('en', 'viagra'), /viagra/i);
+  assert.doesNotMatch(assistMessage('ar', 'فيجرا'), /فيجرا/);
+  assert.match(assistMessage('en', 'viagra', 'assisted'), /ask about viagra/);
+  assert.match(assistMessage('en', 'panadol', 'search'), /looking for panadol/);
+  assert.match(assistMessage('ar', 'فيجرا', 'assisted'), /فيجرا/);
   assert.doesNotMatch(assistMessage('en', null), /undefined|null/);
   assert.match(assistMessage('en', 'panadol', 'stock'), /is panadol available/);
 });
@@ -111,7 +115,7 @@ test('the chat link uses the configured number and carries the message', () => {
   const url = new URL(whatsappLink(null, assistMessage('en', 'viagra')));
   assert.equal(url.hostname, 'wa.me');
   assert.match(url.pathname, /^\/971504825007$/);
-  assert.equal(url.searchParams.get('text'), 'Hi, I was looking for viagra on your site, could you assist me?');
+  assert.equal(url.searchParams.get('text'), "Hi Al Mina Pharmacy, I couldn't find the product I was looking for on your website. Can you help me?");
   assert.equal(new URL(whatsappLink({ verified: true, whatsapp: '971500000000' }, 'x')).pathname, '/971500000000');
 });
 test('the words counted are cleaned, medicine names included by the owner\'s decision', () => {
