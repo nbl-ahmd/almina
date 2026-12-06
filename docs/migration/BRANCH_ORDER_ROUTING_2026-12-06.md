@@ -83,6 +83,24 @@ with an active login, zone orders still re-check the delivery fee and reservatio
 effect is a no-op. Writes `branchRouting` (rule `manual`, revision +1), `assignmentHistory`, `order_routing_audit`,
 `delivery_audit` and a staff-only outbox alert (never a customer email).
 
+## Simplified model (owner request, same day)
+
+The whole UAE is serviceable and no map boundary is needed, so the day-to-day setup is now only:
+
+1. **Create a branch in one step**: name, store login, password, the areas it serves, and whether it starts receiving
+   orders. Address, phone and a map pin are optional. Everything is editable later on the branch page (areas, receiving
+   switch, details) and the login on its own card.
+2. **Order routing** tab: mode, default branch, priorities, address tester.
+3. **Free delivery inside a circle**: one centre point (a branch pin or custom coordinates) and a radius in km, stored in
+   `delivery_controls/zones.freeRadius` (default off; older documents parse unchanged). A pin inside the circle pays no
+   delivery fee; everyone else pays the existing emirate fee. It is applied in `applyZoneQuote`, the one function used by
+   both the quote shown at checkout and order creation, so the total the customer sees is the total charged. It costs one
+   small settings read and a distance calculation, and needs only the customer's pin (no pin = normal fee).
+   A single circle was chosen over a circle per branch: a per-branch circle would need the routed branch at quote time.
+4. **Map delivery zones (polygons)** are no longer needed for routing, fees or serviceability. The tools are kept but
+   hidden behind "Show the advanced zone tools" (and shown automatically if zones already exist or are on). Existing zone
+   data and behaviour are untouched; nothing was deleted. Branch creation no longer requires a location or a zone.
+
 ## Decisions for the owner
 
 1. **Outside-zone orders.** With map zones on, today a pin outside every polygon is refused. That conflicts with
@@ -135,4 +153,5 @@ effect is a no-op. Writes `branchRouting` (rule `manual`, revision +1), `assignm
 
 - Nearest mode uses straight-line distance, not road distance or opening hours.
 - Areas are the existing fixed Ras Al Khaimah list; custom areas are out of scope.
-- A browser (Playwright) regression for the new screen was not added to the e2e suite.
+- Free delivery needs the customer's pin; the storefront does not yet prompt for one specifically for this offer.
+- Browser regression: `tests/e2e/branch-routing.spec.ts` (mode, default, free-delivery circle, address test, reassignment).

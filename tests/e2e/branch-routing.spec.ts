@@ -27,6 +27,14 @@ test('an administrator routes orders by area, tests an address and reassigns an 
   const saved = await (await page.request.get(adminOrigin + '/api/admin/auth/order-routing')).json();
   expect([saved.mode, saved.fallbackBranchId]).toEqual(['area', ids[0]]);
 
+  for (const width of [390, 1280]) { await page.setViewportSize({ width, height: 900 }); expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBeTruthy(); await page.screenshot({ path: `.verification-results/branch-routing-${width}.png`, fullPage: true }); }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // Free delivery inside a circle: one switch, a centre and a radius, saved with the routing settings.
+  await page.getByLabel('Offer free delivery inside a radius').check();
+  await page.getByLabel('Radius (km)').fill('7');
+  await page.getByRole('button', { name: 'Save routing' }).click();
+  await expect.poll(async () => (await (await page.request.get(adminOrigin + '/api/admin/auth/branches')).json()).settings.freeRadius).toMatchObject({ enabled: true, radiusKm: 7 });
+
   const tested = await page.request.post(adminOrigin + '/api/admin/auth/order-routing/preview', { headers, data: { city: 'Nowhere in particular' } });
   expect(tested.ok(), await tested.text()).toBeTruthy();
   expect(await tested.json()).toMatchObject({ branchId: ids[0], rule: 'default' });

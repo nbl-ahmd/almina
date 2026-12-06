@@ -152,6 +152,26 @@ test('every new order is stamped with one owner and a reason; visibility, reassi
     assert.deepEqual((await db.collection('users').find(await routingRecipients(db, orphan.order)).toArray()).map(row => String(row._id)), [adminId]);
     await db.collection('users').updateMany({ role: 'user' }, { $unset: { disabled: '' } });
 
+    // Free delivery circle: one centre and radius. Inside it the fee is zero (and the total shrinks by exactly that fee);
+    // outside it, with no pin, or switched off, the normal fee applies. The quote at checkout and the stored order agree.
+    const items = [{ productId, quantity: 1 }], dubai = (pin?: { latitude: number; longitude: number }) => ({ ...customer(areaB!.name, pin), emirate: 'Dubai' });
+    const baseline = await service.quote({ customer: dubai(near), items });
+    assert.ok(baseline.deliveryFeeMinor > 0, 'the test policy charges delivery');
+    let circle = await deliverySettings(db);
+    await saveZoneSettings(db, { active: false, revision: circle.revision, acceptOutside: false, freeRadius: { enabled: true, latitude: near.latitude, longitude: near.longitude, radiusKm: 5, label: 'City centre' } }, adminId);
+    const freeIn = await service.quote({ customer: dubai(near), items });
+    assert.deepEqual([freeIn.deliveryFeeMinor, freeIn.totalMinor], [0, baseline.totalMinor - baseline.deliveryFeeMinor]);
+    assert.equal((await service.quote({ customer: dubai(far), items })).deliveryFeeMinor, baseline.deliveryFeeMinor);
+    assert.equal((await service.quote({ customer: dubai(), items })).deliveryFeeMinor, baseline.deliveryFeeMinor);
+    assert.equal((await place(dubai(near))).order.totals.deliveryFeeMinor, 0);
+    // Saving the other settings without mentioning the circle keeps it; turning it off restores the fee.
+    circle = await deliverySettings(db);
+    await saveZoneSettings(db, { active: false, revision: circle.revision, acceptOutside: false }, adminId);
+    assert.equal((await service.quote({ customer: dubai(near), items })).deliveryFeeMinor, 0);
+    circle = await deliverySettings(db);
+    await saveZoneSettings(db, { active: false, revision: circle.revision, acceptOutside: false, freeRadius: { ...circle.freeRadius, enabled: false } }, adminId);
+    assert.equal((await service.quote({ customer: dubai(near), items })).deliveryFeeMinor, baseline.deliveryFeeMinor);
+
     // Outside-polygon acceptance is an explicit opt-in; default behaviour (rejection) is unchanged.
     const zone = { id: randomUUID(), revision: 0, name: 'Synthetic coverage', active: true, color: '#2563eb', priority: 100, branches: [{ branchId: a, priority: 10 }], deliveryFeeMinor: 500, minimumOrderMinor: 0, estimatedMinutes: 45, geometry: { type: 'Polygon' as const, coordinates: [[[55.9, 25.7], [56.0, 25.7], [56.0, 25.9], [55.9, 25.9], [55.9, 25.7]]] } };
     await saveOrderRouting(db, { ...(await readOrderRouting(db)), mode: 'area', branches: (await readOrderRouting(db)).branches.map(branch => ({ ...branch, enabled: true })) }, adminId);

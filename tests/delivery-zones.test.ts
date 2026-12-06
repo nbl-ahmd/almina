@@ -34,7 +34,7 @@ test('optional Geoapify setup is explicit and cannot start without a server key'
 });
 test('branch setup creates only branch-scoped credentials and validates delivery ownership',async()=>{
  const {branchCreationSchema,branchLoginInputSchema}=await import('@almina/contracts');const id=randomUUID();const input={revision:0,branch:{id,name:'Synthetic',areaIds:[],enabled:false},login:{username:'synthetic-store',password:'synthetic-branch-password'}};
- assert.ok(branchCreationSchema.safeParse(input).success);assert.equal(branchCreationSchema.safeParse({...input,login:{...input.login,role:'admin'}}).success,false);assert.equal(branchCreationSchema.safeParse({...input,login:{...input.login,password:'short'}}).success,false);assert.equal(branchCreationSchema.safeParse({...input,branch:{...input.branch,enabled:true}}).success,false);
+ assert.ok(branchCreationSchema.safeParse(input).success);assert.equal(branchCreationSchema.safeParse({...input,login:{...input.login,role:'admin'}}).success,false);assert.equal(branchCreationSchema.safeParse({...input,login:{...input.login,password:'short'}}).success,false);assert.equal(branchCreationSchema.safeParse({...input,branch:{...input.branch,enabled:true}}).success,true,'area routing does not need a map pin');
  assert.equal(branchLoginInputSchema.safeParse({key:randomUUID(),branchId:id,expectedLoginId:null,expectedRevision:0,username:'store',password:'😀'.repeat(20),enabled:true}).success,false);
  for(const [method,path] of [['GET','auth/branches'],['POST','auth/branches'],['POST','auth/branch-login']]){assert.equal(accessPolicy(method!,path!),'admin');assert.equal(lookupPolicy(method!,'/api/'+path)?.policy,'admin');}
 });

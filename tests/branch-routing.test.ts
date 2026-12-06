@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { orderRoutingSchema, routeOrder, rakDeliveryAreas, zoneSettingsSchema, type OrderRouting } from '@almina/contracts';
+import { orderRoutingSchema, routeOrder, freeRadiusSchema, insideFreeRadius, distanceMeters, rakDeliveryAreas, zoneSettingsSchema, type OrderRouting } from '@almina/contracts';
 import { accessPolicy } from '../apps/web/src/lib/admin/policy';
 import { lookupPolicy } from '../apps/api/src/modules/auth/retained-policy';
 const [areaA, areaB, areaC] = rakDeliveryAreas as unknown as { id: string }[];
@@ -100,4 +100,17 @@ test('the address tester is administrator-only at both gateways', () => {
   assert.equal(accessPolicy('POST', 'auth/order-routing/preview'), 'admin');
   assert.equal(lookupPolicy('POST', '/api/auth/order-routing/preview')?.policy, 'admin');
   assert.equal(accessPolicy('PUT', `orders/${'a'.repeat(24)}/branch` as string), 'admin');
+});
+
+test('the free-delivery circle is inclusive at its edge, needs a pin, and validates its bounds', () => {
+  const circle = freeRadiusSchema.parse({ enabled: true, ...near, radiusKm: 5, label: '' });
+  const metresNorth = (m: number) => ({ latitude: near.latitude + m / 111195, longitude: near.longitude });
+  assert.equal(insideFreeRadius(circle, near, distanceMeters), true);
+  assert.equal(insideFreeRadius(circle, metresNorth(4900), distanceMeters), true);
+  assert.equal(insideFreeRadius(circle, metresNorth(5100), distanceMeters), false);
+  assert.equal(insideFreeRadius(circle, undefined, distanceMeters), false, 'no pin never qualifies');
+  assert.equal(insideFreeRadius({ ...circle, enabled: false }, near, distanceMeters), false);
+  assert.equal(freeRadiusSchema.safeParse({ ...circle, radiusKm: 0 }).success, false);
+  assert.equal(freeRadiusSchema.safeParse({ ...circle, radiusKm: 500 }).success, false);
+  assert.equal(zoneSettingsSchema.parse({ active: false, revision: 0 }).freeRadius.enabled, false, 'older documents default to off');
 });

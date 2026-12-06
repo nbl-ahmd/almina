@@ -30,4 +30,11 @@ export type DeliveryZone = z.infer<typeof deliveryZoneSchema>;
 export const zoneDeliverySchema=z.object({branchId:z.uuid(),branchName:z.string(),zoneId:z.uuid(),zoneName:z.string(),zoneRevision:z.number().int().nonnegative(),estimatedMinutes:z.number().int().positive()}).strict();
 export type ZoneDelivery = z.infer<typeof zoneDeliverySchema>;
 // acceptOutside: owner opt-in. Pins outside every polygon (or no pin at all) may still order; they pay the storewide fee and are routed by the branch routing mode.
-export const zoneSettingsSchema=z.object({active:z.boolean(),revision:z.number().int().nonnegative(),acceptOutside:z.boolean().default(false)}).strict();
+// Free delivery inside one circle (a centre point and a radius in km) chosen by the owner. Orders whose pin is inside it pay no delivery fee.
+// It needs only the customer's pin, so the quote at checkout is exact and costs no extra reads beyond this settings document.
+export const freeRadiusSchema=z.object({enabled:z.boolean(),latitude:z.number().finite().min(-90).max(90),longitude:z.number().finite().min(-180).max(180),radiusKm:z.number().finite().min(0.5).max(200),label:z.string().trim().max(80).default('')}).strict();
+export type FreeRadius=z.infer<typeof freeRadiusSchema>;
+export const defaultFreeRadius:FreeRadius={enabled:false,latitude:25.7895,longitude:55.9432,radiusKm:5,label:''};
+export const zoneSettingsSchema=z.object({active:z.boolean(),revision:z.number().int().nonnegative(),acceptOutside:z.boolean().default(false),freeRadius:freeRadiusSchema.default(defaultFreeRadius)}).strict();
+/** True when a pin is inside the owner's free-delivery circle. */
+export function insideFreeRadius(radius:FreeRadius,point:{latitude:number;longitude:number}|undefined,distance:(a:{latitude:number;longitude:number},b:{latitude:number;longitude:number})=>number){return radius.enabled&&!!point&&distance(point,radius)<=radius.radiusKm*1000;}
