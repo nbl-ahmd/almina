@@ -2,7 +2,7 @@ import { couponAllocation, consumeCoupon, releaseCoupon } from '../coupons/servi
 import { couponPreviewInputSchema } from '@almina/contracts';
 import { applyZoneQuote, restoreBranch, deliverySettings } from '../delivery/service.js';
 import { resolveDeliveryArea } from '@almina/contracts';
-import { branchOrderFilter } from './routing.js';
+import { branchOrderFilter, stampOrderRouting } from './routing.js';
 import {verifiedSearchAttribution} from '../search/analytics.js';
 import {readSearchEnvironment} from '../search/config.js';
 import { visibleToRetail, wholesaleBusinessFields } from '@almina/contracts';
@@ -220,7 +220,9 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
           }
           // Reporting only: sanitized by the contract, retail only, and outside the fingerprint, totals, stock and replay result.
           const marketing = wholesale ? undefined : input.marketingAttribution;
-          const order = { _id, ...(marketing ? { marketingAttribution: marketing } : {}), ...(totals.delivery ? { deliveryAssignment: totals.delivery } : {}), routing: { version: 1, areaId: resolveDeliveryArea(input.customer), revision: 0 }, ...(stripeReservation ? {payment: {provider:'stripe', testMode:stripeReservation.testMode??true, state:'awaiting_payment', ...stripeReservation}} : {}), ...(wholesaleAccess?{channel:'wholesale',wholesale:{...Object.fromEntries(Object.keys(wholesaleBusinessFields).filter(key=>wholesaleAccess.account[key]!==undefined).map(key=>[key,wholesaleAccess.account[key]])),accountId:wholesaleAccess.account._id,typeId:wholesaleAccess.type._id,businessName:wholesaleAccess.account.businessName,accountRevision:wholesaleAccess.account.revision}}:{}), customerEmailKey:input.customer.email.trim().toLowerCase(), ...(customerId?{customerId}:{}), schemaVersion: 2, orderId, status: 'pending', statusHistory: [{ status: 'pending', at: now }],
+          // Which branch owns the order is decided here, once, in the same transaction, and never recomputed on replay.
+          const branchRouting = await stampOrderRouting(db, session, { customer: input.customer, delivery: totals.delivery });
+          const order = { _id, ...(marketing ? { marketingAttribution: marketing } : {}), ...(totals.delivery ? { deliveryAssignment: totals.delivery } : {}), ...(branchRouting ? { branchRouting } : {}), routing: { version: 1, areaId: resolveDeliveryArea(input.customer), revision: 0 }, ...(stripeReservation ? {payment: {provider:'stripe', testMode:stripeReservation.testMode??true, state:'awaiting_payment', ...stripeReservation}} : {}), ...(wholesaleAccess?{channel:'wholesale',wholesale:{...Object.fromEntries(Object.keys(wholesaleBusinessFields).filter(key=>wholesaleAccess.account[key]!==undefined).map(key=>[key,wholesaleAccess.account[key]])),accountId:wholesaleAccess.account._id,typeId:wholesaleAccess.type._id,businessName:wholesaleAccess.account.businessName,accountRevision:wholesaleAccess.account.revision}}:{}), customerEmailKey:input.customer.email.trim().toLowerCase(), ...(customerId?{customerId}:{}), schemaVersion: 2, orderId, status: 'pending', statusHistory: [{ status: 'pending', at: now }],
             createdAt: now, lines: totals.lines, totals, inventory: { source: 'main', deducted: true, restored: false },
             cancellationRestocks: (await policyFrom(db, session)).cancellationRestocks,
             // Compatibility values are derived only here, never from the browser.

@@ -68,6 +68,10 @@ module.exports = function loginRoutes(auth, development = false, getDb = async (
     if (Object.keys(req.query).length) throw fail(400, 'INVALID_REQUEST');
     res.json(await require('../commerce/dist/service.cjs').saveOrderRouting(await getDb(), req.body, req.identity.id));
   }));
+  router.post('/order-routing/preview', wrap(async (req, res) => {
+    if (Object.keys(req.query).length) throw fail(400, 'INVALID_REQUEST');
+    res.json(await require('../commerce/dist/service.cjs').previewOrderRouting(await getDb(), req.body, req.identity.id));
+  }));
   router.put('/users/:id/assignment', wrap(async (req, res) => {
     if (Object.keys(req.query).length) throw fail(400, 'INVALID_REQUEST');
     res.json(await require('../commerce/dist/service.cjs').assignStaffBranch(await getDb(), req.params.id, req.body, req.identity.id));

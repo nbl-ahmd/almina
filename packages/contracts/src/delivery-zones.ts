@@ -29,4 +29,5 @@ export const deliveryZoneSchema = z.object({ id:z.uuid(), revision:z.number().in
 export type DeliveryZone = z.infer<typeof deliveryZoneSchema>;
 export const zoneDeliverySchema=z.object({branchId:z.uuid(),branchName:z.string(),zoneId:z.uuid(),zoneName:z.string(),zoneRevision:z.number().int().nonnegative(),estimatedMinutes:z.number().int().positive()}).strict();
 export type ZoneDelivery = z.infer<typeof zoneDeliverySchema>;
-export const zoneSettingsSchema=z.object({active:z.boolean(),revision:z.number().int().nonnegative()}).strict();
+// acceptOutside: owner opt-in. Pins outside every polygon (or no pin at all) may still order; they pay the storewide fee and are routed by the branch routing mode.
+export const zoneSettingsSchema=z.object({active:z.boolean(),revision:z.number().int().nonnegative(),acceptOutside:z.boolean().default(false)}).strict();

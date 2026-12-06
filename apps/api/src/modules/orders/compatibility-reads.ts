@@ -43,6 +43,11 @@ async function compatibilityViews(db: Db, orders: Document[]) {
     _id: productById.get(String(item?._id)) ?? item?._id ?? null, quantity: item?.quantity,
   })) }));
 }
+/** The stored decision is presented as `routing`; the raw stamp (with its trace) stays server-side. */
+function withRouting(order: Document, policy: Awaited<ReturnType<typeof readOrderRouting>>): Document {
+  const { branchRouting: _stamp, ...rest } = order; void _stamp;
+  return { ...rest, routing: presentRouting(order, policy) };
+}
 export async function retainedOrderList(db: Db, raw: unknown, staff: Staff): Promise<Document[]> {
   const { page, filter } = retainedOrderFilter(raw, staff);
   const { ['customer.city']: _city, ...rest } = filter; void _city;
@@ -51,10 +56,10 @@ export async function retainedOrderList(db: Db, raw: unknown, staff: Staff): Pro
   const docs = await db.collection('orders').find(scoped, { ...queryOptions, projection: orderDetailProjection })
     .sort({ createdAt: -1, _id: -1 }).skip(page.offset).limit(page.limit).toArray();
   const policy = await readOrderRouting(db);
-  return (await compatibilityViews(db, docs)).map(order => ({ ...order, routing: presentRouting(order, policy) }));
+  return (await compatibilityViews(db, docs)).map(order => withRouting(order, policy));
 }
 export async function retainedOrderDetail(db: Db, value: unknown, raw: unknown, staff: Staff): Promise<Document> {
   if (!z.object({}).strict().safeParse(raw).success || !z.string().regex(/^[a-f0-9]{24}$/i).safeParse(value).success) throw new HttpError(400, 'INVALID_REQUEST');
   const doc = await db.collection('orders').findOne(placedOnly({ ...await branchOrderFilter(db, staff, orderFilter({ limit: 1 }, staff)), _id: new ObjectId(String(value)) }), { ...queryOptions, projection: orderDetailProjection });
-  if (!doc) throw new HttpError(404, 'NOT_FOUND'); return { ...(await compatibilityViews(db, [doc]))[0]!, routing: presentRouting(doc, await readOrderRouting(db)) };
+  if (!doc) throw new HttpError(404, 'NOT_FOUND'); return withRouting((await compatibilityViews(db, [doc]))[0]!, await readOrderRouting(db));
 }

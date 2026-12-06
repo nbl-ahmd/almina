@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { ObjectId, type Db, type Document, type ClientSession } from 'mongodb';
-import { deliveryZoneSchema, deliveryPointSchema, zoneSettingsSchema, type DeliveryPoint, type Quote, type ZoneDelivery } from '@almina/contracts';
+import { distanceMeters, deliveryZoneSchema, deliveryPointSchema, zoneSettingsSchema, type DeliveryPoint, type Quote, type ZoneDelivery } from '@almina/contracts';
 import { administrator, serializeStaffWrites } from '../auth/administration.js';
-import { readOrderRouting } from '../orders/routing.js';
+import { readOrderRouting, eligibleBranchIds } from '../orders/routing.js';
 import { historicalStatus } from '../orders/status.js';
 import { HttpError } from '../../errors.js';
 const query={maxTimeMS:3000};
-export async function deliverySettings(db:Db,session?:ClientSession){const row=await db.collection<Document&{_id:string}>('delivery_controls').findOne({_id:'zones'},{...query,...(session?{session}:{})});return zoneSettingsSchema.parse({active:row?.active??false,revision:row?.revision??0});}
+export async function deliverySettings(db:Db,session?:ClientSession){const row=await db.collection<Document&{_id:string}>('delivery_controls').findOne({_id:'zones'},{...query,...(session?{session}:{})});return zoneSettingsSchema.parse({active:row?.active??false,revision:row?.revision??0,acceptOutside:row?.acceptOutside===true});}
 export async function touchDelivery(db:Db,session:ClientSession){await db.collection<Document&{_id:string}>('delivery_controls').updateOne({_id:'zones'},{$inc:{orderFence:1},$setOnInsert:{active:false,revision:0}},{session,upsert:true});}
 export async function zoneList(db:Db){return (await db.collection('delivery_zones').find({deletedAt:{$exists:false}},query).sort({priority:1,_id:1}).limit(100).toArray()).map(row=>deliveryZoneSchema.parse({...Object.fromEntries(Object.keys(deliveryZoneSchema.shape).map(key=>[key,row[key]])),id:String(row._id)}));}
 export async function zoneAdministration(db:Db){return {settings:await deliverySettings(db),zones:await zoneList(db),routing:await readOrderRouting(db)};}
@@ -38,20 +38,20 @@ export async function saveZoneSettings(db:Db,raw:unknown,actor:string){const par
  if(!await db.collection('delivery_zones').findOne({active:true,deletedAt:{$exists:false}},{session}))throw new HttpError(409,'DELIVERY_SETUP_REQUIRED');
  await requireZoneIndex(db);
  }
- await db.collection<Document&{_id:string}>('delivery_controls').updateOne({_id:'zones'},{$set:{active:parsed.data.active,revision:before.revision+1},$setOnInsert:{orderFence:0}},{session,upsert:true});await db.collection('delivery_audit').insertOne({action:'zone-activation',actor,before,after:parsed.data,at:new Date()},{session});});return zoneAdministration(db);}
+ await db.collection<Document&{_id:string}>('delivery_controls').updateOne({_id:'zones'},{$set:{active:parsed.data.active,acceptOutside:parsed.data.acceptOutside,revision:before.revision+1},$setOnInsert:{orderFence:0}},{session,upsert:true});await db.collection('delivery_audit').insertOne({action:'zone-activation',actor,before,after:parsed.data,at:new Date()},{session});});return zoneAdministration(db);}
 /** Read-only answer for the storefront pin map. Checkout still re-checks everything with the real quote; this only tells the customer early. */
 export async function coverageAt(db:Db,raw:unknown){const point=deliveryPointSchema.safeParse(raw);if(!point.success)throw new HttpError(400,'INVALID_REQUEST');
- if(!(await deliverySettings(db)).active)return {status:'unchecked' as const};
+ const settings=await deliverySettings(db);if(!settings.active)return {status:'unchecked' as const};
  const zone=await db.collection('delivery_zones').find({active:true,deletedAt:{$exists:false},geometry:{$geoIntersects:{$geometry:{type:'Point',coordinates:[point.data.longitude,point.data.latitude]}}}},{...query,projection:{name:1,deliveryFeeMinor:1,minimumOrderMinor:1,estimatedMinutes:1}}).sort({priority:1,_id:1}).limit(1).next();
- if(!zone)return {status:'outside' as const};
+ if(!zone)return {status:settings.acceptOutside?'unchecked' as const:'outside' as const};
  return {status:'serviceable' as const,zoneName:String(zone.name),estimatedMinutes:Number(zone.estimatedMinutes),deliveryFeeMinor:Number(zone.deliveryFeeMinor),minimumOrderMinor:Number(zone.minimumOrderMinor)};}
-export function distanceMeters(a:DeliveryPoint,b:DeliveryPoint){const radians=(value:number)=>value*Math.PI/180;const dlat=radians(b.latitude-a.latitude),dlon=radians(b.longitude-a.longitude),x=Math.sin(dlat/2)**2+Math.cos(radians(a.latitude))*Math.cos(radians(b.latitude))*Math.sin(dlon/2)**2;return 6371000*2*Math.atan2(Math.sqrt(x),Math.sqrt(Math.max(0,1-x)));}
+export {distanceMeters};
 type Candidate={delivery:ZoneDelivery;fee:number;minimum:number;priority:number;distance:number};
 export async function selectDelivery(db:Db,customer:{coordinates?:DeliveryPoint|undefined},quote:Quote,session?:ClientSession,targetBranch?:string):Promise<Candidate|null>{
- const settings=await deliverySettings(db,session);if(!settings.active)return null;if(!customer.coordinates)throw new HttpError(422,'DELIVERY_LOCATION_REQUIRED');
+ const settings=await deliverySettings(db,session);if(!settings.active)return null;if(!customer.coordinates){if(settings.acceptOutside)return null;throw new HttpError(422,'DELIVERY_LOCATION_REQUIRED');}
  const point=deliveryPointSchema.parse(customer.coordinates),options={...query,...(session?{session}:{})};
  const zones=await db.collection('delivery_zones').find({active:true,deletedAt:{$exists:false},geometry:{$geoIntersects:{$geometry:{type:'Point',coordinates:[point.longitude,point.latitude]}}}},options).sort({priority:1,_id:1}).limit(101).toArray();
- if(zones.length>100)throw new HttpError(503,'SERVICE_UNAVAILABLE');if(!zones.length)throw new HttpError(422,'ADDRESS_NOT_SERVICEABLE');
+ if(zones.length>100)throw new HttpError(503,'SERVICE_UNAVAILABLE');if(!zones.length){if(settings.acceptOutside&&!targetBranch)return null;throw new HttpError(422,'ADDRESS_NOT_SERVICEABLE');}
  const policy=await readOrderRouting(db,session),branches=policy.branches.filter(branch=>branch.enabled!==false&&branch.location&&(!targetBranch||branch.id===targetBranch));
  const receiving=await db.collection('users').find({role:'user',disabled:{$ne:true},branchId:{$in:branches.map(branch=>branch.id)}},{...options,projection:{branchId:1}}).limit(1001).toArray();if(receiving.length>1000)throw new HttpError(503,'SERVICE_UNAVAILABLE');
  const candidates:Candidate[]=[];let minimumFailed=false;
@@ -61,7 +61,7 @@ export async function selectDelivery(db:Db,customer:{coordinates?:DeliveryPoint|
  candidates.push({delivery:{branchId:branch.id,branchName:branch.name,zoneId:String(zone._id),zoneName:zone.name,zoneRevision:zone.revision,estimatedMinutes:zone.estimatedMinutes},fee:zone.deliveryFeeMinor,minimum:Math.max(quote.minimumOrderMinor,zone.minimumOrderMinor),priority:assignment.priority,distance:distanceMeters(point,branch.location!)});
  }
  candidates.sort((a,b)=>a.priority-b.priority||a.distance-b.distance||a.delivery.branchId.localeCompare(b.delivery.branchId));
- if(!candidates.length)throw new HttpError(422,minimumFailed?'MINIMUM_ORDER':'ADDRESS_NOT_SERVICEABLE');return candidates[0]!;
+ if(!candidates.length){if(settings.acceptOutside&&!minimumFailed&&!targetBranch)return null;throw new HttpError(422,minimumFailed?'MINIMUM_ORDER':'ADDRESS_NOT_SERVICEABLE');}return candidates[0]!;
 }
 export async function applyZoneQuote(db:Db,customer:{coordinates?:DeliveryPoint|undefined},quote:Quote,session?:ClientSession):Promise<Quote>{if(session)await touchDelivery(db,session);const selected=await selectDelivery(db,customer,quote,session);if(!selected)return quote;const total=BigInt(quote.totalMinor)-BigInt(quote.deliveryFeeMinor)+BigInt(selected.fee);if(total>BigInt(Number.MAX_SAFE_INTEGER))throw new HttpError(503,'COMMERCE_UNAVAILABLE');return {...quote,delivery:selected.delivery,deliveryFeeMinor:selected.fee,minimumOrderMinor:selected.minimum,totalMinor:Number(total)};}
 export async function restoreBranch(db:Db,session:ClientSession,order:Document){// Only pre-shared-stock orders hold a second reservation. Never credit it twice.
@@ -70,6 +70,14 @@ export async function branchInventory(db:Db,raw:unknown){const value=z.object({b
 // Retain the protected legacy endpoint, but do not allow stale clients to create allocations.
 export async function setBranchInventory(db:Db,_raw:unknown,actor:string){await administrator(db,actor);throw new HttpError(409,'BRANCH_STOCK_RETIRED');}
 
-export async function reassignDelivery(db:Db,orderId:string,raw:unknown,actor:string){const parsed=z.object({branchId:z.uuid(),expectedBranchId:z.uuid(),reason:z.string().trim().min(5).max(500)}).strict().safeParse(raw);if(!parsed.success||!ObjectId.isValid(orderId))throw new HttpError(400,'INVALID_REQUEST');const value=parsed.data;await serializeStaffWrites(db,async session=>{await administrator(db,actor,session);const order=await db.collection('orders').findOne({_id:new ObjectId(orderId)},{session});if(!order||!order.deliveryAssignment)throw new HttpError(404,'NOT_FOUND');if(order.deliveryAssignment.branchId!==value.expectedBranchId)throw new HttpError(409,'IDEMPOTENCY_CONFLICT');if(!['pending','confirmed','packed'].includes(historicalStatus(order))||order.inventory?.restored||order.payment?.refundRequested)throw new HttpError(409,'INVALID_TRANSITION');if(order.deliveryAssignment.branchId===value.branchId)return;
- const selected=await selectDelivery(db,order.customer,order.totals,session,value.branchId);if(!selected||selected.fee!==order.totals.deliveryFeeMinor)throw new HttpError(409,'PRICE_CHANGED');await touchDelivery(db,session);await restoreBranch(db,session,order);
- await db.collection('orders').updateOne({_id:order._id},{$set:{deliveryAssignment:selected.delivery,'inventory.branchReservationReleased':true,assignmentHistory:[...(Array.isArray(order.assignmentHistory)?order.assignmentHistory:[]),{from:order.deliveryAssignment.branchId,to:value.branchId,actor,reason:value.reason,at:new Date()}]}},{session});await db.collection('delivery_audit').insertOne({action:'order-reassign',orderId:order._id,actor,...value,at:new Date()},{session});await db.collection<Document&{_id:string}>('order_outbox').insertOne({_id:`branch-reassign:${orderId}:${randomUUID()}`,orderId:order._id,state:'not_required',pushState:'pending',createdAt:new Date()},{session});});return {message:'Order reassigned; main stock reservation unchanged'};}
+export async function reassignDelivery(db:Db,orderId:string,raw:unknown,actor:string){const parsed=z.object({branchId:z.uuid(),expectedBranchId:z.uuid().nullable(),reason:z.string().trim().min(5).max(500)}).strict().safeParse(raw);if(!parsed.success||!ObjectId.isValid(orderId))throw new HttpError(400,'INVALID_REQUEST');const value=parsed.data;await serializeStaffWrites(db,async session=>{await administrator(db,actor,session);const order=await db.collection('orders').findOne({_id:new ObjectId(orderId)},{session});if(!order)throw new HttpError(404,'NOT_FOUND');
+ // Compare-and-set on the current owner: two administrators (or a double click) can never both win.
+ const current:string|null=order.deliveryAssignment?.branchId??order.branchRouting?.branchId??null;if(current!==value.expectedBranchId)throw new HttpError(409,'IDEMPOTENCY_CONFLICT');if(!['pending','confirmed','packed'].includes(historicalStatus(order))||order.inventory?.restored||order.payment?.refundRequested)throw new HttpError(409,'INVALID_TRANSITION');if(current===value.branchId)return;
+ const policy=await readOrderRouting(db,session);if(!policy.branches.some(branch=>branch.id===value.branchId&&branch.enabled!==false)||!(await eligibleBranchIds(db,policy,session)).has(value.branchId))throw new HttpError(409,'INVALID_TRANSITION');
+ const at=new Date(),history=[...(Array.isArray(order.assignmentHistory)?order.assignmentHistory:[]),{from:current,to:value.branchId,actor,reason:value.reason,at}];
+ const manual=(branchId:string)=>({version:1,branchId,rule:'manual',reason:value.reason,mode:policy.mode,policyRevision:policy.revision,areaId:order.branchRouting?.areaId??order.routing?.areaId??null,trace:[...(Array.isArray(order.branchRouting?.trace)?order.branchRouting.trace.slice(-8):[]),`manual:${branchId}`],revision:(Number.isSafeInteger(order.branchRouting?.revision)?order.branchRouting.revision:0)+1,decidedAt:at});
+ if(order.deliveryAssignment){
+  const selected=await selectDelivery(db,order.customer,order.totals,session,value.branchId);if(!selected||selected.fee!==order.totals.deliveryFeeMinor)throw new HttpError(409,'PRICE_CHANGED');await touchDelivery(db,session);await restoreBranch(db,session,order);
+  await db.collection('orders').updateOne({_id:order._id},{$set:{deliveryAssignment:selected.delivery,branchRouting:manual(value.branchId),'inventory.branchReservationReleased':true,assignmentHistory:history}},{session});
+ }else await db.collection('orders').updateOne({_id:order._id},{$set:{branchRouting:manual(value.branchId),assignmentHistory:history}},{session});
+ await db.collection('delivery_audit').insertOne({action:'order-reassign',orderId:order._id,actor,...value,at},{session});await db.collection('order_routing_audit').insertOne({orderId:order._id,action:'reassign',actor:new ObjectId(actor),before:current,after:value.branchId,reason:value.reason,createdAt:at},{session});await db.collection<Document&{_id:string}>('order_outbox').insertOne({_id:`branch-reassign:${orderId}:${randomUUID()}`,orderId:order._id,state:'not_required',pushState:'pending',createdAt:at},{session});});return {message:'Order reassigned; main stock reservation unchanged'};}
