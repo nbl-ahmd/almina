@@ -37,6 +37,8 @@ const copy = (ar: boolean) => ({
   covered: (minutes?: number, fee?: number) => ar
     ? `نوصل إلى هنا${minutes ? ` · حوالي ${minutes} دقيقة` : ''}${fee ? ` · رسوم التوصيل ${(fee / 100).toFixed(2)} د.إ` : fee === 0 ? ' · توصيل مجاني' : ''}`
     : `We deliver here${minutes ? ` · about ${minutes} min` : ''}${fee ? ` · delivery AED ${(fee / 100).toFixed(2)}` : fee === 0 ? ' · free delivery' : ''}`,
+  freeIn: (km: number) => ar ? `توصيل مجاني هنا (ضمن ${km} كم)` : `Free delivery to this spot (within ${km} km)`,
+  freeOut: (km: number) => ar ? `التوصيل مجاني ضمن ${km} كم من المتجر` : `Delivery is free within ${km} km of our store`,
   notCovered: ar ? 'هذا الموقع خارج منطقة التوصيل حالياً. حرّك الدبوس أو اختر منطقة أخرى.' : 'This spot is outside our delivery area right now. Move the pin or pick another area.',
   myAddresses: ar ? 'عناويني المحفوظة' : 'Your saved addresses',
   detailsTitle: ar ? 'تفاصيل العنوان' : 'Add address details',
@@ -224,6 +226,7 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
               : lookup.state === 'loading' ? c.looking : lookup.state === 'outside' ? c.outside : lookup.state === 'busy' ? c.busy : lookup.state === 'failed' ? c.failed : lookup.state === 'zoom' ? c.zoomIn : c.move}</span>
           </div>
           {lookup.state === 'ok' && coverage?.status === 'serviceable' ? <p role="status" className="m-0 text-[13px] font-medium text-action-text">{c.covered(coverage.estimatedMinutes, coverage.deliveryFeeMinor)}</p> : null}
+          {lookup.state === 'ok' && coverage?.freeDelivery && lookup.result?.emirate === coverage.freeDelivery.emirate ? <p role="status" className="m-0 text-[13px] font-medium text-action-text">{coverage.freeDelivery.inside ? c.freeIn(coverage.freeDelivery.radiusKm) : c.freeOut(coverage.freeDelivery.radiusKm)}</p> : null}
           {coverage?.status === 'outside' ? <p role="alert" className="m-0 text-[13px] font-medium text-error">{c.notCovered}</p> : null}
           {lookup.state === 'busy' || lookup.state === 'failed' ? <div className="flex flex-wrap gap-2">
             {lookup.state === 'busy' ? <Button variant="outline" type="button" onClick={() => setCenter(current => current ? { ...current } : current)}>{c.retry}</Button> : null}

@@ -7,7 +7,7 @@ import { HttpError } from '../../errors.js';
 const id = z.string().regex(/^[a-f0-9]{24}$/i);
 const input = z.object({ username: z.string().regex(/^[A-Za-z0-9_.@-]{1,100}$/),
   password: z.string().min(12).max(72).refine(value => Buffer.byteLength(value) <= 72),
-  name: z.string().trim().min(1).max(100), role: z.enum(['admin', 'user']),
+  name: z.string().trim().min(1).max(100), role: z.literal('admin'),
   branchId: z.uuid().nullable().optional(),
   cities: z.array(z.string().trim().min(1).max(100)).max(100).refine(values => new Set(values).size === values.length),
 }).strict();

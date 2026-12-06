@@ -101,6 +101,20 @@ The whole UAE is serviceable and no map boundary is needed, so the day-to-day se
    hidden behind "Show the advanced zone tools" (and shown automatically if zones already exist or are on). Existing zone
    data and behaviour are untouched; nothing was deleted. Branch creation no longer requires a location or a zone.
 
+## Free-delivery range is Ras al-Khaimah only; legacy staff retired
+
+- The circle (`freeRadius.emirate`, default Ras al-Khaimah) waives the fee only when the customer's emirate matches **and**
+  the pin is inside the radius. A pin in Dubai that happens to be inside the circle (or no emirate) pays the normal fee.
+  The waiver is recorded on the order totals (`deliveryWaiver {rule:'radius', distanceM}`) and is part of the quote hash.
+- Only the administrator and branch logins remain. `POST /auth/signup` now accepts `role: 'admin'` only; the Users page
+  already only offers "Add administrator".
+- `scripts/migrations/retire-legacy-staff.ts` (`--plan` default, `--apply`, `--rollback`) soft-retires non-admin,
+  non-branch accounts: sets `disabled`, revokes their sessions and push devices, and records what it did so rollback can
+  restore exactly those accounts. Nothing is hard-deleted (order history keeps its actor references). **Not run against
+  production**; run `--plan` first and review the list.
+- Storefront: reverse geocoding now returns the canonical routable RAK area name where one matches, the checkout city
+  field suggests the RAK areas, and the sheet shows the free-delivery hint.
+
 ## Decisions for the owner
 
 1. **Outside-zone orders.** With map zones on, today a pin outside every polygon is refused. That conflicts with
@@ -153,5 +167,6 @@ The whole UAE is serviceable and no map boundary is needed, so the day-to-day se
 
 - Nearest mode uses straight-line distance, not road distance or opening hours.
 - Areas are the existing fixed Ras Al Khaimah list; custom areas are out of scope.
-- Free delivery needs the customer's pin; the storefront does not yet prompt for one specifically for this offer.
+- Free delivery needs the customer's pin. The delivery sheet now shows whether the dropped pin is inside the free range
+  (`coverage.freeDelivery`), but only for customers whose emirate matches the circle's.
 - Browser regression: `tests/e2e/branch-routing.spec.ts` (mode, default, free-delivery circle, address test, reassignment).

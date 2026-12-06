@@ -10,7 +10,6 @@ test('branch editor, polygon setup, activation and pinned customer checkout',asy
  const users=await page.request.get(adminOrigin+'/api/admin/auth/users');const userData=await users.json();
  const staff=(userData as {username:string;_id:string}[]).find(row=>row.username==='synthetic-staff')!;
  await admin(`auth/users/${staff._id}/assignment`,{branchId:a,expectedBranchId:null,reason:'Synthetic branch setup'},'PUT');
- await admin('auth/signup',{name:'Synthetic central',username:'synthetic-central',password:'synthetic-test-password',role:'user',cities:[],branchId:b});
  await page.goto(adminOrigin+'/admin/branches');await streamSettled(page);
  await page.getByText('More branch details',{exact:true}).click();await page.getByLabel('Address',{exact:true}).fill('Synthetic branch address');await page.getByLabel('Operating hours',{exact:true}).fill('Synthetic verified hours');
  await page.getByRole('button',{name:'Save branch',exact:true}).click();await expect(page.getByText('Branch details saved').first()).toBeVisible();
