@@ -184,6 +184,7 @@
 @media (min-width:1200px) { @scope (.storefront-shell) { .catalog-layout { grid-template-columns: 224px minmax(0,1fr); } .catalog-layout .product-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 24px; } } }
 
 @scope (.storefront-shell) {
+  .product-image-fallback[hidden] { display: none; }
   .product-image-fallback svg { inline-size: 24px; block-size: 24px; }
   :is(.cart-item-image,.checkout-order-panel,.checkout-basket-preview,.pf-thumb,.compact-product-media) :is(.product-image-fallback,.product-photo-fallback)>span { display: none; }
   .product-image-fallback { overflow-wrap: normal; }

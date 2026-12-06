@@ -1543,3 +1543,9 @@ html:has(.storefront-shell) { scroll-padding-block-start: 84px; }
 } }
 @keyframes qc-pop-out { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(.97); } }
 @keyframes qc-dialog-out { from { opacity: 1; transform: translate(-50%, -50%) scale(1); } to { opacity: 0; transform: translate(-50%, -50%) scale(.96); } }
+
+/* Small text links keep a 24px tap area (WCAG 2.2 target size); the text and spacing stay as they were. */
+@scope (.storefront-shell) {
+  :is(.breadcrumb a, .footer-policy a, .footer-bottom a) { display: inline-flex; align-items: center; min-block-size: 24px; }
+  .catalog-page details > summary { min-block-size: 24px; }
+}

@@ -1,6 +1,6 @@
 'use client';
 import Script from 'next/script';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import type { GoogleCommerceConfiguration } from '../lib/google/commerce';
 import { merchantWidgetAllowed } from '../lib/google/widget';
@@ -29,6 +29,17 @@ function titleFrame() {
 export function GoogleMerchantWidget({ config, nonce }: { config: GoogleCommerceConfiguration; nonce?: string | undefined }) {
   const pathname = usePathname();
   const started = useRef(false);
+  // Google's script is about 240 KB and runs for a couple of hundred milliseconds. The badge is not needed to read or
+  // buy anything, so it loads on the shopper's first touch, key or scroll, or after 12 seconds for a shopper who only reads.
+  const [wanted, setWanted] = useState(false);
+  useEffect(() => {
+    if (wanted) return;
+    const events = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const;
+    const go = () => setWanted(true);
+    for (const name of events) window.addEventListener(name, go, { once: true, passive: true });
+    const timer = setTimeout(go, 12000);
+    return () => { clearTimeout(timer); for (const name of events) window.removeEventListener(name, go); };
+  }, [wanted]);
   const allowed = merchantWidgetAllowed(config.widget, openedPath, pathname);
   useEffect(() => () => {
     if (started.current) {
@@ -38,7 +49,7 @@ export function GoogleMerchantWidget({ config, nonce }: { config: GoogleCommerce
       started.current = false;
     }
   }, [allowed]);
-  if (!allowed) return null;
+  if (!allowed || !wanted) return null;
   function start() {
     if (started.current || !merchantWidgetAllowed(config.widget, openedPath, window.location.pathname)) return;
     try {
@@ -50,5 +61,5 @@ export function GoogleMerchantWidget({ config, nonce }: { config: GoogleCommerce
       titleFrame();
     } catch { /* Optional store quality UI must never block shopping. */ }
   }
-  return <Script id="google-merchant-widget" src="https://www.gstatic.com/shopping/merchant/merchantwidget.js" nonce={nonce} strategy="lazyOnload" referrerPolicy="origin" onReady={start} />;
+  return <Script id="google-merchant-widget" src="https://www.gstatic.com/shopping/merchant/merchantwidget.js" nonce={nonce} strategy="afterInteractive" referrerPolicy="origin" onReady={start} />;
 }

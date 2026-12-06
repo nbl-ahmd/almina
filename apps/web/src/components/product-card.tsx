@@ -4,7 +4,8 @@ import { shopText as u } from '../lib/i18n-storefront';
 import { cn } from 'cn';
 import Link from './app-link';
 import { ArrowRightIcon, ShoppingBagIcon } from './storefront-icons';
-import { ProductImage } from './product-image';
+import { getImageProps, type ImageLoaderProps } from 'next/image';
+import { storefrontImage } from '../lib/catalog/image-delivery';
 import { AddToCart } from './cart-controls';
 import { productSignal } from '../lib/analytics/policy';
 import { SaveProduct } from './save-product';
@@ -23,18 +24,21 @@ export async function ProductPhoto({ product, eager = false, priority = false }:
       <span>{locale === 'ar' ? 'الصورة غير متاحة' : 'Image unavailable'}</span>
     </span>;
   }
-  return <ProductImage
-    cloudName={getWebEnvironment().CLOUDINARY_CLOUD_NAME}
-    src={src}
-    alt={product.name}
-    locale={locale}
-    width={480}
-    height={480}
-    sizes="(max-width:599px) 42vw, (max-width:1199px) 26vw, 240px"
-    loading={eager ? 'eager' : 'lazy'}
-    {...(priority ? { fetchPriority: 'high' as const } : {})}
-    className="product-pack"
-  />;
+  // A plain <img> built on the server: a product grid holds dozens of photos and none of them needs client code.
+  // If a photo fails, the hidden block beside it is shown instead (see ProductPhotoFallback).
+  const cloudName = getWebEnvironment().CLOUDINARY_CLOUD_NAME;
+  const loader = ({ src: path, width }: ImageLoaderProps) => storefrontImage(path, cloudName, width) ?? path;
+  const direct = storefrontImage(src, cloudName, 640) !== null;
+  const { props } = getImageProps({
+    src, alt: product.name, width: 480, height: 480, sizes: '(max-width:599px) 42vw, (max-width:1199px) 26vw, 240px',
+    loading: eager ? 'eager' : 'lazy', ...(priority ? { fetchPriority: 'high' as const } : {}), className: 'product-pack', ...(direct ? { loader } : {}),
+  });
+  const label = locale === 'ar' ? 'الصورة غير متاحة' : 'Image unavailable';
+  return <>
+    {/* eslint-disable-next-line @next/next/no-img-element -- props come from getImageProps, which builds the optimised srcSet */}
+    <img {...props} data-product-photo="" alt={product.name} />
+    <span hidden data-photo-fallback="" className="product-pack product-image-fallback" role="img" aria-label={product.name}><ShoppingBagIcon aria-hidden="true" /><span>{label}</span></span>
+  </>;
 }
 
 export async function ProductPrice({ product }: { product: Product }) {
