@@ -176,6 +176,7 @@ Marketing artwork (2026-10-23): staff may upload a bounded, decoded raster throu
 | POST | /api/auth/order-routing/preview | admin | Read-only address test using the saved routing policy |
 | PUT | /api/auth/users/:id/assignment | admin | Serialized staff branch assignment |
 | GET | /api/orders/receiving | orders | Scoped receiving signals |
+| GET | /api/orders/counts | orders | Open-queue counts (pending, confirmed, packed, dispatched, address review) within the staff member's scope |
 | GET | /api/orders/events | orders | Data-free order-change stream (server-sent events) fed by one change stream per API process |
 | POST | /api/orders/events/ticket | orders | Mints a one-time 30 s ticket (stored hashed, TTL-indexed) for the direct stream; also allowed for branch store accounts |
 | GET | /api/orders/events/stream | stream | Same data-free stream, authenticated by the one-time `X-Stream-Ticket` header instead of a cookie; ends after 5 minutes |

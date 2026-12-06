@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import {test,expect,reset,login,streamSettled,adminOrigin,commerceOrigin,productId,customer,state} from './fixtures';
+import {test,expect,reset,login,streamSettled,confirmClick,adminOrigin,commerceOrigin,productId,customer,state} from './fixtures';
 test.beforeEach(async({request})=>{await reset(request);});
 test('branch polygons route misspelled addresses, retain the safety inbox and control receiving and alerts',async({page,request})=>{
  test.setTimeout(90000);await login(page);const headers={origin:adminOrigin,'x-csrf-protection':'1'};
@@ -17,7 +17,7 @@ test('branch polygons route misspelled addresses, retain the safety inbox and co
  await switchAccount('synthetic-local');await page.goto(adminOrigin+'/admin/orders');await streamSettled(page);await expect(page.getByRole('table',{name:'Orders',exact:true})).toContainText('Nakhheel spelling mistake');expect((await page.request.get(adminOrigin+'/api/admin/orders/'+legacy._id)).status()).toBe(404);
  await page.getByRole('link',{name:/^Open order/}).first().click();await page.getByRole('button',{name:'Confirm order',exact:true}).click();await expect(page.getByRole('button',{name:'Mark as packed',exact:true})).toBeVisible();
  await switchAccount('synthetic-central');expect((await page.request.get(adminOrigin+'/api/admin/orders/'+target._id)).status()).toBe(404);
- await switchAccount();await page.goto(adminOrigin+'/admin/orders/'+target._id);await streamSettled(page);await page.getByText('Reassign receiving branch',{exact:true}).click();await page.getByRole('combobox',{name:'New receiving branch',exact:true}).selectOption(centralId);await page.getByLabel('Reason',{exact:true}).fill('Synthetic operational handoff');await page.getByRole('button',{name:'Reassign order',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Branch changed.'})).toBeVisible();
+ await switchAccount();await page.goto(adminOrigin+'/admin/orders/'+target._id);await streamSettled(page);await page.getByText('Reassign receiving branch',{exact:true}).click();await page.getByRole('combobox',{name:'New receiving branch',exact:true}).selectOption(centralId);await page.getByLabel('Reason',{exact:true}).fill('Synthetic operational handoff');await confirmClick(page,page.getByRole('button',{name:/^Reassign/}).first());await expect(page.getByText('Order reassigned to').first()).toBeVisible();
  await switchAccount('synthetic-central');await page.goto(adminOrigin+'/admin/orders');await streamSettled(page);await expect(page.getByRole('table',{name:'Orders',exact:true})).toContainText('Nakhheel spelling mistake');
- await switchAccount();await page.goto(adminOrigin+'/admin/orders/'+legacy._id);await streamSettled(page);await expect(page.getByText('This older order has no saved polygon assignment.',{exact:false})).toBeVisible();await expect(page.getByLabel('Verified delivery area',{exact:true})).toHaveCount(0);
+ await switchAccount();await page.goto(adminOrigin+'/admin/orders/'+legacy._id);await streamSettled(page);await expect(page.getByText('This older order was received before branch routing was recorded.',{exact:false})).toBeVisible();await expect(page.getByLabel('Verified delivery area',{exact:true})).toHaveCount(0);
 });

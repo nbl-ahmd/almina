@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ObjectId } from 'mongodb';
-import type { QuoteInput } from '@almina/contracts';
+import { commercePolicySchema, rakDeliveryAreas, type QuoteInput } from '@almina/contracts';
 import { calculateQuote, moneyMinor } from '../apps/api/src/modules/orders/commerce';
 import { approvedPolicy } from '../scripts/migrations/commerce';
 
@@ -45,4 +45,23 @@ test('legacy publication defaults work while malformed flags, money, stock and c
   assert.throws(() => calculateQuote({ ...input, items: [{ productId: String(id), quantity: 600 }, { productId: String(id), quantity: 401 }] }, [product], approvedPolicy), { code: 'INVALID_REQUEST' });
   assert.throws(() => calculateQuote({ ...input, items: [{ productId: String(id), quantity: 1000 }] },
     [{ ...product, price: '90071992547409.91' }], approvedPolicy), { code: 'COMMERCE_UNAVAILABLE' });
+});
+
+test('a Ras al-Khaimah place can have its own delivery fee and threshold; other cities keep the emirate fee', () => {
+  const ghalilah = rakDeliveryAreas.find(area => area.name === 'Al Ghalilah')?.id ?? rakDeliveryAreas[1]!.id;
+  const name = rakDeliveryAreas.find(area => area.id === ghalilah)!.name;
+  const policy = commercePolicySchema.parse({ ...approvedPolicy, areaFees: [{ areaId: ghalilah, feeMinor: 1500 }] });
+  const at = (city: string) => calculateQuote({ ...input, customer: { ...input.customer, city } }, [product], policy);
+  const base = calculateQuote(input, [product], policy).deliveryFeeMinor;
+  assert.equal(at(name).deliveryFeeMinor, 1500); assert.deepEqual(at(name).deliveryRate, { source: 'area', areaId: ghalilah });
+  assert.equal(at('City A').deliveryFeeMinor, base); assert.equal(at('City A').deliveryRate, undefined);
+  // The same area name in another emirate is not the Ras al-Khaimah place.
+  assert.equal(calculateQuote({ ...input, customer: { ...input.customer, emirate: 'Dubai', city: name } }, [product], policy).deliveryRate, undefined);
+  // The area inherits the emirate's free-delivery threshold unless it sets its own.
+  const withFree = commercePolicySchema.parse({ ...policy, delivery: policy.delivery.map(rule => rule.emirate === 'Ras al-Khaimah' ? { ...rule, freeAboveMinor: 1000 } : rule) });
+  assert.equal(calculateQuote({ ...input, customer: { ...input.customer, city: name } }, [product], withFree).deliveryFeeMinor, 0);
+  const own = commercePolicySchema.parse({ ...withFree, areaFees: [{ areaId: ghalilah, feeMinor: 1500, freeAboveMinor: 99999 }] });
+  assert.equal(calculateQuote({ ...input, customer: { ...input.customer, city: name } }, [product], own).deliveryFeeMinor, 1500);
+  assert.equal(commercePolicySchema.safeParse({ ...policy, areaFees: [{ areaId: ghalilah, feeMinor: 1 }, { areaId: ghalilah, feeMinor: 2 }] }).success, false);
+  assert.equal(commercePolicySchema.safeParse({ ...policy, areaFees: [{ areaId: 'made-up', feeMinor: 1 }] }).success, false);
 });

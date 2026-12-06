@@ -103,6 +103,9 @@ Orderrouter.get('/events/stream', async (req, res) => {
   const stop = () => { clearInterval(heartbeat); clearTimeout(lifetime); unsubscribe(); };
   req.on('close', stop); res.on('close', stop); res.on('error', stop);
 });
+Orderrouter.get('/counts', async (req, res) => {
+  res.json(await require('../commerce/dist/service.cjs').retainedOrderCounts(await req.app.locals.getCommerceDb(), req.query, req.identity));
+});
 Orderrouter.get('/receiving', async (req, res) => {
   if (Object.keys(req.query).length) return res.status(400).json({ error: 'INVALID_REQUEST' });
   res.json(await require('../commerce/dist/service.cjs').orderReceiving(await req.app.locals.getCommerceDb(), req.identity));

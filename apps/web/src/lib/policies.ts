@@ -53,7 +53,7 @@ export const deliveryEstimate = {
 
 export type ShippingPolicy = Pick<
   CommercePolicy,
-  'currency' | 'minimumOrderMinor' | 'vatMode' | 'vatRateBps' | 'delivery'
+  'currency' | 'minimumOrderMinor' | 'vatMode' | 'vatRateBps' | 'delivery' | 'areaFees'
 >;
 
 export function formatAedMinor(minor: number) {
@@ -62,14 +62,14 @@ export function formatAedMinor(minor: number) {
 
 export function lowestDeliveryFeeMinor(policy: ShippingPolicy | null | undefined) {
   if (!policy?.delivery.length) return null;
-  return Math.min(...policy.delivery.map(rule => rule.feeMinor));
+  return Math.min(...policy.delivery.map(rule => rule.feeMinor), ...(policy.areaFees ?? []).map(rule => rule.feeMinor));
 }
 
 // A country-wide Google rate must cover every served emirate. Publishing the
 // local minimum would advertise free delivery where checkout charges AED 21.
 export function countryDeliveryFeeMinor(policy: ShippingPolicy | null | undefined) {
   if (!policy?.delivery.length) return null;
-  return Math.max(...policy.delivery.map(rule => rule.feeMinor));
+  return Math.max(...policy.delivery.map(rule => rule.feeMinor), ...(policy.areaFees ?? []).map(rule => rule.feeMinor));
 }
 
 /**

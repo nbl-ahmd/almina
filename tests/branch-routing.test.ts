@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
-import { orderRoutingSchema, routeOrder, freeRadiusSchema, insideFreeRadius, distanceMeters, rakDeliveryAreas, zoneSettingsSchema, type OrderRouting } from '@almina/contracts';
+import { orderRoutingSchema, routeOrder, freeRadiusSchema, insideFreeRadius, sameEmirate, distanceMeters, rakDeliveryAreas, zoneSettingsSchema, type OrderRouting } from '@almina/contracts';
 import { accessPolicy } from '../apps/web/src/lib/admin/policy';
 import { lookupPolicy } from '../apps/api/src/modules/auth/retained-policy';
 const [areaA, areaB, areaC] = rakDeliveryAreas as unknown as { id: string }[];
@@ -104,6 +104,10 @@ test('the address tester is administrator-only at both gateways', () => {
 
 test('the free-delivery circle is inclusive at its edge, needs a pin, and validates its bounds', () => {
   const circle = freeRadiusSchema.parse({ enabled: true, ...near, radiusKm: 5, label: '' });
+  assert.equal(circle.emirate, 'Ras al-Khaimah');
+  assert.equal(sameEmirate('ras al-khaimah emirate', circle.emirate), true);
+  assert.equal(sameEmirate('Dubai', circle.emirate), false);
+  assert.equal(sameEmirate(undefined, circle.emirate), false);
   const metresNorth = (m: number) => ({ latitude: near.latitude + m / 111195, longitude: near.longitude });
   assert.equal(insideFreeRadius(circle, near, distanceMeters), true);
   assert.equal(insideFreeRadius(circle, metresNorth(4900), distanceMeters), true);

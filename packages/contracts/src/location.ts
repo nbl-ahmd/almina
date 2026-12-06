@@ -21,5 +21,7 @@ export const deliveryCoverageDtoSchema = z.object({
   estimatedMinutes: z.number().int().positive().optional(),
   deliveryFeeMinor: z.number().int().nonnegative().optional(),
   minimumOrderMinor: z.number().int().nonnegative().optional(),
+  /** Present while the owner's free-delivery circle is on: whether this pin is inside it. Only customers who chose `emirate` can use it. */
+  freeDelivery: z.object({ inside: z.boolean(), radiusKm: z.number().positive(), emirate: z.string().max(60) }).strict().optional(),
 }).strict();
 export type DeliveryCoverage = z.infer<typeof deliveryCoverageDtoSchema>;

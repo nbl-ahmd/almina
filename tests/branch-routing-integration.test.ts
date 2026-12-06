@@ -6,8 +6,9 @@ import { rakDeliveryAreas, type Staff } from '@almina/contracts';
 import { createCommerceService, quoteHash } from '../apps/api/src/modules/orders/commerce';
 import { saveOrderRouting, previewOrderRouting } from '../apps/api/src/modules/orders/routing-admin';
 import { readOrderRouting, routingRecipients } from '../apps/api/src/modules/orders/routing';
-import { retainedOrderList, retainedOrderDetail } from '../apps/api/src/modules/orders/compatibility-reads';
+import { retainedOrderList, retainedOrderDetail, retainedOrderCounts } from '../apps/api/src/modules/orders/compatibility-reads';
 import { saveZone, saveZoneSettings, deliverySettings, reassignDelivery, coverageAt } from '../apps/api/src/modules/delivery/service';
+import { readDeliveryPolicy, saveDeliveryPolicy } from '../apps/api/src/modules/growth/delivery';
 import { recordOrderAlert } from '../apps/api/src/modules/notifications/center';
 import { migrateCommerce } from '../scripts/migrations/commerce';
 import { backfillBranchRouting, rollbackBranchRouting } from '../scripts/migrations/branch-routing';
@@ -158,12 +159,16 @@ test('every new order is stamped with one owner and a reason; visibility, reassi
     const baseline = await service.quote({ customer: dubai(near), items });
     assert.ok(baseline.deliveryFeeMinor > 0, 'the test policy charges delivery');
     let circle = await deliverySettings(db);
-    await saveZoneSettings(db, { active: false, revision: circle.revision, acceptOutside: false, freeRadius: { enabled: true, latitude: near.latitude, longitude: near.longitude, radiusKm: 5, label: 'City centre' } }, adminId);
+    await saveZoneSettings(db, { active: false, revision: circle.revision, acceptOutside: false, freeRadius: { enabled: true, latitude: near.latitude, longitude: near.longitude, radiusKm: 5, label: 'City centre', emirate: 'Dubai' } }, adminId);
     const freeIn = await service.quote({ customer: dubai(near), items });
     assert.deepEqual([freeIn.deliveryFeeMinor, freeIn.totalMinor], [0, baseline.totalMinor - baseline.deliveryFeeMinor]);
     assert.equal((await service.quote({ customer: dubai(far), items })).deliveryFeeMinor, baseline.deliveryFeeMinor);
     assert.equal((await service.quote({ customer: dubai(), items })).deliveryFeeMinor, baseline.deliveryFeeMinor);
-    assert.equal((await place(dubai(near))).order.totals.deliveryFeeMinor, 0);
+    assert.deepEqual(freeIn.deliveryWaiver?.rule, 'radius');
+    const waived = (await place(dubai(near))).order.totals;
+    assert.deepEqual([waived.deliveryFeeMinor, waived.deliveryWaiver?.rule], [0, 'radius'], 'the order keeps why delivery was free');
+    // The pin comes from the browser: a pin inside the circle does not earn the offer for another emirate.
+    assert.equal((await service.quote({ customer: { ...dubai(near), emirate: 'Sharjah' }, items })).deliveryFeeMinor, 2100);
     // Saving the other settings without mentioning the circle keeps it; turning it off restores the fee.
     circle = await deliverySettings(db);
     await saveZoneSettings(db, { active: false, revision: circle.revision, acceptOutside: false }, adminId);
@@ -171,6 +176,30 @@ test('every new order is stamped with one owner and a reason; visibility, reassi
     circle = await deliverySettings(db);
     await saveZoneSettings(db, { active: false, revision: circle.revision, acceptOutside: false, freeRadius: { ...circle.freeRadius, enabled: false } }, adminId);
     assert.equal((await service.quote({ customer: dubai(near), items })).deliveryFeeMinor, baseline.deliveryFeeMinor);
+
+    // Fee by place: a named Ras al-Khaimah area can carry its own fee; other places keep the emirate fee, and the free circle still wins.
+    const policy = await readDeliveryPolicy(db), emirateFee = policy.delivery.find(rule => rule.emirate === 'Ras al-Khaimah')!.feeMinor;
+    await saveDeliveryPolicy(db, { expectedVersion: policy.version, policy: { ...policy, areaFees: [{ areaId: areaA!.id, feeMinor: emirateFee + 777 }] } }, adminId);
+    const rak = (city: string, pin?: { latitude: number; longitude: number }) => customer(city, pin);
+    const priced = await place(rak(areaA!.name));
+    assert.deepEqual([priced.order.totals.deliveryFeeMinor, priced.order.totals.deliveryRate], [emirateFee + 777, { source: 'area', areaId: areaA!.id }]);
+    assert.equal((await service.quote({ customer: rak(areaB!.name), items })).deliveryFeeMinor, emirateFee);
+    circle = await deliverySettings(db);
+    await saveZoneSettings(db, { active: false, revision: circle.revision, acceptOutside: false, freeRadius: { enabled: true, latitude: near.latitude, longitude: near.longitude, radiusKm: 5, label: 'Centre', emirate: 'Ras al-Khaimah' } }, adminId);
+    assert.equal((await service.quote({ customer: rak(areaA!.name, near), items })).deliveryFeeMinor, 0, 'inside the free range the place fee is waived');
+    assert.equal((await service.quote({ customer: rak(areaA!.name, far), items })).deliveryFeeMinor, emirateFee + 777, 'outside the range in the same emirate the place fee applies');
+    circle = await deliverySettings(db);
+    await saveZoneSettings(db, { active: false, revision: circle.revision, acceptOutside: false, freeRadius: { ...circle.freeRadius, enabled: false } }, adminId);
+    // Order search and queue counts never widen a staff member's scope.
+    const orderNumber = String(priced.order.orderId), mobile = '0501234567';
+    assert.deepEqual((await retainedOrderList(db, { q: orderNumber }, admin)).map(row => row.orderId), [orderNumber]);
+    assert.ok((await retainedOrderList(db, { q: mobile }, admin)).length > 1);
+    assert.deepEqual((await retainedOrderList(db, { q: 'zz' + orderNumber }, admin)), []);
+    await assert.rejects(retainedOrderList(db, { branch: a }, staffA), { code: 'FORBIDDEN' });
+    for (const row of await retainedOrderList(db, { branch: a }, admin)) assert.ok(row.routing.branchId === a || row.deliveryAssignment?.branchId === a);
+    const adminCounts = await retainedOrderCounts(db, {}, admin), branchCounts = await retainedOrderCounts(db, {}, staffA);
+    assert.ok(adminCounts.pending >= branchCounts.pending && adminCounts.pending > 0 && branchCounts.review === 0);
+    await assert.rejects(retainedOrderCounts(db, { status: 'pending' }, admin), { code: 'INVALID_REQUEST' });
 
     // Outside-polygon acceptance is an explicit opt-in; default behaviour (rejection) is unchanged.
     const zone = { id: randomUUID(), revision: 0, name: 'Synthetic coverage', active: true, color: '#2563eb', priority: 100, branches: [{ branchId: a, priority: 10 }], deliveryFeeMinor: 500, minimumOrderMinor: 0, estimatedMinutes: 45, geometry: { type: 'Polygon' as const, coordinates: [[[55.9, 25.7], [56.0, 25.7], [56.0, 25.9], [55.9, 25.9], [55.9, 25.7]]] } };

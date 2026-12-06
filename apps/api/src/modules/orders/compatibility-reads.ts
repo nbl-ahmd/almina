@@ -10,10 +10,14 @@ import { legacyOrderDto } from './legacy-dto.js';
 import { placedOnly, placedOrderFilter } from './visibility.js';
 const integer = z.string().regex(/^\d{1,5}$/).transform(Number);
 const querySchema = z.object({ limit: integer.pipe(z.number().int().min(1).max(100)).optional(), offset: integer.pipe(z.number().int().min(0).max(10000)).optional(),
-  status: orderStatusSchema.optional(), review: z.literal('1').optional() }).strict();
+  status: orderStatusSchema.optional(), review: z.literal('1').optional(),
+  // Find one order by its number (OD1234) or by the customer's mobile. Exact matches only, so it stays an indexed lookup.
+  q: z.string().trim().min(3).max(40).optional(),
+  // Administrators only: orders received by one branch.
+  branch: z.uuid().optional() }).strict();
 export function retainedOrderQuery(raw: unknown) {
   const value = querySchema.safeParse(raw); if (!value.success) throw new HttpError(400, 'INVALID_REQUEST');
-  return { limit: value.data.limit ?? 25, offset: value.data.offset ?? 0, status: value.data.status, ...(value.data.review ? { review: true } : {}) };
+  return { limit: value.data.limit ?? 25, offset: value.data.offset ?? 0, status: value.data.status, ...(value.data.review ? { review: true } : {}), ...(value.data.q ? { q: value.data.q } : {}), ...(value.data.branch ? { branch: value.data.branch } : {}) };
 }
 export function retainedOrderFilter(raw: unknown, staff: Staff) {
   const page = retainedOrderQuery(raw), scope = orderFilter({ limit: 1 }, staff);
@@ -22,6 +26,32 @@ export function retainedOrderFilter(raw: unknown, staff: Staff) {
     : page.status === 'cancelled' ? { canceled: true, dispatched: { $ne: true } } : { _id: { $in: [] } };
   const filter: Filter<Document> = { ...scope, ...(page.status ? { $or: [{ status: page.status }, { status: { $exists: false }, ...fallback }] } : {}) };
   return { page, filter };
+}
+/** Extra narrowing for the staff list. Never widens access: it is AND-ed with the staff member's own scope. */
+export function orderSearchFilters(page: { q?: string; branch?: string }, staff: Staff): Filter<Document>[] {
+  const extra: Filter<Document>[] = [];
+  if (page.q) {
+    const text = page.q.trim(), digits = text.replace(/[^\d+]/g, '');
+    const number = /^(od)?\d{1,12}$/i.test(text) ? 'OD' + text.replace(/^od/i, '') : null;
+    extra.push({ $or: [...(number ? [{ orderId: number }] : []), ...(digits.length >= 7 ? [{ 'customer.mobile': { $in: [digits, digits.replace(/^\+/, ''), '+' + digits.replace(/^\+/, '')] } }] : []), ...(!number && digits.length < 7 ? [{ _id: { $in: [] } }] : [])] });
+  }
+  if (page.branch) {
+    if (staff.role !== 'admin') throw new HttpError(403, 'FORBIDDEN');
+    extra.push({ $or: [{ 'branchRouting.branchId': page.branch }, { 'deliveryAssignment.branchId': page.branch }] });
+  }
+  return extra;
+}
+export async function retainedOrderCounts(db: Db, raw: unknown, staff: Staff): Promise<Record<'pending' | 'confirmed' | 'packed' | 'dispatched' | 'review', number>> {
+  if (!z.object({}).strict().safeParse(raw).success) throw new HttpError(400, 'INVALID_REQUEST');
+  const access = await branchOrderFilter(db, staff, orderFilter({ limit: 1 }, staff));
+  const counts = { pending: 0, confirmed: 0, packed: 0, dispatched: 0, review: 0 };
+  for (const status of ['pending', 'confirmed', 'packed', 'dispatched'] as const) {
+    const { filter } = retainedOrderFilter({ status }, staff); const { ['customer.city']: _city, ...rest } = filter; void _city;
+    counts[status] = await db.collection('orders').countDocuments({ $and: [access, rest, placedOrderFilter] }, { ...queryOptions, limit: 1000 });
+  }
+  const { filter: all } = retainedOrderFilter({}, staff); const { ['customer.city']: _all, ...rest } = all; void _all;
+  counts.review = staff.role === 'admin' ? await db.collection('orders').countDocuments({ $and: [access, rest, placedOrderFilter, addressReviewScope(), { status: { $in: ['pending', 'confirmed', 'packed'] } }] }, { ...queryOptions, limit: 1000 }) : 0;
+  return counts;
 }
 async function compatibilityViews(db: Db, orders: Document[]) {
   // Immutable v2 lines never read mutable catalog prices. Legacy values are explicitly a present-day compatibility fallback.
@@ -52,7 +82,7 @@ export async function retainedOrderList(db: Db, raw: unknown, staff: Staff): Pro
   const { page, filter } = retainedOrderFilter(raw, staff);
   const { ['customer.city']: _city, ...rest } = filter; void _city;
   const access = await branchOrderFilter(db, staff, orderFilter({ limit: 1 }, staff));
-  const scoped = { $and: [access, rest, placedOrderFilter, ...(page.review ? [addressReviewScope()] : [])] };
+  const scoped = { $and: [access, rest, placedOrderFilter, ...(page.review ? [addressReviewScope()] : []), ...orderSearchFilters(page, staff)] };
   const docs = await db.collection('orders').find(scoped, { ...queryOptions, projection: orderDetailProjection })
     .sort({ createdAt: -1, _id: -1 }).skip(page.offset).limit(page.limit).toArray();
   const policy = await readOrderRouting(db);

@@ -1,7 +1,7 @@
 import { ObjectId, type Db } from 'mongodb';
 import { z } from 'zod';
 import { HttpError } from '../../errors.js';
-import { removePushDevice } from './push-devices.js';
+import { removePushDevice, maxPushDevices } from './push-devices.js';
 import { pushSubscription } from './push.js';
 
 const empty = z.object({}).strict();
@@ -36,7 +36,7 @@ export async function registerStaffSubscription(db: Db, raw: unknown, actor: str
     { $set: { pushSubscriptions: { $slice: [ { $concatArrays: [
       { $filter: { input: { $cond: [{ $isArray:'$pushSubscriptions' },'$pushSubscriptions',{ $cond:[{ $eq:[{ $type:'$subscription' },'object'] },['$subscription'],[]] }] }, as:'device', cond:{ $ne:['$$device.endpoint',{ $literal:subscription.endpoint }] } } },
       { $literal:[subscription] },
-    ] }, -5] }, subscription:{ $literal:subscription } } },
+    ] }, -maxPushDevices] }, subscription:{ $literal:subscription } } },
   ], options);
   if (result.matchedCount !== 1) throw new HttpError(401, 'UNAUTHORIZED');
 }
