@@ -96,9 +96,8 @@ test('the message names what they looked for, in English and Arabic, or stays ge
   assert.equal(assistMessage('en', 'viagra'), "Hi Al Mina Pharmacy, I couldn't find the product I was looking for on your website. Can you help me?");
   assert.doesNotMatch(assistMessage('en', 'viagra'), /viagra/i);
   assert.doesNotMatch(assistMessage('ar', 'فيجرا'), /فيجرا/);
-  assert.match(assistMessage('en', 'viagra', 'assisted'), /ask about viagra/);
   assert.match(assistMessage('en', 'panadol', 'search'), /looking for panadol/);
-  assert.match(assistMessage('ar', 'فيجرا', 'assisted'), /فيجرا/);
+  assert.match(assistMessage('ar', 'فيجرا', 'search'), /فيجرا/);
   assert.doesNotMatch(assistMessage('en', null), /undefined|null/);
   assert.match(assistMessage('en', 'panadol', 'stock'), /is panadol available/);
 });

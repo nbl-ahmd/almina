@@ -17,7 +17,6 @@ const text = {
   en: {
     ask: 'Chat with our pharmacist on WhatsApp', call: 'Call the pharmacy', reassure: 'No sign-up needed. Your message goes straight to the pharmacy.',
     missingTitle: 'Can’t find what you need? Ask our pharmacist', missingBody: 'That page has moved or is no longer available, but you don’t have to hunt for it. Tell our pharmacist what you’re looking for on WhatsApp and we’ll check it, suggest an alternative or point you to the right product.',
-    assistedTitle: (term: string) => `${term}: ask our pharmacist`, assistedBody: 'This item is supplied by our pharmacist and is not sold through the website. Message us on WhatsApp and the pharmacist will tell you whether it is available and what is needed.',
     assistedNote: 'Prescription medicines are only supplied after the pharmacist has reviewed a valid prescription.',
     searchTitle: (term: string) => `Can’t find ${term}?`, searchBody: 'Our pharmacist can check availability and suggest an alternative. Send a message on WhatsApp.',
     stockTitle: 'Out of stock online', stockBody: 'Ask our pharmacist whether it is available in store or when it will be back.',
@@ -25,7 +24,6 @@ const text = {
   ar: {
     ask: 'تحدث مع الصيدلي عبر واتساب', call: 'اتصل بالصيدلية', reassure: 'بدون تسجيل. رسالتك تصل مباشرة إلى الصيدلية.',
     missingTitle: 'لم تجد ما تحتاجه؟ اسأل الصيدلي', missingBody: 'هذه الصفحة لم تعد متاحة، لكن لا داعي للبحث وحدك. أخبر الصيدلي عبر واتساب بما تحتاجه وسنتحقق من توفره أو نقترح بديلاً أو نرشدك إلى المنتج المناسب.',
-    assistedTitle: (term: string) => `${term}: اسأل الصيدلي`, assistedBody: 'يتم صرف هذا المنتج عن طريق الصيدلي ولا يُباع عبر الموقع. راسلنا عبر واتساب وسيخبرك الصيدلي بتوفره وبما يلزم.',
     assistedNote: 'لا تُصرف الأدوية التي تستلزم وصفة طبية إلا بعد أن يراجع الصيدلي وصفة طبية سارية.',
     searchTitle: (term: string) => `لم تجد ${term}؟`, searchBody: 'يستطيع الصيدلي التحقق من التوفر واقتراح بديل. أرسل رسالة عبر واتساب.',
     stockTitle: 'غير متوفر عبر الموقع', stockBody: 'اسأل الصيدلي إن كان متوفراً في الصيدلية أو متى سيعود.',
@@ -42,14 +40,13 @@ export function AssistActions({ locale, source, profile, assisted, term: given, 
   const item = term ? matchAssisted(term, assisted) : undefined;
   const t = text[locale];
   const shown = displayTerm(item ? (locale === 'ar' && item.nameAr ? item.nameAr : item.name) : cleanTerm(term));
-  const message = assistMessage(locale, term || null, source === 'out_of_stock' ? 'stock' : source === 'search_empty' ? 'search' : item ? 'assisted' : 'missing');
+  const message = assistMessage(locale, term || null, source === 'out_of_stock' ? 'stock' : source === 'search_empty' ? 'search' : 'missing');
   // The owner chose to count the words, medicine names included: they show which removed pages, searches and sold-out items bring demand.
   const known = analyticsTerm(term);
   useEffect(() => {
     if (source === 'not_found' || source === 'assisted_page') track(source === 'assisted_page' ? 'assist_page_viewed' : 'not_found_viewed', { missing_section: section, ...(known ? { missing_term: known } : {}), assisted: Boolean(item), locale });
   }, [source, section, known, item, locale]);
   const [title, body] = source === 'out_of_stock' ? [t.stockTitle, t.stockBody]
-    : item ? [t.assistedTitle(shown), t.assistedBody]
     : source === 'search_empty' ? [t.searchTitle(shown), t.searchBody]
     : [t.missingTitle, t.missingBody];
   const Heading = source === 'not_found' || source === 'assisted_page' ? 'h1' : 'h2';
