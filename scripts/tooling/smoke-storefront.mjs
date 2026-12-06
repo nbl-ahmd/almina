@@ -21,7 +21,7 @@ try {
   const origin = `http://127.0.0.1:${port}`;
   web = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
     cwd: fileURLToPath(new URL('apps/web/', root)), stdio: 'ignore',
-    env: { AL_MINA_ISOLATED_BUILD: process.env.AL_MINA_ISOLATED_BUILD, APP_ENV: 'development', NODE_ENV: 'production', WEB_ORIGIN: origin, API_ORIGIN: `http://127.0.0.1:${fixture.address().port}`, STOREFRONT_REDIRECTS_VERIFIED: 'true', NEXT_TELEMETRY_DISABLED: '1' },
+    env: { AL_MINA_ISOLATED_BUILD: process.env.AL_MINA_ISOLATED_BUILD, APP_ENV: 'development', NODE_ENV: 'production', WEB_ORIGIN: origin, API_ORIGIN: `http://127.0.0.1:${fixture.address().port}`, STOREFRONT_REDIRECTS_VERIFIED: 'true', NEXT_TELEMETRY_DISABLED: '1', PUBLIC_PAGE_CACHE: process.env.PUBLIC_PAGE_CACHE },
   });
   for (let attempt = 0; attempt < 100; attempt++) {
     if (web.exitCode !== null) throw new Error('Compiled storefront did not start');
@@ -74,6 +74,41 @@ try {
   assert.ok(secure.headers.get('cache-control').includes('no-store'));
   const secondSecure = await fetch(`${origin}/cart`);
   assert.notEqual(secondSecure.headers.get('content-security-policy').match(/'nonce-([^']+)'/)?.[1], nonce);
+  // Cacheable public pages: /about is served from its per-locale static twin with a shared (nonce-free) policy. Every other
+  // page above keeps the strict nonce policy and private, no-store.
+  const about = await fetch(`${origin}/about`);
+  assert.equal(about.status, 200);
+  const aboutPolicy = about.headers.get('content-security-policy');
+  const aboutScripts = aboutPolicy.split(';').find(part => part.trim().startsWith('script-src')).trim();
+  assert.equal(aboutScripts, "script-src 'self' 'unsafe-inline'", 'Cacheable pages allow inline scripts and carry no nonce or strict-dynamic');
+  assert.ok(!/nonce-/.test(aboutPolicy), 'A shared page must not carry a nonce anywhere in its policy');
+  const strictOther = secure.headers.get('content-security-policy').split(';').map(part => part.trim());
+  const aboutOther = aboutPolicy.split(';').map(part => part.trim());
+  for (const directive of ["default-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'", "style-src-attr 'unsafe-inline'"]) {
+    assert.ok(aboutOther.includes(directive) && strictOther.includes(directive), `Directive unchanged on cacheable pages: ${directive}`);
+  }
+  assert.ok(!about.headers.get('cache-control')?.includes('no-store'), 'Cacheable pages must not be marked no-store');
+  assert.ok(/s-maxage=\d+/.test(about.headers.get('cache-control') ?? ''), 'Cacheable pages carry a shared-cache lifetime');
+  assert.equal(about.headers.get('set-cookie'), null, 'A shared page never sets a cookie');
+  assert.equal(about.headers.get('x-robots-tag'), 'noindex, nofollow');
+  const aboutHtml = await about.text();
+  assert.ok(aboutHtml.includes('A little more care for your everyday.') && aboutHtml.includes('lang="en"'));
+  assert.ok(!/nonce="/.test(aboutHtml), 'No nonce attribute in shared HTML');
+  assert.ok(!aboutHtml.includes('data-customer-session'), 'A shared page cannot know whether the visitor is signed in');
+  assert.equal(await (await fetch(`${origin}/about`)).text(), aboutHtml, 'Two visitors receive identical HTML');
+  const aboutAr = await fetch(`${origin}/about`, { headers: { cookie: 'almina_lang=ar' } });
+  const aboutArHtml = await aboutAr.text();
+  assert.ok(aboutArHtml.includes('lang="ar"') && aboutArHtml.includes('dir="rtl"'), 'The language cookie selects the Arabic twin');
+  assert.notEqual(aboutArHtml, aboutHtml);
+  // A cart or session cookie must not change a shared page; only the language cookie selects a variant.
+  assert.equal(await (await fetch(`${origin}/about`, { headers: { cookie: 'almina_cart=x; __Host-almina_customer=y' } })).text(), aboutHtml);
+  // A query string does not change the page: the same shared twin answers, and the proxy still marks duplicate-query URLs noindex.
+  const aboutQuery = await fetch(`${origin}/about?utm_source=x`);
+  assert.equal(aboutQuery.status, 200);
+  assert.equal(await aboutQuery.text(), aboutHtml);
+  // The internal twin is not an address.
+  for (const path of ['/edge/en/about', '/edge/ar/about', '/edge/fr/about', '/edge']) assert.equal((await fetch(`${origin}${path}`)).status, 404, path);
+  assert.ok(!strictOther.find(part => part.startsWith('script-src')).includes("'unsafe-inline'"));
   const literalQuery = new URLSearchParams({ q: 'Daily[', literal: 'true' });
   const literalSearch = await fetch(`${origin}/search?${literalQuery}`);
   assert.equal(literalSearch.status, 200);
