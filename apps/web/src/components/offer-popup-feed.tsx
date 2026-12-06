@@ -11,9 +11,9 @@ export type PopupOffer = {
 };
 
 /** Reads the same cached campaigns as the homepage and hands the live popup campaigns to the client popup. */
-export async function OfferPopupFeed({ locale }: { locale: Locale }) {
+export async function OfferPopupFeed({ locale, strict = false }: { locale: Locale; strict?: boolean }) {
   const cloudName = getWebEnvironment().CLOUDINARY_CLOUD_NAME;
-  const pages = await getHomepageCampaigns(locale).catch(() => []);
+  const pages = strict ? await getHomepageCampaigns(locale) : await getHomepageCampaigns(locale).catch(() => []);
   const offers: PopupOffer[] = pages.filter(page => page.homepagePlacement === 'popup').map(page => ({
     slug: page.slug, locale: page.locale, revision: page.revision, title: page.title, description: page.description, imageAlt: page.imageAlt,
     ctaLabel: page.ctaLabel, popupLayout: page.popupLayout, art: campaignImageUrl(page.mobileImage || page.image, cloudName),

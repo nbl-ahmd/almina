@@ -106,6 +106,11 @@ try {
   const aboutQuery = await fetch(`${origin}/about?utm_source=x`);
   assert.equal(aboutQuery.status, 200);
   assert.equal(await aboutQuery.text(), aboutHtml);
+  // Session hint: a guest gets no cookie; a stale hint (cookie says signed in, no session) is cleared; neither reaches the API.
+  const guestRead = await fetch(`${origin}/api/customer/me`);
+  assert.equal(guestRead.status, 401); assert.equal(guestRead.headers.get('set-cookie'), null);
+  const staleHint = await fetch(`${origin}/api/customer/me`, { headers: { cookie: 'almina_cs=1' } });
+  assert.equal(staleHint.status, 401); assert.match(staleHint.headers.get('set-cookie') ?? '', /^almina_cs=;/);
   // The internal twin is not an address.
   for (const path of ['/edge/en/about', '/edge/ar/about', '/edge/fr/about', '/edge']) assert.equal((await fetch(`${origin}${path}`)).status, 404, path);
   assert.ok(!strictOther.find(part => part.startsWith('script-src')).includes("'unsafe-inline'"));

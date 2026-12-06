@@ -16,5 +16,5 @@ export default async function PublicRootLayout({ children, params }: { children:
   const { locale: raw } = await params;
   if (raw !== 'en' && raw !== 'ar') notFound();
   const locale = parseLocale(raw);
-  return <html lang={locale}><body id="top"><StorefrontShell locale={locale}>{children}</StorefrontShell></body></html>;
+  return <html lang={locale}><body id="top"><StorefrontShell locale={locale} strict>{children}</StorefrontShell></body></html>;
 }

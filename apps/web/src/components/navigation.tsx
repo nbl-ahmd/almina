@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from './app-link';
-import { getCategories, getCategoryTree } from '../lib/server/catalog';
+import { getCategories, getCategoryTree, getCategoryTreeStrict } from '../lib/server/catalog';
 import { getWebEnvironment } from '../lib/server/env';
 import { localName, nodeHref } from '../lib/catalog/taxonomy';
 import { t, type Locale, type MessageKey } from '../lib/i18n';
@@ -14,9 +14,10 @@ import { UsagePreferences } from './usage-preferences';
 import { LanguageSwitcher } from './language-switcher';
 import { PhoneIcon, UserCircleIcon, EnvelopeIcon, ArrowUpIcon, ChatBubbleLeftRightIcon } from './storefront-icons';
 
-export async function Navigation({ locale = 'en' }: { locale?: Locale }) {
+/** `strict` is for cacheable pages: catalogue read failures fail the render rather than being cached as an empty menu. */
+export async function Navigation({ locale = 'en', strict = false }: { locale?: Locale; strict?: boolean }) {
   // The menu lists main categories once they exist; until then it lists the categories themselves.
-  const [list, tree] = await Promise.all([getCategories().catch(() => []), getCategoryTree()]);
+  const [list, tree] = await Promise.all([strict ? getCategories() : getCategories().catch(() => []), strict ? getCategoryTreeStrict() : getCategoryTree()]);
   const entries = tree.mains.length ? tree.mains : list.filter(category => !category.disabled);
   const categories = entries.map(category => ({ name: localName(category, locale), href: nodeHref(category) }));
   const mega = tree.mains.length ? { mains: tree.mains.map(main => ({ id: main._id, name: localName(main, locale), href: nodeHref(main) })), cloudName: getWebEnvironment().CLOUDINARY_CLOUD_NAME } : undefined;
