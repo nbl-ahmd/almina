@@ -9,15 +9,16 @@ import {
   shippingDetailsData,
   type ShippingPolicy,
 } from './policies';
+import { branchMapsUrl, branchPath, localAreas, localBranches, localPaths, type LocalBranch } from './local-seo';
 
 export const siteName = 'Al Mina Pharmacy';
-export const siteDescription = 'Shop healthcare, skincare and pharmacy essentials from Al Mina Pharmacy in Ras Al Khaimah.';
+export const siteDescription = 'Order skincare, baby care, vitamins and health essentials from Al Mina Pharmacy, Ras Al Khaimah. Branches in Al Hamra, Sheikh Saqr City and Al Hudeeba.';
 export type Query = Record<string, string | string[] | undefined>;
 export function hasDuplicateQuery(query: Query) {
   return Object.keys(query).some(key => !/^(utm_[a-z_]+|gclid|fbclid|srsltid)$/i.test(key) && query[key] !== undefined);
 }
 export function isPublicPath(path: string) {
-  return ['/', '/products', '/categories', '/offers', '/about', '/contact', '/ras-al-khaimah', '/brands', '/health-guides',
+  return ['/', '/products', '/categories', '/offers', '/about', '/contact', '/brands', '/health-guides', ...localPaths,
     ...Object.values(policyPaths)].includes(path)
     || /^\/(products|categories|brands|shop|health-guides|offers|routines|collections|pages)\/[^/]+$/.test(path) || /^\/ar\/(brands|shop|health-guides|offers|routines|pages)\/[^/]+$/.test(path);
 }
@@ -28,7 +29,10 @@ export function catalogPageNumber(path:string,query:Query):number|null {
 export function indexingQuery(path:string,query:Query):Query {
   return catalogPageNumber(path,query)!==null?Object.fromEntries(Object.entries(query).filter(([key])=>key!=='page')):query;
 }
-export function pageMetadata(origin: string, production: boolean, title: string, description: string, path: string, query: Query = {}, image = '/logo.png'): Metadata {
+/** 1200×630 branded preview, drawn by /og/[key]; pages without their own photo use it instead of the square logo. */
+export const defaultOgImage = '/og/default';
+export const ogImagePath = (key: string) => `/og/${key}`;
+export function pageMetadata(origin: string, production: boolean, title: string, description: string, path: string, query: Query = {}, image = defaultOgImage): Metadata {
   // Imported titles may already contain the suffix supplied by the root template.
   const pageTitle = title.replace(/\s*\|\s*Al Mina Pharmacy\s*$/i, '').trim() || siteName;
   const pageNumber=catalogPageNumber(path,query);
@@ -46,7 +50,7 @@ export function pageMetadata(origin: string, production: boolean, title: string,
         'max-image-preview': 'large', 'max-snippet': -1, 'max-video-preview': -1,
       },
     },
-    openGraph: { type: 'website', title: socialTitle, description, url, siteName, locale: 'en_AE', images: [{ url: new URL(image, origin).href, alt: title }] },
+    openGraph: { type: 'website', title: socialTitle, description, url, siteName, locale: 'en_AE', images: [{ url: new URL(image, origin).href, alt: title, ...(image.startsWith('/og/') ? { width: 1200, height: 630 } : {}) }] },
     twitter: { card: 'summary_large_image', title: socialTitle, description, images: [new URL(image, origin).href] },
   };
 }
@@ -63,9 +67,11 @@ export function organizationData(origin: string, profile?: { verified: boolean; 
     telephone: businessContact.telephone,
     email: businessContact.email,
     address: { '@type': 'PostalAddress', ...(verified?.address ? { streetAddress: verified.address } : {}), addressLocality: businessContact.addressLocality, addressRegion: businessContact.addressLocality, addressCountry: businessContact.addressCountry },
-    areaServed: { '@type': 'Country', name: 'United Arab Emirates' },
     contactPoint: { '@type': 'ContactPoint', contactType: 'customer service', telephone: businessContact.telephone, email: businessContact.email, availableLanguage: ['English', 'Arabic'] },
     currenciesAccepted: 'AED', hasMap: businessContact.mapUrl,
+    sameAs: [branchMapsUrl(localBranches[0]!)],
+    subOrganization: localBranches.map(branch => ({ '@id': `${origin}${branchPath(branch)}#pharmacy` })),
+    areaServed: [{ '@type': 'AdministrativeArea', name: 'Ras Al Khaimah' }, ...localAreas.map(area => ({ '@type': 'Place', name: area.name }))],
     ...(verified?.licence ? { hasCredential: { '@type': 'EducationalOccupationalCredential', credentialCategory: 'license', identifier: verified.licence } } : {}), paymentAccepted: 'Cash, Credit Card',
     logo: new URL('/logo.png', origin).href, image: new URL('/logo.png', origin).href };
 }
@@ -81,6 +87,17 @@ export function branchData(origin: string, directory: { verified: boolean; items
     ...(branch.areas.length ? { areaServed: branch.areas } : {}),
     image: new URL('/logo.png', origin).href,
   }] : []);
+}
+/** One Pharmacy per branch, tied to its Google Business Profile by Maps CID, with the branch's own pin. */
+export function localBranchData(origin: string, branch: LocalBranch) {
+  const url = new URL(branchPath(branch), origin).href;
+  return { '@context': 'https://schema.org', '@type': 'Pharmacy', '@id': `${url}#pharmacy`, name: branch.listedName, url,
+    description: `${branch.listedName} is an Al Mina Pharmacy branch in ${branch.area}, Ras Al Khaimah.`,
+    parentOrganization: { '@id': `${origin}/#organization` }, telephone: branch.phone,
+    address: { '@type': 'PostalAddress', streetAddress: branch.address.replace(/, Ras Al Khaimah, UAE$/, ''), addressLocality: 'Ras Al Khaimah', addressRegion: 'Ras Al Khaimah', addressCountry: 'AE' },
+    geo: { '@type': 'GeoCoordinates', latitude: branch.lat, longitude: branch.lng }, hasMap: branchMapsUrl(branch), sameAs: [branchMapsUrl(branch)],
+    areaServed: branch.serves.map(name => ({ '@type': 'Place', name })), currenciesAccepted: 'AED', paymentAccepted: 'Cash, Credit Card',
+    image: new URL(ogImagePath(branch.slug), origin).href, logo: new URL('/logo.png', origin).href };
 }
 export function breadcrumbData(origin: string, items: { name: string; path: string }[]) {
   return { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map((item, i) => ({

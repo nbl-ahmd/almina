@@ -4,7 +4,7 @@ import { Breadcrumb } from '../../../components/storefront';
 import { metadataFor } from '../../../lib/server/seo';
 import type { Query } from '../../../lib/seo';
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Query> }) {
-  return metadataFor('Contact Al Mina Pharmacy', 'Contact Al Mina Pharmacy in Ras Al Khaimah for product, delivery and order enquiries.', '/contact', await searchParams);
+  return metadataFor('Contact Al Mina Pharmacy, Ras Al Khaimah', 'Call or WhatsApp Al Mina Pharmacy in Ras Al Khaimah for product, delivery and order enquiries. Find branch phone numbers and directions.', '/contact', await searchParams);
 }
 export default function ContactPage() {
   return <><Breadcrumb title="Contact us" /><section className="mx-auto max-w-6xl">

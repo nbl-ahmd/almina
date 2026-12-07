@@ -7,7 +7,7 @@ import { getLocale } from '../lib/server/i18n';
 import { CategoryGrid, Breadcrumb } from './storefront';
 import { ArrowRightIcon } from '@heroicons/react/24/outline';
 import Link from './app-link';
-export function categoriesMetadata(query: Query = {}) { return metadataFor('Categories', 'Browse healthcare, skincare and wellness categories at Al Mina Pharmacy.', '/categories', query); }
+export function categoriesMetadata(query: Query = {}) { return metadataFor('Shop Pharmacy Categories Online', 'Browse skincare, baby care, vitamins, medical supplies and wellness categories at Al Mina Pharmacy, Ras Al Khaimah.', '/categories', query); }
 /** The categories index, shared by the per-request route and its cacheable twin (which has no query string and fails the render
  *  on a failed read instead of caching an empty list: `strict`). */
 export async function CategoriesPage({ query, strict = false }: { query: Query; strict?: boolean }) {

@@ -15,7 +15,7 @@ import { brandSlug, catalogueBrands } from '../lib/catalog/merchandising';
 import { ChevronRightIcon } from './storefront-icons';
 import type { Product } from '../lib/catalog/model';
 
-export function brandsMetadata(){return metadataFor('Shop pharmacy brands','Explore skincare, baby and personal care brands at Al Mina Pharmacy in Ras Al Khaimah.','/brands',{});}
+export function brandsMetadata(){return metadataFor('Shop Pharmacy & Skincare Brands','Explore skincare, baby care and personal care brands such as CeraVe, available online from Al Mina Pharmacy in Ras Al Khaimah.','/brands',{});}
 
 const brandOf = (product: Product) => (product.brand || product.familyBrand || '').trim().toLowerCase();
 

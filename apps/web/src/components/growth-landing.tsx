@@ -61,7 +61,7 @@ export async function growthMetadata(kind:GrowthPage['kind'],slug:string,locale=
   }
   // Generated brand pages (no staff page yet) use the search phrasing; staff pages keep the title they wrote.
   const generated=kind==='brand'&&page.revision===0;
-  const metadata=metadataFor(generated?`${page.title} Products in Ras Al Khaimah`:page.title,page.description,growthPagePath(page),{});
+  const metadata=metadataFor(generated?`Buy ${page.title} Products Online in Ras Al Khaimah`:page.title,page.description,growthPagePath(page),{});
   // Generated pages follow the sitemap's threshold; staff-written pages and a failed catalogue read stay indexable.
   const listing=generated?await (shared?search(page.title,true):getProducts({q:page.title,sharedSearch:true}).catch(()=>null)):null;
   const thin=listing!==null&&!listing.searchUnavailable&&isThinBrand(listing.products,slug);
