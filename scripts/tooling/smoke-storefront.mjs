@@ -136,8 +136,35 @@ try {
   assert.match(grouped.headers.get('content-security-policy'), /script-src[^;]*'nonce-[^']+'/, '?group= keeps the nonce policy');
   assert.equal(grouped.headers.get('cache-control'), 'private, no-store');
   assert.ok(/nonce="/.test(await grouped.text()), '?group= renders per request');
+  // Phase 3b: a known category address is served from its twin; a listing key, an unknown address or a spoofed header is not.
+  const knownCategory = '/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa';
+  for (const [cookie, lang] of [['', 'en'], ['almina_lang=ar', 'ar']]) {
+    const headers = cookie ? { cookie } : {};
+    const shared = await fetch(`${origin}${knownCategory}`, { headers });
+    assert.equal(shared.status, 200, `${knownCategory} ${lang}`);
+    assert.equal(shared.headers.get('content-security-policy').split(';').find(part => part.trim().startsWith('script-src')).trim(), "script-src 'self' 'unsafe-inline'");
+    assert.ok(/s-maxage=\d+/.test(shared.headers.get('cache-control') ?? '') && !shared.headers.get('cache-control').includes('no-store'));
+    assert.equal(shared.headers.get('set-cookie'), null);
+    const html = await shared.text();
+    assert.ok(html.includes('Daily Care') && html.includes(`lang="${lang}"`) && !/nonce="/.test(html), 'category listing is shared HTML');
+    assert.equal(await (await fetch(`${origin}${knownCategory}?utm_source=x`, { headers: { ...headers, cookie: [cookie, 'almina_cart=x'].filter(Boolean).join('; ') } })).text(), html);
+  }
+  for (const query of ['?sort=name', '?page=2', '?q=daily', '?inStock=true']) {
+    const perRequest = await fetch(`${origin}${knownCategory}${query}`);
+    assert.equal(perRequest.status, 200, query);
+    assert.match(perRequest.headers.get('content-security-policy'), /script-src[^;]*'nonce-[^']+'/, `${query} keeps the nonce policy`);
+    assert.equal(perRequest.headers.get('cache-control'), 'private, no-store', query);
+  }
+  for (const path of ['/categories/nothing--bbbbbbbbbbbbbbbbbbbbbbbb', '/categories/nothing', '/brands/not-a-known-brand']) {
+    // A caller-supplied marker header must not move an unknown address onto a twin.
+    for (const headers of [{}, { 'x-almina-edge': '1' }]) {
+      const response = await fetch(`${origin}${path}`, { headers, redirect: 'manual' });
+      assert.ok(response.headers.get('cache-control') === 'private, no-store' && !/s-maxage/.test(response.headers.get('cache-control')), `${path} stays per request`);
+      assert.match(response.headers.get('content-security-policy'), /'nonce-/, `${path} keeps the nonce policy`);
+    }
+  }
   // The internal twin is not an address.
-  for (const path of ['/edge/en/about', '/edge/ar/about', '/edge/fr/about', '/edge', '/edge/en/brands', '/edge/en/categories', '/edge/ar/privacy']) assert.equal((await fetch(`${origin}${path}`)).status, 404, path);
+  for (const path of ['/edge/en/about', '/edge/ar/about', '/edge/fr/about', '/edge', '/edge/en/brands', '/edge/en/categories', '/edge/ar/privacy', '/edge/en/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa', '/edge/en/brands/cerave']) assert.equal((await fetch(`${origin}${path}`)).status, 404, path);
   assert.ok(!strictOther.find(part => part.startsWith('script-src')).includes("'unsafe-inline'"));
   const literalQuery = new URLSearchParams({ q: 'Daily[', literal: 'true' });
   const literalSearch = await fetch(`${origin}/search?${literalQuery}`);

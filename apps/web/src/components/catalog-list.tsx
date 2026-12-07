@@ -24,7 +24,7 @@ import { StorefrontIntro } from './storefront-intro';
 import { RelatedCategories, SeoCopy } from './seo-copy';
 import type { SeoBlock } from '../lib/catalog/category-seo';
 import Link from './app-link';
-import { getCategories, getCategoryTree, getProducts } from '../lib/server/catalog';
+import { getCategories, getCategoryTree, getCategoryTreeStrict, getProducts } from '../lib/server/catalog';
 import { categoryHref, productHref } from '../lib/catalog/model';
 import { brandSlug, catalogueBrands } from '../lib/catalog/merchandising';
 import { collectionData, faqData } from '../lib/seo';
@@ -35,7 +35,7 @@ import type { ReactNode } from 'react';
 import { localName, offeredCategories } from '../lib/catalog/taxonomy';
 export type SearchParams = Record<string, string | string[] | undefined>;
 export function scalar(value: string | string[] | undefined) { return typeof value === 'string' ? value : ''; }
-export async function CatalogList({ seo, related, title, params, offers = false, category, subcategory, mainCategory, sectionIds, description, banner, editorialName, path, subnav, parents = [] }: { /** Staff-written page copy: the on-page heading and body (the title and description go in the page metadata). */
+export async function CatalogList({ shared = false, seo, related, title, params, offers = false, category, subcategory, mainCategory, sectionIds, description, banner, editorialName, path, subnav, parents = [] }: { /** Staff-written page copy: the on-page heading and body (the title and description go in the page metadata). */
   seo?: { h1?: string; body: SeoBlock[] }; /** Links to the parent and sibling categories. */ related?: { heading: string; links: { name: string; href: string }[] };
   title: string; params: SearchParams; offers?: boolean; category?: string; parents?: { name: string; path: string }[];
   /** A subcategory page: the list is narrowed within `category`. */
@@ -51,10 +51,12 @@ export async function CatalogList({ seo, related, title, params, offers = false,
   /** The page's own address, for structured data. */
   path?: string;
   /** Replaces the row of category links above the results. */
-  subnav?: ReactNode }) {
+  subnav?: ReactNode;
+  /** A cached page: a failed read fails the render instead of caching a list without banners or categories. */
+  shared?: boolean }) {
   const locale = await getLocale();
   // Section banners staff place on listing pages (finished artwork only; no prices or stock in them).
-  const listingCampaigns = (await getHomepageCampaigns(locale).catch(() => [])).filter(page => page.homepagePlacement === 'strip' && page.stripSlot === 'listing');
+  const listingCampaigns = (await (shared ? getHomepageCampaigns(locale) : getHomepageCampaigns(locale).catch(() => []))).filter(page => page.homepagePlacement === 'strip' && page.stripSlot === 'listing');
   const pageValue = Number(scalar(params.page));
   const page = Number.isInteger(pageValue) && pageValue > 0 && pageValue <= (scalar(params.q)?10:1000) ? pageValue : 1;
   const q = scalar(params.q).trim().slice(0, 80);
@@ -82,7 +84,7 @@ export async function CatalogList({ seo, related, title, params, offers = false,
   const basePath = path ?? '/products';
   const filterControl = '  px-3 text-sm  ';
   const editorial = category && editorialName ? categoryContent(editorialName, locale, title) : null;
-  const [result, categories, tree] = await Promise.all([getProducts({ page, q, offers,locale,brand,literal,...extraFilters, category: selected, ...(subcategory?{subcategory}:{}), ...(mainCategory?{mainCategory}:{}), ...(inStock!==undefined?{inStock}:{}), ...(minPrice!==undefined?{minPrice}:{}), ...(maxPrice!==undefined?{maxPrice}:{}), sort }), getCategories(), getCategoryTree()]);
+  const [result, categories, tree] = await Promise.all([getProducts({ page, q, offers,locale,brand,literal,...extraFilters, category: selected, ...(subcategory?{subcategory}:{}), ...(mainCategory?{mainCategory}:{}), ...(inStock!==undefined?{inStock}:{}), ...(minPrice!==undefined?{minPrice}:{}), ...(maxPrice!==undefined?{maxPrice}:{}), sort }), getCategories(), shared ? getCategoryTreeStrict() : getCategoryTree()]);
   const categoryRecord = category ? categories.find(item => item._id === category) : undefined;
   // The links and the category choice offer what can be shopped from this page.
   const listed = offeredCategories(tree, categories).filter(item => !sectionIds || sectionIds.includes(item._id));
