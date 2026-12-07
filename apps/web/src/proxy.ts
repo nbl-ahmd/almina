@@ -11,7 +11,7 @@ import { stylesheetPolicy } from './lib/security/stylesheet-policy';
 import { signInPath } from './lib/account/signin-path';
 import { legacyMediaTarget } from './lib/catalog/legacy-media';
 import { mediaOrigin, mediaTarget } from './lib/catalog/image-delivery';
-import { isCachedPublicPath, isPublicCacheInternalPath } from './lib/public-cache';
+import { isCachedPublicRequest, isPublicCacheInternalPath } from './lib/public-cache';
 export function proxy(request: NextRequest) {
   const isMediaHost = request.nextUrl.hostname === new URL(mediaOrigin).hostname;
   if (request.nextUrl.pathname.startsWith('/media/') || isMediaHost) {
@@ -62,7 +62,7 @@ export function proxy(request: NextRequest) {
   // The internal per-locale twins of cacheable pages are reached only through next.config's rewrite, which runs after this proxy, never by URL.
   if (isPublicCacheInternalPath(request.nextUrl.pathname)) return new NextResponse('Not found\n', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff' } });
   const environment = readWebEnvironment(process.env);
-  const cacheable = isCachedPublicPath(process.env, request.method, request.nextUrl.pathname);
+  const cacheable = isCachedPublicRequest(process.env, request.method, request.nextUrl.pathname, request.nextUrl.searchParams);
   const apiMediaOrigin = new URL(environment.LEGACY_API_ORIGIN).origin;
   // Cacheable pages are shared between visitors, so they carry no nonce: their script policy allows inline scripts instead.
   const nonce = cacheable ? null : randomBytes(16).toString('base64');

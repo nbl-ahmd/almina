@@ -36,6 +36,7 @@
     "smoke:api": "node scripts/tooling/smoke-api.mjs",
     "smoke:seo": "node scripts/tooling/smoke-seo.mjs",
     "smoke:storefront": "node scripts/tooling/smoke-storefront.mjs",
+    "smoke:public-cache": "node scripts/tooling/smoke-public-cache.mjs",
     "verify:storefront:browser": "node scripts/tooling/verify-storefront-browser.mjs",
     "smoke:catalog-cache": "node scripts/tooling/smoke-catalog-cache.mjs",
     "build:commerce": "node scripts/tooling/build-commerce.mjs",

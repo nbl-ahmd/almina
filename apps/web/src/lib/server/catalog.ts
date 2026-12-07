@@ -174,13 +174,14 @@ export function productImages(product: Product) {
 }
 
 /** Artwork only: share the browse window, and purge on product changes. No prices or stock are read from this response. */
-export const getCategoryArtwork = cache(async () => {
+/** `strict` (cached pages): an unavailable service throws instead of reading as "no artwork", so no artwork-less copy is stored. */
+export const getCategoryArtwork = cache(async (strict = false) => {
  const env=getWebEnvironment();
  const {headers,...policy}=windowedReadPolicy(catalogContentTags.products);
  const response=await fetch(new URL('/api/v1/catalog/category-artwork',env.API_ORIGIN),{...policy,headers:{Accept:'application/json',...headers},redirect:'error',signal:AbortSignal.timeout(8000)});
- if(!response.ok)return new Map<string,string>();
+ if(!response.ok){if(strict)throw new Error('Category artwork unavailable');return new Map<string,string>();}
  const raw:unknown=await response.json();
- if(!raw||typeof raw!=='object'||!('data' in raw)||!Array.isArray(raw.data))return new Map<string,string>();
+ if(!raw||typeof raw!=='object'||!('data' in raw)||!Array.isArray(raw.data)){if(strict)throw new Error('Category artwork unreadable');return new Map<string,string>();}
  const photos=new Map<string,string>();
  for(const row of raw.data){
   if(!row||typeof row!=='object'||typeof row._id!=='string'||!objectId.test(row._id))continue;

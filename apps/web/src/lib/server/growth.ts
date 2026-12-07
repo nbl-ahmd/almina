@@ -24,6 +24,9 @@ export const getGrowthPage=cache(async(kind:GrowthPage['kind'],slug:string,local
 // unavailable policy omits shippingDetails rather than publishing invented fees.
 export const getShippingPolicy=cache(async():Promise<ShippingPolicy|null>=>{try{return commercePolicySchema.parse(await read('shipping'));}catch{return null;}});
 
+/** For cached pages: a failed read throws (so the last good copy stays) instead of reading as "no policy". */
+export const getShippingPolicyStrict=cache(async():Promise<ShippingPolicy|null>=>{const row=await read('shipping');return row?commercePolicySchema.parse(row):null;});
+
 export async function getProductReviews(productId:string){
  try{return z.object({items:z.array(z.object({rating:z.number().int().min(1).max(5),displayName:z.string(),title:z.string(),body:z.string(),createdAt:z.string(),verifiedPurchase:z.literal(true)})),ratingCount:z.number().int().nonnegative(),average:z.number().nullable()}).parse(await read('reviews?productId='+encodeURIComponent(productId)));}catch{return null;}
 }
@@ -46,11 +49,13 @@ export async function getHomeLayoutDraft(locale:'en'|'ar'){
 }
 
 /** Every brand shoppers can see, or null when the service cannot say (the caller then uses the brands on the current catalogue page). */
+/** For cached pages: a failed read throws instead of reading as "unavailable". */
+export async function getCatalogueBrandsStrict(){const row=await read('brands');return row===null?null:z.array(z.string().min(1)).max(2000).parse(row);}
 export async function getCatalogueBrands(){try{return z.array(z.string().min(1)).max(2000).parse(await read('brands'));}catch{return null;}}
 
 /** All published brand pages (the list endpoint returns 50 at a time). */
-export async function getAllBrandPages(locale:'en'|'ar'){
+export async function getAllBrandPages(locale:'en'|'ar',strict=false){
  const pages:GrowthPage[]=[];
- for(let offset=0;offset<=1000;offset+=50){const result=await getGrowthPages('brand',locale,offset).catch(()=>null);if(!result)break;pages.push(...result.items);if(!result.hasNext)break;}
+ for(let offset=0;offset<=1000;offset+=50){const result=strict?await getGrowthPages('brand',locale,offset):await getGrowthPages('brand',locale,offset).catch(()=>null);if(!result)break;pages.push(...result.items);if(!result.hasNext)break;}
  return pages;
 }
