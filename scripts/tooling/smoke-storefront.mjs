@@ -112,7 +112,7 @@ try {
   const staleHint = await fetch(`${origin}/api/customer/me`, { headers: { cookie: 'almina_cs=1' } });
   assert.equal(staleHint.status, 401); assert.match(staleHint.headers.get('set-cookie') ?? '', /^almina_cs=;/);
   // Phase 3: each further cacheable page, in both languages, with the same guarantees as /about.
-  for (const [path, text] of [['/', 'Your everyday essentials'], ['/privacy', 'Privacy policy'], ['/terms', 'Terms of service'], ['/returns', 'Returns and refunds'], ['/shipping', 'Delivery and shipping'], ['/brands', 'brands'], ['/categories', 'Skin Care']]) {
+  for (const [path, text] of [['/', 'Your everyday essentials'], ['/privacy', 'Privacy policy'], ['/terms', 'Terms of service'], ['/returns', 'Returns and refunds'], ['/shipping', 'Delivery and shipping'], ['/brands', 'brands'], ['/categories', 'Skin Care'], ['/products/daily-care--PD0001', 'Daily care product description.']]) {
     for (const [cookie, lang] of [['', 'en'], ['almina_lang=ar', 'ar']]) {
       const first = await fetch(`${origin}${path}`, { headers: cookie ? { cookie } : {} });
       assert.equal(first.status, 200, `${path} ${lang}`);
@@ -159,7 +159,8 @@ try {
     assert.match(perRequest.headers.get('content-security-policy'), /script-src[^;]*'nonce-[^']+'/, `${query} keeps the nonce policy`);
     assert.equal(perRequest.headers.get('cache-control'), 'private, no-store', query);
   }
-  for (const path of ['/categories/nothing--bbbbbbbbbbbbbbbbbbbbbbbb', '/categories/nothing', '/brands/not-a-known-brand']) {
+  // Phase 4b: only a product's canonical address is served from a twin; a renamed address redirects and an unknown one is not found, per request.
+  for (const path of ['/categories/nothing--bbbbbbbbbbbbbbbbbbbbbbbb', '/categories/nothing', '/brands/not-a-known-brand', '/products/old-name--PD0001', '/products/missing--PD9999', '/products/missing']) {
     // A caller-supplied marker header must not move an unknown address onto a twin.
     for (const headers of [{}, { 'x-almina-edge': '1' }]) {
       const response = await fetch(`${origin}${path}`, { headers, redirect: 'manual' });
@@ -168,7 +169,7 @@ try {
     }
   }
   // The internal twin is not an address.
-  for (const path of ['/edge/en/about', '/edge/ar/about', '/edge/fr/about', '/edge', '/edge/en/brands', '/edge/en/categories', '/edge/ar/privacy', '/edge/en/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa', '/edge/en/brands/cerave', '/edge/en', '/edge/ar']) assert.equal((await fetch(`${origin}${path}`)).status, 404, path);
+  for (const path of ['/edge/en/about', '/edge/ar/about', '/edge/fr/about', '/edge', '/edge/en/brands', '/edge/en/categories', '/edge/ar/privacy', '/edge/en/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa', '/edge/en/brands/cerave', '/edge/en/products/daily-care--PD0001', '/edge/ar/products/daily-care--PD0001', '/edge/en', '/edge/ar']) assert.equal((await fetch(`${origin}${path}`)).status, 404, path);
   assert.ok(!strictOther.find(part => part.startsWith('script-src')).includes("'unsafe-inline'"));
   const literalQuery = new URLSearchParams({ q: 'Daily[', literal: 'true' });
   const literalSearch = await fetch(`${origin}/search?${literalQuery}`);
@@ -211,7 +212,7 @@ try {
   const list = new URL(gone.headers.get('location'), origin);
   assert.equal(list.pathname + list.search, '/categories?utm_source=shared');
   // Verify targets before testing permanent redirects against the same synthetic catalog.
-  for (const [oldPath, target] of [['/productdetails/PD0001?utm_source=shared', '/products/daily-care--PD0001?utm_source=shared'], ['/categories/aaaaaaaaaaaaaaaaaaaaaaaa?utm_source=shared&utm_source=repeat', '/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa?utm_source=shared&utm_source=repeat']]) {
+  for (const [oldPath, target] of [['/productdetails/PD0001?utm_source=shared', '/products/daily-care--PD0001?utm_source=shared'], ['/products/old-name--PD0001?utm_source=shared', '/products/daily-care--PD0001?utm_source=shared'], ['/categories/aaaaaaaaaaaaaaaaaaaaaaaa?utm_source=shared&utm_source=repeat', '/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa?utm_source=shared&utm_source=repeat']]) {
     const response = await fetch(`${origin}${oldPath}`, { redirect: 'manual' });
     assert.equal(response.status, 308, oldPath);
     const location = new URL(response.headers.get('location'), origin);

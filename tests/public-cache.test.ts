@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cachedPublicPaths, cachedPublicRoutes, isCachedPublicRequest, knownHeader, isPublicCacheInternalPath, publicCacheEnabled, publicCacheRewrites } from '../apps/web/src/lib/public-cache';
-import { knownFrom, knownPublicPaths, resetKnownPublicPaths } from '../apps/web/src/lib/public-cache-known';
+import { cachedPublicPaths, cachedPublicRoutes, cachedRouteFor, isCachedPublicRequest, knownHeader, isPublicCacheInternalPath, publicCacheEnabled, publicCacheRewrites } from '../apps/web/src/lib/public-cache';
+import { knownFrom, knownPublicPaths, resetKnownPublicPaths, knownProductPaths, resetKnownProductPaths, productPathsFrom } from '../apps/web/src/lib/public-cache-known';
 import { catalogMutationTags } from '../apps/web/src/lib/admin/gateway-policy';
 import { catalogContentTags } from '../apps/web/src/lib/catalog/cache-policy';
 import { scriptPolicy } from '../apps/web/src/lib/security/script-policy';
 import { sessionHintCookie, sessionHintOptions } from '../apps/web/src/lib/account/session-hint-cookie';
 
 const on = { PUBLIC_PAGE_CACHE: '1' };
-const known = { categories: new Set(['/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa']), brands: new Set(['/brands/cerave']) };
+const known = { categories: new Set(['/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa']), brands: new Set(['/brands/cerave']), products: new Set(['/products/daily-care-cream--pr-0001']) };
 const request = (env: Record<string, string | undefined>, method: string, path: string, query = '', withKnown = known) => isCachedPublicRequest(env, method, path, new URLSearchParams(query), withKnown);
 test('the cache is off unless PUBLIC_PAGE_CACHE is exactly 1', () => {
   for (const value of [undefined, '', '0', 'true', 'yes']) {
@@ -165,4 +165,41 @@ test('every web route that takes stock purges the products tag', async () => {
     const source = readFileSync(new URL(file, import.meta.url), 'utf8');
     assert.match(source, /revalidateTag\(catalogContentTags\.products/, `${file} refreshes cached product pages after stock changes`);
   }
+});
+
+test('product addresses: every sitemap path is exactly the page address, paged, bounded and never blocking', async () => {
+  const { productHref } = await import('../apps/web/src/lib/catalog/model');
+  // The set holds what the page itself would call canonical, so a listed address never needs a redirect.
+  for (const [name, id] of [['Daily Care Cream 50 ml', 'PR-0001'], ['Crème Brûlée Vitamin C+', 'PR-0002'], ['   ', 'PR-0003'], ['Aqua Gel (Pack/2)', 'PR-0004']] as const) {
+    const { paths } = productPathsFrom({ data: { items: [{ id: 'a'.repeat(24), name, productId: id }], nextCursor: null } });
+    assert.deepEqual(paths, [productHref({ name, product_id: id } as never)]);
+  }
+  assert.deepEqual(productPathsFrom({ data: { items: [{ name: 'No id' }, null, 3], nextCursor: 5 } }), { paths: [], next: null });
+  resetKnownProductPaths();
+  const calls: string[] = [];
+  const pages: Record<string, unknown> = {
+    '': { data: { items: [{ id: 'a'.repeat(24), name: 'Daily Care Cream', productId: 'PR-0001' }], nextCursor: 'p2' } },
+    p2: { data: { items: [{ id: 'b'.repeat(24), name: 'Aqua Gel', productId: 'PR-0004' }], nextCursor: null } },
+  };
+  let failing = false;
+  const fetcher = (async (url: URL) => { calls.push(String(url.searchParams.get('cursor') ?? '')); if (failing) return new Response('{}', { status: 503 }); return Response.json(pages[url.searchParams.get('cursor') ?? '']); }) as unknown as typeof fetch;
+  const first = await knownProductPaths('https://api.example.test', fetcher, 1_000_000);
+  assert.deepEqual([...first!.products].sort(), ['/products/aqua-gel--PR-0004', '/products/daily-care-cream--PR-0001']);
+  assert.deepEqual(calls, ['', 'p2']);
+  // Fresh for ten minutes: no further reads.
+  await knownProductPaths('https://api.example.test', fetcher, 1_000_000 + 599_000);
+  assert.equal(calls.length, 2);
+  // After that a failed refresh keeps serving the old set for an hour, and retries only every 15 s.
+  failing = true;
+  assert.equal((await knownProductPaths('https://api.example.test', fetcher, 1_000_000 + 700_000))!.products.size, 2);
+  const before = calls.length;
+  await knownProductPaths('https://api.example.test', fetcher, 1_000_000 + 705_000);
+  assert.equal(calls.length, before, 'a recent failure is not retried at once');
+  assert.equal(await knownProductPaths('https://api.example.test', fetcher, 1_000_000 + 4_000_000), null, 'beyond an hour the old set is not trusted');
+  // Routing: a product address uses the twin only when listed, and only through the gated rewrite.
+  const enabled = { PUBLIC_PAGE_CACHE: '1' };
+  assert.ok(cachedRouteFor(enabled, 'GET', '/products/daily-care-cream--pr-0001', new URLSearchParams('utm_source=x'), known as never));
+  assert.equal(cachedRouteFor(enabled, 'GET', '/products/other--pr-9', new URLSearchParams(), known as never), null);
+  assert.equal(cachedRouteFor(enabled, 'GET', '/products/daily-care-cream--pr-0001/extra', new URLSearchParams(), known as never), null);
+  assert.equal(cachedRouteFor(enabled, 'POST', '/products/daily-care-cream--pr-0001', new URLSearchParams(), known as never), null);
 });

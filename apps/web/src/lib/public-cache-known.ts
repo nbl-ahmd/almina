@@ -1,4 +1,4 @@
-import { readCategory, categoryHref } from './catalog/model';
+import { readCategory, categoryHref, productPath } from './catalog/model';
 import { brandSlug } from './catalog/merchandising';
 import { buildCategoryTree, nodeHref, readTaxonomyData } from './catalog/taxonomy';
 import type { KnownPublicPaths } from './public-cache';
@@ -27,7 +27,7 @@ export function knownFrom(categories: unknown, taxonomy: unknown, brands: unknow
   for (const main of tree.mains) { paths.add(nodeHref(main)); for (const section of main.sections) { paths.add(nodeHref(section)); for (const item of section.subcategories) paths.add(nodeHref(item)); } }
   for (const section of tree.unplaced) { paths.add(nodeHref(section)); for (const item of section.subcategories) paths.add(nodeHref(item)); }
   const list = brands && typeof brands === 'object' && 'data' in brands && Array.isArray(brands.data) ? brands.data : [];
-  return { categories: paths, brands: new Set(list.flatMap(name => typeof name === 'string' && brandSlug(name) ? [`/brands/${brandSlug(name)}`] : [])) };
+  return { categories: paths, products: new Set(), brands: new Set(list.flatMap(name => typeof name === 'string' && brandSlug(name) ? [`/brands/${brandSlug(name)}`] : [])) };
 }
 async function load(source: Source, fetcher: typeof fetch): Promise<KnownPublicPaths> {
   const [categories, taxonomy, brands] = await Promise.all([
@@ -46,3 +46,46 @@ export async function knownPublicPaths(source: Source, fetcher: typeof fetch = f
 }
 /** For tests. */
 export function resetKnownPublicPaths() { held = null; failedAt = 0; inflight = null; }
+
+/** Product addresses: the canonical path of every product the sitemap lists (the same function the page uses for its own address,
+ *  so a path in the set is exactly what the page would not redirect). The list is long, so it is read in pages, kept longer than
+ *  the category set, and a product that is new, renamed or unlisted simply renders per request until the next refresh. A product
+ *  that was removed since the last refresh renders its own not-found page from the twin, never someone else's content. */
+const productFreshMs = 600_000, productStaleMs = 3_600_000, productRetryMs = 15_000, productBudgetMs = 6000, productPageLimit = 60;
+let heldProducts: { at: number; value: ReadonlySet<string> } | null = null;
+let failedProductsAt = 0;
+let inflightProducts: Promise<ReadonlySet<string> | null> | null = null;
+
+/** Pure: the paths in one sitemap page, and the cursor of the next. */
+export function productPathsFrom(page: unknown): { paths: string[]; next: string | null } {
+  const data = page && typeof page === 'object' && 'data' in page && page.data && typeof page.data === 'object' ? page.data as { items?: unknown; nextCursor?: unknown } : null;
+  const items = Array.isArray(data?.items) ? data.items : [];
+  const paths = items.flatMap(item => item && typeof item === 'object' && typeof (item as { name?: unknown }).name === 'string' && typeof (item as { productId?: unknown }).productId === 'string'
+    ? [productPath((item as { name: string }).name, (item as { productId: string }).productId)] : []);
+  return { paths, next: typeof data?.nextCursor === 'string' ? data.nextCursor : null };
+}
+async function loadProducts(api: string, fetcher: typeof fetch): Promise<ReadonlySet<string>> {
+  const paths = new Set<string>(), deadline = Date.now() + productBudgetMs;
+  let cursor: string | null = null;
+  for (let page = 0; page < productPageLimit; page++) {
+    const url = new URL('/api/v1/catalog/sitemap', api); url.searchParams.set('kind', 'products'); if (cursor) url.searchParams.set('cursor', cursor);
+    const response = await fetcher(url, { headers: { Accept: 'application/json' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(Math.max(200, Math.min(timeoutMs, deadline - Date.now()))) });
+    if (!response.ok) throw new Error('unavailable');
+    const result = productPathsFrom(await response.json());
+    for (const path of result.paths) paths.add(path);
+    if (!result.next) return paths;
+    cursor = result.next;
+  }
+  // More pages than the limit: what was read is still all true, the rest simply renders per request.
+  return paths;
+}
+export async function knownProductPaths(api: string, fetcher: typeof fetch = fetch, now = Date.now()): Promise<KnownPublicPaths | null> {
+  const wrap = (products: ReadonlySet<string>): KnownPublicPaths => ({ categories: new Set(), brands: new Set(), products });
+  if (heldProducts && now - heldProducts.at < productFreshMs) return wrap(heldProducts.value);
+  const usable = () => heldProducts && now - heldProducts.at < productStaleMs ? wrap(heldProducts.value) : null;
+  if (now - failedProductsAt < productRetryMs) return usable();
+  inflightProducts ??= loadProducts(api, fetcher).then(value => { heldProducts = { at: now, value }; return value; }, () => { failedProductsAt = now; return null; }).finally(() => { inflightProducts = null; });
+  const value = await inflightProducts;
+  return value ? wrap(value) : usable();
+}
+export function resetKnownProductPaths() { heldProducts = null; failedProductsAt = 0; inflightProducts = null; }

@@ -10,7 +10,7 @@ export const publicCachePrefix = '/edge';
  *  Other keys (utm_*, fbclid) cannot change the page and share the twin.
  *  `known` marks a one-segment address family (`/categories/:slug`): only addresses the catalogue is known to have are served from a
  *  twin, so a made-up address cannot grow the page cache; everything else renders per request exactly as before. */
-export type CachedPublicRoute = { path: string; contentQueryKeys: readonly string[]; known?: 'categories' | 'brands' };
+export type CachedPublicRoute = { path: string; contentQueryKeys: readonly string[]; known?: 'categories' | 'brands' | 'products' };
 /** Query keys the category listing reads (CatalogList). Any of them keeps the request on the per-request page. */
 const listingQueryKeys = ['page', 'q', 'brand', 'literal', 'category', 'inStock', 'minPrice', 'maxPrice', 'sort', 'form', 'size', 'audience', 'bodyArea', 'concern', 'feature'] as const;
 /** Add a route only after its twin renders without reading the request and the guards in the smoke test cover it. */
@@ -27,10 +27,12 @@ export const cachedPublicRoutes: readonly CachedPublicRoute[] = [
   { path: '/categories', contentQueryKeys: ['group'] },
   { path: '/categories/:slug', contentQueryKeys: listingQueryKeys, known: 'categories' },
   { path: '/brands/:slug', contentQueryKeys: [], known: 'brands' },
+  // Only a product's canonical address (the one the sitemap lists) is served from a twin; a renamed or unknown address renders per request.
+  { path: '/products/:slug', contentQueryKeys: [], known: 'products' },
 ];
 export const cachedPublicPaths: readonly string[] = cachedPublicRoutes.map(route => route.path);
 /** Addresses the catalogue is known to have, by family (see lib/public-cache-known.ts). */
-export type KnownPublicPaths = { categories: ReadonlySet<string>; brands: ReadonlySet<string> };
+export type KnownPublicPaths = { categories: ReadonlySet<string>; brands: ReadonlySet<string>; products: ReadonlySet<string> };
 /** Request header the proxy sets, and the rewrite rules require, for an address that passed the known-address check. The proxy
  *  always sets or deletes it, so a caller cannot supply it. */
 export const knownHeader = 'x-almina-edge';

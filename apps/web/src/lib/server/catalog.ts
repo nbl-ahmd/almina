@@ -81,17 +81,22 @@ export async function categoryHasNoProducts(filter: { category?: string; subcate
   const first = strict ? await getProducts({ ...filter, sort: 'relevance' }) : await getProducts({ ...filter, sort: 'relevance' }).catch(() => null);
   return first !== null && first.products.length === 0;
 }
-const getProductDetail = cache(async (id: string) => {
-  if (!publicId.test(id)) return {product:null,variants:[] as Product[],related:[] as Product[]};
-  const data = await legacyRead(`/api/products/details/${encodeURIComponent(id)}`, false, true);
-  if (!data || typeof data !== 'object' || !('product' in data)) return {product:null,variants:[] as Product[],related:[] as Product[]};
+const noDetail = () => ({product:null,variants:[] as Product[],related:[] as Product[]});
+/** `shared` (cached pages): read through the browse window, purged with the products tag, and let a failure or an unreadable
+ *  record fail the render instead of caching a "not found" page. */
+const getProductDetail = cache(async (id: string, shared = false) => {
+  if (!publicId.test(id)) return noDetail();
+  const data = await legacyRead(`/api/products/details/${encodeURIComponent(id)}`, false, true, shared);
+  if (!data || typeof data !== 'object' || !('product' in data)) return noDetail();
   const raw = data as {product:unknown;variants?:unknown;relatedProducts?:unknown};
-  return {product:readProduct(raw.product),related:Array.isArray(raw.relatedProducts)?raw.relatedProducts.map(readProduct).filter((item):item is Product=>item!==null):[],variants:Array.isArray(raw.variants)?raw.variants.map(readProduct).filter((item):item is Product=>item!==null):[]};
+  const product = readProduct(raw.product);
+  if (shared && raw.product && !product) throw new CatalogUnavailable('format', getWebEnvironment().APP_ENV === 'development');
+  return {product,related:Array.isArray(raw.relatedProducts)?raw.relatedProducts.map(readProduct).filter((item):item is Product=>item!==null):[],variants:Array.isArray(raw.variants)?raw.variants.map(readProduct).filter((item):item is Product=>item!==null):[]};
 });
-export const getProductByPublicId = cache(async (id:string)=>(await getProductDetail(id)).product);
-export async function getProductRecommendations(product:Product){return (await getProductDetail(product.product_id)).related;}
-export async function getProductVariants(product:Product) {
-  return product.familyKey ? (await getProductDetail(product.product_id)).variants : [];
+export const getProductByPublicId = cache(async (id:string, shared = false)=>(await getProductDetail(id, shared)).product);
+export async function getProductRecommendations(product:Product, shared = false){return (await getProductDetail(product.product_id, shared)).related;}
+export async function getProductVariants(product:Product, shared = false) {
+  return product.familyKey ? (await getProductDetail(product.product_id, shared)).variants : [];
 }
 export const getProductById = cache(async (id: string, shared = false): Promise<Product | null> => {
   if (!objectId.test(id)) return null;
@@ -102,9 +107,9 @@ export const getProductById = cache(async (id: string, shared = false): Promise<
   const category = typeof raw.category === 'string' ? await getCategory(raw.category, shared) : raw.category;
   return readProduct({ ...raw, category });
 });
-export async function resolveProduct(slug: string) {
+export async function resolveProduct(slug: string, shared = false) {
   const id = slugIdentity(slug);
-  return id ? getProductByPublicId(id) : null;
+  return id ? getProductByPublicId(id, shared) : null;
 }
 export async function resolveCategory(slug: string) {
   const id = slugIdentity(slug) ?? slug;

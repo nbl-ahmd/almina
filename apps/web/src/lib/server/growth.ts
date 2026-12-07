@@ -29,7 +29,7 @@ export const getShippingPolicy=cache(async():Promise<ShippingPolicy|null>=>{try{
 export const getShippingPolicyStrict=cache(async():Promise<ShippingPolicy|null>=>{const row=await read('shipping');return row?commercePolicySchema.parse(row):null;});
 
 export async function getProductReviews(productId:string){
- try{return z.object({items:z.array(z.object({rating:z.number().int().min(1).max(5),displayName:z.string(),title:z.string(),body:z.string(),createdAt:z.string(),verifiedPurchase:z.literal(true)})),ratingCount:z.number().int().nonnegative(),average:z.number().nullable()}).parse(await read('reviews?productId='+encodeURIComponent(productId)));}catch{return null;}
+ try{return z.object({items:z.array(z.object({rating:z.number().int().min(1).max(5),displayName:z.string(),title:z.string(),body:z.string(),createdAt:z.string(),verifiedPurchase:z.literal(true)})),ratingCount:z.number().int().nonnegative(),average:z.number().nullable()}).nullable().parse(await read('reviews?productId='+encodeURIComponent(productId)));}catch(error){if(await isSharedRender())throw error;return null;}
 }
 
 export async function getHomepageCampaigns(locale: 'en' | 'ar') { return z.array(growthPageSchema).max(24).parse(await read('campaigns?'+new URLSearchParams({locale}))??[]); }

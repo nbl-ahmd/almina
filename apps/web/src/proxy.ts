@@ -12,7 +12,7 @@ import { signInPath } from './lib/account/signin-path';
 import { legacyMediaTarget } from './lib/catalog/legacy-media';
 import { mediaOrigin, mediaTarget } from './lib/catalog/image-delivery';
 import { cachedRouteFor, isPublicCacheInternalPath, knownHeader } from './lib/public-cache';
-import { knownPublicPaths } from './lib/public-cache-known';
+import { knownProductPaths, knownPublicPaths } from './lib/public-cache-known';
 import { scriptPolicy } from './lib/security/script-policy';
 export async function proxy(request: NextRequest) {
   const isMediaHost = request.nextUrl.hostname === new URL(mediaOrigin).hostname;
@@ -66,7 +66,7 @@ export async function proxy(request: NextRequest) {
   const environment = readWebEnvironment(process.env);
   // Address families (/categories/:slug, /brands/:slug) use a twin only for addresses the catalogue has; the check is skipped for everything else.
   const candidate = cachedRouteFor(process.env, request.method, request.nextUrl.pathname, request.nextUrl.searchParams, 'assume');
-  const known = candidate?.known ? await knownPublicPaths({ api: environment.API_ORIGIN, legacy: environment.LEGACY_API_ORIGIN }) : null;
+  const known = !candidate?.known ? null : candidate.known === 'products' ? await knownProductPaths(environment.API_ORIGIN) : await knownPublicPaths({ api: environment.API_ORIGIN, legacy: environment.LEGACY_API_ORIGIN });
   const route = candidate?.known ? cachedRouteFor(process.env, request.method, request.nextUrl.pathname, request.nextUrl.searchParams, known) : candidate;
   const cacheable = route !== null;
   const apiMediaOrigin = new URL(environment.LEGACY_API_ORIGIN).origin;
