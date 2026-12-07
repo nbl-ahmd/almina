@@ -5,6 +5,13 @@ import { validCampaignTag as campaignTag } from '@almina/contracts/marketing-att
 export type AnalyticsConfig = { key: string; host: string; cookieless: boolean; ga4?: string | undefined };
 export type AnalyticsMode = 'full' | 'anonymous' | 'off';
 
+/** PostHog serves a project's settings (replay on or off, sampling, triggers) from a separate assets host:
+ *  https://eu.i.posthog.com reads them from https://eu-assets.i.posthog.com. The page policy must allow both. */
+export function analyticsAssetsOrigin(host: string): string | undefined {
+  const match = /^https:\/\/(us|eu)\.i\.posthog\.com\/?$/.exec(host);
+  return match ? `https://${match[1]}-assets.i.posthog.com` : undefined;
+}
+
 /** `full` needs permission. `anonymous` stores nothing on the device and needs the owner to switch cookieless counting on. */
 export function analyticsMode(choice: 'allowed' | 'declined' | 'unset', blocked: boolean, cookieless: boolean): AnalyticsMode {
   if (blocked) return 'off';
