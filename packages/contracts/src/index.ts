@@ -86,3 +86,4 @@ export * from './taxonomy';
 export * from './consent';
 
 export * from './vat-receipt';
+export * from './review-requests';

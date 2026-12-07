@@ -6,6 +6,7 @@ import type { Db, Document } from 'mongodb';
 import { HttpError } from '../../errors.js';
 import { emailHash } from './provider.js';
 import { unsubscribeReminder } from '../growth/retention.js';
+import { stopReviewRequests } from '../growth/review-requests.js';
 const envelope = z.object({ type: z.enum(['email.sent', 'email.delivered', 'email.delivery_delayed', 'email.bounced', 'email.complained', 'email.failed', 'email.suppressed']),
   created_at: z.string().max(100), data: z.object({ email_id: z.string().uuid(), to: z.array(z.email().max(254)).min(1).max(1) }).passthrough() }).passthrough();
 export async function recordEmailEvent(db: Db, raw: unknown, eventId: string) {
@@ -38,7 +39,9 @@ export function installEmailRoutes(app: Express, getDb: () => Promise<Db>) {
   // RFC 8058: possession of the unguessable token authenticates this one action; no session/CSRF cookie is needed.
   app.post('/api/v1/email/unsubscribe/:token', limiter, express.urlencoded({ extended: false, limit: '1kb', inflate: false }), async (req, res) => {
     if (!z.object({ 'List-Unsubscribe': z.literal('One-Click') }).strict().safeParse(req.body).success) throw new HttpError(400, 'INVALID_REQUEST');
-    await unsubscribeReminder(await getDb(), String(req.params.token));
+    const db = await getDb(), token = String(req.params.token);
+    await stopReviewRequests(db, token);
+    await unsubscribeReminder(db, token);
     res.status(204).end();
   });
 }

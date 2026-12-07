@@ -12,7 +12,7 @@ export const clean = (value: unknown, max: number) => typeof value === 'string' 
 export const aed = (minor: unknown) => typeof minor === 'number' && Number.isFinite(minor) ? `AED ${(minor / 100).toFixed(2)}` : '';
 
 const isOrigin = (value: unknown): value is string => typeof value === 'string' && /^https:\/\/[a-z0-9.-]+(?::[0-9]+)?$/.test(value);
-const safeUrl = (value: unknown) => { try { const url = new URL(String(value)); return url.protocol === 'https:' && !url.username && !url.password ? url.href : undefined; } catch { return undefined; } };
+export const safeUrl = (value: unknown) => { try { const url = new URL(String(value)); return url.protocol === 'https:' && !url.username && !url.password ? url.href : undefined; } catch { return undefined; } };
 
 export type EmailLine = { name: string; quantity: number; unitMinor?: number; lineMinor?: number; image?: string };
 export type EmailOrder = {
@@ -173,4 +173,27 @@ export function staffOrderEmail(order: EmailOrder, options: { adminOrigin?: stri
     ...order.lines.map((line) => `${line.quantity} x ${line.name}${line.lineMinor !== undefined ? `  ${aed(line.lineMinor)}` : ''}`),
     ...(order.hiddenLines ? [`and ${order.hiddenLines} more`] : []), '', link ? `Open the order inbox: ${link}` : 'Open the admin order inbox to confirm it.'].join('\n');
   return { html: shell({ preheader: `${order.orderId} · ${aed(order.totalMinor)} · ${area}`, ...(options.storefrontOrigin ? { origin: options.storefrontOrigin } : {}), header, body, footer }), text, area };
+}
+
+/** The one-off request for a Google review after an order was dispatched. Plain and neutral on purpose: Google's rules forbid
+ *  offering anything for a review and asking only satisfied customers, so there is no incentive, no star picker and no
+ *  "were you happy?" step before the link. The stop link ends future review requests for this address. */
+export function reviewRequestEmail(options: { customerName: string; orderId: string; branchName?: string; googleName?: string; reviewUrl: string; stopUrl: string; origin?: string }) {
+  const reviewUrl = safeUrl(options.reviewUrl), stopUrl = safeUrl(options.stopUrl);
+  if (!reviewUrl || !stopUrl) throw new Error('Invalid review request link');
+  const name = firstName(clean(options.customerName, 80)), orderId = clean(options.orderId, 40);
+  const branch = clean(options.branchName, 80), listed = clean(options.googleName, 120);
+  const where = branch ? `Your order ${orderId} came from our ${branch} branch${listed ? `, which Google lists as ${listed}` : ''}.` : `This is about your order ${orderId}.`;
+  const ask = 'If you have a minute, would you share your experience on Google? Reviews help other families in Ras Al Khaimah find a pharmacy they can trust, and they help us improve.';
+  const header = `<tr><td style="padding:14px 28px 4px"><h1 style="margin:12px 0 8px;font:800 24px/30px ${FONT};color:${INK}">Thank you for ordering${name ? `, ${escapeHtml(name)}` : ''}</h1>`
+    + `<p style="margin:0;font:15px/24px ${FONT};color:${MUTED}">${escapeHtml(where)}</p></td></tr>`;
+  const body = `<tr><td style="padding:16px 28px 0;font:15px/24px ${FONT};color:${INK}">${escapeHtml(ask)}</td></tr>`
+    + `<tr><td style="padding:20px 28px 0">${button(reviewUrl, 'Write a review on Google')}</td></tr>`
+    + `<tr><td style="padding:16px 28px 22px;font:14px/22px ${FONT};color:${MUTED}">If something was not right with your order, please reply to this email and quote ${escapeHtml(orderId)}. We read every message.</td></tr>`;
+  const footer = `Al Mina Pharmacy &middot; Ras Al Khaimah, United Arab Emirates<br>We send this once after an order, and not more than once every three months. `
+    + `<a href="${escapeHtml(stopUrl)}" style="color:${MUTED}">Don't ask me for reviews again</a>.`;
+  const text = [`Thank you for ordering${name ? `, ${name}` : ''}.`, '', where, '', ask, '', `Write a review on Google: ${reviewUrl}`, '',
+    `If something was not right with your order, reply to this email and quote ${orderId}.`, '',
+    `Don't ask me for reviews again: ${stopUrl}`].join('\n');
+  return { subject: 'How was your Al Mina order?', html: shell({ preheader: 'A quick favour: share your experience on Google.', ...(options.origin ? { origin: options.origin } : {}), header, body, footer }), text };
 }

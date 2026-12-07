@@ -3,7 +3,7 @@ import { staffAlertQuerySchema,staffAlertFeedSchema,staffAlertPreferencesSchema,
 import {searchQuerySchema,searchAdminSchema,searchTestSchema} from '@almina/contracts/search';
 import { catalogueListQuerySchema, catalogueQueueQuerySchema, catalogueListSchema, catalogueQueueSchema, catalogueVisibilityResultSchema, productContentNames, subcategoryAssignResultSchema, productMoveResultSchema, starterPreviewSchema, starterStepSchema, isTaxonomyConflict } from '@almina/contracts';
 import { z } from "zod";
-import { taxIssuersSchema } from '@almina/contracts';
+import { reviewRequestSettingsSchema, taxIssuersSchema } from '@almina/contracts';
 import { branchLoginAvailabilitySchema,branchLoginAvailabilityQuerySchema,storeAccountRouteAllowed, operationsSnapshotSchema,branchWorkspaceSchema } from '@almina/contracts';
 export const identitySchema = z.object({
   id: z.string().regex(/^[a-f0-9]{24}$/i),
@@ -57,7 +57,7 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ['GET', 'auth/order-routing', 'admin'], ['PUT', 'auth/order-routing', 'admin'], ['POST', 'auth/order-routing/preview', 'admin'], ['PUT', `auth/users/${id}/assignment`, 'admin'],
   ['POST', `orders/${id}/confirm`, 'staff'], ['POST', `orders/${id}/pack`, 'staff'],
   ['GET', 'orders/notification-settings', 'staff'], ['GET', 'orders/receiving', 'staff'], ['GET', 'orders/counts', 'staff'], ['PUT', `orders/${id}/routing`, 'admin'],
-  ['GET','tax-issuers','admin'],['PUT','tax-issuers','admin'],
+  ['GET','tax-issuers','admin'],['PUT','tax-issuers','admin'],['GET','review-requests','admin'],['PUT','review-requests','admin'],
   ['GET','search','admin'],['GET','search/test','admin'],...['synonyms','rules','enrichment','query'].map(kind=>['POST','search/'+kind,'admin'] as [string,string,'admin']),
   ['GET', 'products/needs-action', 'admin'],
   ['GET', 'products/catalogue', 'staff'], ['GET', 'products/queue', 'admin'], ['POST', 'products/visibility', 'admin'], ['POST', 'products/type', 'admin'],
@@ -389,6 +389,7 @@ export function projectAdminResponse(path: string, value: unknown): unknown {
   if(path==='orders/notification-settings')return z.object({enabled:z.boolean(),publicKey:z.string().regex(/^[A-Za-z0-9_-]{87}$/).nullable(),registeredDeviceIds:z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(5)}).strict().parse(value);
   if(path==='auth/branches'||path==='auth/branch-login')return branchWorkspaceSchema.parse(value);
   if(path==='tax-issuers')return z.object({data:taxIssuersSchema,requestId:z.uuid()}).strict().parse(value).data;
+  if(path==='review-requests')return z.object({data:reviewRequestSettingsSchema,requestId:z.uuid()}).strict().parse(value).data;
   if(path==='search'||path==='search/test'){const body=z.object({data:path==='search'?searchAdminSchema:searchTestSchema,requestId:z.uuid()}).strict().parse(value);return body.data;}
   if(/^search\/(synonyms|rules|enrichment|query)$/.test(path))return z.object({data:z.object({saved:z.literal(true)}).strict(),requestId:z.uuid()}).strict().parse(value).data;
   if (path === 'products/catalogue') return catalogueListSchema.parse(value);

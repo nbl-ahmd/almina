@@ -53,6 +53,7 @@ export * from './modules/catalog/import.js';
 
 export * from './modules/catalog/export.js';
 export { retentionWorker } from './modules/growth/retention.js';
+export { reviewRequestWorker } from './modules/growth/review-requests.js';
 
 export { prepareEmailStorage } from './modules/notifications/storage.js';
 

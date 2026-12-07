@@ -78,6 +78,10 @@ export function createStorefrontFixture(tls, { includeRecovered = false, include
       res.end('OK');
       return;
     }
+    // The stop link from a reminder or review email: a well-formed token is accepted, as the API does.
+    if (url.pathname === '/api/v1/growth/unsubscribe' && req.method === 'POST') {
+      res.end(JSON.stringify({ requestId: '00000000-0000-4000-8000-000000000000', data: { cancelled: true } })); return;
+    }
     if (req.method !== 'GET') { res.writeHead(405); res.end(); return; }
     if (failed) { res.writeHead(503); res.end('Fixture unavailable'); return; }
     if (['/api/products/images/fixture.svg', '/api/products/images/fixture-back.svg'].includes(url.pathname)) {
