@@ -1,0 +1,31 @@
+import { expect, test } from '@playwright/test';
+
+const token = (id: string) => `/receipt/${id}.${'A'.repeat(43)}`;
+
+test('a guest receipt link renders the seller, VAT breakdown and totals, and prints without the site chrome', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  const response = await page.goto(token('aaaaaaaaaaaaaaaaaaaaaaaa'));
+  expect(response?.headers()['cache-control'] ?? '').not.toContain('public');
+  await expect(page.getByRole('heading', { name: 'VAT receipt' })).toBeVisible();
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
+  const receipt = page.locator('.vat-receipt');
+  for (const text of ['Synthetic North Pharmacy LLC', 'TRN 100000000000001', 'Tax invoice no. POS-1001', 'AED 38.10', 'AED 1.90', '5%', 'AED 62.50']) await expect(receipt).toContainText(text);
+  await expect(page.getByRole('button', { name: 'Download PDF / Print' })).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  // "Save as PDF" must give the receipt alone on one page, with no blank pages left by the hidden site chrome.
+  const pdf = (await page.pdf({ format: 'A4' })).toString('latin1');
+  expect(pdf.match(/\/Type\s*\/Page[^s]/g)?.length).toBe(1);
+  await expect(page.getByRole('button', { name: 'Download PDF / Print' })).toBeHidden();
+  await expect(page.locator('header').first()).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('a receipt that is not ready yet, a tampered link and a malformed link each say so plainly', async ({ page }) => {
+  await page.goto(token('bbbbbbbbbbbbbbbbbbbbbbbb'));
+  await expect(page.getByRole('heading', { name: 'Your VAT receipt is not ready yet' })).toBeVisible();
+  await page.goto(token('cccccccccccccccccccccccc'));
+  await expect(page.getByRole('heading', { name: 'Receipt not found' })).toBeVisible();
+  const malformed = await page.goto('/receipt/not-a-token');
+  expect(malformed?.status()).toBe(404);
+});

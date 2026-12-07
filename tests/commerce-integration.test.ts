@@ -9,6 +9,7 @@ import { createLogger } from '@almina/config/logger';
 import { createApp } from '../apps/api/src/app.js';
 import { createCommerceService, quoteHash } from '../apps/api/src/modules/orders/commerce.js';
 import { orderDetailDto } from '../apps/api/src/modules/orders/dto.js';
+import { saveTaxIssuers, vatReceipt } from '../apps/api/src/modules/orders/vat-receipts.js';
 import { migrateCommerce } from '../scripts/migrations/commerce.js';
 import { bootstrapRecovery } from '../scripts/migrations/recovery-bootstrap.js';
 import { importRecoveryCatalog, parseRecoveryCatalog } from '../scripts/migrations/recovery-catalog.js';
@@ -240,6 +241,11 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       await commerce.transition(dispatched.id, { status: 'packed' }, admin);
       await assert.rejects(commerce.transition(dispatched.id, { status: 'dispatched', billno: '12345', billamount: 1 }, admin), { code: 'INVALID_REQUEST' });
       await commerce.transition(dispatched.id, { status: 'dispatched', billno: '12345', billamount: 10 }, admin);
+      // The receipt reads what the real dispatch wrote: the bill number, its time and the order's own totals.
+      await saveTaxIssuers(db, { revision: 0, defaultIssuer: { legalName: 'Synthetic Default Pharmacy LLC', address: 'Unit 3, Synthetic Street, Ras Al Khaimah', trn: '100000000000003' }, branches: [] }, admin.id);
+      const receipt = await vatReceipt(db, { _id: new ObjectId(dispatched.id) });
+      assert.equal(receipt.taxInvoiceNumber, '12345'); assert.equal(receipt.issuer.trn, '100000000000003'); assert.equal(receipt.totalMinor, 1000);
+      assert.ok(receipt.dispatchedAt); assert.equal(receipt.netMinor + receipt.taxMinor + receipt.deliveryFeeMinor, receipt.totalMinor);
       await assert.rejects(commerce.transition(dispatched.id, { status: 'cancelled' }, admin), { code: 'INVALID_TRANSITION' });
       await assert.rejects(commerce.transition(dispatched.id, { status: 'refunded' }, { ...admin, role: 'user', cities: ['City A'] }), { status: 403 });
       await commerce.transition(dispatched.id, { status: 'refunded' }, admin);
@@ -267,6 +273,40 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       await commerce.transition(String(inserted.insertedId), { status: 'cancelled' }, admin);
       // Unknown historical stock effects never prevent a safe flag-only cancellation or trigger a guessed restock.
       assert.equal((await db.collection('orders').findOne({ _id: inserted.insertedId }))!.status, 'cancelled');
+    });
+
+    await t.test('VAT receipt routes: admin-only issuer settings and branch-scoped staff receipts over HTTP', async () => {
+      const north = randomUUID(), south = randomUUID(), password = await hash('synthetic-password', 4);
+      await db.collection<Document & { _id: string }>('growth_settings').updateOne({ _id: 'order-routing' }, { $setOnInsert: { revision: 0, active: false, fallbackBranchId: null } }, { upsert: true });
+      await db.collection<Document & { _id: string }>('growth_settings').updateOne({ _id: 'order-routing' }, { $push: { branches: { $each: [{ id: north, name: 'Receipt North ' + north.slice(0, 6), enabled: true, areaIds: [] }, { id: south, name: 'Receipt South ' + south.slice(0, 6), enabled: true, areaIds: [] }] } } as never });
+      await db.collection('users').insertMany([{ username: 'receipt-north', name: 'North', role: 'user', cities: [], branchId: north, password }, { username: 'receipt-south', name: 'South', role: 'user', cities: [], branchId: south, password }]);
+      const productId = await product(10), order = (await commerce.checkout(intent(productId)))!;
+      await commerce.transition(order.id, { status: 'confirmed' }, admin); await commerce.transition(order.id, { status: 'packed' }, admin);
+      await commerce.transition(order.id, { status: 'dispatched', billno: '67890', billamount: 10 }, admin);
+      await db.collection('orders').updateOne({ _id: new ObjectId(order.id) }, { $set: { branchRouting: { branchId: north } } });
+      const app = createApp({ database: { mode: 'enabled', checkReadiness: async () => true }, getDb: async () => db,
+        logger: createLogger({ service: 'api', environment: 'development', write: () => undefined }), webOrigin: browserHeaders.Origin, development: true });
+      await serve(app, async origin => {
+        const signIn = async (username: string) => { const response = await fetch(`${origin}/api/v1/auth/login`, { method: 'POST', headers: browserHeaders, body: JSON.stringify({ username, password: 'synthetic-password' }) }); assert.equal(response.status, 200, username); return response.headers.get('set-cookie')!.split(';')[0]!; };
+        const northCookie = await signIn('receipt-north'), southCookie = await signIn('receipt-south');
+        // Removed again below: a later case creates this administrator itself.
+        await db.collection('users').insertOne({ _id: new ObjectId(admin.id), username: admin.username, name: admin.name, role: 'admin', cities: [], password });
+        const adminCookie = await signIn(admin.username);
+        const current = (await (await fetch(`${origin}/api/v1/admin/tax-issuers`, { headers: { ...browserHeaders, Cookie: northCookie } })).status);
+        assert.equal(current, 403);
+        assert.equal((await fetch(`${origin}/api/v1/admin/tax-issuers`, { method: 'PUT', headers: { ...browserHeaders, Cookie: northCookie }, body: JSON.stringify({ revision: 0, defaultIssuer: null, branches: [] }) })).status, 403);
+        assert.equal((await fetch(`${origin}/api/v1/admin/tax-issuers`, { headers: browserHeaders })).status, 401);
+        const settings = await db.collection<Document & { _id: string }>('growth_settings').findOne({ _id: 'tax-issuers' });
+        const put = await fetch(`${origin}/api/v1/admin/tax-issuers`, { method: 'PUT', headers: { ...browserHeaders, Cookie: adminCookie }, body: JSON.stringify({ revision: settings?.revision ?? 0, defaultIssuer: null, branches: [{ legalName: 'Synthetic North Pharmacy LLC', address: 'Unit 1, Synthetic Street, Ras Al Khaimah', trn: '100000000000001', branchId: north }] }) });
+        assert.equal(put.status, 200);
+        const saveAsAdmin = await fetch(`${origin}/api/v1/admin/tax-issuers`, { headers: { ...browserHeaders, Cookie: adminCookie } }); assert.equal(saveAsAdmin.status, 200);
+        const own = await fetch(`${origin}/api/v1/admin/orders/${order.id}/receipt`, { headers: { ...browserHeaders, Cookie: northCookie } });
+        assert.equal(own.status, 200); assert.equal((await own.json()).data.issuer.trn, '100000000000001');
+        assert.equal((await fetch(`${origin}/api/v1/admin/orders/${order.id}/receipt`, { headers: { ...browserHeaders, Cookie: southCookie } })).status, 404);
+        assert.equal((await fetch(`${origin}/api/v1/admin/orders/${order.id}/receipt`, { headers: browserHeaders })).status, 401);
+        assert.equal((await fetch(`${origin}/api/v1/receipts/${order.id}.${'A'.repeat(43)}`, { headers: browserHeaders })).status, 404);
+      });
+      await db.collection('users').deleteOne({ _id: new ObjectId(admin.id) });
     });
 
     await t.test('both real HTTP stacks reject forged money, return authoritative prices, and preserve legacy historical reads', async () => {
