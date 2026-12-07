@@ -69,8 +69,13 @@ test('CI runs once per PR head; the protected gate and deployment use the same i
   assert.match(ci, /^name: CI/m);
   assert.doesNotMatch(ci, /^ {2}push:/m);
   assert.match(ci, /ref: \$\{\{ github.event.pull_request.head.sha \|\| github.sha \}\}/);
-  assert.doesNotMatch(ci, /playwright install|test:e2e:smoke|smoke:foundation|smoke:storefront/);
-  assert.match(ci, /needs: \[changes, quality, api, build\]/);
+  // PRs run only the storefront purchase-path subset; the full suite and its system-library install stay manual.
+  assert.doesNotMatch(ci, /test:e2e:smoke|smoke:foundation|smoke:storefront|--with-deps/);
+  assert.match(ci, /run: npm run test:e2e:storefront/);
+  assert.match(ci, /needs: \[changes, quality, api, build, browser\]/);
+  assert.match(ci, /"browser:\$BROWSER_RESULT"/);
+  const scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts as Record<string, string>;
+  assert.match(scripts['test:e2e:storefront'] ?? '', /^playwright test tests\/e2e\/storefront\.spec\.ts /);
   assert.match(ci, /test "\$CHANGES_RESULT" = success/);
   assert.match(ci, /if \[ "\$RUNTIME" = false \]; then expected=skipped; fi/);
   const browser = readFileSync('.github/workflows/browser.yml', 'utf8');
