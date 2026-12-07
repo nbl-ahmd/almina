@@ -10,10 +10,12 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
 import { deliveryEmirates, reverseLocationDtoSchema, deliveryCoverageDtoSchema, type ReverseLocation, type DeliveryCoverage } from '@almina/contracts';
 import { areaEvent, savedArea, saveArea, savedPoint, savePoint, clearPoint, skipLocationPrompt, type DeliveryArea, type SavedPoint } from '../lib/location/browser';
-import { browserEnvironment, guidanceFor, requestPosition, type Guidance } from '../lib/location/access';
+import { approximateMeters, browserEnvironment, guidanceFor, requestPosition, type Guidance } from '../lib/location/access';
 import type { MapSettle, MapTarget } from './location-pin-map';
 import { Icon } from './storefront-icon';
 import { ArrowLeftIcon, ArrowPathIcon, CheckCircleIcon, ChevronRightIcon, CrosshairIcon, ExclamationTriangleIcon, MapIcon, MapPinIcon } from './storefront-icons';
+/** Ras Al Khaimah city, inland, close enough to read street names (the lookup needs zoom 15 or more). */
+const defaultView = { latitude: 25.7915, longitude: 55.9655, zoom: 14 };
 const LocationPinMap = dynamic(() => import('./location-pin-map'), { ssr: false, loading: () => <div className="h-full min-h-60 w-full animate-pulse bg-surface motion-reduce:animate-none" aria-hidden="true" /> });
 const copy = (ar: boolean) => ({
   useLocation: ar ? 'استخدام موقعي الحالي' : 'Use current location',
@@ -27,6 +29,8 @@ const copy = (ar: boolean) => ({
   back: ar ? 'رجوع' : 'Back',
   confirm: ar ? 'تأكيد الموقع' : 'Confirm location',
   zoomIn: ar ? 'قرّب الخريطة أكثر لتحديد موقعك بدقة.' : 'Zoom in more to place the pin exactly.',
+  zoomHere: ar ? 'تكبير هنا' : 'Zoom in here',
+  approximate: ar ? 'الموقع تقريبي. حرّك الخريطة ليستقر الدبوس على باب منزلك.' : 'Your location is approximate. Move the map so the pin sits on your door.',
   move: ar ? 'حرّك الخريطة ليستقر الدبوس على باب منزلك.' : 'Move the map so the pin sits on your door.',
   looking: ar ? 'جارٍ البحث عن العنوان…' : 'Finding the address…',
   outside: ar ? 'نوصل داخل الإمارات فقط. حرّك الدبوس إلى عنوان في الإمارات.' : 'We deliver within the UAE only. Move the pin to a UAE address.',
@@ -82,7 +86,8 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
   const [working, setWorking] = useState(false);
   const [message, setMessage] = useState('');
   const [guidance, setGuidance] = useState<Guidance | null>(null);
-  const [start, setStart] = useState({ latitude: 25.79, longitude: 55.94, zoom: 12 });
+  const [approximate, setApproximate] = useState(false);
+  const [start, setStart] = useState(defaultView);
   const [target, setTarget] = useState<MapTarget | undefined>();
   const [center, setCenter] = useState<MapSettle | null>(null);
   const [lookup, setLookup] = useState<Lookup>({ state: 'idle' });
@@ -158,12 +163,13 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
     if (id !== request.current) return;
     setWorking(false); setMessage('');
     if (!found.ok) { explainFailure(found.failure); return; }
+    setApproximate(found.accuracy > approximateMeters);
     if (toMap) { setStart({ latitude: found.latitude, longitude: found.longitude, zoom: 17 }); setCenter(null); setLookup({ state: 'loading' }); setView('map'); }
     else setTarget({ latitude: found.latitude, longitude: found.longitude, zoom: 17, nonce: Date.now() });
   }
   function chooseOnMap() {
-    setGuidance(null); setMessage('');
-    setStart(point ? { latitude: point.latitude, longitude: point.longitude, zoom: 17 } : { latitude: 25.79, longitude: 55.94, zoom: 12 });
+    setGuidance(null); setMessage(''); setApproximate(false);
+    setStart(point ? { latitude: point.latitude, longitude: point.longitude, zoom: 17 } : defaultView);
     setCenter(null); setLookup({ state: point ? 'loading' : 'zoom' }); setView('map');
   }
   function chooseBookAddress(item: BookAddress) {
@@ -225,6 +231,8 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
             <span className="min-w-0">{lookup.state === 'ok' && lookup.result ? <><strong className="block text-[15px]">{lookup.result.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{lookup.result.address}</span></>
               : lookup.state === 'loading' ? c.looking : lookup.state === 'outside' ? c.outside : lookup.state === 'busy' ? c.busy : lookup.state === 'failed' ? c.failed : lookup.state === 'zoom' ? c.zoomIn : c.move}</span>
           </div>
+          {lookup.state === 'zoom' && center ? <Button variant="outline" type="button" onClick={() => setTarget({ latitude: center.latitude, longitude: center.longitude, zoom: 17, nonce: Date.now() })}>{c.zoomHere}</Button> : null}
+          {approximate && lookup.state !== 'zoom' ? <p role="status" className="m-0 text-[13px] text-muted">{c.approximate}</p> : null}
           {lookup.state === 'ok' && coverage?.status === 'serviceable' ? <p role="status" className="m-0 text-[13px] font-medium text-action-text">{c.covered(coverage.estimatedMinutes, coverage.deliveryFeeMinor)}</p> : null}
           {lookup.state === 'ok' && coverage?.freeDelivery && lookup.result?.emirate === coverage.freeDelivery.emirate ? <p role="status" className="m-0 text-[13px] font-medium text-action-text">{coverage.freeDelivery.inside ? c.freeIn(coverage.freeDelivery.radiusKm) : c.freeOut(coverage.freeDelivery.radiusKm)}</p> : null}
           {coverage?.status === 'outside' ? <p role="alert" className="m-0 text-[13px] font-medium text-error">{c.notCovered}</p> : null}
