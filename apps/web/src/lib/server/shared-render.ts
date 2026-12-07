@@ -4,7 +4,10 @@ import { locale as pathLocale } from 'next/root-params';
 
 /** True while rendering a cacheable twin (its language is in the path). A shared page is stored and served to everyone, so a read that
  *  failed must fail the render (Next then keeps the last good copy) instead of being replaced by an empty shelf. */
-export const isSharedRender = cache(async (): Promise<boolean> => Boolean(await pathLocale().catch(() => undefined)));
+export const isSharedRender = cache(async (): Promise<boolean> => {
+  // Outside a page render (a route handler, a server action) there is no path language and the call may throw instead of rejecting.
+  try { return Boolean(await pathLocale()); } catch { return false; }
+});
 /** A read whose failure a per-request page may hide behind `fallback`; on a shared page the failure propagates. */
 export async function tolerant<T, F>(read: Promise<T>, fallback: F): Promise<T | F> {
   try { return await read; } catch (error) { if (await isSharedRender()) throw error; return fallback; }
