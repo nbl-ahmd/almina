@@ -620,6 +620,7 @@ export function OrderDetail({
               </div>
             ))}
           </dl>
+          {status === 'dispatched' && order.schemaVersion === 2 ? <p className="mt-3 mb-0 text-sm"><Link href={`/admin/receipts/${id}`} prefetch={false} className="font-semibold underline">View VAT receipt</Link></p> : null}
         </Card>
       </div>
       {order.channel==='wholesale'?<Card title="Business at time of order" description="Recorded when the order was placed. Later account edits do not change these details."><dl className="m-0 grid gap-2 [&>div]:rounded-lg [&>div]:bg-soft [&>div]:px-4 [&>div]:py-3 [&_dt]:text-xs [&_dt]:text-mute [&_dd]:m-0 [&_dd]:mt-0.5 [&_dd]:break-words [&_dd]:text-sm [&_dd]:font-medium">{[['businessName','Business'],['typeId','Business type'],['contactName','Contact'],['phone','Business phone'],['tradeLicense','Trade licence'],['taxRegistrationNumber','Tax registration number']].map(([key,label])=><div key={key}><dt>{label}</dt><dd>{display(record(order.wholesale)[key!])}</dd></div>)}</dl></Card>:null}

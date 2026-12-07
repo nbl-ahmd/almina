@@ -101,6 +101,19 @@ export function createStorefrontFixture(tls, { includeRecovered = false, include
       } else send();
       return;
     }
+    // Synthetic VAT receipts for the receipt pages: one ready, one waiting for dispatch. Amounts add up as the API guarantees.
+    const receiptMatch = /^\/api\/v1\/receipts\/([a-f0-9]{24})\.[A-Za-z0-9_-]{43}$/.exec(url.pathname);
+    if (receiptMatch) {
+      const requestId = '00000000-0000-4000-8000-000000000001';
+      if (receiptMatch[1] === 'bbbbbbbbbbbbbbbbbbbbbbbb') { res.statusCode = 409; res.end(JSON.stringify({ error: { code: 'RECEIPT_NOT_READY', message: 'Not ready' }, requestId })); return; }
+      if (receiptMatch[1] !== 'aaaaaaaaaaaaaaaaaaaaaaaa') { res.statusCode = 404; res.end(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'Not found' }, requestId })); return; }
+      res.end(JSON.stringify({ requestId, data: { orderId: 'OD5001', placedAt: '2026-12-01T08:00:00.000Z', dispatchedAt: '2026-12-02T10:00:00.000Z', taxInvoiceNumber: 'POS-1001',
+        issuer: { legalName: 'Synthetic North Pharmacy LLC', address: 'Unit 1, Synthetic Street, Ras Al Khaimah', trn: '100000000000001' },
+        customer: { name: 'Synthetic Shopper', address: 'Villa 9, Al Hamra, Ras Al Khaimah' }, vatMode: 'inclusive', paymentMethod: 'cash',
+        lines: [{ name: 'Synthetic cream', quantity: 2, taxRateBps: 500, netMinor: 3810, taxMinor: 190, grossMinor: 4000 }, { name: 'Synthetic zero-rated item', quantity: 1, taxRateBps: 0, netMinor: 1250, taxMinor: 0, grossMinor: 1250 }],
+        netMinor: 5060, taxMinor: 190, deliveryFeeMinor: 1000, totalMinor: 6250, currency: 'AED' } }));
+      return;
+    }
     if (url.pathname === '/api/v1/catalog/sitemap') {
       const kind = url.searchParams.get('kind');
       res.end(JSON.stringify({ requestId: '00000000-0000-4000-8000-000000000000', data: {

@@ -48,3 +48,13 @@ test('rendered order content is sent as html and text instead of the hosted temp
   const request = applicationEmailRequest({ kind: 'order', to: 'c@example.invalid', eventId: 'OD7001', variables: { ORDER_ID: 'OD7001', TOTAL: 'AED 1.00' }, content: { subject: 'S', html: '<p>h</p>', text: 't' } }) as Record<string, unknown>;
   assert.equal(request.subject, 'S'); assert.equal(request.html, '<p>h</p>'); assert.equal('template' in request, false);
 });
+
+test('the confirmation links to the VAT receipt only over https, in both the HTML and the text', () => {
+  const url = 'https://alminapharmacy.com/receipt/0123456789abcdef01234567.' + 'A'.repeat(43);
+  const mail = customerOrderEmail(emailOrder(order, images), { origin: 'https://alminapharmacy.com', receiptUrl: url });
+  assert.ok(mail.html.includes(`href="${url}"`) && mail.html.includes('View your VAT receipt'));
+  assert.ok(mail.text.includes(url));
+  const plain = customerOrderEmail(emailOrder(order, images), { origin: 'https://alminapharmacy.com', receiptUrl: 'javascript:alert(1)' });
+  assert.ok(!plain.html.includes('javascript:') && !plain.html.includes('VAT receipt') && !plain.text.includes('javascript:'));
+  assert.ok(!customerOrderEmail(emailOrder(order, images)).html.includes('VAT receipt'));
+});

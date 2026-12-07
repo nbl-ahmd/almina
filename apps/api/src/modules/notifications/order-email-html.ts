@@ -119,7 +119,7 @@ const panel = (inner: string) => `<table role="presentation" width="100%" cellpa
 const button = (href: string, label: string) => `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:999px;background:${ACTION}"><a href="${escapeHtml(href)}" style="display:inline-block;padding:13px 26px;border-radius:999px;font:700 15px/20px ${FONT};color:#ffffff;text-decoration:none">${escapeHtml(label)}</a></td></tr></table>`;
 
 /** Confirmation sent to the customer after checkout. */
-export function customerOrderEmail(order: EmailOrder, options: { origin?: string; supportEmail?: string } = {}) {
+export function customerOrderEmail(order: EmailOrder, options: { origin?: string; supportEmail?: string; receiptUrl?: string } = {}) {
   const name = firstName(order.customerName);
   const header = `<tr><td style="padding:14px 28px 4px">${pill('Order received', TINT, ACTION)}`
     + `<h1 style="margin:12px 0 8px;font:800 26px/32px ${FONT};color:${INK}">Thank you${name ? `, ${escapeHtml(name)}` : ''}!</h1>`
@@ -134,6 +134,7 @@ export function customerOrderEmail(order: EmailOrder, options: { origin?: string
   const body = section('Order details', panel(meta)) + section('Your items', itemsTable(order) + summaryTable(order))
     + (delivery ? section('Delivering to', panel(delivery)) : '')
     + `<tr><td style="padding:18px 28px 0;font:14px/22px ${FONT};color:${MUTED}">${escapeHtml(payment)}</td></tr>`
+    + (safeUrl(options.receiptUrl) ? `<tr><td style="padding:12px 28px 0;font:14px/22px ${FONT};color:${MUTED}">Need a VAT receipt? <a href="${escapeHtml(safeUrl(options.receiptUrl)!)}" style="color:${ACTION};font-weight:600">View your VAT receipt</a>. It is ready once your order is on its way.</td></tr>` : '')
     + (isOrigin(options.origin) ? `<tr><td style="padding:20px 28px 0">${button(options.origin, 'Continue shopping')}</td></tr>` : '');
   const help = options.supportEmail ? `Questions about your order? Reply to this email or write to ${escapeHtml(options.supportEmail)} and quote ${escapeHtml(order.orderId)}.` : `Questions about your order? Reply to this email and quote ${escapeHtml(order.orderId)}.`;
   const footer = `<div style="padding-bottom:8px;color:${INK};font-weight:600">${help}</div>Al Mina Pharmacy &middot; Ras Al Khaimah, United Arab Emirates<br>You are receiving this because an order was placed with this e-mail address at Al Mina Pharmacy.`;
@@ -142,6 +143,7 @@ export function customerOrderEmail(order: EmailOrder, options: { origin?: string
     '', ...(order.subtotalMinor !== undefined ? [`Subtotal: ${aed(order.subtotalMinor)}`] : []),
     ...(order.deliveryFeeMinor !== undefined ? [`Delivery: ${order.deliveryFeeMinor === 0 ? 'Free' : aed(order.deliveryFeeMinor)}`] : []),
     `Total: ${aed(order.totalMinor) || 'see your order'}`, `Payment: ${order.paymentLabel}`, ...(order.address ? ['', `Delivering to: ${order.address}`] : []), '', payment,
+    ...(safeUrl(options.receiptUrl) ? ['', `VAT receipt (ready once your order is on its way): ${safeUrl(options.receiptUrl)}`] : []),
     '', `Questions? Reply to this email and quote ${order.orderId}.`].join('\n');
   return { subject: `We received your Al Mina order ${order.orderId}`, html: shell({ preheader: `Order ${order.orderId} received — ${aed(order.totalMinor)}`, ...(options.origin ? { origin: options.origin } : {}), header, body, footer }), text };
 }
