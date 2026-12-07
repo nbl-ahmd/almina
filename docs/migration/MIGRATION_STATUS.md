@@ -2,6 +2,10 @@
 
 The ten Ras Al Khaimah pages (hub, branches, areas and hotels) now also exist in Arabic under `/ar/ras-al-khaimah/…`, with the same slugs. Each pair carries hreflang both ways, and the Arabic addresses are in the sitemap. An `/ar/` address now always renders in Arabic, shell included, whatever the language cookie says; this also applies to the existing `/ar/` growth pages. Google listing names are kept as listed. The Arabic copy needs review by a native speaker. See `ARABIC_LOCAL_PAGES_2026-12-07.md`.
 
+## 2026-12-07 — Storefront browser tests on every PR (branch `claude/pr-browser-checks`, stacked on `claude/fix-cart-locale`)
+
+Pull request CI now runs the storefront purchase path, navigation and Arabic browser cases (`npm run test:e2e:storefront`, about 30 cases), and the `verify` gate requires them. The full Playwright suite stays manual. The stale Arabic delivery-area locator is fixed. See `CI_2026-10-23.md`.
+
 ## 2026-12-07 — Google review requests after dispatch (branch `claude/review-requests`, not deployed)
 
 The day after a retail order is dispatched, the customer gets one neutral email asking for a Google review of the dispatching branch. It is off until an administrator turns it on, asks only about orders dispatched after that, and asks each address at most once every 90 days. The email has a "Don't ask me again" link and a one-click unsubscribe header. Per-branch review links and Google names are set in Admin → Branches. The email comes from the offers sender and shares the marketing budget. WhatsApp is a follow-up. See `REVIEW_REQUESTS_2026-12-07.md`.

@@ -20,14 +20,14 @@ test('Arabic header labels and delivery dialog persist canonical area values acr
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/cart');
   await expect(page.getByRole('combobox', { name: 'ابحث عن المنتجات' })).toHaveAttribute('placeholder', 'ابحث عن منتجات أو علامات تجارية');
-  await page.getByRole('button', { name: 'اختر منطقة التوصيل', exact: true }).click();
+  await page.getByRole('button', { name: /^التوصيل إلى/ }).click();
   await page.getByRole('combobox', { name: 'إمارة التوصيل' }).selectOption('Dubai');
   await page.getByRole('textbox', { name: 'مدينة / منطقة التوصيل' }).fill('البرشاء');
   await page.getByRole('button', { name: 'حفظ منطقة التوصيل', exact: true }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem('almina.delivery-area.v1')) || '{}')).toEqual({ emirate: 'Dubai', city: 'البرشاء' });
   await page.reload();
-  await expect(page.getByRole('button', { name: 'اختر منطقة التوصيل', exact: true })).toContainText('البرشاء');
+  await expect(page.getByRole('button', { name: /^التوصيل إلى/ })).toContainText('البرشاء');
   await expect(page.locator('.storefront-shell')).toHaveAttribute('dir', 'rtl');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
