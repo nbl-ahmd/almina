@@ -196,6 +196,7 @@ try {
   }
   assert.deepEqual(allUrls.sort(), ['/', '/products', '/categories', '/offers', '/about', '/contact', '/brands', '/ras-al-khaimah',
     ...['jazeera-al-hamra', 'al-hamra-jazeera-smart', 'sheikh-saqr-city', 'al-hudeeba', 'al-marjan-island', 'mina-al-arab', 'al-hamra', 'al-riffah', 'hotels-and-resorts'].map(slug => `/ras-al-khaimah/${slug}`),
+    '/ar/ras-al-khaimah', ...['jazeera-al-hamra', 'al-hamra-jazeera-smart', 'sheikh-saqr-city', 'al-hudeeba', 'al-marjan-island', 'mina-al-arab', 'al-hamra', 'al-riffah', 'hotels-and-resorts'].map(slug => `/ar/ras-al-khaimah/${slug}`),
     '/returns', '/shipping', '/terms', '/privacy',
     '/products/daily-care--PD0001', '/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa', ...recoveredPaths].map(path => `${canonical}${path}`).sort());
   assert.equal((await fetch(`${origin}/sitemaps/orders/first.xml`)).status, 404);

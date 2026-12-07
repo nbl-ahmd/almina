@@ -203,7 +203,7 @@ test('local pages: public paths, branch data and Google Maps links agree', async
 
 test('Arabic local pages: every page has complete Arabic copy, an indexable /ar address and a language twin', async () => {
   const { localBranches, localAreas, localPaths, arabicLocalPaths, otherAreas, otherAreasAr } = await import('../apps/web/src/lib/local-seo');
-  const { localCounterpart } = await import('../apps/web/src/components/language-switcher');
+  const { localCounterpart } = await import('../apps/web/src/lib/local-counterpart');
   const arabic = /[\u0600-\u06FF]/;
   assert.equal(arabicLocalPaths.length, localPaths.length);
   for (const [i, path] of arabicLocalPaths.entries()) {
