@@ -156,6 +156,9 @@ test('product titles and descriptions are built from real fields and drop boiler
   assert.equal(productTitle('Panadol Extra 24 Tablets'), 'Buy Panadol Extra 24 Tablets Online in Ras Al Khaimah');
   assert.equal(productTitle('Plain name', '', 'Custom staff title | Al Mina Pharmacy'), 'Custom staff title');
   assert.equal(productTitle('Plain name', '', 'Plain name | Al Mina Pharmacy'), 'Buy Plain name Online in Ras Al Khaimah');
+  for (const boiler of ['View pack details and shop with Al Mina Pharmacy in Ras Al Khaimah.', 'Davey licorice-root hand cream, 100 g. View pack details and shop with Al Mina Pharmacy in Ras Al Khaimah.', 'View product details at Al Mina Pharmacy, Ras Al Khaimah, UAE. More text to pass the length gate.'])
+    assert.match(productDescription({ name: 'Cream', category: 'Skin', staff: boiler }), /^Buy Cream online/);
+  assert.equal(productTitle('CeraVe Hand Cream 85 g', '', 'CeraVe Hand Cream  85g | Al Mina Pharmacy'), 'Buy CeraVe Hand Cream 85 g Online in Ras Al Khaimah');
   const generic = 'CeraVe Thera Hand Cream Frg Free 85 g. View the listed size, model and pack details and order from Al Mina Pharmacy in Ras Al Khaimah.';
   const built = productDescription({ name: 'CeraVe Thera Hand Cream Frg Free 85 g', brand: 'CeraVe', category: 'Hand Care', optionLabel: '85 g', staff: generic });
   assert.ok(!/listed size/i.test(built));

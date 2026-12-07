@@ -4,7 +4,8 @@ import { siteName } from './seo';
  * Search-result and link-preview copy built from the real catalogue fields.
  * Staff-written SEO fields win when they say something specific; boilerplate from old imports does not.
  */
-const GENERIC = /view the listed size|model and pack details|explore .* in .* at al mina pharmacy/i;
+// The four templates found on production product pages (audit crawl, 784 products) plus the code's own old fallback.
+const GENERIC = /view the listed size|model and pack details|view pack details and shop|(?:view|explore) product details at al mina pharmacy|explore .* in .* at al mina pharmacy/i;
 /** Abbreviations found in imported supplier names. Used for metadata only; the catalogue name itself is never rewritten. */
 const NAME_FIXES: [RegExp, string][] = [
   [/\bFrg\.?\s+Free\b/gi, 'Fragrance Free'], [/\bFrg\b/gi, 'Fragrance'], [/\bCeraVe\s+Thera\b/gi, 'CeraVe Therapeutic'],
@@ -17,7 +18,9 @@ const suffixLength = ` | ${siteName}`.length;
 export function productTitle(name: string, optionLabel = '', staff = '') {
   // A title staff actually edited (not just the name plus the site suffix) is kept as written.
   const edited = staff.replace(/\s*\|\s*Al Mina Pharmacy\s*$/i, '').trim();
-  if (edited && edited.toLowerCase() !== name.trim().toLowerCase()) return edited;
+  const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '');
+  // Compared on letters and digits only, so spacing, punctuation or an appended size do not make an import look hand-written.
+  if (edited && !plain(edited).startsWith(plain(name)) && !plain(name).startsWith(plain(edited))) return edited;
   const base = seoProductName(name);
   const labelled = optionLabel && !base.toLowerCase().includes(optionLabel.toLowerCase()) ? `${base} — ${optionLabel}` : base;
   // Long supplier names cannot fit; "Buy … Online" still tells a shopper and a link preview what the page is.
