@@ -1,14 +1,26 @@
 'use client';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { localeCookie, type Locale } from '../lib/i18n';
+
+const englishLocal = /^\/ras-al-khaimah(\/|$)/, arabicLocal = /^\/ar\/ras-al-khaimah(\/|$)/;
+/** The local pages (branches, areas, hotels) have an English and an Arabic address with the same slug. Other pages answer the
+ *  language preference at their own address. */
+export function localCounterpart(pathname: string, next: Locale) {
+  if (next === 'ar' && englishLocal.test(pathname)) return '/ar' + pathname;
+  if (next === 'en' && arabicLocal.test(pathname)) return pathname.slice(3);
+  return null;
+}
 
 /** Switches the storefront language preference. The choice is a UI preference only; content stays CMS-reviewed. */
 export function LanguageSwitcher({ locale, label, size = 'compact' }: { locale: Locale; label: string; size?: 'compact' | 'default' }) {
-  const router = useRouter();
+  const router = useRouter(), pathname = usePathname();
   function choose(next: Locale) {
-    if (next === locale) return;
+    const target = localCounterpart(pathname, next);
+    if (next === locale && !target) return;
     document.cookie = `${localeCookie}=${next}; path=/; max-age=31536000; samesite=lax`;
-    router.refresh();
+    // A full load: the shell's language and direction are set by the layout, which a client navigation keeps.
+    if (target) window.location.assign(target + window.location.search);
+    else router.refresh();
   }
   const dimensions = size === 'default' ? 'text-sm' : 'text-[13px]';
   // Opt out of inherited commerce-button styling; these are quiet utility actions.

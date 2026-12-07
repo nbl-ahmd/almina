@@ -15,6 +15,7 @@ import { cachedRouteFor, isPublicCacheInternalPath, knownHeader } from './lib/pu
 import { knownProductPaths, knownPublicPaths } from './lib/public-cache-known';
 import { scriptPolicy } from './lib/security/script-policy';
 import { analyticsAssetsOrigin } from './lib/analytics/policy';
+import { localeCookie } from './lib/i18n';
 export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const isMediaHost = request.nextUrl.hostname === new URL(mediaOrigin).hostname;
   if (request.nextUrl.pathname.startsWith('/media/') || isMediaHost) {
@@ -100,6 +101,12 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   // Always overwrite untrusted incoming nonce/CSP headers.
   if (nonce) { headers.set('x-nonce', nonce); headers.set('Content-Security-Policy', policy); }
   else { headers.delete('x-nonce'); headers.delete('Content-Security-Policy'); } // a shared page must not receive a caller's nonce
+  // An /ar/ address is the Arabic page whatever language the visitor chose before (search engines send no cookie at all), so the
+  // page and its shell render in Arabic. Only this request's copy of the language cookie changes; nothing is written back.
+  if (/^\/ar(\/|$)/.test(request.nextUrl.pathname)) {
+    const others = (headers.get('cookie') ?? '').split(/;\s*/).filter(part => part && !part.startsWith(localeCookie + '='));
+    headers.set('cookie', [...others, `${localeCookie}=ar`].join('; '));
+  }
   // The rewrite rules for address families look for this; only the check above may set it.
   if (route?.known) headers.set(knownHeader, '1'); else headers.delete(knownHeader);
   const response = NextResponse.next({ request: { headers } });

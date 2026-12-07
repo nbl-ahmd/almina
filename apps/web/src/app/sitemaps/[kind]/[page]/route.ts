@@ -7,7 +7,7 @@ import { getCollectionProducts } from '../../../../lib/server/collections';
 import { getWebEnvironment } from '../../../../lib/server/env';
 import { sitemapPage, xmlResponse, unavailableSitemap } from '../../../../lib/server/sitemap';
 import { policyPaths } from '../../../../lib/policies';
-import { localPaths } from '../../../../lib/local-seo';
+import { arabicLocalPaths, localPaths } from '../../../../lib/local-seo';
 export const dynamic = 'force-dynamic';
 /** The same rule that marks a category page noindex, so the sitemap never submits one. A few reads at a time. */
 async function withProducts<T>(items: readonly T[], filter: (item: T) => Parameters<typeof categoryHasNoProducts>[0]) {
@@ -56,7 +56,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ kin
         if (!found) brandPaths.push('/brands/' + slug);
       }
     }
-    const staticPaths = ['/', '/products', '/categories', '/offers', '/about', '/contact', ...localPaths, '/brands',
+    const staticPaths = ['/', '/products', '/categories', '/offers', '/about', '/contact', ...localPaths, ...arabicLocalPaths, '/brands',
       ...(hasGuides ? ['/health-guides'] : []), policyPaths.returns, policyPaths.shipping, policyPaths.terms, policyPaths.privacy];
     let entries: { path: string; lastmod?: string | undefined }[];
     if (staticKind) entries = [...new Set([...staticPaths, ...editorial, ...eligibleCollections, ...brandPaths])].map(path => ({ path }));

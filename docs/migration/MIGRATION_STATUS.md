@@ -1,3 +1,7 @@
+## 2026-12-07 — Arabic local pages (branch `claude/arabic-local-pages`, not deployed)
+
+The ten Ras Al Khaimah pages (hub, branches, areas and hotels) now also exist in Arabic under `/ar/ras-al-khaimah/…`, with the same slugs. Each pair carries hreflang both ways, and the Arabic addresses are in the sitemap. An `/ar/` address now always renders in Arabic, shell included, whatever the language cookie says; this also applies to the existing `/ar/` growth pages. Google listing names are kept as listed. The Arabic copy needs review by a native speaker. See `ARABIC_LOCAL_PAGES_2026-12-07.md`.
+
 ## 2026-12-07 — Opt-ins at checkout (branch `claude/checkout-consent`, stacked on `claude/signup-consent`, not deployed)
 
 Checkout now offers the same unticked email and WhatsApp opt-ins. Guests join `marketing_contacts` and `whatsapp_contacts`; signed-in shoppers have their account updated. Each grant is tied to its order and is recorded after the order commits, never inside the order. Opt-ins are grants only. **Deploy the API first, then the web.** Details: [sign-up consent, follow-up](SIGNUP_CONSENT_2026-12-07.md#follow-up-opt-ins-at-checkout-branch-claudecheckout-consent-stacked-on-this-one).

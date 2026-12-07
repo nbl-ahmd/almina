@@ -201,6 +201,41 @@ test('local pages: public paths, branch data and Google Maps links agree', async
   assert.deepEqual(node.sameAs, [branchMapsUrl(localBranches[0]!)]);
 });
 
+test('Arabic local pages: every page has complete Arabic copy, an indexable /ar address and a language twin', async () => {
+  const { localBranches, localAreas, localPaths, arabicLocalPaths, otherAreas, otherAreasAr } = await import('../apps/web/src/lib/local-seo');
+  const { localCounterpart } = await import('../apps/web/src/components/language-switcher');
+  const arabic = /[\u0600-\u06FF]/;
+  assert.equal(arabicLocalPaths.length, localPaths.length);
+  for (const [i, path] of arabicLocalPaths.entries()) {
+    assert.equal(path, '/ar' + localPaths[i]);
+    assert.ok(isPublicPath(path), path);
+    assert.equal(localCounterpart(localPaths[i]!, 'ar'), path);
+    assert.equal(localCounterpart(path, 'en'), localPaths[i]);
+  }
+  assert.equal(isPublicPath('/ar/ras-al-khaimah/not-a-page'), false);
+  // Other pages keep their address; the language preference alone changes them.
+  for (const path of ['/', '/products', '/ar/shop/skin-care', '/ras-al-khaimahx']) {
+    assert.equal(localCounterpart(path, 'ar'), null, path);
+    assert.equal(localCounterpart(path, 'en'), null, path);
+  }
+  assert.equal(otherAreasAr.length, otherAreas.length);
+  for (const branch of localBranches) {
+    // Google listing names stay as listed; only the main branch, whose listing is the pharmacy's own name, is named in Arabic.
+    assert.equal(branch.ar.name, branch.listedName === 'Al Mina Pharmacy' ? 'صيدلية الميناء' : branch.listedName, branch.slug);
+    for (const text of [branch.ar.area, branch.ar.address, branch.ar.intro, ...branch.ar.serves]) assert.match(text, arabic, branch.slug);
+    assert.equal(branch.ar.serves.length, branch.serves.length, branch.slug);
+  }
+  for (const area of localAreas) {
+    const { ar } = area;
+    for (const text of [ar.name, ar.title, ar.description, ar.lead, ...ar.paragraphs, ...ar.landmarks, ...ar.faqs.flatMap(item => [item.q, item.a])]) assert.match(text, arabic, area.slug);
+    assert.equal(ar.faqs.length, area.faqs.length, area.slug);
+    assert.equal(ar.paragraphs.length, area.paragraphs.length, area.slug);
+    assert.ok(ar.description.length <= 170, area.slug);
+    // The English pages' promises carry over unchanged: confirm with the branch, totals at checkout.
+    assert.ok(ar.paragraphs.some(text => text.includes('عند إتمام الطلب')), area.slug);
+  }
+});
+
 test('link-preview image defaults to the branded card, product photos still win', () => {
   const plain = pageMetadata('https://shop.example.invalid', true, 'About', 'D', '/about');
   assert.equal((plain.openGraph?.images as { url: string; width: number }[])[0]?.url, 'https://shop.example.invalid/og/default');
