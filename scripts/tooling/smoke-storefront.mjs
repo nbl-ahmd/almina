@@ -111,8 +111,33 @@ try {
   assert.equal(guestRead.status, 401); assert.equal(guestRead.headers.get('set-cookie'), null);
   const staleHint = await fetch(`${origin}/api/customer/me`, { headers: { cookie: 'almina_cs=1' } });
   assert.equal(staleHint.status, 401); assert.match(staleHint.headers.get('set-cookie') ?? '', /^almina_cs=;/);
+  // Phase 3: each further cacheable page, in both languages, with the same guarantees as /about.
+  for (const [path, text] of [['/privacy', 'Privacy policy'], ['/terms', 'Terms of service'], ['/returns', 'Returns and refunds'], ['/shipping', 'Delivery and shipping'], ['/brands', 'brands'], ['/categories', 'Skin Care']]) {
+    for (const [cookie, lang] of [['', 'en'], ['almina_lang=ar', 'ar']]) {
+      const first = await fetch(`${origin}${path}`, { headers: cookie ? { cookie } : {} });
+      assert.equal(first.status, 200, `${path} ${lang}`);
+      const policy = first.headers.get('content-security-policy');
+      assert.equal(policy.split(';').find(part => part.trim().startsWith('script-src')).trim(), "script-src 'self' 'unsafe-inline'", `${path} shared script policy`);
+      assert.ok(!/nonce-/.test(policy), `${path} carries no nonce in its policy`);
+      assert.ok(!first.headers.get('cache-control')?.includes('no-store') && /s-maxage=\d+/.test(first.headers.get('cache-control') ?? ''), `${path} shared-cache lifetime`);
+      assert.equal(first.headers.get('set-cookie'), null, `${path} sets no cookie`);
+      const html = await first.text();
+      assert.ok(html.toLowerCase().includes(text.toLowerCase()), `${path} content`);
+      assert.ok(html.includes(`lang="${lang}"`), `${path} language`);
+      assert.ok(!/nonce="/.test(html) && !html.includes('data-customer-session'), `${path} HTML is the same for every visitor`);
+      const headers = { ...(cookie ? { cookie } : {}) };
+      assert.equal(await (await fetch(`${origin}${path}`, { headers: { ...headers, cookie: [cookie, 'almina_cart=x; __Host-almina_customer=y'].filter(Boolean).join('; ') } })).text(), html, `${path} ignores cart and session cookies`);
+      assert.equal(await (await fetch(`${origin}${path}?utm_source=x`, { headers })).text(), html, `${path} shares one entry across tracking parameters`);
+    }
+  }
+  // A content query key sends the request to the per-request page, with the strict nonce policy and no shared caching.
+  const grouped = await fetch(`${origin}/categories?group=aaaaaaaaaaaaaaaaaaaaaaaa`);
+  assert.equal(grouped.status, 200);
+  assert.match(grouped.headers.get('content-security-policy'), /script-src[^;]*'nonce-[^']+'/, '?group= keeps the nonce policy');
+  assert.equal(grouped.headers.get('cache-control'), 'private, no-store');
+  assert.ok(/nonce="/.test(await grouped.text()), '?group= renders per request');
   // The internal twin is not an address.
-  for (const path of ['/edge/en/about', '/edge/ar/about', '/edge/fr/about', '/edge']) assert.equal((await fetch(`${origin}${path}`)).status, 404, path);
+  for (const path of ['/edge/en/about', '/edge/ar/about', '/edge/fr/about', '/edge', '/edge/en/brands', '/edge/en/categories', '/edge/ar/privacy']) assert.equal((await fetch(`${origin}${path}`)).status, 404, path);
   assert.ok(!strictOther.find(part => part.startsWith('script-src')).includes("'unsafe-inline'"));
   const literalQuery = new URLSearchParams({ q: 'Daily[', literal: 'true' });
   const literalSearch = await fetch(`${origin}/search?${literalQuery}`);
