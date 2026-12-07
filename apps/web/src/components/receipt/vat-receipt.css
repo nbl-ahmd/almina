@@ -37,8 +37,9 @@
 }
 @media print {
   @page { margin: 14mm; }
-  body * { visibility: hidden !important; }
-  .vat-receipt, .vat-receipt * { visibility: visible !important; }
-  .vat-receipt { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; margin: 0; border: 0; padding: 0; }
+  /* Remove (not just hide) everything except the receipt and the elements that contain it, so no blank pages follow. */
+  body *:not(:has(.vat-receipt)):not(.vat-receipt):not(.vat-receipt *) { display: none !important; }
+  body *:has(.vat-receipt) { margin: 0 !important; padding: 0 !important; min-height: 0 !important; height: auto !important; border: 0 !important; box-shadow: none !important; }
+  .vat-receipt { width: 100%; max-width: none; margin: 0; border: 0; padding: 0; }
   .vat-receipt__print { display: none !important; }
 }

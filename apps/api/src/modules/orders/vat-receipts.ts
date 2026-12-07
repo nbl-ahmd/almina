@@ -25,8 +25,11 @@ export async function saveTaxIssuers(db: Db, raw: unknown, actor: string): Promi
   if (!ObjectId.isValid(actor)) throw new HttpError(400, 'INVALID_REQUEST');
   const parsed = taxIssuersSchema.safeParse(raw);
   if (!parsed.success) throw new HttpError(400, 'INVALID_REQUEST');
-  const value = parsed.data, routing = await readOrderRouting(db);
-  if (value.branches.some(branch => !routing.branches.some(known => known.id === branch.branchId))) throw new HttpError(400, 'INVALID_REQUEST');
+  const routing = await readOrderRouting(db), stored = await readTaxIssuers(db);
+  const known = (id: string) => routing.branches.some(branch => branch.id === id);
+  // A removed branch's row is dropped quietly (a receipt already issued keeps its own snapshot); an id that never existed is refused.
+  if (parsed.data.branches.some(branch => !known(branch.branchId) && !stored.branches.some(row => row.branchId === branch.branchId))) throw new HttpError(400, 'INVALID_REQUEST');
+  const value = { ...parsed.data, branches: parsed.data.branches.filter(branch => known(branch.branchId)) };
   try {
     const result = await db.collection<Document & { _id: string }>('growth_settings').updateOne({ _id: settingsId, revision: value.revision },
       { $set: { defaultIssuer: value.defaultIssuer, branches: value.branches, revision: value.revision + 1, updatedAt: new Date(), updatedBy: actor } }, { upsert: value.revision === 0 });

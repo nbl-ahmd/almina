@@ -24,7 +24,9 @@ Every amount is copied from the order's frozen `totals`:
 
 ## Issuer snapshot
 
-On first issue, the issuer is frozen in `vat_receipts` (`_id` = the order `_id`; the existing `_id` index is enough). Editing a branch's details later never changes a receipt that was already issued. An insert race is resolved by the duplicate-key error, so both readers see one snapshot.
+The issuer is frozen in `vat_receipts` (`_id` = the order `_id`; the existing `_id` index is enough) the **first time anyone opens the receipt**, not at dispatch. After that, editing a branch's details never changes it. An insert race is resolved by the duplicate-key error, so both readers see one snapshot.
+
+**Limit:** before that first view, the issuer is worked out from the dispatcher's *current* branch and the VAT details *at that moment*. If, between dispatch and first view, a staff member is moved to another branch or a TRN is edited, the receipt uses the new values. Stamping the branch onto the dispatch history entry would close this gap. It changes the order transition, so it is left as a follow-up with its own tests.
 
 ## Access
 
@@ -50,7 +52,7 @@ The receipt shows:
 - per line: quantity, amount excluding VAT, VAT rate, VAT and total;
 - totals: excluding VAT, VAT, delivery, and total paid in AED.
 
-These are the fields of an FTA tax invoice. The legal invoice is still the POS bill. Ask the accountant to confirm that the POS bill itself carries the full set.
+These fields follow the usual UAE tax-invoice contents, but they have **not been checked** against the VAT Executive Regulation. The legal invoice is still the POS bill. Ask the accountant to confirm that the receipt wording is acceptable and that the POS bill itself carries every required field.
 
 ## Deploy order and setup
 
@@ -82,8 +84,14 @@ Revert both deploys. `vat_receipts` and the `growth_settings` document `tax-issu
   - totals that do not add up are refused;
   - wholesale buyer TRN;
   - shopper, branch-staff and unpaid-card scoping;
-  - guest token tampering and key rotation.
+  - guest token tampering and key rotation;
+  - a removed branch never blocks saving the other branches.
+- `tests/commerce-integration.test.ts`:
+  - a receipt read after a real dispatch through `commerce.transition`;
+  - over HTTP: tax-issuer settings are admin-only (403 for a branch login, 401 signed out) and an admin save succeeds;
+  - a branch login reads its own branch's receipt and gets 404 for another branch's.
 - `tests/order-email-html.test.ts`: the receipt link (https only) in the HTML and text versions.
 - `tests/e2e/vat-receipt.spec.ts`:
   - the rendered receipt, noindex and the print view;
+  - the printed PDF is a single A4 page;
   - the "not ready", tampered and malformed link states.

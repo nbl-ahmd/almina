@@ -262,14 +262,15 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
     const db = await getDb();
     send(res, vatReceiptSchema, await vatReceipt(db, placedOnly({ ...await branchOrderFilter(db, user, orderFilter({ limit: 1 }, user)), _id: new ObjectId(id) })));
   });
-  read('/admin/tax-issuers', async (req, res) => {
-    await identity(req, true); validate(emptyQuerySchema, req.query);
-    send(res, taxIssuersSchema, await readTaxIssuers(await getDb()));
-  });
+  // PUT first: `read` adds a 405 catch-all for every other method on this path.
   router.put('/admin/tax-issuers', async (req, res) => {
     const user = await identity(req, true); validate(emptyQuerySchema, req.query);
     verifyBrowserMutation(req, origins, () => new HttpError(403, 'FORBIDDEN'));
     send(res, taxIssuersSchema, await saveTaxIssuers(await getDb(), req.body, user.id));
+  });
+  read('/admin/tax-issuers', async (req, res) => {
+    await identity(req, true); validate(emptyQuerySchema, req.query);
+    send(res, taxIssuersSchema, await readTaxIssuers(await getDb()));
   });
   read('/receipts/:token', async (req, res) => {
     validate(emptyQuerySchema, req.query);

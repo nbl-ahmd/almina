@@ -132,6 +132,14 @@ test('VAT receipts: issuer per branch, frozen snapshot, exact amounts and scoped
       await assert.rejects(vatReceipt(db, placedOnly({ _id: unpaid._id })), { code: 'NOT_FOUND' });
     });
 
+    await t.test('a removed branch never blocks saving the others; its stale row is dropped', async () => {
+      const current = await readTaxIssuers(db);
+      await db.collection<Document & { _id: string }>('growth_settings').updateOne({ _id: 'order-routing' }, { $pull: { branches: { id: southId } } } as never);
+      const saved = await saveTaxIssuers(db, current, String(admin));
+      assert.deepEqual(saved.branches.map(branch => branch.branchId), [northId]);
+      await db.collection<Document & { _id: string }>('growth_settings').updateOne({ _id: 'order-routing' }, { $push: { branches: { id: southId, name: 'Synthetic South', enabled: true, areaIds: [] } } } as never);
+    });
+
     await t.test('guest links are keyed to one order and cannot be altered', async () => {
       const id = new ObjectId(), token = receiptToken(String(id))!;
       assert.match(token, /^[a-f0-9]{24}\.[A-Za-z0-9_-]{43}$/);

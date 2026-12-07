@@ -13,8 +13,11 @@ test('a guest receipt link renders the seller, VAT breakdown and totals, and pri
   for (const text of ['Synthetic North Pharmacy LLC', 'TRN 100000000000001', 'Tax invoice no. POS-1001', 'AED 38.10', 'AED 1.90', '5%', 'AED 62.50']) await expect(receipt).toContainText(text);
   await expect(page.getByRole('button', { name: 'Download PDF / Print' })).toBeVisible();
   await page.emulateMedia({ media: 'print' });
+  // "Save as PDF" must give the receipt alone on one page, with no blank pages left by the hidden site chrome.
+  const pdf = (await page.pdf({ format: 'A4' })).toString('latin1');
+  expect(pdf.match(/\/Type\s*\/Page[^s]/g)?.length).toBe(1);
   await expect(page.getByRole('button', { name: 'Download PDF / Print' })).toBeHidden();
-  await expect(page.locator('header').first()).toHaveCSS('visibility', 'hidden');
+  await expect(page.locator('header').first()).toBeHidden();
   expect(errors).toEqual([]);
 });
 
