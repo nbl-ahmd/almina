@@ -33,6 +33,7 @@ import { ProductGrid, Breadcrumb, StockState } from './storefront';
 import { Icon } from './storefront-icon';
 import { AddToCart } from './cart-controls';
 import { productSignal } from '../lib/analytics/policy';
+import { productDescription, productTitle } from '../lib/seo-copy';
 /** The product page's content, shared by the storefront route and the cacheable twin (`shared`: no request is read, a failed read
  *  fails the render, and the query is empty because the twin never reads it). */
 export async function productMetadata(slug: string, query: Query) {
@@ -47,8 +48,10 @@ export async function productMetadata(slug: string, query: Query) {
   }
   const image = productImages(product).find(image => !image.startsWith('/'));
   const optionLabel = productOptionLabel(product);
-  const title = `${(product.seoTitle || product.name).replace(/\s*\|\s*Al Mina Pharmacy\s*$/i, '')}${optionLabel ? ` — ${optionLabel}` : ''}`;
-  return metadataFor(title, `${optionLabel ? `${optionLabel}. ` : ''}${product.seoDescription || product.summary || product.description || `Explore ${product.name} in ${product.category.name} at Al Mina Pharmacy.`}`.slice(0,160), productHref(product), query, image);
+  // Built from the real catalogue fields: the imported SEO fields are mostly generic ("View the listed size, model and pack details…").
+  const title = productTitle(product.name, optionLabel, product.seoTitle);
+  const description = productDescription({ name: product.name, brand: product.brand || product.familyBrand, category: product.category.name, optionLabel, staff: product.seoDescription });
+  return metadataFor(title, description, productHref(product), query, image);
 }
 type ProductPageProps = { slug: string; query: Query };
 export async function ProductPage({ slug, query }: ProductPageProps) {

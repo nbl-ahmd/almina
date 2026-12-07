@@ -86,7 +86,7 @@ try {
       if (source.startsWith('/productdetails/')) assert.equal(location.origin, canonical);
     }
   }
-  for (const path of ['/', '/products', '/categories', '/offers', '/about', '/contact', '/brands', '/ras-al-khaimah', '/privacy', '/returns', '/shipping', '/terms', '/products/daily-care--PD0001', '/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa']) {
+  for (const path of ['/', '/products', '/categories', '/offers', '/about', '/contact', '/brands', '/ras-al-khaimah', '/ras-al-khaimah/sheikh-saqr-city', '/ras-al-khaimah/al-marjan-island', '/ras-al-khaimah/hotels-and-resorts', '/privacy', '/returns', '/shipping', '/terms', '/products/daily-care--PD0001', '/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa']) {
     for (const userAgent of ['Mozilla/5.0', 'Googlebot', 'facebookexternalhit', 'Twitterbot']) {
       const response = await fetch(`${origin}${path}`, { headers: { 'User-Agent': userAgent } });
       assert.equal(response.status, 200, path);
@@ -195,6 +195,7 @@ try {
     allUrls.push(...[...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]));
   }
   assert.deepEqual(allUrls.sort(), ['/', '/products', '/categories', '/offers', '/about', '/contact', '/brands', '/ras-al-khaimah',
+    ...['jazeera-al-hamra', 'al-hamra-jazeera-smart', 'sheikh-saqr-city', 'al-hudeeba', 'al-marjan-island', 'mina-al-arab', 'al-hamra', 'al-riffah', 'hotels-and-resorts'].map(slug => `/ras-al-khaimah/${slug}`),
     '/returns', '/shipping', '/terms', '/privacy',
     '/products/daily-care--PD0001', '/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa', ...recoveredPaths].map(path => `${canonical}${path}`).sort());
   assert.equal((await fetch(`${origin}/sitemaps/orders/first.xml`)).status, 404);

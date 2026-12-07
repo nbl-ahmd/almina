@@ -148,3 +148,63 @@ test('the struck-through price appears only when the page shows one', () => {
   assert.equal(spec({ salePrice: 25 }), undefined);
   assert.equal(spec({ salePrice: 30 }), undefined);
 });
+
+test('product titles and descriptions are built from real fields and drop boilerplate', async () => {
+  const { productTitle, productDescription, seoProductName } = await import('../apps/web/src/lib/seo-copy');
+  assert.equal(seoProductName('CeraVe Thera Hand Cream Frg Free 85 g'), 'CeraVe Therapeutic Hand Cream Fragrance Free 85 g');
+  assert.equal(productTitle('CeraVe Thera Hand Cream Frg Free 85 g', '85 g'), 'Buy CeraVe Therapeutic Hand Cream Fragrance Free 85 g Online');
+  assert.equal(productTitle('Panadol Extra 24 Tablets'), 'Buy Panadol Extra 24 Tablets Online in Ras Al Khaimah');
+  assert.equal(productTitle('Plain name', '', 'Custom staff title | Al Mina Pharmacy'), 'Custom staff title');
+  assert.equal(productTitle('Plain name', '', 'Plain name | Al Mina Pharmacy'), 'Buy Plain name Online in Ras Al Khaimah');
+  for (const boiler of ['View pack details and shop with Al Mina Pharmacy in Ras Al Khaimah.', 'Davey licorice-root hand cream, 100 g. View pack details and shop with Al Mina Pharmacy in Ras Al Khaimah.', 'View product details at Al Mina Pharmacy, Ras Al Khaimah, UAE. More text to pass the length gate.'])
+    assert.match(productDescription({ name: 'Cream', category: 'Skin', staff: boiler }), /^Buy Cream online/);
+  assert.equal(productTitle('CeraVe Hand Cream 85 g', '', 'CeraVe Hand Cream  85g | Al Mina Pharmacy'), 'Buy CeraVe Hand Cream 85 g Online in Ras Al Khaimah');
+  const generic = 'CeraVe Thera Hand Cream Frg Free 85 g. View the listed size, model and pack details and order from Al Mina Pharmacy in Ras Al Khaimah.';
+  const built = productDescription({ name: 'CeraVe Thera Hand Cream Frg Free 85 g', brand: 'CeraVe', category: 'Hand Care', optionLabel: '85 g', staff: generic });
+  assert.ok(!/listed size/i.test(built));
+  assert.match(built, /Therapeutic Hand Cream Fragrance Free/);
+  assert.match(built, /Ras Al Khaimah/);
+  assert.ok(built.length <= 160);
+  const staff = 'A pharmacist-written description of this moisturiser that is specific, useful and long enough to keep as written.';
+  assert.equal(productDescription({ name: 'X', category: 'Y', staff }), staff);
+  assert.ok(productDescription({ name: 'N'.repeat(300), category: 'Y' }).length <= 160);
+});
+
+test('local pages: public paths, branch data and Google Maps links agree', async () => {
+  const { localBranches, localAreas, localPaths, branchMapsUrl, branchBySlug } = await import('../apps/web/src/lib/local-seo');
+  const { localBranchData, faqData, organizationData: org } = await import('../apps/web/src/lib/seo');
+  for (const path of localPaths) assert.ok(isPublicPath(path), path);
+  assert.equal(isPublicPath('/ras-al-khaimah/not-a-page'), false);
+  assert.equal(new Set(localPaths).size, localPaths.length);
+  // Feature IDs read from the owner's four Google Maps links; the CID is the second half in decimal.
+  const features: Record<string, string> = { 'jazeera-al-hamra': 'c3e3f4a5b77d8d53', 'sheikh-saqr-city': '66b9394f5b7b5ad2', 'al-hudeeba': '8b8618f0d0e15f74', 'al-hamra-jazeera-smart': 'dc9798ae0d1a08f7' };
+  for (const branch of localBranches) {
+    assert.equal(BigInt(branch.cid), BigInt('0x' + features[branch.slug]), branch.slug);
+    assert.equal(branchMapsUrl(branch), `https://www.google.com/maps?cid=${branch.cid}`);
+    assert.match(branch.phone, /^\+971\d{8,9}$/);
+    assert.ok(branch.lat > 25.6 && branch.lat < 26 && branch.lng > 55.7 && branch.lng < 56.1);
+    const node = localBranchData('https://shop.example.invalid', branch);
+    assert.equal(node['@type'], 'Pharmacy');
+    assert.equal(node.name, branch.listedName);
+    assert.equal(node.telephone, branch.phone);
+    assert.equal(node.hasMap, branchMapsUrl(branch));
+    assert.ok(!('aggregateRating' in node) && !('openingHours' in node));
+    assert.equal(node.geo.latitude, branch.lat);
+  }
+  for (const area of localAreas) {
+    assert.ok(area.branches.length > 0 && area.branches.every(slug => branchBySlug(slug)), area.slug);
+    assert.ok(area.description.length <= 170, area.slug);
+    assert.equal(faqData(area.faqs.map(item => ({ question: item.q, answer: item.a })))?.mainEntity.length, area.faqs.length);
+  }
+  const node = org('https://shop.example.invalid', null) as { subOrganization: { '@id': string }[]; sameAs: string[] };
+  assert.equal(node.subOrganization.length, 4);
+  assert.deepEqual(node.sameAs, [branchMapsUrl(localBranches[0]!)]);
+});
+
+test('link-preview image defaults to the branded card, product photos still win', () => {
+  const plain = pageMetadata('https://shop.example.invalid', true, 'About', 'D', '/about');
+  assert.equal((plain.openGraph?.images as { url: string; width: number }[])[0]?.url, 'https://shop.example.invalid/og/default');
+  assert.equal((plain.openGraph?.images as { width: number }[])[0]?.width, 1200);
+  const product = pageMetadata('https://shop.example.invalid', true, 'P', 'D', '/products/p--PD1', {}, 'https://cdn.example.invalid/p.jpg');
+  assert.equal((product.openGraph?.images as { url: string }[])[0]?.url, 'https://cdn.example.invalid/p.jpg');
+});

@@ -44,13 +44,13 @@ import { getCollectionProducts } from "../lib/server/collections";
 /** Title, description and canonical for the home page, shared by the per-request route and its cacheable twin. */
 export function homeMetadata(query: Query = {}) {
   const metadata = metadataFor(
-    "Health & Skincare in Ras Al Khaimah",
-    "Shop health, skincare and everyday essentials at Al Mina Pharmacy in Ras Al Khaimah. Explore products, prices and current offers.",
+    "Online Pharmacy in Ras Al Khaimah, UAE",
+    "Order skincare, baby care, vitamins and health essentials from Al Mina Pharmacy in Ras Al Khaimah. Four branches in Al Hamra, Sheikh Saqr City and Al Hudeeba.",
     "/",
     query,
   );
   // This page shares its folder with the root layout, whose title template only applies to deeper segments; spell the suffix out.
-  return { ...metadata, title: { absolute: `${metadata.title} | ${siteName}` } };
+  return { ...metadata, title: { absolute: `${siteName} | ${metadata.title}` } };
 }
 // Request-scoped sharing here; the cacheable twin's stored copy is bounded and purged separately (see lib/public-cache.ts).
 const featuredProducts = cache(() => getProducts({ featured: true }));

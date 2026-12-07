@@ -1,3 +1,7 @@
+## 2026-12-07 — Local SEO pages, GBP-linked schema, richer metadata, link-preview cards (branch `claude/local-seo-expansion`, not deployed)
+
+Additive: four branch pages, four area pages and a hotels page under `/ras-al-khaimah/`, `Pharmacy`/`FAQPage` schema, product and page titles and descriptions, `/og/<key>` cards. No data, price, stock or URL changes. Decisions, assumptions and rollback: [local SEO](LOCAL_SEO_2026-12-07.md).
+
 ## 2026-12-06 — Category search copy, bulk move with undo, unassigned products (branch `claude/category-seo-admin`, not deployed)
 
 Staff can write search title, description, heading and page text per main category, section and subcategory (empty keeps
