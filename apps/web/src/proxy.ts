@@ -11,8 +11,9 @@ import { stylesheetPolicy } from './lib/security/stylesheet-policy';
 import { signInPath } from './lib/account/signin-path';
 import { legacyMediaTarget } from './lib/catalog/legacy-media';
 import { mediaOrigin, mediaTarget } from './lib/catalog/image-delivery';
-import { isCachedPublicRequest, isPublicCacheInternalPath } from './lib/public-cache';
-export function proxy(request: NextRequest) {
+import { cachedRouteFor, isPublicCacheInternalPath, knownHeader } from './lib/public-cache';
+import { knownPublicPaths } from './lib/public-cache-known';
+export async function proxy(request: NextRequest) {
   const isMediaHost = request.nextUrl.hostname === new URL(mediaOrigin).hostname;
   if (request.nextUrl.pathname.startsWith('/media/') || isMediaHost) {
     const reject = (status: number) => new NextResponse(null, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
@@ -62,7 +63,11 @@ export function proxy(request: NextRequest) {
   // The internal per-locale twins of cacheable pages are reached only through next.config's rewrite, which runs after this proxy, never by URL.
   if (isPublicCacheInternalPath(request.nextUrl.pathname)) return new NextResponse('Not found\n', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff' } });
   const environment = readWebEnvironment(process.env);
-  const cacheable = isCachedPublicRequest(process.env, request.method, request.nextUrl.pathname, request.nextUrl.searchParams);
+  // Address families (/categories/:slug, /brands/:slug) use a twin only for addresses the catalogue has; the check is skipped for everything else.
+  const candidate = cachedRouteFor(process.env, request.method, request.nextUrl.pathname, request.nextUrl.searchParams, 'assume');
+  const known = candidate?.known ? await knownPublicPaths({ api: environment.API_ORIGIN, legacy: environment.LEGACY_API_ORIGIN }) : null;
+  const route = candidate?.known ? cachedRouteFor(process.env, request.method, request.nextUrl.pathname, request.nextUrl.searchParams, known) : candidate;
+  const cacheable = route !== null;
   const apiMediaOrigin = new URL(environment.LEGACY_API_ORIGIN).origin;
   // Cacheable pages are shared between visitors, so they carry no nonce: their script policy allows inline scripts instead.
   const nonce = cacheable ? null : randomBytes(16).toString('base64');
@@ -92,6 +97,8 @@ export function proxy(request: NextRequest) {
   // Always overwrite untrusted incoming nonce/CSP headers.
   if (nonce) { headers.set('x-nonce', nonce); headers.set('Content-Security-Policy', policy); }
   else { headers.delete('x-nonce'); headers.delete('Content-Security-Policy'); } // a shared page must not receive a caller's nonce
+  // The rewrite rules for address families look for this; only the check above may set it.
+  if (route?.known) headers.set(knownHeader, '1'); else headers.delete(knownHeader);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('Content-Security-Policy', policy);
   if(signInPage)response.headers.set('Cross-Origin-Opener-Policy','same-origin-allow-popups');

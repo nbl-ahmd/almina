@@ -39,8 +39,10 @@ export const getTaxonomy = cache(async () => readTaxonomyData(await legacyRead('
 export const getCategoryTreeStrict = cache(async () => buildCategoryTree(await getTaxonomy()));
 /** For menus and breadcrumbs, which stay useful without the hierarchy. */
 export const getCategoryTree = cache(async () => buildCategoryTree(await getTaxonomy().catch(() => emptyTaxonomy)));
-export async function getCategory(identity: string) {
+/** `shared` (cached pages): resolve against the shared category list, which staff saves purge, instead of a live read. */
+export async function getCategory(identity: string, shared = false) {
   if (!objectId.test(identity)) return null;
+  if (shared) return (await getCategories()).find(category => category._id === identity) ?? null;
   // The legacy single-category handler returns 500 for missing IDs. Resolve against the public list instead.
   // Identity/visibility and cart checks bypass the presentation cache.
   return (await getFreshCategories()).find(category => category._id === identity) ?? null;
@@ -74,8 +76,8 @@ export async function getProducts(options: { page?: number; category?: string; s
 }
 /** A category with nothing to show is a soft 404: keep it out of the index and the sitemap until products are listed.
  *  Reads the same first page the listing renders; if the catalogue cannot answer, the page keeps its normal indexing. */
-export async function categoryHasNoProducts(filter: { category?: string; subcategory?: string; mainCategory?: string }) {
-  const first = await getProducts({ ...filter, sort: 'relevance' }).catch(() => null);
+export async function categoryHasNoProducts(filter: { category?: string; subcategory?: string; mainCategory?: string }, strict = false) {
+  const first = strict ? await getProducts({ ...filter, sort: 'relevance' }) : await getProducts({ ...filter, sort: 'relevance' }).catch(() => null);
   return first !== null && first.products.length === 0;
 }
 const getProductDetail = cache(async (id: string) => {
@@ -90,12 +92,13 @@ export async function getProductRecommendations(product:Product){return (await g
 export async function getProductVariants(product:Product) {
   return product.familyKey ? (await getProductDetail(product.product_id)).variants : [];
 }
-export const getProductById = cache(async (id: string): Promise<Product | null> => {
+export const getProductById = cache(async (id: string, shared = false): Promise<Product | null> => {
   if (!objectId.test(id)) return null;
-  const data = await legacyRead(`/api/products/${id}`, false, true);
+  // `shared` (cached pages): the browse window, purged with the product tag, like the cards on listing pages.
+  const data = await legacyRead(`/api/products/${id}`, false, true, shared);
   if (!data || typeof data !== 'object') return null;
   const raw = data as Record<string, unknown>;
-  const category = typeof raw.category === 'string' ? await getCategory(raw.category) : raw.category;
+  const category = typeof raw.category === 'string' ? await getCategory(raw.category, shared) : raw.category;
   return readProduct({ ...raw, category });
 });
 export async function resolveProduct(slug: string) {
@@ -108,12 +111,12 @@ export async function resolveCategory(slug: string) {
 }
 /** What a category address names. A section is resolved exactly as before, from the live category list. Main categories
  *  and subcategories come from the hierarchy; if it cannot be read the request fails rather than answering "not found". */
-export async function resolveCategoryPlace(slug: string): Promise<(CategoryPlace & { category: Category | null }) | null> {
+export async function resolveCategoryPlace(slug: string, shared = false): Promise<(CategoryPlace & { category: Category | null }) | null> {
   const id = slugIdentity(slug) ?? slug;
   if (!objectId.test(id)) return null;
-  const category = await getCategory(id);
+  const category = await getCategory(id, shared);
   if (category) {
-    const place = findInTree(await getCategoryTree(), id);
+    const place = findInTree(await (shared ? getCategoryTreeStrict() : getCategoryTree()), id);
     return { main: place?.main ?? null, section: place?.section ?? { ...category, subcategories: [] }, subcategory: null, category };
   }
   const place = findInTree(buildCategoryTree(await getTaxonomy()), id);
@@ -121,7 +124,7 @@ export async function resolveCategoryPlace(slug: string): Promise<(CategoryPlace
   if (!place.section) return { ...place, category: null };
   // A section address that the live list no longer has is hidden, whatever the shared hierarchy still says.
   if (!place.subcategory) return null;
-  const section = await getCategory(place.section._id);
+  const section = await getCategory(place.section._id, shared);
   return section ? { ...place, category: section } : null;
 }
 function fileName(value: string | undefined) {

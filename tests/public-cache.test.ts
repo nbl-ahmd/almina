@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cachedPublicPaths, cachedPublicRoutes, isCachedPublicRequest, isPublicCacheInternalPath, publicCacheEnabled, publicCacheRewrites } from '../apps/web/src/lib/public-cache';
+import { cachedPublicPaths, cachedPublicRoutes, isCachedPublicRequest, knownHeader, isPublicCacheInternalPath, publicCacheEnabled, publicCacheRewrites } from '../apps/web/src/lib/public-cache';
+import { knownFrom, knownPublicPaths, resetKnownPublicPaths } from '../apps/web/src/lib/public-cache-known';
 import { catalogMutationTags } from '../apps/web/src/lib/admin/gateway-policy';
 import { catalogContentTags } from '../apps/web/src/lib/catalog/cache-policy';
 import { sessionHintCookie, sessionHintOptions } from '../apps/web/src/lib/account/session-hint-cookie';
 
 const on = { PUBLIC_PAGE_CACHE: '1' };
-const request = (env: Record<string, string | undefined>, method: string, path: string, query = '') => isCachedPublicRequest(env, method, path, new URLSearchParams(query));
+const known = { categories: new Set(['/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa']), brands: new Set(['/brands/cerave']) };
+const request = (env: Record<string, string | undefined>, method: string, path: string, query = '', withKnown = known) => isCachedPublicRequest(env, method, path, new URLSearchParams(query), withKnown);
 test('the cache is off unless PUBLIC_PAGE_CACHE is exactly 1', () => {
   for (const value of [undefined, '', '0', 'true', 'yes']) {
     assert.equal(publicCacheEnabled({ PUBLIC_PAGE_CACHE: value }), false);
@@ -27,7 +29,7 @@ test('rewrites choose the variant from the language cookie only, Arabic first', 
   assert.equal(rewrites.length, cachedPublicRoutes.length * 2);
   assert.deepEqual(rewrites[0], { source: '/about', has: [{ type: 'cookie', key: 'almina_lang', value: 'ar' }], destination: '/edge/ar/about' });
   assert.deepEqual(rewrites[1], { source: '/about', destination: '/edge/en/about' });
-  assert.ok(rewrites.every(rewrite => !('has' in rewrite) || rewrite.has.every(condition => condition.key === 'almina_lang')));
+  assert.ok(rewrites.every(rewrite => !('has' in rewrite) || rewrite.has.filter(condition => condition.type === 'cookie').every(condition => condition.key === 'almina_lang')), 'the only cookie that selects a variant is the language');
 });
 test('the rewrite and the proxy agree: a content query key keeps the request on the per-request page, tracking keys do not', () => {
   const route = cachedPublicRoutes.find(item => item.path === '/categories')!;
@@ -48,8 +50,9 @@ test('only GET and HEAD of listed paths are cacheable; private areas never are',
   assert.equal(request(on, 'HEAD', '/about'), true);
   assert.equal(request(on, 'POST', '/about'), false);
   for (const path of ['/privacy', '/terms', '/returns', '/shipping', '/brands', '/categories']) assert.equal(request(on, 'GET', path), true, path);
-  // Pages whose output depends on the query or on a slug are not cached in this phase.
-  for (const path of ['/products', '/offers', '/search', '/categories/skin-care', '/brands/cerave', '/', '/products/x']) assert.equal(request(on, 'GET', path), false, path);
+  // Pages not on the list, and addresses the catalogue does not have, are never cached.
+  for (const path of ['/products', '/offers', '/search', '/categories/skin-care', '/categories/other--bbbbbbbbbbbbbbbbbbbbbbbb', '/brands/unknown', '/', '/products/x', '/categories/a/b']) assert.equal(request(on, 'GET', path), false, path);
+  for (const path of ['/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa', '/brands/cerave']) assert.equal(request(on, 'GET', path), true, path);
   for (const path of ['/cart', '/checkout', '/account', '/search', '/wholesale', '/admin', '/api/customer/me', '/edge/en/about']) assert.equal(request(on, 'GET', path), false, path);
   assert.ok(cachedPublicPaths.every(path => !/^\/(cart|checkout|account|search|wholesale|admin|api)(\/|$)/.test(path)));
 });
@@ -76,4 +79,38 @@ test('every staff change that can alter a cached page purges a tag those pages c
   for (const [method, path] of changes) assert.ok(catalogMutationTags(method, path).some(tag => cachedPageTags.includes(tag)), `${method} ${path}`);
   // Reads never purge.
   assert.deepEqual(catalogMutationTags('GET', 'products'), []);
+});
+
+test('listing keys and unknown addresses keep category and brand addresses on the per-request page', () => {
+  const path = '/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa';
+  assert.equal(request(on, 'GET', path), true);
+  assert.equal(request(on, 'GET', path, 'utm_source=x'), true);
+  for (const key of ['page', 'q', 'brand', 'literal', 'category', 'inStock', 'minPrice', 'maxPrice', 'sort', 'form', 'size', 'audience', 'bodyArea', 'concern', 'feature']) assert.equal(request(on, 'GET', path, `${key}=1`), false, key);
+  // No answer from the catalogue (null) means nothing is served from a twin; the check never guesses.
+  assert.equal(isCachedPublicRequest(on, 'GET', path, new URLSearchParams(), null), false);
+  const rewrites = publicCacheRewrites(on).filter(rewrite => rewrite.source === '/categories/:slug');
+  assert.equal(rewrites.length, 2);
+  assert.ok(rewrites.every(rewrite => (rewrite.has ?? []).some(condition => condition.type === 'header' && condition.key === knownHeader && condition.value === '1')), 'family rewrites require the proxy header');
+  assert.ok(rewrites.every(rewrite => rewrite.missing!.length === 15));
+  assert.ok(publicCacheRewrites(on).filter(rewrite => !rewrite.source.includes(':slug')).every(rewrite => !('has' in rewrite) || rewrite.has.every(condition => condition.type === 'cookie')));
+});
+test('known addresses are derived from the catalogue, and an unreachable API never blocks or guesses', async () => {
+  const id = 'a'.repeat(24);
+  const value = knownFrom([{ _id: id, name: 'Skin Care', disabled: false }, { _id: 'b'.repeat(24), name: 'Hidden', disabled: true }], null, { data: ['CeraVe', 'Dolce & Gabbana', ''] });
+  assert.ok(value.categories.has(`/categories/skin-care--${id}`));
+  assert.ok(![...value.categories].some(path => path.includes('hidden')));
+  assert.deepEqual([...value.brands].sort(), ['/brands/cerave', '/brands/dolce-gabbana']);
+  resetKnownPublicPaths();
+  const source = { api: 'http://127.0.0.1:1', legacy: 'http://127.0.0.1:1' };
+  let calls = 0;
+  const failing = (async () => { calls++; throw new Error('down'); }) as unknown as typeof fetch;
+  assert.equal(await knownPublicPaths(source, failing, 1000), null);
+  const first = calls;
+  assert.equal(await knownPublicPaths(source, failing, 2000), null, 'a failure is remembered briefly, not retried on every request');
+  assert.equal(calls, first);
+  const ok = (async (url: URL) => new Response(JSON.stringify(String(url).includes('brands') ? { data: ['CeraVe'] } : []), { status: 200 })) as unknown as typeof fetch;
+  assert.deepEqual([...(await knownPublicPaths(source, ok, 100_000))!.brands], ['/brands/cerave']);
+  assert.deepEqual([...(await knownPublicPaths(source, failing, 100_000 + 61_000))!.brands], ['/brands/cerave'], 'the last good answer is kept while the API is down');
+  assert.equal(await knownPublicPaths(source, failing, 100_000 + 1_000_000), null, 'but not forever');
+  resetKnownPublicPaths();
 });

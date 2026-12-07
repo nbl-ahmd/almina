@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
 import { readWebEnvironment } from '@almina/config/env';
-import { publicCacheRewrites } from './src/lib/public-cache';
+import { publicCacheEnabled, publicCacheRewrites } from './src/lib/public-cache';
 
 // Validate at dev/build/start, but never inject the resulting env into next.config.env.
 const environment = readWebEnvironment(process.env);
@@ -27,6 +27,9 @@ const config: NextConfig = {
   turbopack: { root: workspaceRoot },
   outputFileTracingRoot: workspaceRoot,
   poweredByHeader: false,
+  // Cached pages may be served stale by a CDN for at most this long in total (their own revalidate period is part of it); without it the
+  // default is about a year, which would let a quiet product listing show old stock. Only set while the page cache is on.
+  ...(publicCacheEnabled(process.env) ? { expireTime: 360 } : {}),
   reactStrictMode: true,
   // Keep the fixture preview's phone navigation clear of the development badge.
   ...(process.env.ALMINA_REFERENCE_PREVIEW === '1' ? { devIndicators: false as const } : {}),

@@ -81,21 +81,21 @@ test('scanner paths are answered without rendering, and shop addresses are not m
     assert.equal(isScannerPath(path), false, path);
 });
 
-test('the proxy refuses that crawler on pages but leaves crawl rules, sitemaps and feeds readable', () => {
+test('the proxy refuses that crawler on pages but leaves crawl rules, sitemaps and feeds readable', async () => {
   const synthetic = { APP_ENV: 'development', API_ORIGIN: 'http://127.0.0.1:1' };
   const previous = Object.fromEntries(Object.keys(synthetic).map(key => [key, process.env[key]]));
   Object.assign(process.env, synthetic);
   try {
-    const visit = (path: string, agent: string) => proxy(new NextRequest('http://localhost:3000' + path, { headers: { 'user-agent': agent } }));
+    const visit = async (path: string, agent: string) => proxy(new NextRequest('http://localhost:3000' + path, { headers: { 'user-agent': agent } }));
     for (const path of ['/', '/products/daily-care--PD0001', '/brands/synthetic', '/search?q=a', '/productdetails/PD0001']) {
-      const response = visit(path, 'meta-externalagent/1.1');
+      const response = await visit(path, 'meta-externalagent/1.1');
       assert.equal(response.status, 403, path);
       assert.equal(response.headers.get('cache-control'), 'private, no-store');
     }
     for (const path of ['/robots.txt', '/sitemap.xml', '/sitemaps/products/first.xml', '/feeds/google', '/cdn/products/legacy.webp'])
-      assert.notEqual(visit(path, 'meta-externalagent/1.1').status, 403, path);
+      assert.notEqual((await visit(path, 'meta-externalagent/1.1')).status, 403, path);
     for (const agent of ['facebookexternalhit/1.1', 'Mozilla/5.0 (compatible; Googlebot/2.1)'])
-      assert.equal(visit('/products/daily-care--PD0001', agent).status, 200, agent);
+      assert.equal((await visit('/products/daily-care--PD0001', agent)).status, 200, agent);
   } finally {
     for (const [key, value] of Object.entries(previous)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
   }

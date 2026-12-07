@@ -49,22 +49,22 @@ test('image delivery rejects other accounts, URLs, encoded traversal and arbitra
   assert.deepEqual([...mediaRequestHeaders()], [['accept', 'image/webp']]);
 });
 
-test('public media routes avoid HTML private caching and confine the CDN hostname', () => {
+test('public media routes avoid HTML private caching and confine the CDN hostname', async () => {
   const previous = { ...process.env };
   Object.assign(process.env, { APP_ENV: 'development', WEB_ORIGIN: 'http://127.0.0.1:3000', CLOUDINARY_CLOUD_NAME: 'example' });
   try {
     const path = `/media/w640/${asset}`;
-    const response = proxy(new NextRequest(mediaOrigin + path, { headers: { cookie: 'synthetic=session', authorization: 'Bearer synthetic', 'x-private-header': 'synthetic' } }));
+    const response = await proxy(new NextRequest(mediaOrigin + path, { headers: { cookie: 'synthetic=session', authorization: 'Bearer synthetic', 'x-private-header': 'synthetic' } }));
     assert.equal(response.headers.get('x-middleware-next'), '1');
     assert.equal(response.headers.get('cache-control'), null);
-    assert.equal(proxy(new NextRequest(mediaOrigin + path, { method: 'HEAD' })).status, 200);
-    assert.equal(proxy(new NextRequest(mediaOrigin + path, { method: 'POST' })).status, 405);
+    assert.equal((await proxy(new NextRequest(mediaOrigin + path, { method: 'HEAD' }))).status, 200);
+    assert.equal((await proxy(new NextRequest(mediaOrigin + path, { method: 'POST' }))).status, 405);
     for (const suffix of ['/admin', '/account', '/', path + '?url=https://other.invalid', '/media/w641/' + asset]) {
-      const rejected = proxy(new NextRequest(mediaOrigin + suffix));
+      const rejected = await proxy(new NextRequest(mediaOrigin + suffix));
       assert.equal(rejected.status, 404); assert.equal(rejected.headers.get('cache-control'), 'no-store');
     }
-    assert.equal(proxy(new NextRequest(mediaOrigin + '/cdn/categories/legacy.webp')).headers.get('x-middleware-next'), '1');
-    assert.equal(proxy(new NextRequest(mediaOrigin + '/robots.txt')).headers.get('content-type'), 'text/plain');
+    assert.equal((await proxy(new NextRequest(mediaOrigin + '/cdn/categories/legacy.webp'))).headers.get('x-middleware-next'), '1');
+    assert.equal((await proxy(new NextRequest(mediaOrigin + '/robots.txt'))).headers.get('content-type'), 'text/plain');
   } finally { process.env = previous; }
 });
 

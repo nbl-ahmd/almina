@@ -14,7 +14,7 @@ import { createStorefrontFixture } from './storefront-fixture.mjs';
 const root = new URL('../../', import.meta.url);
 const require = createRequire(new URL('apps/web/package.json', root));
 const { server: fixture } = createStorefrontFixture();
-const state = { feeMinor: 1000, brands: ['Alpha Brand'], extraCategory: false, down: false };
+const state = { price: 25, feeMinor: 1000, brands: ['Alpha Brand', 'Daily Care'], extraCategory: false, down: false };
 const adminId = 'a1a1a1a1a1a1a1a1a1a1a1a1';
 // The synthetic API: the shared fixture, with the few answers this test changes layered on top.
 const api = createHttpServer(async (req, res) => {
@@ -27,6 +27,9 @@ const api = createHttpServer(async (req, res) => {
   if (url.pathname === '/api/v1/growth/brands') return json(200, { data: state.brands });
   const upstream = await fetch(new URL(url.pathname + url.search, `http://127.0.0.1:${fixture.address().port}`), { method: req.method });
   let body = await upstream.text();
+  // Every product the fixture returns carries the test brand and the current test price.
+  const decorate = value => Array.isArray(value) ? value.map(decorate) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decorate(item)])).product_id !== undefined ? { ...Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decorate(item)])), brand: 'Daily Care', price: state.price, sale: false, salePrice: 0 } : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decorate(item)])) : value;
+  if (/^\/api\/products|^\/api\/v1\/search/.test(url.pathname)) body = JSON.stringify(decorate(JSON.parse(body)));
   if (url.pathname === '/api/category' && state.extraCategory) body = JSON.stringify([...JSON.parse(body), { _id: 'ffffffffffffffffffffffff', name: 'Fresh Shelf', disabled: false }]);
   res.writeHead(upstream.status, { 'content-type': upstream.headers.get('content-type') ?? 'application/json' }); res.end(body);
 });
@@ -78,7 +81,7 @@ try {
   // 4. The same tag refreshes every page that carries it: the brand list and the category list.
   const brands = await get('/brands');
   assert.ok(brands.html.includes('Alpha Brand') && !brands.html.includes('Beta Brand'));
-  state.brands = ['Alpha Brand', 'Beta Brand'];
+  state.brands = ['Alpha Brand', 'Daily Care', 'Beta Brand'];
   assert.ok(!(await get('/brands')).html.includes('Beta Brand'), 'Cached until purged');
   assert.equal((await purge('growth')).status, 200);
   assert.ok((await get('/brands')).html.includes('Beta Brand'), 'Brands refresh on a content purge');
@@ -92,8 +95,27 @@ try {
   assert.equal((await purge('products')).status, 200);
   assert.notEqual((await get('/brands')).cache, 'HIT', 'A product purge regenerates the brand list');
 
+  // 5b. A price change shows on a cached category listing and brand page only after the product purge; the checkout price is not read from either.
+  const slug = '/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa';
+  assert.equal((await purge('products')).status, 200);
+  const listed = await get(slug);
+  assert.equal(listed.status, 200); assert.ok(listed.html.includes('25.00'), 'listing shows the current price');
+  state.price = 31;
+  assert.ok((await get(slug)).html.includes('25.00') && !(await get(slug)).html.includes('31.00'), 'cached until purged');
+  assert.equal((await purge('products')).status, 200);
+  const repriced = await get(slug);
+  assert.ok(repriced.html.includes('31.00') && !repriced.html.includes('25.00'), 'a product purge refreshes the listing');
+  const brandPage = await get('/brands/daily-care');
+  assert.equal(brandPage.status, 200, 'a known brand renders from its twin'); assert.ok(brandPage.html.includes('31.00'));
+  state.price = 40;
+  assert.equal((await purge('products')).status, 200);
+  assert.ok((await get('/brands/daily-care')).html.includes('40.00'), 'a product purge refreshes the brand page');
+  // A category the catalogue does not have is never stored: it renders per request every time.
+  const unknown = await fetch(`${origin}/categories/nothing--bbbbbbbbbbbbbbbbbbbbbbbb`);
+  assert.equal(unknown.status, 404); assert.equal(unknown.headers.get('x-nextjs-cache'), null); assert.equal(unknown.headers.get('cache-control'), 'private, no-store');
+
   // 6. An outage after a purge fails the request; nothing empty or partial is stored, and recovery shows the real page.
-  state.brands = ['Alpha Brand', 'Beta Brand', 'Gamma Brand'];
+  state.brands = ['Alpha Brand', 'Daily Care', 'Beta Brand', 'Gamma Brand'];
   assert.equal((await purge('growth')).status, 200);
   state.down = true;
   const outage = await get('/brands');
@@ -102,6 +124,14 @@ try {
   state.down = false;
   const recovered = await get('/brands');
   assert.equal(recovered.status, 200); assert.ok(recovered.html.includes('Gamma Brand'), 'The page recovers with real content');
+  // The same for a listing: nothing partial is stored, and the proxy's address check never blocks while the API is down.
+  assert.equal((await purge('products')).status, 200);
+  state.down = true;
+  const listingOutage = await get(slug);
+  assert.ok(listingOutage.status >= 500 || listingOutage.status === 200 && listingOutage.cache !== 'HIT', 'a failed read does not serve a stored empty listing');
+  assert.ok(!listingOutage.html.includes('No products found'), 'an outage never renders as an empty listing');
+  state.down = false;
+  assert.ok((await get(slug)).html.includes('40.00'), 'the listing recovers with real content');
   console.log('Public page cache freshness passed: serve until purge, purge refreshes, refused purges change nothing, outage never cached.');
 } finally {
   web?.kill();
