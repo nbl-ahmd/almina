@@ -179,3 +179,17 @@ checkout path against a real database (checkout correctness rests on the existin
 
 One run per page, so expect noise (the home page's 3.4 s root document next to a 0.9 s FCP suggests a cold or slow first hit). Take
 the "after" numbers the same way, several runs each, once the cache is enabled in production.
+
+## Production enablement (2026-12-07)
+
+**Switched on.** Vercel production env: `PUBLIC_PAGE_CACHE=1` (plain, build-time) and `CATALOG_PURGE_SECRET` (sensitive). Render API (`almina-api`): the same `CATALOG_PURGE_SECRET`. Web deployed first so the verifier was ready before the API signed purges.
+
+**How it was deployed.** Production is built only by `.github/workflows/deploy-vercel-web.yml` (`vercel build --prod`, then `deploy --prebuilt`). Redeploying through the Vercel API (redeploy or git source) does not work: a redeploy reuses the old build output without the flag, and a git-source build gets `NEXT_PUBLIC_VERCEL_*` system variables that the strict config check rejects. Use `gh workflow run deploy-vercel-web.yml -f commit=<sha>`.
+
+**Verified live (curl, user agent `node`).** `/`, `/about`, `/categories`, `/brands`, a brand, a category and a product page return `public` and `x-vercel-cache: HIT` on the second request. `/cart` and `/account` stay `private, no-store`. Cached pages carry the host-list CSP; private pages keep the nonce CSP. Signed purge: valid signature 200, bad signature 401. No console errors on the home page.
+
+**Not verified.** An API-originated purge (needs a real order restock); GTM/GA4 and the Google widget under the shared CSP after consent (the widget host list is an assumption); hit rate (every order purges the global products tag); PSI "after" numbers; sitemap refresh cost per instance at full catalogue size.
+
+**Rollback.** Remove `PUBLIC_PAGE_CACHE` from Vercel production and run the deploy workflow for the current master commit (the flag is read at build). Faster: promote the previous production deployment in Vercel. `CATALOG_PURGE_SECRET` can stay; the API's purge is best-effort and harmless with the flag off. To rotate: change it on Vercel, run the workflow, then change it on Render.
+
+**Secret handling.** The first value was discarded and replaced; the current value appeared in the working session's transcript, so rotate it once on both hosts if that transcript is not private.
