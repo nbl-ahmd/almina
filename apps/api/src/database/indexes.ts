@@ -80,6 +80,8 @@ export const indexPlan: Readonly<Record<string, readonly IndexDescription[]>> = 
     // WhatsApp opt-ins: the stop-reply webhook finds accounts by consented number; the admin export lists them newest first.
     {name:'customer_whatsapp_consent',key:{marketingWhatsappMobile:1,marketingWhatsappUpdatedAt:-1},partialFilterExpression:{marketingWhatsappMobile:{$type:'string'}}}],
   // Append-only consent evidence: per shopper, and the latest WhatsApp decision per number for the send-time check.
+  // Guests who ticked WhatsApp offers at checkout, keyed by number; the export lists active ones newest first.
+  whatsapp_contacts:[{name:'whatsapp_contact_active',key:{active:1,consentAt:-1}}],
   customer_consents:[{name:'consent_owner',key:{customerId:1,at:-1}},{name:'consent_whatsapp_address',key:{address:1,at:-1},partialFilterExpression:{subject:'whatsapp'}}],
   customer_sessions:[{name:'customer_session_expiry',key:{expiresAt:1},expireAfterSeconds:0},{name:'customer_session_owner',key:{customerId:1}}],
   customer_auth_codes:[{name:'customer_code_expiry',key:{expiresAt:1},expireAfterSeconds:0}],

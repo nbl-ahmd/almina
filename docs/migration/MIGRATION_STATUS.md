@@ -1,3 +1,7 @@
+## 2026-12-07 — Opt-ins at checkout (branch `claude/checkout-consent`, stacked on `claude/signup-consent`, not deployed)
+
+Checkout now offers the same unticked email and WhatsApp opt-ins. Guests join `marketing_contacts` and `whatsapp_contacts`; signed-in shoppers have their account updated. Each grant is tied to its order and is recorded after the order commits, never inside the order. Opt-ins are grants only. **Deploy the API first, then the web.** Details: [sign-up consent, follow-up](SIGNUP_CONSENT_2026-12-07.md#follow-up-opt-ins-at-checkout-branch-claudecheckout-consent-stacked-on-this-one).
+
 ## 2026-12-07 — VAT receipts per branch (branch `claude/vat-receipts`, not deployed)
 
 Dispatched orders now have a VAT receipt. Shoppers open it from their account, guests from a keyed link in the order email, and staff from the order view. It names the branch's legal name and TRN and cites the POS bill number, which stays the legal tax invoice. The issuer is the dispatching staff member's branch. A branch with no VAT details never borrows another branch's TRN. Every amount is copied from the order and must add up to the amount charged. Administrators set VAT details per branch. Deploy the API first. Open question for the accountant: the delivery fee carries no VAT today. Details: [VAT receipts](VAT_RECEIPTS_2026-12-07.md).

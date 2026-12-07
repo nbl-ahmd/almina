@@ -20,6 +20,7 @@ import { HttpError } from '../../errors.js';
 import { historicalStatus } from './status.js';
 export { historicalStatus } from './status.js';
 import { orderFilter } from './repository.js';
+import { applyCheckoutConsent } from '../growth/consent.js';
 
 const options = { maxTimeMS: 3000 };
 export function quoteHash(quote: Quote) {
@@ -262,6 +263,12 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
           outcome = checkoutResult(order, false);
         }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' }, readPreference: 'primary', maxCommitTimeMS: 5000 });
         if (!outcome) throw new HttpError(503, 'COMMERCE_UNAVAILABLE');
+        // Opt-ins ticked at checkout. After the commit and best-effort: a consent write can never fail or undo a placed order,
+        // and a replay records nothing twice.
+        if (!outcome.replayed && !wholesale && input.marketingConsent && (input.marketingConsent.email || input.marketingConsent.whatsapp)) {
+          try { await applyCheckoutConsent(db, { orderId: outcome.orderId, customerId, name: input.customer.name, email: input.customer.email, mobile: input.customer.mobile, consent: input.marketingConsent }); }
+          catch { /* The order stands; the shopper can opt in again from their account or the next order. */ }
+        }
         return outcome;
       } catch (error) {
         if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) {

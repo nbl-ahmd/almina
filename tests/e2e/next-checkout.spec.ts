@@ -36,6 +36,18 @@ for (const width of [360, 390, 768, 1280]) test(`Next checkout at ${width}px con
   expect(result.orders).toHaveLength(1); expect(result.stock).toBe(2); expect(result.receipts).toBe(1);
   expect(result.orders[0]!.totals.totalMinor).toBe(4000);
 });
+test('checkout offers email and WhatsApp opt-ins unticked, and sends them only when ticked', async ({ page, request }) => {
+  await prepare(page);
+  const email = page.getByRole('checkbox', { name: 'Email me offers and health tips', exact: true }), whatsapp = page.getByRole('checkbox', { name: 'Send me offers on WhatsApp', exact: true });
+  await expect(email).not.toBeChecked(); await expect(whatsapp).not.toBeChecked();
+  await expect(page.getByText(`Flash deals and restock alerts to ${customer.mobile}.`, { exact: false })).toBeVisible();
+  await whatsapp.check();
+  const submitted = page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname === '/api/checkout');
+  await page.getByRole('button', { name: 'Place order — AED 40.00', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Order received' })).toBeVisible();
+  expect((await submitted).postDataJSON().marketingConsent).toEqual({ email: false, whatsapp: true });
+  expect((await state(request)).orders).toHaveLength(1);
+});
 test('Next checkout refuses changed prices and requires a fresh review', async ({ page, request }) => {
   await prepare(page);
   expect((await request.post(commerceOrigin + '/__fixture/price')).status()).toBe(204);
@@ -122,7 +134,8 @@ for (const code of [1, 2, 3]) test(`GPS failure ${code} leaves manual checkout a
   await prepare(page);
   await page.getByRole('button', { name: 'Use my current location', exact: true }).click();
   await expect(page.getByText(code === 1 ? 'Location permission was denied.' : code === 3 ? 'Location timed out.' : 'Unable to find your location.', { exact: false })).toBeVisible();
-  if (code === 1) await expect(page.locator('.checkout-location-status')).toContainText('lock icon');
+  // The browser reports a refusal but the site is not blocked (permission state is not 'denied'), so the fix is to try again.
+  if (code === 1) await expect(page.locator('.checkout-location-status')).toContainText('choose Allow when asked');
   await expect(page.locator('input[name="maplink"]')).toHaveValue('');
   await expect(page.locator('.qc-choices + .checkout-location-status')).toHaveAttribute('data-tone', 'error');
   await page.getByRole('button', { name: 'Review order', exact: true }).click();
@@ -227,8 +240,9 @@ test('delivery area GPS denial explains how to fix it, allows manual selection a
   const dialog = page.getByRole('dialog', { name: 'Where are we delivering?' });
   await dialog.getByRole('button', { name: 'Use current location', exact: true }).click();
   // Not just "denied": the customer is told what to change, and the manual way stays available.
-  await expect(dialog.getByRole('alert')).toContainText('Location is blocked for this site');
-  await expect(dialog.getByRole('alert')).toContainText('lock icon');
+  // A refusal while the site is not blocked reads as "not shared" with how to share it, not as a block that is not there.
+  await expect(dialog.getByRole('alert')).toContainText('Your browser didn’t share your location');
+  await expect(dialog.getByRole('alert')).toContainText('choose Allow when asked');
   await expect(dialog.getByLabel('Delivery city / area', { exact: true })).toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
