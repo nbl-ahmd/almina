@@ -20,7 +20,9 @@ const items = z.array(z.object({ productId: id, quantity: z.number().int().min(1
 export const couponPreviewInputSchema = z.object({ items, couponCode: couponCodeSchema }).strict();
 export const quoteInputSchema = z.object({ customer: customerInputSchema, items, couponCode: couponCodeSchema.optional(), voucherCode:z.string().regex(/^AM-[A-F0-9]{24}$/).optional() }).strict();
 // Optional only for retained legacy clients; the Next gateway requires acknowledgment.
-export const checkoutInputSchema = quoteInputSchema.extend({ idempotencyKey: z.uuid(), searchAttribution:searchAttributionSchema.optional(), marketingAttribution: z.unknown().transform(marketingAttribution).optional(), acceptedQuoteHash: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict();
+// Opt-ins ticked at checkout. Grants only: an unticked box never withdraws an earlier choice. Outside the order fingerprint.
+export const checkoutMarketingConsentSchema = z.object({ email: z.boolean(), whatsapp: z.boolean() }).strict();
+export const checkoutInputSchema = quoteInputSchema.extend({ idempotencyKey: z.uuid(), marketingConsent: checkoutMarketingConsentSchema.optional(), searchAttribution:searchAttributionSchema.optional(), marketingAttribution: z.unknown().transform(marketingAttribution).optional(), acceptedQuoteHash: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict();
 export const statusInputSchema = z.object({ status: orderStatusSchema,
   billno: z.string().regex(/^\d{5,30}$/).optional(), billamount: z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER / 100).refine(value => /^\d+(\.\d{1,2})?$/.test(String(value))).optional(),
 }).strict();

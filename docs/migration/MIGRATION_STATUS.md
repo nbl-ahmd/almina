@@ -1,3 +1,7 @@
+## 2026-12-07 — Opt-ins at checkout (branch `claude/checkout-consent`, stacked on `claude/signup-consent`, not deployed)
+
+Checkout now offers the same unticked email and WhatsApp opt-ins. Guests join `marketing_contacts` and `whatsapp_contacts`; signed-in shoppers have their account updated. Each grant is tied to its order and is recorded after the order commits, never inside the order. Opt-ins are grants only. **Deploy the API first, then the web.** Details: [sign-up consent, follow-up](SIGNUP_CONSENT_2026-12-07.md#follow-up-opt-ins-at-checkout-branch-claudecheckout-consent-stacked-on-this-one).
+
 ## 2026-12-07 — Sign-up consent: clickwrap terms, unticked email and WhatsApp opt-ins, consent ledger (branch `claude/signup-consent`, not deployed)
 
 Sign-in now shows a clickwrap statement for the terms and privacy notice, and the server stamps the version. The first-time details form offers email and WhatsApp offers as two separate unticked boxes. WhatsApp consent is bound to the mobile number, and changing the number revokes it. Every decision is written to the `customer_consents` ledger. Re-opting in lifts the shopper's own unsubscribe, but never a bounce or a complaint. Admins can download the WhatsApp opt-in list as a CSV. No request schema changed. Details: [sign-up consent](SIGNUP_CONSENT_2026-12-07.md).

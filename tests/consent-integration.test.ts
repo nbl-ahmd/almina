@@ -4,7 +4,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import { MongoClient, ObjectId } from 'mongodb';
 import { customerTermsVersion, marketingConsentVersion } from '@almina/contracts';
 import { requestEmailCode, verifyEmailCode, saveCustomerProfile, saveCustomerPreferences, customerIdentity } from '../apps/api/src/modules/growth/customers';
-import { withdrawWhatsappByAddress, whatsappAudience } from '../apps/api/src/modules/growth/consent';
+import { withdrawWhatsappByAddress, whatsappAudience, applyCheckoutConsent } from '../apps/api/src/modules/growth/consent';
 import { sendWhatsapp } from '../apps/api/src/modules/notifications/whatsapp-outbound';
 import { unsubscribeMarketing } from '../apps/api/src/modules/marketing/repository';
 
@@ -103,6 +103,30 @@ test('shopper consent: terms stamp, opt-in ledger, number binding and re-opt-in'
       assert.equal(sends, 1);
       await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: false });
       await assert.rejects(sendWhatsapp(db, template('0559876543'), 'template', actor, randomUUID(), send), { status: 403 });
+    });
+
+    await t.test('checkout opt-ins: a guest joins the lists, a signed-in shopper updates the account, withdrawals win', async () => {
+      await applyCheckoutConsent(db, { orderId: 'OD1', name: 'Guest Shopper', email: ' Guest@Example.invalid ', mobile: '0521112222', consent: { email: true, whatsapp: true } });
+      assert.equal((await db.collection('marketing_contacts').findOne({ email: 'guest@example.invalid' }))!.active, true);
+      let audience = await whatsappAudience(db);
+      assert.deepEqual(audience.filter(row => row.source === 'checkout').map(row => row.mobile), ['971521112222']);
+      // A stop reply withdraws the guest number too, and it leaves the export.
+      await withdrawWhatsappByAddress(db, '971521112222');
+      assert.equal((await db.collection<{ _id: string }>('whatsapp_contacts').findOne({ _id: '971521112222' }))!.active, false);
+      audience = await whatsappAudience(db);
+      assert.equal(audience.some(row => row.mobile === '971521112222'), false);
+      // Ticking again at the next order is a fresh, recorded grant.
+      await applyCheckoutConsent(db, { orderId: 'OD2', name: 'Guest Shopper', email: 'guest@example.invalid', mobile: '+971521112222', consent: { email: false, whatsapp: true } });
+      assert.equal((await whatsappAudience(db)).some(row => row.mobile === '971521112222'), true);
+      // Signed in: the account is updated and WhatsApp binds to the number on the order.
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: false, marketingWhatsapp: false });
+      await applyCheckoutConsent(db, { orderId: 'OD3', customerId: login.customer.id, name: 'Synthetic Shopper', email: 'consent@example.invalid', mobile: '0531234567', consent: { email: false, whatsapp: true } });
+      const row = await db.collection('customers').findOne({ _id: customerId });
+      assert.equal(row!.marketingWhatsapp, true); assert.equal(row!.marketingWhatsappMobile, '971531234567'); assert.equal(row!.marketingEmail, false);
+      const latest = await db.collection('customer_consents').find({ customerId }).sort({ _id: -1 }).limit(1).next();
+      assert.deepEqual([latest!.subject, latest!.source, latest!.orderId], ['whatsapp', 'checkout', 'OD3']);
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: false });
+      assert.equal((await whatsappAudience(db)).some(row => row.mobile === '971531234567'), false);
     });
 
     await t.test('re-opting in lifts the shopper’s own unsubscribe but never a bounce or complaint', async () => {

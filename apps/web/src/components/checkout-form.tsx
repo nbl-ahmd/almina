@@ -21,6 +21,8 @@ import { detailErrors, detailError, detailFields, normalizeCheckoutMobile, type 
 import { CheckIcon, UserCircleIcon, ChevronDownIcon, ChevronRightIcon, CrosshairIcon, MapIcon, MapPinIcon, LockClosedIcon, ArrowLeftIcon, TruckIcon, ArrowPathIcon, CheckCircleIcon, ExclamationTriangleIcon } from './storefront-icons';
 import { NativeSelect } from './ui/native-select';
 import { Field, FieldLabel, FieldDescription } from './ui/field';
+import { Checkbox } from './ui/checkbox';
+import { consentCopy } from '../lib/account/consent-copy';
 
 import { emirateLabel } from '../lib/i18n';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -81,7 +83,7 @@ function fillPointFields(form:HTMLFormElement,saved:NonNullable<ReturnType<typeo
 
 export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=true, googleReviews, nonce }: { locale?: Locale; stripeMode?:'off'|'test'|'live';stripeTestMode?:boolean; googleReviews?: GoogleCommerceConfiguration; nonce?: string | undefined }) {
   const stripeEnabled=stripeMode!=='off';
-  const ar=locale==='ar';
+  const ar=locale==='ar', consent=consentCopy(locale);
   const [stage,setStage]=useState<'details'|'payment'>('details');
   const [reviewFocusRequest, setReviewFocusRequest] = useState(0);
   const [fieldErrors,setFieldErrors]=useState<Partial<Record<DetailField,string>>>({});
@@ -124,7 +126,9 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   const [couponSignedOut, setCouponSignedOut] = useState(false);
   const [savedAddresses,setSavedAddresses]=useState<SavedDeliveryAddress[]>([]);
   const [addressesLoaded,setAddressesLoaded]=useState(false);
-  const [account,setAccount]=useState<{email:string;name?:string;mobile?:string}|null>(null);
+  const [account,setAccount]=useState<{email:string;name?:string;mobile?:string;marketingEmail?:boolean;marketingWhatsapp?:boolean}|null>(null);
+  // Offer opt-ins: unticked until the shopper chooses. Sent only when ticked, and never withdraw an earlier choice.
+  const [optIn,setOptIn]=useState({email:false,whatsapp:false});
   const [guest,setGuest]=useState(false);
   const [accountChecked,setAccountChecked]=useState(false);
   const [selectedSaved,setSelectedSaved]=useState('');
@@ -241,7 +245,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   }, []);
   useEffect(() => { const onChange = () => applySavedPoint(true); window.addEventListener(areaEvent, onChange); return () => window.removeEventListener(areaEvent, onChange); }, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{let active=true;
-    void customerRead('/api/customer/me').then(async response=>{if(!response.ok)return;const payload=await response.json() as {data?:{email?:string;name?:string;mobile?:string}};if(active&&typeof payload.data?.email==='string')setAccount({email:payload.data.email,...(payload.data.name?{name:payload.data.name}:{}),...(payload.data.mobile?{mobile:payload.data.mobile}:{})});}).catch(()=>{}).finally(()=>{if(active)setAccountChecked(true);});
+    void customerRead('/api/customer/me').then(async response=>{if(!response.ok)return;const payload=await response.json() as {data?:{email?:string;name?:string;mobile?:string;marketingEmail?:boolean;marketingWhatsapp?:boolean}};if(active&&typeof payload.data?.email==='string')setAccount({email:payload.data.email,...(payload.data.name?{name:payload.data.name}:{}),...(payload.data.mobile?{mobile:payload.data.mobile}:{}),marketingEmail:payload.data.marketingEmail===true,marketingWhatsapp:payload.data.marketingWhatsapp===true});}).catch(()=>{}).finally(()=>{if(active)setAccountChecked(true);});
     void customerRead('/api/customer/addresses').then(async response=>{if(!response.ok)return;const payload=await response.json() as {data?:SavedDeliveryAddress[]};if(active&&Array.isArray(payload.data))setSavedAddresses(payload.data);}).catch(()=>{}).finally(()=>{if(active)setAddressesLoaded(true);});
     return()=>{active=false;};},[]);
   useEffect(()=>{
@@ -394,7 +398,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
         }
         const attribution=searchAttributions().filter(row=>current.items.some(item=>item.productId===row.productId));
         const marketingAttribution = orderSource();
-        input = { ...current,...(attribution.length?{searchAttribution:attribution}:{}),...(marketingAttribution?{marketingAttribution}:{}), acceptedQuoteHash: reviewed!.quoteHash, idempotencyKey: crypto.randomUUID() };
+        input = { ...current,...(attribution.length?{searchAttribution:attribution}:{}),...(marketingAttribution?{marketingAttribution}:{}), ...(optIn.email||optIn.whatsapp?{marketingConsent:optIn}:{}), acceptedQuoteHash: reviewed!.quoteHash, idempotencyKey: crypto.randomUUID() };
         // Persist exact intent before any submission. Failed storage means no order request.
         savePending(input);
         setAttempt(input);
@@ -522,7 +526,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       {!basketReady?<div className="pf-bill" aria-hidden="true"><span className="skeleton skeleton-line m-0"/><span className="skeleton skeleton-line m-0"/></div>:null}{itemsEstimateMinor!==null?<dl className="pf-bill"><dt>{ar?'إجمالي المنتجات':'Item total'}</dt><dd>{amount(itemsEstimateMinor)}</dd><dt>{t(locale,'checkoutDelivery')}</dt><dd className="pf-muted">{ar?'عند المراجعة':'Shown at review'}</dd></dl>:null}
     </section>:null}
     <div className="checkout-grid grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10">
-      <form id="checkout-details" ref={attachForm} noValidate aria-busy={working} onSubmit={review} onBlurCapture={event=>validateField(event.target)} onChange={()=>{if(!attempt)setReviewed(null);}} className="checkout-form min-w-0 rounded-2xl lg:border">
+      <form id="checkout-details" ref={attachForm} noValidate aria-busy={working} onSubmit={review} onBlurCapture={event=>validateField(event.target)} onChange={event=>{if(attempt)return;/* Offer opt-ins are not part of the order, so ticking one never asks for a new review. */if(event.target instanceof Element&&event.target.closest('.checkout-offers'))return;setReviewed(null);}} className="checkout-form min-w-0 rounded-2xl lg:border">
         {error?<div ref={feedback} tabIndex={-1} role="alert" className="checkout-notice outline-none"><ExclamationTriangleIcon className="size-5 shrink-0" aria-hidden="true"/><span>{error}</span></div>:null}
         <fieldset disabled={working||!!attempt} className="m-0 min-w-0 border-0 p-0">
           <legend className="sr-only">{t(locale,'checkoutLegend')}</legend>
@@ -563,6 +567,12 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
               <p className="mt-4 flex items-start gap-2 text-xs leading-5"><LockClosedIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true"/>{selectedPayment==='stripe'?(stripeTestMode?(ar?'استخدم بطاقة اختبار؛ لن يتم تحصيل أموال حقيقية.':'Use a test card; no money will be charged.'):(ar?'ستنتقل إلى صفحة آمنة لإتمام الدفع. قد يطلب مصرفك تأكيد العملية.':'You’ll continue to a secure payment page. Your bank may ask you to verify the payment.')):t(locale,'checkoutPayWhenArrives')}</p>
               {stage === 'payment' && couponField}
               {selectedPayment!=='stripe'&&!couponCode?<details className="checkout-optional mt-5"><summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium">{ar?'هل لديك قسيمة مكافآت؟':'Have a reward voucher?'}<ChevronDownIcon className="size-4" aria-hidden="true"/></summary><Field className="py-3"><FieldLabel htmlFor="checkout-form-field-12">{t(locale,'checkoutVoucher')}</FieldLabel><div className="flex gap-2"><Input id="checkout-form-field-12" value={voucherCode} maxLength={27} placeholder="AM-…" onChange={event=>setVoucherCode(event.target.value.toUpperCase())} autoComplete="off"/><Button type="submit" variant="outline" disabled={working||!!attempt}>{ar?'تطبيق':'Apply'}</Button></div><FieldDescription>{t(locale,'checkoutVoucherHint')}</FieldDescription></Field></details>:null}
+              {(()=>{const offerEmail=!account?.marketingEmail,offerWhatsapp=!account?.marketingWhatsapp;const mobile=reviewed?.customer.mobile??'';if(!offerEmail&&!offerWhatsapp)return null;return <fieldset className="checkout-offers mt-5 grid gap-3 border-0 border-t p-0 pt-4" disabled={working||!!attempt}>
+                <legend className="float-left mb-1 w-full p-0 text-sm font-semibold">{consent.optionalHeading}</legend>
+                <p className="m-0 text-xs leading-5">{consent.checkoutLead}</p>
+                {offerEmail?<Field orientation="horizontal" className="items-start"><Checkbox id="checkout-offers-email" className="mt-0.5" checked={optIn.email} onCheckedChange={value=>setOptIn(current=>({...current,email:value===true}))} aria-describedby="checkout-offers-email-help"/><div className="grid gap-0.5"><FieldLabel htmlFor="checkout-offers-email" className="cursor-pointer">{consent.emailLabel}</FieldLabel><FieldDescription id="checkout-offers-email-help" className="text-xs">{consent.emailHelp}</FieldDescription></div></Field>:null}
+                {offerWhatsapp?<Field orientation="horizontal" className="items-start"><Checkbox id="checkout-offers-whatsapp" className="mt-0.5" checked={optIn.whatsapp} onCheckedChange={value=>setOptIn(current=>({...current,whatsapp:value===true}))} aria-describedby="checkout-offers-whatsapp-help"/><div className="grid gap-0.5"><FieldLabel htmlFor="checkout-offers-whatsapp" className="cursor-pointer">{consent.whatsappLabel}</FieldLabel><FieldDescription id="checkout-offers-whatsapp-help" className="text-xs">{consent.checkoutWhatsappHelp(mobile)}</FieldDescription></div></Field>:null}
+              </fieldset>;})()}
             </section>
           </div>
         </fieldset>

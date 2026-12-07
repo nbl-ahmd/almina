@@ -66,7 +66,7 @@ Apply them with the existing index plan (`apps/api/src/database/indexes.ts`, thr
 ## Known risks / follow-ups
 
 - **Pre-existing risk:** a first inbound WhatsApp message with no button defaults `conversations.promotionStatus` to `'true'`. That inbox flag is not consent. The new WhatsApp list ignores it, but the legacy bulk sender's opt-out check still uses it.
-- **Not built yet:** guest checkout has no opt-in, and most orders are guest orders. Adding the same unticked boxes there, tied to the order's email and mobile, would grow both lists the most. That work needs a contract change, deployed API-first.
+- **Checkout opt-ins:** built in the follow-up below.
 - Shoppers who signed up before this change have no terms stamp until their next sign-in. That is expected.
 - Any WhatsApp quick-reply other than `true` or `Yes` counts as a withdrawal, matching the legacy sender. If a template ever has a button such as "Shop now", tapping it withdraws consent. Keep promotional templates to a single stop button, or extend the stop-reply rule.
 - If a shopper ticks nothing at sign-up and changes a setting within 24 hours, the ledger labels that change `signup`. This only affects the label.
@@ -91,3 +91,40 @@ Apply them with the existing index plan (`apps/api/src/database/indexes.ts`, thr
   - both boxes start unticked;
   - the WhatsApp label names the number;
   - choices persist through the real gateway, and toggles survive a reload.
+
+## Follow-up: opt-ins at checkout (branch `claude/checkout-consent`, stacked on this one)
+
+Most orders are guest orders, so checkout is where the lists grow.
+
+**What the shopper sees.** Checkout → Payment now has an "Offers and updates" block with the same two unticked boxes. The WhatsApp box names the mobile on the order. A box is hidden when a signed-in shopper has already opted in on that channel. Ticking a box does not reset the order review, because consent is not part of the order.
+
+**Contract.** `checkoutInputSchema.marketingConsent` is new and optional: `{ email, whatsapp }`. The web sends it only when a box is ticked. It is outside the order fingerprint, so it never changes totals, stock or replay.
+
+**API (`applyCheckoutConsent`).** Runs after the order transaction commits, best-effort: a failure can never fail or undo the order, and a replay records nothing.
+- Grants only. An unticked box never withdraws an earlier choice.
+- Every grant carries the `orderId`, so nobody can subscribe an address without placing a real order.
+- Signed in: the account's flags are set, and WhatsApp binds to the number on the order.
+- Guest: the email joins `marketing_contacts` (list `checkout`, the existing "Contacts" audience). The number joins a new collection, `whatsapp_contacts`.
+- An explicit opt-in lifts only the shopper's own earlier unsubscribe.
+- Wholesale orders never carry consent.
+
+**Withdrawals.**
+- A WhatsApp stop reply also deactivates the guest record.
+- The WhatsApp export merges accounts and guests, one row per number, and drops any number whose latest ledger decision is a withdrawal. This is the same rule as the send-time block.
+
+**Index.** `whatsapp_contacts.whatsapp_contact_active` (`active, consentAt`).
+
+**Deploy order: API first, then web.** This is the opposite of the sign-up change, because the web gateway validates against the shared contract. A new web on the old API would forward `marketingConsent`, and the old API would reject the order. If both branches ship together:
+1. web of `claude/signup-consent`
+2. API of both
+3. web of `claude/checkout-consent`
+
+Shipping both in one deploy is acceptable only if the API is live before the web.
+
+**Tests.**
+- `commerce-integration`: unticked records nothing; one record per order; replay and toggled boxes give the same order; no duplicate evidence.
+- `consent-integration`:
+  - a guest joins the lists, a stop reply removes them, and re-opting in restores them;
+  - signed-in binding;
+  - a settings withdrawal removes the number from the export.
+- `e2e/next-checkout`: boxes unticked; the number is shown; the request carries consent only when ticked. Two GPS-copy expectations were also updated to match the location-flow wording that shipped in #175.

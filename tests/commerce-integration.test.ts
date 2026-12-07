@@ -116,6 +116,31 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       assert.equal(await db.collection('checkout_requests').countDocuments(), 0);
     });
 
+    await t.test('checkout opt-ins are recorded once per placed order, outside the fingerprint, and never withdraw', async () => {
+      const productId = await product(5);
+      const plain = intent(productId);
+      await commerce.checkout(plain);
+      assert.equal(await db.collection('customer_consents').countDocuments(), 0, 'unticked boxes record nothing');
+      const ticked = { ...intent(productId), marketingConsent: { email: true, whatsapp: true } };
+      const order = await commerce.checkout(ticked);
+      const replay = await commerce.checkout(ticked);
+      assert.equal(replay.replayed, true);
+      // Ticking a box is not part of the order: the same request without it replays the same order.
+      assert.equal((await commerce.checkout({ ...ticked, marketingConsent: { email: false, whatsapp: false } })).id, order.id);
+      const ledger = await db.collection('customer_consents').find({}).toArray();
+      assert.deepEqual(ledger.map(entry => [entry.subject, entry.granted, entry.source, entry.orderId]).sort(), [['email', true, 'checkout', order.orderId], ['whatsapp', true, 'checkout', order.orderId]]);
+      assert.equal(ledger.find(entry => entry.subject === 'whatsapp')!.address, '971501234567');
+      const contact = await db.collection('marketing_contacts').findOne({ email: 'synthetic@example.invalid' });
+      assert.equal(contact!.active, true); assert.equal(contact!.list, 'checkout');
+      assert.equal((await db.collection<{ _id: string }>('whatsapp_contacts').findOne({ _id: '971501234567' }))!.active, true);
+      // A later order with the boxes unticked leaves the earlier choice alone; ticking again adds no duplicate evidence.
+      await commerce.checkout(intent(productId));
+      await commerce.checkout({ ...intent(productId), marketingConsent: { email: true, whatsapp: true } });
+      assert.equal(await db.collection('customer_consents').countDocuments(), 2);
+      assert.equal((await db.collection('marketing_contacts').findOne({ email: 'synthetic@example.invalid' }))!.active, true);
+      // Wholesale orders never carry consent, and a consent failure can never undo an order (covered by the try/catch).
+    });
+
     await t.test('changed quotes require review before writes and committed retries survive repricing', async () => {
       const productId = await product(3);
       const input = intent(productId);
