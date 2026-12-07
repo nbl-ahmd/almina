@@ -72,6 +72,10 @@ export const indexPlan: Readonly<Record<string, readonly IndexDescription[]>> = 
   staff_push_deliveries: [{ name: 'staff_push_review', key: { state: 1, createdAt: 1 } }],
   catalog_search_terms:[{name:'search_token_prefix',key:{terms:1}}],
   product_reviews:[{name:'product_approved_reviews',key:{productId:1,moderation:1,createdAt:-1}},{name:'review_moderation_queue',key:{moderation:1,createdAt:1}}],
+  // Post-dispatch Google review requests: the due queue, the stop-link lookup and the 90-day repeat check.
+  review_requests: [{ name: 'review_request_due', key: { state: 1, dueAt: 1 } }, { name: 'review_request_lease', key: { state: 1, leaseUntil: 1 } },
+    { name: 'review_request_stop', key: { unsubscribeHash: 1 }, partialFilterExpression: { unsubscribeHash: { $type: 'string' } } },
+    { name: 'review_request_recipient', key: { recipientHash: 1, sentAt: -1 }, partialFilterExpression: { recipientHash: { $type: 'string' } } }],
   email_events: [{ name: 'email_event_expiry', key: { receivedAt: 1 }, expireAfterSeconds: 30 * 86400 }],
   email_delivery: [{ name: 'email_delivery_expiry', key: { createdAt: 1 }, expireAfterSeconds: 30 * 86400 }],
   customer_reminders: [{name:'reminder_owner',key:{customerId:1,updatedAt:-1}},{name:'reminder_worker',key:{state:1,nextCheckAt:1,leaseUntil:1}},{name:'reminder_expiry',key:{expiresAt:1},expireAfterSeconds:0},{name:'reminder_unsubscribe',key:{unsubscribeHash:1}}],
