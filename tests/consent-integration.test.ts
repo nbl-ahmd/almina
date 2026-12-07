@@ -125,6 +125,11 @@ test('shopper consent: terms stamp, opt-in ledger, number binding and re-opt-in'
       assert.equal(row!.marketingWhatsapp, true); assert.equal(row!.marketingWhatsappMobile, '971531234567'); assert.equal(row!.marketingEmail, false);
       const latest = await db.collection('customer_consents').find({ customerId }).sort({ _id: -1 }).limit(1).next();
       assert.deepEqual([latest!.subject, latest!.source, latest!.orderId], ['whatsapp', 'checkout', 'OD3']);
+      // The account's address also sits on the guest Contacts list (an earlier checkout opt-in); turning email off removes it there too.
+      await applyCheckoutConsent(db, { orderId: 'OD4', name: 'Synthetic Shopper', email: 'consent@example.invalid', mobile: '0531234567', consent: { email: true, whatsapp: false } });
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: true });
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: false, marketingWhatsapp: false });
+      assert.equal((await db.collection('marketing_contacts').findOne({ email: 'consent@example.invalid' }))!.active, false);
       await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: false });
       assert.equal((await whatsappAudience(db)).some(row => row.mobile === '971531234567'), false);
     });

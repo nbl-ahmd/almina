@@ -50,6 +50,10 @@ export async function saveCustomerPreferences(db: Db, id: string, raw: unknown, 
   if (input.data.marketingWhatsapp) set.marketingWhatsappMobile = address;
   await customers.updateOne({ _id: customerId }, { $set: set });
   await recordConsent(db, entries);
+  // Withdrawing email in settings also takes the address off the guest "Contacts" list (checkout or imported opt-ins),
+  // so one "no" covers every list holding that address.
+  if (!input.data.marketingEmail && typeof current.email === 'string')
+    await db.collection<Document & { _id: string }>('marketing_contacts').updateOne({ _id: emailHash(current.email), active: true }, { $set: { active: false, unsubscribedAt: now } });
   // An explicit new opt-in lifts the shopper's own earlier unsubscribe, never a bounce or a spam complaint.
   if (entries.some(entry => entry.subject === 'email' && entry.granted) && typeof current.email === 'string')
     await db.collection<Document & { _id: string }>('email_suppressions').deleteOne({ _id: emailHash(current.email), unsubscribedAt: { $exists: true }, hardBounce: { $ne: true }, complaint: { $ne: true } });
