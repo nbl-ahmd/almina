@@ -30,7 +30,7 @@ import {
   productImage,
 } from "../../lib/server/catalog";
 import { metadataFor } from "../../lib/server/seo";
-import type { Query } from "../../lib/seo";
+import { siteName, type Query } from "../../lib/seo";
 import {
   homeCollections,
   collectionHref,
@@ -45,12 +45,14 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<Query>;
 }) {
-  return metadataFor(
+  const metadata = metadataFor(
     "Health & Skincare in Ras Al Khaimah",
     "Shop health, skincare and everyday essentials at Al Mina Pharmacy in Ras Al Khaimah. Explore products, prices and current offers.",
     "/",
     await searchParams,
   );
+  // This page shares its folder with the root layout, whose title template only applies to deeper segments; spell the suffix out.
+  return { ...metadata, title: { absolute: `${metadata.title} | ${siteName}` } };
 }
 // Request-scoped sharing only: prices and inventory are never cached across visitors.
 const featuredProducts = cache(() => getProducts({ featured: true }));
