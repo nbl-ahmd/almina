@@ -80,6 +80,7 @@ test('signed WhatsApp events retry failed transactions, deduplicate concurrent d
   }
   try {
     await db.collection('products').insertOne({ stock: 7 }); await db.collection('orders').insertOne({ orderId: 'SYNTHETIC_RETAINED' });
+    const optedIn = await db.collection('customers').insertOne({ email: 'whatsapp@example.invalid', mobile: '0501234567', marketingWhatsapp: true, marketingWhatsappMobile: '971501234567' });
     assert.equal((await send('event-1')).status, 500);
     assert.equal((await db.collection('webhook_receipts').findOne())!.state, 'pending');
     assert.equal(await db.collection('conversations').countDocuments(), 0);
@@ -87,6 +88,9 @@ test('signed WhatsApp events retry failed transactions, deduplicate concurrent d
     assert.equal((await db.collection('conversations').findOne())!.messages.length, 1); assert.equal(events, 1);
     assert.equal((await send('event-1', 'Changed payload')).status, 409);
     assert.equal((await send('opt-out', '', 'Stop promotions')).status, 200);
+    // The stop button withdraws the shopper's WhatsApp opt-in for that number, with a ledger entry as evidence.
+    assert.equal((await db.collection('customers').findOne({ _id: optedIn.insertedId }))!.marketingWhatsapp, false);
+    assert.equal((await db.collection('customer_consents').findOne({ customerId: optedIn.insertedId }))!.source, 'whatsapp-reply');
     assert.ok((await Promise.all([send('event-2'), send('event-2'), send('event-3')])).every(result => result.status === 200));
     const conversation = (await db.collection('conversations').findOne())!;
     assert.equal(conversation.messages.length, 4); assert.equal(conversation.promotionStatus, 'Stop promotions');

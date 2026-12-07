@@ -7,6 +7,7 @@ import nodemailer from 'nodemailer';
 import { customerEmailReady, usesResend, sendApplicationEmail } from '../notifications/provider.js';
 import { z } from 'zod';
 import { HttpError } from '../../errors.js';
+import { stampTermsAcceptance, revokeWhatsappOnMobileChange } from './consent.js';
 const orderStatuses=new Set<unknown>(orderStatusSchema.options),paymentStates=new Set<unknown>(stripePaymentStateSchema.options),paymentMethods=new Set<unknown>(['cash','card','stripe']),reviewStates=new Set<unknown>(['pending','approved','rejected']);
 const hash=(value:string)=>createHash('sha256').update(value).digest('hex');
 const emailSchema=z.string().trim().pipe(z.email().max(254)).transform(value=>value.toLowerCase());
@@ -42,6 +43,7 @@ async function startSession(db:Db,email:string,provider:'email'|'google',googleS
  let customer;
  try{customer=await db.collection('customers').findOneAndUpdate({emailHash:key,disabled:{$ne:true},...(googleSub?{$or:[{googleSub:{$exists:false}},{googleSub}]}:{})},{$set:{email,verifiedAt:now,lastLoginAt:now,...(googleSub?{googleSub}:{})},$setOnInsert:{createdAt:now,marketingEmail:false,marketingWhatsapp:false,provider}},{upsert:true,returnDocument:'after'});}catch(error){if(error&&typeof error==='object'&&'code' in error&&error.code===11000)throw new HttpError(401,'UNAUTHORIZED');throw error;}
  if(!customer)throw new HttpError(503,'SERVICE_UNAVAILABLE');
+ await stampTermsAcceptance(db,customer._id,now);
  const token=randomBytes(32).toString('base64url');
  await db.collection<Document&{_id:string}>('customer_sessions').insertOne({_id:hash(token),customerId:customer._id,createdAt:now,expiresAt:new Date(Date.now()+sessionMs)});
  return {token,customer:{id:String(customer._id),email:customer.email}};
@@ -64,7 +66,7 @@ export async function customerOrders(db:Db,customer:{email:string;id?:string}):P
   return {...row,...(channel==='wholesale'?{channel}:{}),...(timeline.length?{timeline}:{}),...(paymentMethods.has(contact?.payment)?{paymentMethod:String(contact!.payment)}:{}),...(paymentStates.has(payment?.state)?{paymentState:String(payment!.state)}:{}),...(own.length?{reviews:own}:{})};
  });
 }
-export async function saveCustomerPreferences(db:Db,id:string,raw:unknown){const input=z.object({marketingEmail:z.boolean(),marketingWhatsapp:z.boolean()}).strict().safeParse(raw);if(!input.success)throw new HttpError(400,'INVALID_REQUEST');await db.collection('customers').updateOne({_id:new ObjectId(id)},{$set:{...input.data,consentUpdatedAt:new Date(),consentVersion:'growth-v1'}});return input.data;}
+export { saveCustomerPreferences } from './consent.js';
 
 const addressSchema=z.object({coordinates:deliveryPointSchema.optional(),label:z.string().trim().min(1).max(40),name:z.string().trim().min(1).max(200),mobile:z.string().regex(/^\+?[0-9]{9,15}$/),emirate:z.string().trim().min(1).max(200),city:z.string().trim().min(1).max(200),address:z.string().trim().min(1).max(1000),buildingname:z.string().trim().max(200).default(''),flatno:z.string().trim().max(200).default(''),note:z.string().trim().max(1000).default(''),maplink:z.union([z.literal(''),z.url().max(2048).refine(value=>value.startsWith('https://'))]).default(''),isDefault:z.boolean().default(false)}).strict();
 const addressId=z.string().uuid();
@@ -96,7 +98,8 @@ export function googleEmailIsAuthoritative(payload:{email:string;hd?:unknown}){r
 export async function saveCustomerProfile(db:Db,id:string,raw:unknown){
  const input=z.object({name:z.string().trim().min(1).max(200),mobile:z.string().trim().regex(/^\+?[0-9]{9,15}$/)}).strict().safeParse(raw);
  if(!input.success)throw new HttpError(400,'INVALID_REQUEST');
- const result=await db.collection('customers').updateOne({_id:new ObjectId(id),disabled:{$ne:true}},{$set:{...input.data,updatedAt:new Date()}});
- if(!result.matchedCount)throw new HttpError(401,'UNAUTHORIZED');
+ const previous=await db.collection('customers').findOneAndUpdate({_id:new ObjectId(id),disabled:{$ne:true}},{$set:{...input.data,updatedAt:new Date()}},{projection:{mobile:1}});
+ if(!previous)throw new HttpError(401,'UNAUTHORIZED');
+ if(previous.mobile!==input.data.mobile)await revokeWhatsappOnMobileChange(db,previous._id,input.data.mobile);
  return input.data;
 }

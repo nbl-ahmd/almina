@@ -21,10 +21,12 @@ async function handle(
       "templates",
       "template",
       "contacts",
+      "whatsapp-audience",
       "campaigns",
       "test",
     ].includes(path) ||
     (!["products", "template"].includes(path) && request.nextUrl.search) ||
+    (path === "whatsapp-audience" && request.method !== "GET") ||
     (path === "template" &&
       (request.method !== "GET" ||
         !/^\?id=[a-f0-9-]{36}$/i.test(request.nextUrl.search)))
@@ -39,6 +41,7 @@ async function handle(
       );
     if (
       (path === "contacts" ||
+        path === "whatsapp-audience" ||
         (path === "campaigns" && request.method === "POST")) &&
       user.role !== "admin"
     )

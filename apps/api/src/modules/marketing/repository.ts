@@ -1,3 +1,5 @@
+import { recordConsent } from "../growth/consent.js";
+import { marketingConsentVersion } from "@almina/contracts";
 import { createHash, randomBytes } from "node:crypto";
 import { type Db, type Document } from "mongodb";
 import {
@@ -270,19 +272,35 @@ export async function unsubscribeMarketing(db: Db, token: string) {
   if (!row) throw new HttpError(404, "NOT_FOUND");
   await collection(db, "email_suppressions").updateOne(
     { _id: row.emailHash },
-    { $set: { marketingBlocked: true, updatedAt: new Date() } },
+    { $set: { marketingBlocked: true, unsubscribedAt: new Date(), updatedAt: new Date() } },
     { upsert: true },
   );
   await collection(db, "marketing_contacts").updateOne(
     { _id: row.emailHash },
     { $set: { active: false, unsubscribedAt: new Date() } },
   );
+  const now = new Date();
+  const subscribed = await db
+    .collection("customers")
+    .find({ emailHash: row.emailHash, marketingEmail: true }, { projection: { _id: 1 } })
+    .toArray();
   await db
     .collection("customers")
     .updateMany(
       { emailHash: row.emailHash },
-      { $set: { marketingEmail: false, consentUpdatedAt: new Date() } },
+      { $set: { marketingEmail: false, marketingEmailUpdatedAt: now, consentUpdatedAt: now } },
     );
+  await recordConsent(
+    db,
+    subscribed.map((customer) => ({
+      customerId: customer._id,
+      subject: "email" as const,
+      granted: false,
+      source: "email-unsubscribe" as const,
+      version: marketingConsentVersion,
+      at: now,
+    })),
+  );
 }
 export async function eligibleMarketingRecipient(db: Db, job: Document) {
   if (

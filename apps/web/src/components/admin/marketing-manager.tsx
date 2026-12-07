@@ -791,6 +791,39 @@ export function MarketingManager({
           </button>
         </section>
       ) : null}
+      {tab === "contacts" && admin ? (
+        <section className="rounded-xl bg-surface p-5 border border-line md:p-6 space-y-4">
+          <h2 className="text-xl">WhatsApp opt-ins</h2>
+          <p className="text-sm">
+            Shoppers who ticked “Send me offers on WhatsApp” at sign-up or in
+            their account. Each number is the one they agreed on; changing
+            their mobile or replying to stop promotions removes them. Email
+            opt-ins join the “Customers” audience automatically.
+          </p>
+          <button className={buttonVariants({ variant: "outline" })}
+            disabled={busy}
+            onClick={() =>
+              void perform(async () => {
+                const rows = await request<
+                  { name: string; mobile: string; consentAt: string | null }[]
+                >("whatsapp-audience");
+                // Spreadsheet apps run cells that start with these characters as formulas.
+                const cell = (value: string) =>
+                  '"' + (/^[=+\-@\t\r]/.test(value) ? "'" + value : value).replaceAll('"', '""') + '"';
+                const csv = ["name,mobile,consent_at", ...rows.map((row) => [row.name, row.mobile, row.consentAt ?? ""].map(cell).join(","))].join("\r\n");
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+                link.download = `whatsapp-opt-ins-${new Date().toISOString().slice(0, 10)}.csv`;
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+                setMessage(`${rows.length} WhatsApp opt-ins downloaded.`);
+              })
+            }
+          >
+            Download WhatsApp opt-ins (CSV)
+          </button>
+        </section>
+      ) : null}
       {tab === "campaigns" ? (
         <section className="rounded-xl bg-surface p-5 border border-line md:p-6">
           <h2 className="text-xl">Recent campaigns</h2>

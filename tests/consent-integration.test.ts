@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID, createHash } from 'node:crypto';
+import { MongoClient, ObjectId } from 'mongodb';
+import { customerTermsVersion, marketingConsentVersion } from '@almina/contracts';
+import { requestEmailCode, verifyEmailCode, saveCustomerProfile, saveCustomerPreferences, customerIdentity } from '../apps/api/src/modules/growth/customers';
+import { withdrawWhatsappByAddress, whatsappAudience } from '../apps/api/src/modules/growth/consent';
+import { unsubscribeMarketing } from '../apps/api/src/modules/marketing/repository';
+
+const uri = process.env.COMMERCE_TEST_URI;
+assert.ok(uri || process.env.REQUIRE_DATABASE_TESTS !== '1', 'Disposable database required');
+const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+
+test('shopper consent: terms stamp, opt-in ledger, number binding and re-opt-in', { skip: !uri }, async t => {
+  assert.match(uri!, /^mongodb:\/\/127\.0\.0\.1:\d+\/\?replicaSet=almina_test$/);
+  const client = await new MongoClient(uri!).connect(), db = client.db('consent_' + randomUUID().replaceAll('-', ''));
+  const previous = process.env.CUSTOMER_AUTH_SECRET;
+  process.env.CUSTOMER_AUTH_SECRET = 'synthetic-customer-secret-at-least-32-characters';
+  async function signIn(email: string) {
+    let code = '';
+    const challenge = await requestEmailCode(db, { email }, async (_email, value) => { code = value; });
+    // The request body the web sends today: no consent fields, so an older web build keeps working.
+    return verifyEmailCode(db, { ...challenge, code });
+  }
+  try {
+    await db.collection('customers').createIndex({ emailHash: 1 }, { unique: true });
+    let login!: Awaited<ReturnType<typeof signIn>>;
+    let customerId!: ObjectId;
+
+    await t.test('first sign-in stamps the current terms once, with both opt-ins off', async () => {
+      login = await signIn('consent@example.invalid'); customerId = new ObjectId(login.customer.id);
+      const row = await db.collection('customers').findOne({ _id: customerId });
+      assert.equal(row!.termsVersion, customerTermsVersion); assert.ok(row!.termsAcceptedAt instanceof Date);
+      assert.equal(row!.marketingEmail, false); assert.equal(row!.marketingWhatsapp, false);
+      await signIn('consent@example.invalid');
+      assert.equal(await db.collection('customer_consents').countDocuments({ customerId, subject: 'terms' }), 1);
+    });
+
+    await t.test('an account holding an older terms version is re-stamped on its next sign-in', async () => {
+      await db.collection('customers').updateOne({ _id: customerId }, { $set: { termsVersion: 'terms-old' } });
+      await signIn('consent@example.invalid');
+      assert.equal((await db.collection('customers').findOne({ _id: customerId }))!.termsVersion, customerTermsVersion);
+      assert.equal(await db.collection('customer_consents').countDocuments({ customerId, subject: 'terms' }), 2);
+    });
+
+    await t.test('WhatsApp consent needs a mobile, and binds to it at sign-up', async () => {
+      await assert.rejects(saveCustomerPreferences(db, login.customer.id, { marketingEmail: false, marketingWhatsapp: true }), { code: 'INVALID_REQUEST' });
+      await saveCustomerProfile(db, login.customer.id, { name: 'Synthetic Shopper', mobile: '050 123 4567'.replaceAll(' ', '') });
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: true });
+      const row = await db.collection('customers').findOne({ _id: customerId });
+      assert.equal(row!.marketingWhatsappMobile, '971501234567'); assert.equal(row!.consentVersion, marketingConsentVersion);
+      const ledger = await db.collection('customer_consents').find({ customerId, subject: { $in: ['email', 'whatsapp'] } }).toArray();
+      assert.deepEqual(ledger.map(entry => [entry.subject, entry.granted, entry.source]).sort(), [['email', true, 'signup'], ['whatsapp', true, 'signup']]);
+      assert.equal(ledger.find(entry => entry.subject === 'whatsapp')!.address, '971501234567');
+      assert.deepEqual((await whatsappAudience(db)).map(row => row.mobile), ['971501234567']);
+      const identity = await customerIdentity(db, login.token);
+      assert.equal(identity.marketingEmail, true); assert.equal(identity.marketingWhatsapp, true);
+    });
+
+    await t.test('saving the same choices writes no new ledger entries; later changes are account changes', async () => {
+      const before = await db.collection('customer_consents').countDocuments({ customerId });
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: true });
+      assert.equal(await db.collection('customer_consents').countDocuments({ customerId }), before);
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: false, marketingWhatsapp: true });
+      const latest = await db.collection('customer_consents').find({ customerId }).sort({ _id: -1 }).limit(1).next();
+      assert.deepEqual([latest!.subject, latest!.granted, latest!.source], ['email', false, 'account']);
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: true });
+    });
+
+    await t.test('the same number in another format keeps WhatsApp consent; a new number revokes it', async () => {
+      await saveCustomerProfile(db, login.customer.id, { name: 'Synthetic Shopper', mobile: '+971501234567' });
+      assert.equal((await db.collection('customers').findOne({ _id: customerId }))!.marketingWhatsapp, true);
+      await saveCustomerProfile(db, login.customer.id, { name: 'Synthetic Shopper', mobile: '0559876543' });
+      const row = await db.collection('customers').findOne({ _id: customerId });
+      assert.equal(row!.marketingWhatsapp, false); assert.equal(row!.marketingWhatsappMobile, undefined);
+      assert.equal(row!.marketingEmail, true, 'email consent does not follow the mobile');
+      const latest = await db.collection('customer_consents').find({ customerId }).sort({ _id: -1 }).limit(1).next();
+      assert.deepEqual([latest!.subject, latest!.granted, latest!.source, latest!.address], ['whatsapp', false, 'mobile-changed', '971501234567']);
+      assert.deepEqual(await whatsappAudience(db), []);
+    });
+
+    await t.test('a WhatsApp stop reply withdraws consent for that number only', async () => {
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: true });
+      await withdrawWhatsappByAddress(db, '971500000000');
+      assert.equal((await db.collection('customers').findOne({ _id: customerId }))!.marketingWhatsapp, true);
+      await withdrawWhatsappByAddress(db, '971559876543');
+      assert.equal((await db.collection('customers').findOne({ _id: customerId }))!.marketingWhatsapp, false);
+      const latest = await db.collection('customer_consents').find({ customerId }).sort({ _id: -1 }).limit(1).next();
+      assert.equal(latest!.source, 'whatsapp-reply');
+    });
+
+    await t.test('re-opting in lifts the shopper’s own unsubscribe but never a bounce or complaint', async () => {
+      const emailHash = hash('consent@example.invalid'), token = 'u'.repeat(43);
+      await db.collection<{ _id: string }>('marketing_unsubscribes').insertOne({ _id: hash(token), emailHash } as never);
+      await unsubscribeMarketing(db, token);
+      assert.equal((await db.collection('customers').findOne({ _id: customerId }))!.marketingEmail, false);
+      const latest = await db.collection('customer_consents').find({ customerId }).sort({ _id: -1 }).limit(1).next();
+      assert.deepEqual([latest!.subject, latest!.granted, latest!.source], ['email', false, 'email-unsubscribe']);
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: false });
+      assert.equal(await db.collection<{ _id: string }>('email_suppressions').countDocuments({ _id: emailHash }), 0);
+
+      await db.collection<{ _id: string }>('email_suppressions').updateOne({ _id: emailHash }, { $set: { hardBounce: true, unsubscribedAt: new Date() } }, { upsert: true });
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: false, marketingWhatsapp: false });
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: false });
+      assert.equal(await db.collection<{ _id: string }>('email_suppressions').countDocuments({ _id: emailHash }), 1, 'a bounce stays suppressed');
+      await db.collection<{ _id: string }>('email_suppressions').updateOne({ _id: emailHash }, { $set: { hardBounce: false, complaint: true } });
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: false, marketingWhatsapp: false });
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: false });
+      assert.equal(await db.collection<{ _id: string }>('email_suppressions').countDocuments({ _id: emailHash }), 1, 'a complaint stays suppressed');
+    });
+  } finally {
+    if (previous === undefined) delete process.env.CUSTOMER_AUTH_SECRET; else process.env.CUSTOMER_AUTH_SECRET = previous;
+    await db.dropDatabase(); await client.close();
+  }
+});
