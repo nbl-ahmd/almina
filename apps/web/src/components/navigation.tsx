@@ -72,7 +72,7 @@ export function Footer({ telemetryEnabled = false, analytics, orderSource = fals
       </div>
       {groups.map(group => <nav key={group.title} aria-label={t(locale, group.aria)}>
         <h2>{t(locale, group.title)}</h2>
-        {group.links.map(([key, href]) => <Link href={href} key={key}>{t(locale, key)}</Link>)}
+        {group.links.map(([key, href]) => <Link href={locale === 'ar' && href === '/ras-al-khaimah' ? '/ar/ras-al-khaimah' : href} key={key}>{t(locale, key)}</Link>)}
       </nav>)}
       <div className="footer-contact">
         <h2>{t(locale, 'footerTalk')}</h2>

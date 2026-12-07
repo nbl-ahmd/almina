@@ -9,7 +9,7 @@ import {
   shippingDetailsData,
   type ShippingPolicy,
 } from './policies';
-import { branchMapsUrl, branchPath, localAreas, localBranches, localPaths, type LocalBranch } from './local-seo';
+import { arabicLocalPaths, branchMapsUrl, branchPath, localAreas, localBranches, localPaths, type LocalBranch } from './local-seo';
 
 export const siteName = 'Al Mina Pharmacy';
 export const siteDescription = 'Order skincare, baby care, vitamins and health essentials from Al Mina Pharmacy, Ras Al Khaimah. Branches in Al Hamra, Sheikh Saqr City and Al Hudeeba.';
@@ -18,7 +18,7 @@ export function hasDuplicateQuery(query: Query) {
   return Object.keys(query).some(key => !/^(utm_[a-z_]+|gclid|fbclid|srsltid)$/i.test(key) && query[key] !== undefined);
 }
 export function isPublicPath(path: string) {
-  return ['/', '/products', '/categories', '/offers', '/about', '/contact', '/brands', '/health-guides', ...localPaths,
+  return ['/', '/products', '/categories', '/offers', '/about', '/contact', '/brands', '/health-guides', ...localPaths, ...arabicLocalPaths,
     ...Object.values(policyPaths)].includes(path)
     || /^\/(products|categories|brands|shop|health-guides|offers|routines|collections|pages)\/[^/]+$/.test(path) || /^\/ar\/(brands|shop|health-guides|offers|routines|pages)\/[^/]+$/.test(path);
 }
