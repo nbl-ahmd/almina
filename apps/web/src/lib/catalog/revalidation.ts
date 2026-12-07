@@ -1,4 +1,5 @@
 import { staffDtoSchema, successSchema } from '@almina/contracts';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { catalogContentTags } from './cache-policy';
 
@@ -6,10 +7,20 @@ const inputSchema = z.object({ kind: z.enum(['categories', 'banners', 'products'
 export class RevalidationRejected extends Error {
   constructor(readonly status: number) { super('Catalog revalidation rejected'); }
 }
-export async function authorizeCatalogRevalidation(request: Request, environment: { WEB_ORIGIN: string; API_ORIGIN: string }, fetcher: typeof fetch = fetch) {
-  if (request.headers.get('origin') !== environment.WEB_ORIGIN || request.headers.get('x-csrf-protection') !== '1') throw new RevalidationRejected(403);
+// The API signs its own purges (a Stripe restock, for example) with a shared secret. Only product and category pages can be
+// refreshed this way, a request older than five minutes is refused, and a replay only refreshes a cache.
+const signedKinds = new Set(['products', 'categories']);
+export function verifyPurgeSignature(secret: string | undefined, timestamp: string | null, signature: string | null, body: string, now = Date.now()) {
+  if (!secret || secret.length < 32 || !timestamp || !signature || !/^\d{9,12}$/.test(timestamp) || !/^[a-f0-9]{64}$/.test(signature)) return false;
+  if (Math.abs(now / 1000 - Number(timestamp)) > 300) return false;
+  const expected = createHmac('sha256', secret).update(`${timestamp}.${body}`).digest();
+  return timingSafeEqual(expected, Buffer.from(signature, 'hex'));
+}
+export async function authorizeCatalogRevalidation(request: Request, environment: { WEB_ORIGIN: string; API_ORIGIN: string }, fetcher: typeof fetch = fetch, secret: string | undefined = process.env.CATALOG_PURGE_SECRET) {
+  const signed = request.headers.get('x-almina-purge-signature') !== null;
+  if (!signed && (request.headers.get('origin') !== environment.WEB_ORIGIN || request.headers.get('x-csrf-protection') !== '1')) throw new RevalidationRejected(403);
   const cookie = request.headers.get('cookie');
-  if (!cookie) throw new RevalidationRejected(401);
+  if (!signed && !cookie) throw new RevalidationRejected(401);
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') throw new RevalidationRejected(415);
   // Stream-limit even chunked requests; a declared length is insufficient.
   const reader = request.body?.getReader();
@@ -23,9 +34,16 @@ export async function authorizeCatalogRevalidation(request: Request, environment
     if (bytes > 1024) { await reader.cancel(); throw new RevalidationRejected(413); }
     parts.push(value);
   }
+  const text = Buffer.concat(parts).toString('utf8');
+  if (signed && !verifyPurgeSignature(secret, request.headers.get('x-almina-purge-timestamp'), request.headers.get('x-almina-purge-signature'), text)) throw new RevalidationRejected(401);
   let input: z.infer<typeof inputSchema>;
-  try { input = inputSchema.parse(JSON.parse(Buffer.concat(parts).toString('utf8'))); }
+  try { input = inputSchema.parse(JSON.parse(text)); }
   catch { throw new RevalidationRejected(400); }
+  if (signed) {
+    if (!signedKinds.has(input.kind)) throw new RevalidationRejected(403);
+    return catalogContentTags[input.kind];
+  }
+  if (!cookie) throw new RevalidationRejected(401);
   let response: Response;
   try {
     response = await fetcher(new URL('/api/v1/auth/me', environment.API_ORIGIN), {

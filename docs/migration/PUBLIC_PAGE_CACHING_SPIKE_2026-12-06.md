@@ -105,7 +105,7 @@ Anything the API does on its own, or any write that does not pass through the ga
 | Admin product create/edit/publish/visibility, media commit, catalog import commit/rollback, enrichment apply (`updateProductInventory`, `import.ts`) | Yes, via the gateway tags |
 | Order cancel/edit by staff (restock) | Yes (`orders/:id`) |
 | Shopper checkout start and cancel (stock decrement/restore) | Yes (`checkout.ts`) |
-| Stripe expiry and refund restock (`payments/stripe.ts:133`, run by `stripeReconciler` and the webhook inside the API process) | **No.** The API cannot purge the web cache. Needs a purge call from the API (admin-authenticated `/api/catalog/revalidate` equivalent) or accept the 60 s bound. |
+| Stripe expiry and refund restock (`payments/stripe.ts:133`, run by `stripeReconciler` and the webhook inside the API process) | **Now yes, once configured.** After the restock commits the API sends a signed purge (`apps/api/src/modules/catalog/storefront-purge.ts`). Without `CATALOG_PURGE_SECRET` it sends nothing and the 60 s bound applies. |
 | Catalogue quality fixes, recovery commit, taxonomy moves (`quality.ts`, `recovery/catalog.ts`, `taxonomy.ts`) | Only where the gateway path is in the regex (taxonomy and `recovery/commit` yes; quality fixes not confirmed) |
 | Order creation outside the web checkout (admin or wholesale routes, `orders/commerce.ts:220`) | Not confirmed; needs a test |
 | Branch stock (`delivery/service.ts`, `branch_inventory`) | Not applicable: storefront catalogue reads do not use branch stock |
@@ -124,3 +124,12 @@ Anything the API does on its own, or any write that does not pass through the ga
    RecordProductView need the session hint and no guest 401 calls.
 5. Expected hit rate: every order purges the global products tag, so the whole product catalogue regenerates after each order.
    Measure before promising a gain.
+
+### Signed purge from the API (decision: signed call)
+
+`POST /api/catalog/revalidate` also accepts a request signed with `CATALOG_PURGE_SECRET`: headers `x-almina-purge-timestamp` and
+`x-almina-purge-signature` (hex HMAC-SHA256 of `timestamp.body`). It is limited to `products` and `categories`, refuses requests older than
+five minutes and secrets shorter than 32 characters, and a replay only refreshes a cache. The admin cookie path is unchanged.
+**Deployment step (not done here):** set the same random value as `CATALOG_PURGE_SECRET` on the API and the web host; until then the API
+sends nothing. Only the Stripe restock calls it so far; the other API-side writers listed above still need a call or a test each.
+Covered by `tests/public-cache.test.ts` and `smoke:public-cache` (wrong signature, stale signature and growth are refused; a valid one refreshes the home page).

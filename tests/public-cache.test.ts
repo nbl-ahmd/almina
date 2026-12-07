@@ -129,3 +129,32 @@ test('the shared script policy names the hosts its scripts come from; the per-re
   assert.equal(scriptPolicy(null, false, ['https://www.googletagmanager.com', 'https://www.gstatic.com']), "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.gstatic.com");
   assert.ok(!/strict-dynamic|nonce-/.test(scriptPolicy(null, true, ['https://x.example'])), 'a shared policy has neither, or browsers would ignore unsafe-inline');
 });
+
+test('a purge the API signs is accepted for products and categories only, and a bad, stale or unconfigured signature never purges', async () => {
+  const { purgeStorefront } = await import('../apps/api/src/modules/catalog/storefront-purge');
+  const { authorizeCatalogRevalidation, RevalidationRejected } = await import('../apps/web/src/lib/catalog/revalidation');
+  const secret = 'a'.repeat(40), environment = { WEB_ORIGIN: 'https://web.example.test', API_ORIGIN: 'https://api.example.test' };
+  const noIdentity = (async () => { throw new Error('a signed purge needs no staff session'); }) as unknown as typeof fetch;
+  // The API's request, fed straight to the storefront's check.
+  const sent = async (kind: 'products' | 'categories', now = Date.now(), key = secret) => {
+    let captured: Request | undefined;
+    await purgeStorefront(kind, { CATALOG_PURGE_SECRET: key, WEB_ORIGIN: environment.WEB_ORIGIN }, (async (url: URL, init: RequestInit) => { captured = new Request(url, init); return new Response(null, { status: 200 }); }) as unknown as typeof fetch, now);
+    return captured!;
+  };
+  assert.equal(await authorizeCatalogRevalidation(await sent('products'), environment, noIdentity, secret), 'catalog:products');
+  assert.equal(await authorizeCatalogRevalidation(await sent('categories'), environment, noIdentity, secret), 'catalog:categories');
+  const refused = async (request: Request, key: string = secret) => assert.rejects(authorizeCatalogRevalidation(request, environment, noIdentity, key), RevalidationRejected);
+  await refused(await sent('products', Date.now() - 6 * 60_000));
+  await refused(await sent('products', Date.now(), 'b'.repeat(40)));
+  await refused(await sent('products'), '');
+  await refused(await sent('products'), 'short');
+  // Growth and banners are never purgeable by signature, and a tampered body breaks the signature.
+  const good = await sent('products');
+  const timestamp = good.headers.get('x-almina-purge-timestamp')!, signature = good.headers.get('x-almina-purge-signature')!;
+  const forged = (body: string) => new Request('https://web.example.test/api/catalog/revalidate', { method: 'POST', body, headers: { 'content-type': 'application/json', 'x-almina-purge-timestamp': timestamp, 'x-almina-purge-signature': signature } });
+  await refused(forged('{"kind":"growth"}'));
+  // Without the secret configured the API sends nothing at all.
+  let calls = 0;
+  assert.equal(await purgeStorefront('products', { WEB_ORIGIN: environment.WEB_ORIGIN }, (async () => { calls++; return new Response(); }) as unknown as typeof fetch), false);
+  assert.equal(calls, 0);
+});

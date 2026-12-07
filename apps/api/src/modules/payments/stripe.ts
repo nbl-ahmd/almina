@@ -3,6 +3,7 @@ import type {LocalWriteSignal} from '../notifications/wake.js';
 import { releaseCoupon } from '../coupons/service.js';
 import { branchOrderFilter } from '../orders/routing.js';
 import { restoreBranch } from '../delivery/service.js';
+import { purgeStorefront } from '../catalog/storefront-purge.js';
 import { createHash } from 'node:crypto';
 import Stripe from 'stripe';
 import { ObjectId, type Db, type Document } from 'mongodb';
@@ -113,9 +114,9 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
     const disputed=charge?.disputed&&(intentId&&configured().transport.disputeBlocksFulfillment?await configured().transport.disputeBlocksFulfillment!(intentId):true);
     const observed=fullRefund?'refunded':disputed?'disputed':refunds.pendingMinor>0?'refund_pending':refunds.succeededMinor>0?'partially_refunded':paid?'paid':remote.status==='expired'?'expired':null;
     const db=await getDb(),session=db.client.startSession();
-    let notification:{id:string;orderId:string}|undefined;
+    let notification:{id:string;orderId:string}|undefined,restocked=false;
     try{await session.withTransaction(async()=>{
-      notification=undefined;
+      notification=undefined;restocked=false;
       const order=await db.collection('orders').findOne({...selector,'payment.attemptId':key},{session});
       if(!order)return;
       const current=order.payment.state;
@@ -132,7 +133,7 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
         if(restore&&!order.inventory.restored){for(const line of order.lines){
           const result=await db.collection('products').updateOne({_id:new ObjectId(line.productId),stock:{$gte:0,$lte:Number.MAX_SAFE_INTEGER-line.quantity,$mod:[1,0]}},{$inc:{stock:line.quantity}},{session});
           if(result.modifiedCount!==1)throw new HttpError(409,'INSUFFICIENT_STOCK');
-        }await restoreBranch(db,session,order);fields['inventory.restored']=true;}
+        }await restoreBranch(db,session,order);fields['inventory.restored']=true;restocked=true;}
         if(expired||refunded){
           const status=expired||order.payment.cancellationRequested?'cancelled':'refunded';
           Object.assign(fields,{status,canceled:status==='cancelled',statusHistory:[...(order.statusHistory??[]),{status,at:now,source:testMode?'stripe_test':'stripe'}]});
@@ -152,6 +153,8 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
       }
     },transaction);}finally{await session.endSession();}
     if(notification){try{onPaid?.(notification);}catch{/* Durable confirmation/push jobs do not depend on realtime delivery. */}}
+    // Stock came back: cached public pages must stop showing it as sold out. Best effort, after the commit.
+    if(restocked)void purgeStorefront('products');
   }
   async function finishRequestedRefund(key:string){
     if(testMode)return;

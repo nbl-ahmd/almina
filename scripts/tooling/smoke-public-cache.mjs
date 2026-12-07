@@ -6,6 +6,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
+import { createHmac } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -15,6 +16,8 @@ const root = new URL('../../', import.meta.url);
 const require = createRequire(new URL('apps/web/package.json', root));
 const { server: fixture } = createStorefrontFixture();
 const state = { price: 25, feeMinor: 1000, brands: ['Alpha Brand', 'Daily Care'], extraCategory: false, down: false };
+// A throwaway value for this run only.
+const purgeSecret = 'smoke-'.padEnd(48, 'x');
 const adminId = 'a1a1a1a1a1a1a1a1a1a1a1a1';
 // The synthetic API: the shared fixture, with the few answers this test changes layered on top.
 const api = createHttpServer(async (req, res) => {
@@ -46,7 +49,7 @@ try {
   web = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
     cwd: fileURLToPath(new URL('apps/web/', root)), stdio: 'ignore',
     env: { AL_MINA_ISOLATED_BUILD: process.env.AL_MINA_ISOLATED_BUILD, APP_ENV: 'development', NODE_ENV: 'production', WEB_ORIGIN: origin, API_ORIGIN: `http://127.0.0.1:${api.address().port}`,
-      LEGACY_API_ORIGIN: `http://127.0.0.1:${api.address().port}`, STOREFRONT_REDIRECTS_VERIFIED: 'true', NEXT_TELEMETRY_DISABLED: '1', PUBLIC_PAGE_CACHE: '1' },
+      LEGACY_API_ORIGIN: `http://127.0.0.1:${api.address().port}`, STOREFRONT_REDIRECTS_VERIFIED: 'true', NEXT_TELEMETRY_DISABLED: '1', PUBLIC_PAGE_CACHE: '1', CATALOG_PURGE_SECRET: purgeSecret },
   });
   for (let attempt = 0; attempt < 100; attempt++) {
     if (web.exitCode !== null) throw new Error('Compiled storefront did not start');
@@ -122,6 +125,25 @@ try {
   assert.ok(!(await get('/')).html.includes('55.00'), 'the home page is cached until purged');
   assert.equal((await purge('products')).status, 200);
   assert.ok((await get('/')).html.includes('55.00'), 'a product purge refreshes the home page');
+  state.price = 40;
+  assert.equal((await purge('products')).status, 200);
+
+  // 5d. The API purges by signature when it changes stock itself (a Stripe restock): products and categories only, never growth.
+  const signedPurge = (kind, { secret = purgeSecret, age = 0, body = JSON.stringify({ kind }) } = {}) => {
+    const timestamp = String(Math.floor(Date.now() / 1000) - age);
+    return fetch(`${origin}/api/catalog/revalidate`, { method: 'POST', body, headers: { 'content-type': 'application/json', 'x-almina-purge-timestamp': timestamp,
+      'x-almina-purge-signature': createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex') } });
+  };
+  assert.equal((await purge('products')).status, 200);
+  assert.ok((await get('/')).html.includes('40.00'));
+  state.price = 61;
+  assert.ok(!(await get('/')).html.includes('61.00'), 'cached until purged');
+  assert.equal((await signedPurge('products', { secret: 'wrong-'.padEnd(48, 'y') })).status, 401, 'A wrong signature never purges');
+  assert.equal((await signedPurge('products', { age: 3600 })).status, 401, 'A stale signature never purges');
+  assert.equal((await signedPurge('growth')).status, 403, 'A signature cannot purge growth content');
+  assert.ok(!(await get('/')).html.includes('61.00'), 'Refused purges leave the cache alone');
+  assert.equal((await signedPurge('products')).status, 200);
+  assert.ok((await get('/')).html.includes('61.00'), 'A signed purge refreshes product pages');
   state.price = 40;
   assert.equal((await purge('products')).status, 200);
 
