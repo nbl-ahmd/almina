@@ -90,7 +90,7 @@ test('listing keys and unknown addresses keep category and brand addresses on th
   assert.equal(isCachedPublicRequest(on, 'GET', path, new URLSearchParams(), null), false);
   const rewrites = publicCacheRewrites(on).filter(rewrite => rewrite.source === '/categories/:slug');
   assert.equal(rewrites.length, 2);
-  assert.ok(rewrites.every(rewrite => rewrite.has.some(condition => condition.type === 'header' && condition.key === knownHeader && condition.value === '1')), 'family rewrites require the proxy header');
+  assert.ok(rewrites.every(rewrite => (rewrite.has ?? []).some(condition => condition.type === 'header' && condition.key === knownHeader && condition.value === '1')), 'family rewrites require the proxy header');
   assert.ok(rewrites.every(rewrite => rewrite.missing!.length === 15));
   assert.ok(publicCacheRewrites(on).filter(rewrite => !rewrite.source.includes(':slug')).every(rewrite => !('has' in rewrite) || rewrite.has.every(condition => condition.type === 'cookie')));
 });

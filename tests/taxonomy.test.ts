@@ -78,10 +78,10 @@ test('category notes follow the language and search with the English words', () 
   assert.equal(categoryContent('Something new', 'ar').topics.length, 0);
 });
 
-test('only the public category menu may be reused; every other API answer stays private', () => {
-  const cache = (path: string) => proxy(new NextRequest('http://localhost:3000' + path)).headers.get('cache-control');
-  assert.equal(cache('/api/category-menu?locale=en'), null, 'the route sets its own caching');
-  for (const path of ['/api/category-menu/other', '/api/search/suggest', '/api/admin/taxonomy']) assert.equal(cache(path), 'private, no-store', path);
+test('only the public category menu may be reused; every other API answer stays private', async () => {
+  const cache = async (path: string) => (await proxy(new NextRequest('http://localhost:3000' + path))).headers.get('cache-control');
+  assert.equal(await cache('/api/category-menu?locale=en'), null, 'the route sets its own caching');
+  for (const path of ['/api/category-menu/other', '/api/search/suggest', '/api/admin/taxonomy']) assert.equal(await cache(path), 'private, no-store', path);
 });
 
 test('records saved before the hierarchy still read, and a malformed new field hides nothing', () => {
