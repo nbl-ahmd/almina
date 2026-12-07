@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { MongoClient } from 'mongodb';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { MongoClient, ObjectId } from 'mongodb';
 import { Resend } from 'resend';
 import { reserveEmailBudget, EmailBudgetExceeded, sendApplicationEmail, emailHash } from '../apps/api/src/modules/notifications/provider';
 import { prepareEmailStorage } from '../apps/api/src/modules/notifications/storage';
@@ -72,6 +72,10 @@ test('Resend quotas, acceptance, signatures and unsubscribe remain safe on a dis
         assert.equal((await fetch(url,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'List-Unsubscribe=One-Click'})).status,204);
         assert.equal((await db.collection('customer_reminders').findOne({unsubscribeHash:emailHash(token)}))?.state,'cancelled');
         await unsubscribeReminder(db,token); // Replay remains harmless.
+        // The same one-click address stops review requests for the address a review email went to.
+        const reviewToken='r'.repeat(43);await db.collection('review_requests').insertOne({_id:new ObjectId(),unsubscribeHash:createHash('sha256').update(reviewToken).digest('hex'),recipientHash:emailHash('reviewer@example.invalid'),state:'sent'});
+        assert.equal((await fetch(origin+'/api/v1/email/unsubscribe/'+reviewToken,{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'List-Unsubscribe=One-Click'})).status,204);
+        assert.ok(await db.collection('review_request_optouts').findOne({_id:emailHash('reviewer@example.invalid') as never}));
       } finally {await new Promise<void>(resolve=>server.close(()=>resolve()));}
     });
   } finally {for(const key of Object.keys(settings)){if(previous[key]===undefined)delete process.env[key];else process.env[key]=previous[key];}await db.dropDatabase();await client.close();}

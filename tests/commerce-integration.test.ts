@@ -325,6 +325,14 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
         const put = await fetch(`${origin}/api/v1/admin/tax-issuers`, { method: 'PUT', headers: { ...browserHeaders, Cookie: adminCookie }, body: JSON.stringify({ revision: settings?.revision ?? 0, defaultIssuer: null, branches: [{ legalName: 'Synthetic North Pharmacy LLC', address: 'Unit 1, Synthetic Street, Ras Al Khaimah', trn: '100000000000001', branchId: north }] }) });
         assert.equal(put.status, 200);
         const saveAsAdmin = await fetch(`${origin}/api/v1/admin/tax-issuers`, { headers: { ...browserHeaders, Cookie: adminCookie } }); assert.equal(saveAsAdmin.status, 200);
+        // Review request settings are admin-only too, and the PUT is not swallowed by the read route's 405.
+        assert.equal((await fetch(`${origin}/api/v1/admin/review-requests`, { headers: { ...browserHeaders, Cookie: northCookie } })).status, 403);
+        assert.equal((await fetch(`${origin}/api/v1/admin/review-requests`, { method: 'PUT', headers: { ...browserHeaders, Cookie: northCookie }, body: JSON.stringify({ revision: 0, enabled: false, branches: [] }) })).status, 403);
+        assert.equal((await fetch(`${origin}/api/v1/admin/review-requests`, { headers: browserHeaders })).status, 401);
+        const reviewSettings = await db.collection<Document & { _id: string }>('growth_settings').findOne({ _id: 'review-requests' });
+        const reviewPut = await fetch(`${origin}/api/v1/admin/review-requests`, { method: 'PUT', headers: { ...browserHeaders, Cookie: adminCookie }, body: JSON.stringify({ revision: reviewSettings?.revision ?? 0, enabled: false, branches: [] }) });
+        assert.equal(reviewPut.status, 200); assert.equal((await reviewPut.json()).data.enabled, false);
+        assert.equal((await fetch(`${origin}/api/v1/admin/review-requests`, { headers: { ...browserHeaders, Cookie: adminCookie } })).status, 200);
         const own = await fetch(`${origin}/api/v1/admin/orders/${order.id}/receipt`, { headers: { ...browserHeaders, Cookie: northCookie } });
         assert.equal(own.status, 200); assert.equal((await own.json()).data.issuer.trn, '100000000000001');
         assert.equal((await fetch(`${origin}/api/v1/admin/orders/${order.id}/receipt`, { headers: { ...browserHeaders, Cookie: southCookie } })).status, 404);

@@ -58,3 +58,20 @@ test('the confirmation links to the VAT receipt only over https, in both the HTM
   assert.ok(!plain.html.includes('javascript:') && !plain.html.includes('VAT receipt') && !plain.text.includes('javascript:'));
   assert.ok(!customerOrderEmail(emailOrder(order, images)).html.includes('VAT receipt'));
 });
+
+test('the review request is neutral, escaped, names the Google listing and carries the stop link in both versions', async () => {
+  const { reviewRequestEmail } = await import('../apps/api/src/modules/notifications/order-email-html');
+  const mail = reviewRequestEmail({ customerName: 'Sara <b>Ali</b>', orderId: 'OD7001', branchName: 'Al Hudeeba', googleName: 'Prime Care Pharmacy',
+    reviewUrl: 'https://g.page/r/synthetic/review', stopUrl: 'https://alminapharmacy.com/unsubscribe?for=reviews&token=' + 'a'.repeat(43), origin: 'https://alminapharmacy.com' });
+  assert.equal(mail.subject, 'How was your Al Mina order?');
+  for (const version of [mail.html, mail.text]) {
+    assert.ok(version.includes('https://g.page/r/synthetic/review'));
+    assert.ok(version.includes('Al Hudeeba branch, which Google lists as Prime Care Pharmacy'));
+    assert.ok(version.includes('for=reviews'));
+  }
+  assert.ok(!mail.html.includes('<b>Ali') && mail.html.includes('Sara'));
+  // Google forbids incentives and asking only happy customers: no offer, discount, points or star rating in the request.
+  assert.doesNotMatch(mail.text, /discount|voucher|points|reward|coupon|5 stars|five stars|happy with/i);
+  assert.throws(() => reviewRequestEmail({ customerName: 'A', orderId: 'OD1', reviewUrl: 'javascript:alert(1)', stopUrl: 'https://alminapharmacy.com/unsubscribe?token=' + 'a'.repeat(43) }));
+  assert.ok(reviewRequestEmail({ customerName: '', orderId: 'OD2', reviewUrl: 'https://g.page/r/x/review', stopUrl: 'https://alminapharmacy.com/unsubscribe?token=' + 'a'.repeat(43) }).text.includes('This is about your order OD2.'));
+});

@@ -19,6 +19,10 @@ test('Resend configuration is fail-closed and keeps account/order senders separa
     assert.equal(cart.from,'Al Mina Pharmacy <offers@news.example.invalid>');
     assert.equal(cart.headers!['List-Unsubscribe'],'<https://api.example.invalid/api/v1/email/unsubscribe/'+'a'.repeat(43)+'>');
     assert.equal(cart.headers!['List-Unsubscribe-Post'],'List-Unsubscribe=One-Click');
+    // Review requests go out as offers-class mail with their own rendered content and a one-click stop link.
+    const review = applicationEmailRequest({kind:'review-request',to:'customer@example.invalid',eventId:'review-request:1',variables:{CANCEL_URL:'https://example.invalid/unsubscribe?for=reviews&token='+'b'.repeat(43)},content:{subject:'How was your Al Mina order?',html:'<p>h</p>',text:'t'}});
+    assert.equal(review.from,'Al Mina Pharmacy <offers@news.example.invalid>'); assert.equal((review as { template?: unknown }).template,undefined);
+    assert.equal(review.headers!['List-Unsubscribe'],'<https://api.example.invalid/api/v1/email/unsubscribe/'+'b'.repeat(43)+'>');
     assert.throws(()=>oneClickUrl('https://example.invalid/unsubscribe?token=short'));
     process.env.EMAIL_PUBLIC_API_ORIGIN='http://api.example.invalid'; assert.throws(()=>oneClickUrl('https://example.invalid/unsubscribe?token='+'a'.repeat(43)));
     assert.throws(()=>applicationEmailRequest({kind:'signin',to:'customer@example.invalid\r\nBcc:other@example.invalid',eventId:'attempt',variables:{}}));

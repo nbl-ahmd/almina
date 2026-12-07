@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { Db, Document } from 'mongodb';
 import { HttpError } from '../../errors.js';
 
-export type EmailKind = 'signin' | 'order' | 'wholesale-invite' | 'cart' | 'restock' | 'price-drop' | 'replenishment';
+export type EmailKind = 'signin' | 'order' | 'wholesale-invite' | 'cart' | 'restock' | 'price-drop' | 'replenishment' | 'review-request';
 /** Fully rendered content for kinds that are built in code instead of by a hosted Resend template (the order confirmation). */
 export type RenderedContent = { subject: string; html: string; text: string };
 export type ApplicationEmail = { kind: EmailKind; to: string; eventId: string; variables: Record<string, string | number>; content?: RenderedContent };

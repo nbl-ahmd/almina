@@ -1,5 +1,6 @@
 import { readTaxIssuers, saveTaxIssuers, vatReceipt, receiptTokenOrder } from '../modules/orders/vat-receipts.js';
-import { taxIssuersSchema, vatReceiptSchema } from '@almina/contracts';
+import { readReviewRequestSettings, saveReviewRequestSettings, stopReviewRequests } from '../modules/growth/review-requests.js';
+import { reviewRequestSettingsSchema, taxIssuersSchema, vatReceiptSchema } from '@almina/contracts';
 import { customerOrderFilter } from '../modules/growth/ownership.js';
 import { branchOrderFilter } from '../modules/orders/routing.js';
 import { orderFilter } from '../modules/orders/repository.js';
@@ -272,6 +273,16 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
     await identity(req, true); validate(emptyQuerySchema, req.query);
     send(res, taxIssuersSchema, await readTaxIssuers(await getDb()));
   });
+  // Google review requests after dispatch: on/off and the review link per branch. PUT first, as above.
+  router.put('/admin/review-requests', async (req, res) => {
+    const user = await identity(req, true); validate(emptyQuerySchema, req.query);
+    verifyBrowserMutation(req, origins, () => new HttpError(403, 'FORBIDDEN'));
+    send(res, reviewRequestSettingsSchema, await saveReviewRequestSettings(await getDb(), req.body, user.id));
+  });
+  read('/admin/review-requests', async (req, res) => {
+    await identity(req, true); validate(emptyQuerySchema, req.query);
+    send(res, reviewRequestSettingsSchema, await readReviewRequestSettings(await getDb()));
+  });
   read('/receipts/:token', async (req, res) => {
     validate(emptyQuerySchema, req.query);
     const id = receiptTokenOrder(String(req.params.token ?? ''));
@@ -302,7 +313,7 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
   router.post('/customers/recovery-cart',async(req,res)=>{verifyBrowserMutation(req,origins);validate(emptyQuerySchema,req.query);const customer=await limitedCustomer(req);send(res,growthZ.array(growthZ.object({id:growthZ.string(),quantity:growthZ.number().int().positive()})),await restoreRecoveryCart(await getDb(),customer.id,req.body));});
   router.all('/customers/recovery-cart',(_req,res,next)=>{res.set('Allow','POST');next(new HttpError(405,'METHOD_NOT_ALLOWED'));});
   read('/growth/reminder-options',async(req,res)=>{validate(emptyQuerySchema,req.query);send(res,retentionPolicySchema.extend({deliveryReady:growthZ.boolean()}),{...await retentionPolicy(await getDb()),deliveryReady:retentionProviderReady()});});
-  router.post('/growth/unsubscribe',rateLimit({windowMs:60000,limit:20,standardHeaders:'draft-8',legacyHeaders:false}),async(req,res)=>{verifyBrowserMutation(req,origins);validate(emptyQuerySchema,req.query);const input=validate(growthZ.object({token:growthZ.string().regex(/^[A-Za-z0-9_-]{43}$/)}).strict(),req.body);send(res,growthZ.object({cancelled:growthZ.literal(true)}),await unsubscribeReminder(await getDb(),input.token));});
+  router.post('/growth/unsubscribe',rateLimit({windowMs:60000,limit:20,standardHeaders:'draft-8',legacyHeaders:false}),async(req,res)=>{verifyBrowserMutation(req,origins);validate(emptyQuerySchema,req.query);const input=validate(growthZ.object({token:growthZ.string().regex(/^[A-Za-z0-9_-]{43}$/)}).strict(),req.body);send(res,growthZ.object({cancelled:growthZ.literal(true)}),await (async()=>{const db=await getDb();await stopReviewRequests(db,input.token);return unsubscribeReminder(db,input.token);})());});
   router.all('/growth/unsubscribe',(_req,res,next)=>{res.set('Allow','POST');next(new HttpError(405,'METHOD_NOT_ALLOWED'));});
   router.get('/admin/growth/retention',async(req,res)=>{noBody(req);validate(emptyQuerySchema,req.query);await identity(req,true);send(res,retentionPolicySchema.extend({deliveryReady:growthZ.boolean()}),{...await retentionPolicy(await getDb()),deliveryReady:retentionProviderReady()});});
   router.post('/admin/growth/retention',async(req,res)=>{verifyBrowserMutation(req,origins);validate(emptyQuerySchema,req.query);const user=await identity(req,true);send(res,retentionPolicySchema,await saveRetentionPolicy(await getDb(),req.body,user.id));});

@@ -19,7 +19,7 @@ export type Wake = {
 };
 
 /** Collections whose committed writes are reported to the workers. Everything else is ignored by the driver hook. */
-const WATCHED = new Set(['orders', 'order_outbox', 'staff_alerts', 'products', 'categories', 'stores', 'customer_reminders', 'marketing_jobs',
+const WATCHED = new Set(['orders', 'order_outbox', 'staff_alerts', 'products', 'categories', 'stores', 'customer_reminders', 'review_requests', 'marketing_jobs',
   'notification_controls']);
 const WRITES = new Set(['insert', 'update', 'findAndModify', 'delete']);
 export type LocalWriteSignal = {
