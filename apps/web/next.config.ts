@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
 import { readWebEnvironment } from '@almina/config/env';
 import { publicCacheEnabled, publicCacheRewrites } from './src/lib/public-cache';
+import { permissionsPolicyRules } from './src/lib/security/permissions-policy';
 
 // Validate at dev/build/start, but never inject the resulting env into next.config.env.
 const environment = readWebEnvironment(process.env);
@@ -61,13 +62,10 @@ const config: NextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: [
       { key: 'X-Frame-Options', value: 'DENY' },
-      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
       ...(process.env.APP_ENV === 'production' || process.env.APP_ENV === 'staging' ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000' }] : []),
       { key: 'X-Content-Type-Options', value: 'nosniff' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-    ] }, ...['/', '/products/:path*', '/categories/:path*', '/search', '/offers', '/cart', '/checkout', '/about', '/contact', '/map', '/account', '/account/orders', '/account/orders/:orderId', '/wholesale', '/ar/account', '/ar/wholesale', '/ar/checkout'].map(source => ({ source, headers: [
-      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self), payment=()' },
-    ] })), ...publicAssetSources.map(source => ({ source, headers: [{ key: 'Cache-Control', value: publicAssetCache }] }))];
+    ] }, ...permissionsPolicyRules.map(rule => ({ source: rule.source, headers: [{ key: 'Permissions-Policy', value: rule.value }] })), ...publicAssetSources.map(source => ({ source, headers: [{ key: 'Cache-Control', value: publicAssetCache }] }))];
   },
 };
 

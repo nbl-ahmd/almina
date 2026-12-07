@@ -1,3 +1,7 @@
+## 2026-12-07 — Location permission fixed site-wide; one geolocation path (branch `claude/location-flow`, not deployed)
+
+`Permissions-Policy` disabled location on every storefront page outside a fixed list, so customers were never asked and were told they had blocked it. Location is now allowed site-wide except `/admin`; the sheet, checkout and pin picker share one request with a network fallback and precise failure reasons. Details: [location flow](LOCATION_FLOW_2026-12-07.md).
+
 ## 2026-12-07 — Local SEO pages, GBP-linked schema, richer metadata, link-preview cards (branch `claude/local-seo-expansion`, not deployed)
 
 Additive: four branch pages, four area pages and a hotels page under `/ras-al-khaimah/`, `Pharmacy`/`FAQPage` schema, product and page titles and descriptions, `/og/<key>` cards. No data, price, stock or URL changes. Decisions, assumptions and rollback: [local SEO](LOCAL_SEO_2026-12-07.md).

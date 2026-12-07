@@ -30,7 +30,7 @@ import Link from './app-link';
 import { customerInputSchema, checkoutDtoSchema, stripeCheckoutDtoSchema, quoteDtoSchema, type CheckoutInput, type Quote } from '@almina/contracts';
 import { Icon } from './storefront-icon';
 import { areaEvent, openDeliveryEvent, savedArea, savedPoint, savePoint } from '../lib/location/browser';
-import { browserEnvironment, guidanceFor, type Guidance } from '../lib/location/access';
+import { browserEnvironment, guidanceFor, requestPosition, type Guidance } from '../lib/location/access';
 import { z } from 'zod';
 import { storedCart, saveCart } from '../lib/catalog/browser-cart';
 import { recordCommerceEvent } from '../lib/telemetry/browser';
@@ -108,7 +108,6 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   const feedback = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
   const locationRequest = useRef(0);
-  const locationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [locating, setLocating] = useState(false);
   const [maplink, setMaplink] = useState('');
   const [coordinates,setCoordinates]=useState<DeliveryPoint|null>(null);
@@ -202,7 +201,6 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   useEffect(() => {
     let active = true;
     const requestState = locationRequest;
-    const timerState = locationTimer;
     void Promise.resolve().then(() => {
       if (!active) return;
       setGuest(new URLSearchParams(window.location.search).get('guest')==='1');
@@ -229,7 +227,6 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
     return () => {
       active = false;
       requestState.current++;
-      if (timerState.current) clearTimeout(timerState.current);
     };
   // One-shot recovery: re-running on a language switch would reset typed delivery details.
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -275,54 +272,47 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   function locate() {
     if (busy.current || attempt || locating) return;
     setReviewed(null);
-    if (!navigator.geolocation || !window.isSecureContext) {
-      say(t(locale, 'checkoutLocationUnavailableBrowser'), 'error');
-      return;
-    }
     const request = ++locationRequest.current;
     setLocationGuidance(null);
+    // Started before any await, inside the tap, so the browser may show its permission prompt. The shared helper retries
+    // with a quick network fix when GPS cannot answer, and tells a site block apart from location being off on the device.
+    const position = requestPosition();
     setLocating(true);
     say(t(locale, 'checkoutLocationWaiting'));
     function finish(message: string, tone: 'success' | 'warning' | 'error' = 'error') {
       if (request !== locationRequest.current) return false;
       locationRequest.current++;
-      if (locationTimer.current) clearTimeout(locationTimer.current);
       setLocating(false);
       say(message, tone);
       return true;
     }
-    // Some browsers do not count permission prompts towards the GPS timeout.
-    locationTimer.current = setTimeout(() => finish(t(locale, 'checkoutLocationTimeout')), 20000);
-    try {
-      navigator.geolocation.getCurrentPosition(position => {
-        const { latitude, longitude, accuracy } = position.coords;
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
-          finish(t(locale, 'checkoutLocationNotFound'));
-          return;
-        }
-        if (request !== locationRequest.current) return;
-        say(t(locale, 'checkoutLocationFindingAddress'));
-        void send('/api/checkout/location', { latitude, longitude }).then(raw => {
-          const result = reverseLocationDtoSchema.parse(raw);
-          const lowAccuracy = Number.isFinite(accuracy) && accuracy > 100;
-          if (!finish(t(locale, lowAccuracy ? 'checkoutLocationFilledLowAccuracy' : 'checkoutLocationFilled'), lowAccuracy ? 'warning' : 'success')) return;
-          setDelivery({ address: result.address, emirate: result.emirate, city: result.city });
-          setMaplink(result.maplink);setCoordinates({latitude,longitude});
-          const get=(name:string)=>{const field=form.current?.elements.namedItem(name);return field instanceof HTMLInputElement?field.value:'';};
-          try{savePoint({latitude,longitude,address:result.address,emirate:result.emirate,city:result.city,building:get('buildingname'),flat:get('flatno'),note:get('note')});}catch{/* Checkout still works if device storage is unavailable. */}
-          setMaplink(result.maplink);say(t(locale, lowAccuracy ? 'checkoutLocationFilledLowAccuracy' : 'checkoutLocationFilled'),lowAccuracy?'warning':'success');
-        }).catch(failure => finish(failure instanceof CheckoutFailure && failure.code === 'LOCATION_OUTSIDE_UAE'
-          ? t(locale, 'checkoutLocationOutsideUae')
-          : failure instanceof CheckoutFailure && failure.code === 'RATE_LIMITED'
-            ? t(locale, 'checkoutLocationBusy')
-            : t(locale, 'checkoutLocationIncomplete')));
-      }, failure => {
-        if (failure.code === 1 && request === locationRequest.current) setLocationGuidance(guidanceFor('denied', browserEnvironment(), locale));
-        finish(failure.code === 1 ? t(locale, 'checkoutLocationDenied')
-          : failure.code === 3 ? t(locale, 'checkoutLocationTimeout')
+    void position.then(found => {
+      if (request !== locationRequest.current) return;
+      if (!found.ok) {
+        if (found.failure === 'unsupported' || found.failure === 'insecure') { finish(t(locale, 'checkoutLocationUnavailableBrowser')); return; }
+        if (found.failure === 'denied' || found.failure === 'unshared' || found.failure === 'policy') setLocationGuidance(guidanceFor(found.failure, browserEnvironment(), locale));
+        finish(found.failure === 'denied' || found.failure === 'unshared' || found.failure === 'policy' ? t(locale, 'checkoutLocationDenied')
+          : found.failure === 'timeout' ? t(locale, 'checkoutLocationTimeout')
           : t(locale, 'checkoutLocationNotFound'));
-      }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
-    } catch { finish(t(locale, 'checkoutLocationUnavailable')); }
+        return;
+      }
+      const { latitude, longitude, accuracy } = found;
+      say(t(locale, 'checkoutLocationFindingAddress'));
+      void send('/api/checkout/location', { latitude, longitude }).then(raw => {
+        const result = reverseLocationDtoSchema.parse(raw);
+        const lowAccuracy = accuracy > 100;
+        if (!finish(t(locale, lowAccuracy ? 'checkoutLocationFilledLowAccuracy' : 'checkoutLocationFilled'), lowAccuracy ? 'warning' : 'success')) return;
+        setDelivery({ address: result.address, emirate: result.emirate, city: result.city });
+        setMaplink(result.maplink);setCoordinates({latitude,longitude});
+        const get=(name:string)=>{const field=form.current?.elements.namedItem(name);return field instanceof HTMLInputElement?field.value:'';};
+        try{savePoint({latitude,longitude,address:result.address,emirate:result.emirate,city:result.city,building:get('buildingname'),flat:get('flatno'),note:get('note')});}catch{/* Checkout still works if device storage is unavailable. */}
+        setMaplink(result.maplink);say(t(locale, lowAccuracy ? 'checkoutLocationFilledLowAccuracy' : 'checkoutLocationFilled'),lowAccuracy?'warning':'success');
+      }).catch(failure => finish(failure instanceof CheckoutFailure && failure.code === 'LOCATION_OUTSIDE_UAE'
+        ? t(locale, 'checkoutLocationOutsideUae')
+        : failure instanceof CheckoutFailure && failure.code === 'RATE_LIMITED'
+          ? t(locale, 'checkoutLocationBusy')
+          : t(locale, 'checkoutLocationIncomplete')));
+    });
   }
   function editDelivery(field: keyof typeof delivery, value: string) {
     setDelivery(previous => ({ ...previous, [field]: value }));
