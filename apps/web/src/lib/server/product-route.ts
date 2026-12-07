@@ -12,7 +12,8 @@ export const findProductRoute = cache(async (slug: string, shared = false) => {
   const id = slugIdentity(slug);
   const replacementId = id ? productReplacement(id) : undefined;
   const replacement = replacementId ? await getProductByPublicId(replacementId, shared) : null;
-  if (replacement) permanentRedirect(productHref(replacement));
+  // Never from a twin: a cached redirect carries a duplicated Location header, and a replaced product is not a listed address.
+  if (replacement && !shared) permanentRedirect(productHref(replacement));
   return null;
 });
 export const resolveProductRoute = async (slug: string, shared = false) => (await findProductRoute(slug, shared)) ?? notFound();

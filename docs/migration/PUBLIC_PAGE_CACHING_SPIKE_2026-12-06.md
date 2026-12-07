@@ -148,12 +148,15 @@ empty section.
 minutes (an hour as a fallback if a refresh fails). A new, renamed, unlisted or made-up address renders per request exactly as
 before, including the redirect to the canonical address with its query string. A product removed since the last refresh renders a
 not-found page from the twin (cached at most a minute, and cleared by the next product purge). The refresh runs inside the proxy,
-so each server instance reads the whole list about every ten minutes; the catalogue size decides whether that is acceptable, so
-check the sitemap page count before enabling this in production.
+so each server instance reads the whole list about every ten minutes. A request never waits for that refresh while a list it
+can use exists (the refresh is handed to `event.waitUntil`); only the first request on a fresh instance waits, bounded to six
+seconds. The catalogue size decides the cost, so check the sitemap page count before enabling this in production.
 
-**Deviation from the earlier plan.** The plan said redirects become not-found on the twin. A twin can still reach a redirect only
-while the known list is stale after a rename; a 404 there would be worse than a cached redirect, so the twin keeps the same
-canonical redirect (without a query string, which the twin never reads).
+**Deviation from the earlier plan.** The plan said redirects become not-found on the twin. A twin can only meet a non-canonical
+address while the known list is stale after a rename. A not-found would be wrong there, and a cached redirect was tried and
+rejected: an ISR redirect leaves the browser two `Location` headers (`a, a`). So the twin renders the product at the stale address
+(its canonical link already names the right one) and never redirects; the per-request redirect resumes once the list refreshes.
+A replaced (archived) product's redirect is likewise not issued from a twin, because such an address is not in the list.
 
 **Client components.** `SaveProduct` uses the session hint (no guest 401); `ReminderSignup` makes one public GET
 (`/api/growth/reminder-options`); `RecordProductView` is local storage only; `AddToCart` takes stock as a display prop and

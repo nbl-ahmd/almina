@@ -60,7 +60,9 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
     if (assisted) return <MissingPage assisted={{ term: assisted.term }} />;
   }
   const product = await resolveProductRoute(slug, shared);
-  if (`/products/${slug}` !== productHref(product) && getWebEnvironment().STOREFRONT_REDIRECTS_VERIFIED) {
+  // A twin never redirects (a cached redirect leaves the browser two Location headers). An address that is stale in the proxy's list
+  // after a rename renders the product here, its canonical link already naming the right address, until the list refreshes.
+  if (!shared && `/products/${slug}` !== productHref(product) && getWebEnvironment().STOREFRONT_REDIRECTS_VERIFIED) {
     const forwarded = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) {
       if (typeof value === 'string') forwarded.append(key, value);

@@ -189,11 +189,14 @@ test('product addresses: every sitemap path is exactly the page address, paged, 
   // Fresh for ten minutes: no further reads.
   await knownProductPaths('https://api.example.test', fetcher, 1_000_000 + 599_000);
   assert.equal(calls.length, 2);
-  // After that a failed refresh keeps serving the old set for an hour, and retries only every 15 s.
+  // After that a request never waits for a refresh: it gets the old set at once and the refresh runs on its own.
   failing = true;
-  assert.equal((await knownProductPaths('https://api.example.test', fetcher, 1_000_000 + 700_000))!.products.size, 2);
+  const background: Promise<unknown>[] = [];
+  const stale = await knownProductPaths('https://api.example.test', fetcher, 1_000_000 + 700_000, work => background.push(work));
+  assert.equal(stale!.products.size, 2); assert.equal(background.length, 1, 'the refresh was handed to the background');
+  await Promise.all(background);
   const before = calls.length;
-  await knownProductPaths('https://api.example.test', fetcher, 1_000_000 + 705_000);
+  await knownProductPaths('https://api.example.test', fetcher, 1_000_000 + 705_000, work => background.push(work));
   assert.equal(calls.length, before, 'a recent failure is not retried at once');
   assert.equal(await knownProductPaths('https://api.example.test', fetcher, 1_000_000 + 4_000_000), null, 'beyond an hour the old set is not trusted');
   // Routing: a product address uses the twin only when listed, and only through the gated rewrite.

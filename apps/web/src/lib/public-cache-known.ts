@@ -68,6 +68,8 @@ async function loadProducts(api: string, fetcher: typeof fetch): Promise<Readonl
   const paths = new Set<string>(), deadline = Date.now() + productBudgetMs;
   let cursor: string | null = null;
   for (let page = 0; page < productPageLimit; page++) {
+    // Out of time: what was read is still all true, the rest simply renders per request.
+    if (page > 0 && Date.now() >= deadline) return paths;
     const url = new URL('/api/v1/catalog/sitemap', api); url.searchParams.set('kind', 'products'); if (cursor) url.searchParams.set('cursor', cursor);
     const response = await fetcher(url, { headers: { Accept: 'application/json' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(Math.max(200, Math.min(timeoutMs, deadline - Date.now()))) });
     if (!response.ok) throw new Error('unavailable');
@@ -76,16 +78,21 @@ async function loadProducts(api: string, fetcher: typeof fetch): Promise<Readonl
     if (!result.next) return paths;
     cursor = result.next;
   }
-  // More pages than the limit: what was read is still all true, the rest simply renders per request.
   return paths;
 }
-export async function knownProductPaths(api: string, fetcher: typeof fetch = fetch, now = Date.now()): Promise<KnownPublicPaths | null> {
+/** `keepAlive` (the proxy's `event.waitUntil`) lets a refresh finish after the response: a request never waits for a refresh while a
+ *  set it can use exists, so the product page's first byte does not depend on the sitemap. Only the very first request on an
+ *  instance, with nothing held, waits (bounded). */
+export async function knownProductPaths(api: string, fetcher: typeof fetch = fetch, now = Date.now(), keepAlive?: (work: Promise<unknown>) => void): Promise<KnownPublicPaths | null> {
   const wrap = (products: ReadonlySet<string>): KnownPublicPaths => ({ categories: new Set(), brands: new Set(), products });
   if (heldProducts && now - heldProducts.at < productFreshMs) return wrap(heldProducts.value);
-  const usable = () => heldProducts && now - heldProducts.at < productStaleMs ? wrap(heldProducts.value) : null;
-  if (now - failedProductsAt < productRetryMs) return usable();
-  inflightProducts ??= loadProducts(api, fetcher).then(value => { heldProducts = { at: now, value }; return value; }, () => { failedProductsAt = now; return null; }).finally(() => { inflightProducts = null; });
-  const value = await inflightProducts;
-  return value ? wrap(value) : usable();
+  const refresh = () => inflightProducts ??= loadProducts(api, fetcher).then(value => { heldProducts = { at: now, value }; return value; }, () => { failedProductsAt = now; return null; }).finally(() => { inflightProducts = null; });
+  if (heldProducts && now - heldProducts.at < productStaleMs) {
+    if (now - failedProductsAt >= productRetryMs) { const work = refresh(); if (keepAlive) keepAlive(work); }
+    return wrap(heldProducts.value);
+  }
+  if (now - failedProductsAt < productRetryMs) return null;
+  const value = await refresh();
+  return value ? wrap(value) : null;
 }
 export function resetKnownProductPaths() { heldProducts = null; failedProductsAt = 0; inflightProducts = null; }
