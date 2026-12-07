@@ -106,11 +106,11 @@ Anything the API does on its own, or any write that does not pass through the ga
 | Order cancel/edit by staff (restock) | Yes (`orders/:id`) |
 | Shopper checkout start and cancel (stock decrement/restore) | Yes (`checkout.ts`) |
 | Stripe expiry and refund restock (`payments/stripe.ts:133`, run by `stripeReconciler` and the webhook inside the API process) | **Now yes, once configured.** After the restock commits the API sends a signed purge (`apps/api/src/modules/catalog/storefront-purge.ts`). Without `CATALOG_PURGE_SECRET` it sends nothing and the 60 s bound applies. |
-| Catalogue quality fixes, recovery commit, taxonomy moves (`quality.ts`, `recovery/catalog.ts`, `taxonomy.ts`) | Only where the gateway path is in the regex (taxonomy and `recovery/commit` yes; quality fixes not confirmed) |
-| Order creation outside the web checkout (admin or wholesale routes, `orders/commerce.ts:220`) | Not confirmed; needs a test |
+| Catalogue quality fixes, recovery commit, taxonomy moves (`quality.ts`, `recovery/catalog.ts`, `taxonomy.ts`) | Yes. The only quality write is GTIN-from-barcode (`products/gtin-from-barcode`, in the gateway list); it touches neither price nor stock. Recovery commit and taxonomy are in the list. |
+| Order creation outside the web checkout (`orders/commerce.ts:220`) | Callers: web checkout and Stripe start (purge), Stripe's API-side attempt creation (follows a web start), and **wholesale checkout, which did not purge: fixed here** (`app/api/wholesale/[...path]/route.ts`, guarded by a test) |
 | Branch stock (`delivery/service.ts`, `branch_inventory`) | Not applicable: storefront catalogue reads do not use branch stock |
 | `scripts/` backfills and tooling | No, and they run outside the app; each needs a documented manual purge |
-| Legacy Express (`backend/routes/products.js`, `backend/commerce/dist/service.cjs`) | The bundled service mirrors the API modules; the legacy route is still mounted in `backend/app.js`. Confirm whether it is deployed before 4b. |
+| Legacy Express (`backend/`) | It is the host that mounts the same API modules (`backend/commerce/dist/service.cjs` is a bundle of them); `routes/products.js` has no write routes of its own. Admin writes reach it through the gateway. A direct API client with an admin session (a script, curl) bypasses the gateway and purges nothing; use `/api/catalog/revalidate` afterwards. |
 
 **Decisions needed before 4b**
 1. How the API purges on its own writes (Stripe reconciler, quality fixes, non-web order paths): a signed call to the web

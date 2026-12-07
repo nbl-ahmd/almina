@@ -158,3 +158,11 @@ test('a purge the API signs is accepted for products and categories only, and a 
   assert.equal(await purgeStorefront('products', { WEB_ORIGIN: environment.WEB_ORIGIN }, (async () => { calls++; return new Response(); }) as unknown as typeof fetch), false);
   assert.equal(calls, 0);
 });
+
+test('every web route that takes stock purges the products tag', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const file of ['../apps/web/src/lib/server/checkout.ts', '../apps/web/src/app/api/wholesale/[...path]/route.ts']) {
+    const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.match(source, /revalidateTag\(catalogContentTags\.products/, `${file} refreshes cached product pages after stock changes`);
+  }
+});
