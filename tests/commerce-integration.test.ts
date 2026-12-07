@@ -132,7 +132,7 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       assert.equal(ledger.find(entry => entry.subject === 'whatsapp')!.address, '971501234567');
       const contact = await db.collection('marketing_contacts').findOne({ email: 'synthetic@example.invalid' });
       assert.equal(contact!.active, true); assert.equal(contact!.list, 'checkout');
-      assert.equal((await db.collection<{ _id: string }>('whatsapp_contacts').findOne({ _id: '971501234567' }))!.active, true);
+      assert.equal((await db.collection<{ _id: string; active: boolean }>('whatsapp_contacts').findOne({ _id: '971501234567' }))!.active, true);
       // A later order with the boxes unticked leaves the earlier choice alone; ticking again adds no duplicate evidence.
       await commerce.checkout(intent(productId));
       await commerce.checkout({ ...intent(productId), marketingConsent: { email: true, whatsapp: true } });

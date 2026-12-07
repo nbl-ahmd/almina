@@ -112,7 +112,7 @@ test('shopper consent: terms stamp, opt-in ledger, number binding and re-opt-in'
       assert.deepEqual(audience.filter(row => row.source === 'checkout').map(row => row.mobile), ['971521112222']);
       // A stop reply withdraws the guest number too, and it leaves the export.
       await withdrawWhatsappByAddress(db, '971521112222');
-      assert.equal((await db.collection<{ _id: string }>('whatsapp_contacts').findOne({ _id: '971521112222' }))!.active, false);
+      assert.equal((await db.collection<{ _id: string; active: boolean }>('whatsapp_contacts').findOne({ _id: '971521112222' }))!.active, false);
       audience = await whatsappAudience(db);
       assert.equal(audience.some(row => row.mobile === '971521112222'), false);
       // Ticking again at the next order is a fresh, recorded grant.
