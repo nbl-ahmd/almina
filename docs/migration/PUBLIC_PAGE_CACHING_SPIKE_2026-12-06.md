@@ -169,3 +169,13 @@ has not been measured.
 
 **Not verified.** Vercel CDN behaviour, production TTFB and PSI, the proxy's refresh cost at the real catalogue size, and the
 checkout path against a real database (checkout correctness rests on the existing unit tests).
+
+## Production baseline before enabling the cache (PageSpeed Insights, mobile, one run each, 7 December 2026)
+
+| Page | Score | FCP | LCP | TBT | CLS | Root document |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/` | 0.79 | 0.9 s | 3.3 s | 250 ms | 0 | 3,410 ms |
+| A product page (`/products/body-builder-creatine-monohydrate-100servings-unflavoured-5000mg--PD7146`) | 0.83 | 0.9 s | 4.3 s | 70 ms | 0 | 190 ms |
+
+One run per page, so expect noise (the home page's 3.4 s root document next to a 0.9 s FCP suggests a cold or slow first hit). Take
+the "after" numbers the same way, several runs each, once the cache is enabled in production.
