@@ -16,6 +16,7 @@ import { createApp } from './app.js';
 import { createDatabase } from './database.js';
 import { HttpError } from './errors.js';
 import { retentionWorker } from './modules/growth/retention.js';
+import { reviewRequestWorker } from './modules/growth/review-requests.js';
 
 async function main() {
   const env = readApiEnvironment(process.env);
@@ -40,6 +41,8 @@ async function main() {
   const reminderOrigin = process.env.GROWTH_WEB_ORIGIN || allowedOrigins[0];
   const reminders = process.env.GROWTH_EMAIL_ENABLED === 'true' && reminderOrigin && allowedOrigins.includes(reminderOrigin)
     ? retentionWorker(async () => database.getDb(), { origin: reminderOrigin, onFailure: () => logger.log('error', 'reminder_failed') }) : undefined;
+  const reviewRequests = process.env.GROWTH_EMAIL_ENABLED === 'true' && process.env.EMAIL_PROVIDER === 'resend' && reminderOrigin && allowedOrigins.includes(reminderOrigin)
+    ? reviewRequestWorker(async () => database.getDb(), { origin: reminderOrigin, onFailure: () => logger.log('error', 'reminder_failed') }) : undefined;
   const app = createApp({ database, logger, webOrigin: env.WEB_ORIGIN, development: env.APP_ENV === 'development',
     trustProxy: env.API_TRUST_PROXY, draining: () => stopping, commerceTelemetryEnabled: env.COMMERCE_TELEMETRY_ENABLED,
     getDb: async () => {
@@ -67,7 +70,7 @@ async function main() {
     const deadline = setTimeout(() => { server.closeAllConnections(); process.exit(1); }, 10000);
     deadline.unref();
     server.close(() => {
-      void (async () => { await alerts.stop(); await wake.shutdown(); await merchantWorker?.stop(); await stripeWorker?.stop(); await searchWorker?.stop(); await campaigns?.stop(); await reminders?.stop(); await orderEmails?.stop(); await database.close(); })().then(() => logger.log('info', 'api_stopped'))
+      void (async () => { await alerts.stop(); await wake.shutdown(); await merchantWorker?.stop(); await stripeWorker?.stop(); await searchWorker?.stop(); await campaigns?.stop(); await reminders?.stop(); await reviewRequests?.stop(); await orderEmails?.stop(); await database.close(); })().then(() => logger.log('info', 'api_stopped'))
         .catch(() => { logger.log('error', 'shutdown_failed'); process.exitCode = 1; })
         .finally(() => clearTimeout(deadline));
     });

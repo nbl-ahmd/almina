@@ -42,7 +42,7 @@ export async function saveTaxIssuers(db: Db, raw: unknown, actor: string): Promi
 }
 
 /** The branch whose till printed the bill: the staff member who dispatched it, else the branch the order was routed to. */
-async function issuingBranch(db: Db, order: Document): Promise<string | null> {
+export async function issuingBranch(db: Db, order: Document): Promise<string | null> {
   const dispatch = (Array.isArray(order.statusHistory) ? order.statusHistory as Document[] : []).filter(entry => entry?.status === 'dispatched').at(-1);
   if (dispatch?.actorId instanceof ObjectId) {
     const staff = await db.collection('users').findOne({ _id: dispatch.actorId }, { ...query, projection: { branchId: 1 } });
