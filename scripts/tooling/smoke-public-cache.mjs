@@ -15,7 +15,7 @@ import { createStorefrontFixture } from './storefront-fixture.mjs';
 const root = new URL('../../', import.meta.url);
 const require = createRequire(new URL('apps/web/package.json', root));
 const { server: fixture } = createStorefrontFixture();
-const state = { price: 25, feeMinor: 1000, brands: ['Alpha Brand', 'Daily Care'], extraCategory: false, down: false };
+const state = { stock: 4, price: 25, feeMinor: 1000, brands: ['Alpha Brand', 'Daily Care'], extraCategory: false, down: false };
 // A throwaway value for this run only.
 const purgeSecret = 'smoke-'.padEnd(48, 'x');
 const adminId = 'a1a1a1a1a1a1a1a1a1a1a1a1';
@@ -28,11 +28,23 @@ const api = createHttpServer(async (req, res) => {
   if (url.pathname === '/api/v1/growth/shipping') return json(200, { data: { active: true, version: 'v', currency: 'AED', vatMode: 'inclusive', vatRateBps: 500, minimumOrderMinor: 0, cancellationRestocks: true,
     delivery: [{ emirate: 'Ras Al Khaimah', feeMinor: state.feeMinor, freeAboveMinor: 10000 }] } });
   if (url.pathname === '/api/v1/growth/brands') return json(200, { data: state.brands });
+  // Reviews, so the product page renders its review section and rating, not only the empty state.
+  if (url.pathname === '/api/v1/growth/reviews') return json(200, { data: { items: [{ rating: 5, displayName: 'Synthetic', title: 'Works well', body: 'A synthetic review.', createdAt: '2026-12-01T00:00:00.000Z', verifiedPurchase: true }], ratingCount: 1, average: 5 } });
   const upstream = await fetch(new URL(url.pathname + url.search, `http://127.0.0.1:${fixture.address().port}`), { method: req.method });
   let body = await upstream.text();
   // Every product the fixture returns carries the test brand and the current test price.
-  const decorate = value => Array.isArray(value) ? value.map(decorate) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decorate(item)])).product_id !== undefined ? { ...Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decorate(item)])), brand: 'Daily Care', price: state.price, sale: false, salePrice: 0 } : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decorate(item)])) : value;
+  const decorate = value => Array.isArray(value) ? value.map(decorate) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decorate(item)])).product_id !== undefined ? { ...Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decorate(item)])), brand: 'Daily Care', price: state.price, stock: state.stock, sale: false, salePrice: 0 } : Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decorate(item)])) : value;
   if (/^\/api\/products|^\/api\/v1\/search/.test(url.pathname)) body = JSON.stringify(decorate(JSON.parse(body)));
+  // The product page's other branches: a product family with a variant, and the reminder sign-up for reviewed general products.
+  if (/^\/api\/products\/details\//.test(url.pathname)) {
+    let detail; try { detail = JSON.parse(body); } catch { detail = null; } const family = { familyKey: 'synthetic-family', familyName: 'Daily Care', familyBrand: 'Daily Care', familyForm: 'Cream', familyStrength: '50 ml', productType: 'general', contentReviewed: true, variantSize: 'Small' };
+    if (detail?.product) { Object.assign(detail.product, family); detail.variants = [{ ...detail.product }, { ...detail.product, _id: 'dddddddddddddddddddddddd', product_id: 'PD0002', variantSize: 'Large' }]; }
+    if (detail) body = JSON.stringify(detail);
+  }
+  // An address the catalogue listed under an earlier name: it is known to the proxy but is no longer the product's own address.
+  if (url.pathname === '/api/v1/catalog/sitemap' && url.searchParams.get('kind') === 'products') {
+    const page = JSON.parse(body); page.data.items.push({ id: 'eeeeeeeeeeeeeeeeeeeeeeee', productId: 'PD0001', name: 'Renamed Earlier' }); body = JSON.stringify(page);
+  }
   if (url.pathname === '/api/category' && state.extraCategory) body = JSON.stringify([...JSON.parse(body), { _id: 'ffffffffffffffffffffffff', name: 'Fresh Shelf', disabled: false }]);
   res.writeHead(upstream.status, { 'content-type': upstream.headers.get('content-type') ?? 'application/json' }); res.end(body);
 });
@@ -47,7 +59,7 @@ try {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   web = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
-    cwd: fileURLToPath(new URL('apps/web/', root)), stdio: 'ignore',
+    cwd: fileURLToPath(new URL('apps/web/', root)), stdio: process.env.SMOKE_DEBUG ? 'inherit' : 'ignore',
     env: { AL_MINA_ISOLATED_BUILD: process.env.AL_MINA_ISOLATED_BUILD, APP_ENV: 'development', NODE_ENV: 'production', WEB_ORIGIN: origin, API_ORIGIN: `http://127.0.0.1:${api.address().port}`,
       LEGACY_API_ORIGIN: `http://127.0.0.1:${api.address().port}`, STOREFRONT_REDIRECTS_VERIFIED: 'true', NEXT_TELEMETRY_DISABLED: '1', PUBLIC_PAGE_CACHE: '1', CATALOG_PURGE_SECRET: purgeSecret },
   });
@@ -146,6 +158,44 @@ try {
   assert.ok((await get('/')).html.includes('61.00'), 'A signed purge refreshes product pages');
   state.price = 40;
   assert.equal((await purge('products')).status, 200);
+
+  // 5e. A product page shows the same rules as the lists: price and stock change only after a purge, and an outage stores nothing.
+  const productPage = '/products/daily-care--PD0001';
+  assert.equal((await purge('products')).status, 200);
+  const productFirst = await get(productPage);
+  assert.equal(productFirst.status, 200); assert.ok(productFirst.html.includes('40.00') && productFirst.html.includes('In stock') && !productFirst.html.includes('Out of stock'));
+  state.price = 47; state.stock = 0;
+  const productCached = await get(productPage);
+  assert.equal(productCached.cache, 'HIT'); assert.ok(productCached.html.includes('40.00') && !productCached.html.includes('47.00') && !productCached.html.includes('Out of stock'), 'cached until purged');
+  assert.equal((await purge('products')).status, 200);
+  const productFresh = await get(productPage);
+  assert.ok(productFresh.html.includes('47.00') && productFresh.html.includes('Out of stock'), 'a product purge refreshes price and stock');
+  // A signed purge from the API (a restock) does the same.
+  state.stock = 4;
+  assert.equal((await signedPurge('products')).status, 200);
+  assert.ok((await get(productPage)).html.includes('In stock'), 'a signed purge refreshes the product page');
+  // The product's other branches render from the twin too: a family with a variant, reviews and the reminder sign-up.
+  const rich = await get(productPage);
+  assert.equal(rich.status, 200); assert.ok(rich.html.includes('Large'), 'the family variant renders'); assert.ok(rich.html.includes('A synthetic review.'), 'the review renders'); assert.ok(!/nonce="/.test(rich.html), 'no per-visitor markup');
+  // An address listed under an earlier name (stale in the proxy's list after a rename) renders the product from the twin without
+  // redirecting, with its canonical link naming the right address; a cached redirect would carry two Location headers.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const old = await fetch(`${origin}/products/renamed-earlier--PD0001`, { redirect: 'manual' });
+    assert.equal(old.status, 200, 'a stale listed address renders'); const oldHtml = await old.text();
+    assert.ok(oldHtml.includes(`rel="canonical" href="${origin}${productPage}"`) || oldHtml.includes(`href="${origin}${productPage}"`), 'its canonical link names the canonical address');
+    assert.ok(!/nonce="/.test(oldHtml), 'from the shared twin');
+  }
+  // A product the catalogue does not list never gets a stored page.
+  const unlisted = await fetch(`${origin}/products/nothing--PD9999`);
+  assert.equal(unlisted.status, 404); assert.equal(unlisted.headers.get('x-nextjs-cache'), null);
+  state.price = 40;
+  assert.equal((await purge('products')).status, 200);
+  state.down = true;
+  const productOutage = await get(productPage);
+  assert.ok(productOutage.status >= 500 || productOutage.cache !== 'HIT', 'a failed read does not serve a stored product page');
+  assert.ok(!productOutage.html.includes('Daily care product description.') || productOutage.status >= 500 || productOutage.cache !== 'HIT');
+  state.down = false;
+  assert.ok((await get(productPage)).html.includes('40.00'), 'the product page recovers with real content');
 
   // 6. An outage after a purge fails the request; nothing empty or partial is stored, and recovery shows the real page.
   state.brands = ['Alpha Brand', 'Daily Care', 'Beta Brand', 'Gamma Brand'];

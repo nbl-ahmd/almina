@@ -133,3 +133,49 @@ five minutes and secrets shorter than 32 characters, and a replay only refreshes
 **Deployment step (not done here):** set the same random value as `CATALOG_PURGE_SECRET` on the API and the web host; until then the API
 sends nothing. Only the Stripe restock calls it so far; the other API-side writers listed above still need a call or a test each.
 Covered by `tests/public-cache.test.ts` and `smoke:public-cache` (wrong signature, stale signature and growth are refused; a valid one refreshes the home page).
+
+## Phase 4b: product pages
+
+**What changed.** `/products/:slug` is cacheable from a twin at `/edge/[locale]/products/[slug]` (`dynamic = 'error'`, `revalidate = 60`).
+The page lives in `components/product-page.tsx`; the storefront route is a thin wrapper. On a shared render the product, variants
+and recommendations are read through the browse window (tag `catalog:products`) and reviews, the shipping policy and the category
+tree are strict, so a failed or unreadable read fails the render (Next keeps the last good copy) instead of storing "not found" or an
+empty section.
+
+**Which addresses use the twin.** Only a product's canonical address: the proxy loads the sitemap's product list
+(`/api/v1/catalog/sitemap?kind=products`, up to 60 pages of 1000, 6 s budget), builds each path with `productPath(name, productId)`
+(the function the page uses for its own address; `tests/public-cache.test.ts` checks the equivalence), and keeps it for ten
+minutes (an hour as a fallback if a refresh fails). A new, renamed, unlisted or made-up address renders per request exactly as
+before, including the redirect to the canonical address with its query string. A product removed since the last refresh renders a
+not-found page from the twin (cached at most a minute, and cleared by the next product purge). The refresh runs inside the proxy,
+so each server instance reads the whole list about every ten minutes. A request never waits for that refresh while a list it
+can use exists (the refresh is handed to `event.waitUntil`); only the first request on a fresh instance waits, bounded to six
+seconds. The catalogue size decides the cost, so check the sitemap page count before enabling this in production.
+
+**Deviation from the earlier plan.** The plan said redirects become not-found on the twin. A twin can only meet a non-canonical
+address while the known list is stale after a rename. A not-found would be wrong there, and a cached redirect was tried and
+rejected: an ISR redirect leaves the browser two `Location` headers (`a, a`). So the twin renders the product at the stale address
+(its canonical link already names the right one) and never redirects; the per-request redirect resumes once the list refreshes.
+A replaced (archived) product's redirect is likewise not issued from a twin, because such an address is not in the list.
+
+**Client components.** `SaveProduct` uses the session hint (no guest 401); `ReminderSignup` makes one public GET
+(`/api/growth/reminder-options`); `RecordProductView` is local storage only; `AddToCart` takes stock as a display prop and
+checkout is unchanged (the request carries only ids and quantities; the server recomputes price, stock and totals).
+
+**Freshness.** `smoke:public-cache` shows a product page keep its price and stock until a purge, refresh on a products purge and on
+a signed purge, never store an unlisted product, and fail rather than store on an outage. Every order purges the global products
+tag, so after each order the next visit to any cached product page regenerates it; the hit rate depends on order frequency and
+has not been measured.
+
+**Not verified.** Vercel CDN behaviour, production TTFB and PSI, the proxy's refresh cost at the real catalogue size, and the
+checkout path against a real database (checkout correctness rests on the existing unit tests).
+
+## Production baseline before enabling the cache (PageSpeed Insights, mobile, one run each, 7 December 2026)
+
+| Page | Score | FCP | LCP | TBT | CLS | Root document |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/` | 0.79 | 0.9 s | 3.3 s | 250 ms | 0 | 3,410 ms |
+| A product page (`/products/body-builder-creatine-monohydrate-100servings-unflavoured-5000mg--PD7146`) | 0.83 | 0.9 s | 4.3 s | 70 ms | 0 | 190 ms |
+
+One run per page, so expect noise (the home page's 3.4 s root document next to a 0.9 s FCP suggests a cold or slow first hit). Take
+the "after" numbers the same way, several runs each, once the cache is enabled in production.

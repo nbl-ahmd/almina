@@ -14,6 +14,8 @@ export async function purgeStorefront(kind: PurgeKind, source: Record<string, st
       method: 'POST', body, redirect: 'error', signal: AbortSignal.timeout(5000),
       headers: { 'content-type': 'application/json', 'x-almina-purge-timestamp': timestamp, 'x-almina-purge-signature': signature },
     });
+    // A refusal (401 for a secret mismatch, 429 from a firewall) must leave a trace; the status code is the only detail logged.
+    if (!response.ok) console.error('Storefront cache refresh was refused with status', response.status);
     return response.ok;
   } catch { console.error('Storefront cache refresh request failed'); return false; }
 }
