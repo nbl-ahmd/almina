@@ -209,3 +209,24 @@ events in its Admin. Not yet done: error tracking, session recording and server-
 The restrictions above on medicine names, sensitive searches, page addresses and screen recording were lifted by the owner the same day:
 see `MISSING_PAGES_ASSIST_2026-12-06.md`, section "Analytics". Replay, error tracking and rage/dead clicks are on (permission needed for replay);
 the SDK is now the full no-external build (recorder and fault capture included, roughly 70-80 KB more gzipped, still loaded after idle).
+
+## Replay fix (7 December 2026)
+
+Replay was switched on in PostHog and in the code but never recorded. There were three causes:
+
+1. `advanced_disable_flags: true` stopped the SDK from reading the project settings (`/array/<key>/config`). Replay starts only after
+   those settings say it is on. That option is now off. `advanced_disable_feature_flags` and the first-load option keep `/flags` off.
+   Nothing is fetched from PostHog's script host: the no-external bundle already holds the recorder.
+2. The settings come from a separate host (`https://eu-assets.i.posthog.com` for the EU cloud). The page policy allowed only
+   `POSTHOG_HOST`, so `proxy.ts` now also allows the matching assets host (`analyticsAssetsOrigin`) on storefront pages.
+3. The full (permission) client loaded only with the next tracked event, so the page where the shopper accepted was not recorded.
+   It now loads as soon as permission is given, on pages where replay is allowed.
+
+Also on: web vitals (`capture_performance: { web_vitals: true, network_timing: false }`, and the project's web-vitals setting).
+Network timing stays off because it lists request addresses. Heatmaps stay off: their data carries full page addresses, which the
+sanitizer does not clean.
+
+Once the project settings load, the SDK compresses what it sends (gzip). The browser test's stand-in provider now decompresses.
+A recording uploads only after the visitor interacts with the page (scroll, mouse or touch).
+
+Rollback: revert the change. Replay stops again, and nothing else in measurement depends on it.

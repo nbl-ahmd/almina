@@ -22,10 +22,15 @@ export function analyticsOptions(settings: AnalyticsConfig, kind: Active): Parti
     // reported, and with permission pages are replayed. Replay masks every input (and any element marked data-ph-mask) and is stopped on account, checkout
     // and saved pages (see `replayAllowed`), so addresses, phone numbers and card details are never recorded.
     autocapture: false, capture_pageview: false, capture_pageleave: true, capture_heatmaps: false, capture_dead_clicks: true,
-    rageclick: true, capture_performance: false, capture_exceptions: true, disable_session_recording: true, disable_surveys: true,
+    // Web vitals carry timings only (the sanitizer keeps the five values). Network timing stays off: it lists request addresses.
+    rageclick: true, capture_performance: { web_vitals: true, network_timing: false }, capture_exceptions: true, disable_session_recording: true, disable_surveys: true,
     session_recording: { maskAllInputs: true, maskTextSelector: '[data-ph-mask]', blockSelector: '[data-ph-block]', recordCrossOriginIframes: false,
       maskCapturedNetworkRequestFn: () => undefined },
-    advanced_disable_flags: true, disable_external_dependency_loading: true, person_profiles: 'never', cross_subdomain_cookie: false,
+    // Replay, dead clicks and error capture start only after the project's settings arrive from PostHog (`/array/<key>/config`),
+    // so that request must stay on: `advanced_disable_flags` would block it and the recording would never begin.
+    // Feature flags are not used, so `/flags` is never called. Nothing is loaded from PostHog's CDN: this bundle already holds the recorder.
+    advanced_disable_flags: false, advanced_disable_feature_flags: true, advanced_disable_feature_flags_on_first_load: true,
+    disable_external_dependency_loading: true, person_profiles: 'never', cross_subdomain_cookie: false,
     // Each event leaves at once, so withdrawing permission leaves nothing queued.
     request_batching: false,
     ...(kind === 'anonymous' ? { cookieless_mode: 'always' as const, persistence: 'memory' as const } : { persistence: 'localStorage' as const }),
@@ -93,6 +98,8 @@ export function configureAnalytics(settings: AnalyticsConfig, next: AnalyticsMod
     if (next !== 'full' && !clients.full) forgetDevice();
     if (next !== 'full') stopGa4();
   } catch { /* Storage may be unavailable. */ }
+  // With permission the recorder starts on this page, not after the shopper's next action.
+  if (next === 'full' && replayAllowed(window.location.pathname) && !privacySignal()) void load('full', settings).catch(() => undefined);
   const queued = waiting; waiting = [];
   for (const entry of queued) send(...entry);
   // Permission given on a page that was not being measured: count that page.

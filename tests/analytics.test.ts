@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { analyticsMode, contactChannel, productSignal, searchTerm, withoutPermission, safePath, safeUrl, sanitizeCapture, contactContext } from '../apps/web/src/lib/analytics/policy';
+import { analyticsAssetsOrigin, analyticsMode, contactChannel, productSignal, searchTerm, withoutPermission, safePath, safeUrl, sanitizeCapture, contactContext } from '../apps/web/src/lib/analytics/policy';
 import { ga4Event, ga4Page } from '../apps/web/src/lib/analytics/ga4';
 import { purchaseDetails } from '../apps/web/src/lib/analytics/purchase';
 import { readWebEnvironment } from '@almina/config/env';
@@ -180,4 +180,23 @@ test('a dead link is counted by its section and cleaned words only, and a chat c
   assert.deepEqual(contactContext(name => attributes[name] ?? null), { contact_source: 'not_found', missing_term: 'viagra', missing_section: 'brands', assisted: true });
   assert.deepEqual(contactContext(() => null), {});
   assert.equal(contactContext(name => name === 'data-contact-source' ? 'search_empty' : name === 'data-missing-term' ? 'x'.repeat(61) : null).missing_term, undefined);
+});
+
+test('replay settings host: PostHog cloud hosts map to their assets host, anything else adds nothing', () => {
+  assert.equal(analyticsAssetsOrigin('https://eu.i.posthog.com'), 'https://eu-assets.i.posthog.com');
+  assert.equal(analyticsAssetsOrigin('https://us.i.posthog.com/'), 'https://us-assets.i.posthog.com');
+  assert.equal(analyticsAssetsOrigin('https://stats.example.com'), undefined);
+  assert.equal(analyticsAssetsOrigin('https://eu.i.posthog.com.evil.test'), undefined);
+});
+
+test('replay can start: project settings are fetched, feature flags and the CDN are not', async () => {
+  const { analyticsOptions } = await import('../apps/web/src/lib/analytics/client');
+  const options = analyticsOptions({ key: 'phc_test', host: 'https://eu.i.posthog.com', cookieless: false }, 'full');
+  assert.equal(options.advanced_disable_flags, false);
+  assert.equal(options.advanced_disable_feature_flags, true);
+  assert.equal(options.advanced_disable_feature_flags_on_first_load, true);
+  assert.equal(options.disable_external_dependency_loading, true);
+  assert.equal(options.autocapture, false);
+  assert.deepEqual(options.capture_performance, { web_vitals: true, network_timing: false });
+  assert.equal(options.session_recording?.maskAllInputs, true);
 });

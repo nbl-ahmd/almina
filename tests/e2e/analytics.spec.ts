@@ -1,5 +1,6 @@
 import { test, expect, customer, reset, productId, commerceOrigin } from './fixtures';
 import type { Page } from '@playwright/test';
+import { gunzipSync } from 'node:zlib';
 
 const origin = 'http://127.0.0.1:4750';
 const key = 'almina.optional-usage.v3';
@@ -17,7 +18,9 @@ async function provider(page: Page) {
     Object.defineProperty(navigator, 'userAgentData', { get: () => undefined });
   });
   await page.route('https://analytics.example.invalid/**', async route => {
-    const raw = route.request().postData() ?? '';
+    // After the project settings arrive the SDK compresses what it sends, as it does in production.
+    const buffer = route.request().postDataBuffer();
+    const raw = buffer && buffer[0] === 0x1f && buffer[1] === 0x8b ? gunzipSync(buffer).toString('utf8') : route.request().postData() ?? '';
     bodies.push(`${route.request().url()} ${raw}`);
     const text = raw.startsWith('data=') ? decodeURIComponent(raw.slice(5).split('&')[0]!) : raw;
     if (text) {
@@ -109,6 +112,26 @@ test('opening a search result and starting checkout are counted', async ({ page 
   expect(sent.named('checkout_started')).toHaveLength(1);
   expect(sent.named('checkout_started')[0]!.properties).toMatchObject({ item_count: 1 });
   for (const item of sent.events) expect(JSON.stringify(item.properties)).not.toContain('q=lotion');
+});
+
+test('with permission the project settings are read and the visit is recorded, with typing masked', async ({ page }) => {
+  const sent = await provider(page), pages = await products(page);
+  const settings: string[] = [];
+  // Registered after the provider, so it answers first: the project has replay switched on.
+  await page.route(/https:\/\/analytics\.example\.invalid\/array\/[^/]+\/config/, async route => {
+    settings.push(route.request().url());
+    await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': origin }, contentType: 'application/json',
+      body: JSON.stringify({ sessionRecording: { endpoint: '/s/' }, hasFeatureFlags: false }) });
+  });
+  await page.goto(pages.general);
+  await page.getByRole('region', { name: 'Cookie consent' }).getByRole('button', { name: 'Accept all', exact: true }).click();
+  await expect.poll(() => settings.length).toBeGreaterThan(0);
+  // The SDK uploads nothing until the visitor interacts after the recorder starts.
+  await expect(async () => { await page.mouse.move(40, 300); await page.mouse.wheel(0, 200); await page.mouse.move(300, 400);
+    expect(sent.named('$snapshot').length).toBeGreaterThan(0); }).toPass({ timeout: 20_000 });
+  expect(sent.bodies.some(body => body.includes('/flags'))).toBe(false);
+  // The recorder comes with the page: nothing is fetched from the provider's script host.
+  expect(sent.bodies.some(body => body.includes('/static/'))).toBe(false);
 });
 
 test('permission adds a stored identifier and withdrawing it removes the identifier', async ({ page }) => {

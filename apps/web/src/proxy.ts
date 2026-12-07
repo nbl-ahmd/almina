@@ -14,6 +14,7 @@ import { mediaOrigin, mediaTarget } from './lib/catalog/image-delivery';
 import { cachedRouteFor, isPublicCacheInternalPath, knownHeader } from './lib/public-cache';
 import { knownProductPaths, knownPublicPaths } from './lib/public-cache-known';
 import { scriptPolicy } from './lib/security/script-policy';
+import { analyticsAssetsOrigin } from './lib/analytics/policy';
 export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const isMediaHost = request.nextUrl.hostname === new URL(mediaOrigin).hostname;
   if (request.nextUrl.pathname.startsWith('/media/') || isMediaHost) {
@@ -78,7 +79,8 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const googleConnections = googlePage ? ' https://apis.google.com https://www.google.com https://www.gstatic.com' : '';
   const signInPage = signInPath.test(request.nextUrl.pathname);
   // Analytics is a storefront connection only; staff and wholesale screens cannot reach the provider.
-  const analyticsOrigin = environment.POSTHOG_PROJECT_KEY && !/^\/(admin|wholesale)(\/|$)/.test(request.nextUrl.pathname) ? ` ${environment.POSTHOG_HOST}` : '';
+  const analyticsAssets = analyticsAssetsOrigin(environment.POSTHOG_HOST);
+  const analyticsOrigin = environment.POSTHOG_PROJECT_KEY && !/^\/(admin|wholesale)(\/|$)/.test(request.nextUrl.pathname) ? ` ${environment.POSTHOG_HOST}${analyticsAssets ? ` ${analyticsAssets}` : ''}` : '';
   const google4 = Boolean(analyticsOrigin && environment.GA4_MEASUREMENT_ID);
   const ga4Connections = google4 ? ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com' : '';
   const ga4Images = google4 ? ' https://*.google-analytics.com https://www.googletagmanager.com' : '';
