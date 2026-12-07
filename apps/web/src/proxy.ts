@@ -11,6 +11,7 @@ import { stylesheetPolicy } from './lib/security/stylesheet-policy';
 import { signInPath } from './lib/account/signin-path';
 import { legacyMediaTarget } from './lib/catalog/legacy-media';
 import { mediaOrigin, mediaTarget } from './lib/catalog/image-delivery';
+import { isCachedPublicPath, isPublicCacheInternalPath } from './lib/public-cache';
 export function proxy(request: NextRequest) {
   const isMediaHost = request.nextUrl.hostname === new URL(mediaOrigin).hostname;
   if (request.nextUrl.pathname.startsWith('/media/') || isMediaHost) {
@@ -58,9 +59,13 @@ export function proxy(request: NextRequest) {
     // XML handlers decide successful caching; errors remain uncached.
     return response;
   }
+  // The internal per-locale twins of cacheable pages are reached only through next.config's rewrite, which runs after this proxy, never by URL.
+  if (isPublicCacheInternalPath(request.nextUrl.pathname)) return new NextResponse('Not found\n', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'X-Content-Type-Options': 'nosniff' } });
   const environment = readWebEnvironment(process.env);
+  const cacheable = isCachedPublicPath(process.env, request.method, request.nextUrl.pathname);
   const apiMediaOrigin = new URL(environment.LEGACY_API_ORIGIN).origin;
-  const nonce = randomBytes(16).toString('base64');
+  // Cacheable pages are shared between visitors, so they carry no nonce: their script policy allows inline scripts instead.
+  const nonce = cacheable ? null : randomBytes(16).toString('base64');
   const development = process.env.NODE_ENV === 'development';
   const googleCommerce = googleCommerceConfiguration(process.env);
   const googlePage = googleCommerce.survey && ['/checkout','/checkout/stripe'].includes(request.nextUrl.pathname) || googleCommerce.widget && merchantWidgetPaths.includes(request.nextUrl.pathname);
@@ -74,7 +79,8 @@ export function proxy(request: NextRequest) {
   const frameOrigins = [...(signInPage ? ['https://accounts.google.com'] : []), ...(googlePage ? ['https://www.google.com', 'https://apis.google.com'] : [])];
   const policy = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ''}`,
+    // A nonce or 'strict-dynamic' makes browsers ignore 'unsafe-inline', so the cacheable policy has neither.
+    nonce ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ''}` : `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ''}`,
     stylesheetPolicy(nonce, environment.APP_ENV, process.env.NODE_ENV, request.nextUrl.pathname === '/admin/marketing', true)+(signInPage?' https://accounts.google.com/gsi/style':''),
     "style-src-attr 'unsafe-inline'", // next/image uses generated style attributes; scripts retain strict nonces.
     `img-src 'self' data: blob: https://tile.openstreetmap.org https://cdn.alminapharmacy.com ${apiMediaOrigin}${environment.CLOUDINARY_CLOUD_NAME ? ` https://res.cloudinary.com/${environment.CLOUDINARY_CLOUD_NAME}/image/upload/` : ''}${ga4Images}`,
@@ -84,14 +90,13 @@ export function proxy(request: NextRequest) {
   ].join('; ');
   const headers = new Headers(request.headers);
   // Always overwrite untrusted incoming nonce/CSP headers.
-  headers.set('x-nonce', nonce);
-  // Lets the root layout pick the document language: admin stays English, storefront follows the locale cookie.
-  headers.set('x-almina-surface', request.nextUrl.pathname.startsWith('/admin') ? 'admin' : 'storefront');
-  headers.set('Content-Security-Policy', policy);
+  if (nonce) { headers.set('x-nonce', nonce); headers.set('Content-Security-Policy', policy); }
+  else { headers.delete('x-nonce'); headers.delete('Content-Security-Policy'); } // a shared page must not receive a caller's nonce
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('Content-Security-Policy', policy);
   if(signInPage)response.headers.set('Cross-Origin-Opener-Policy','same-origin-allow-popups');
-  response.headers.set('Cache-Control', 'private, no-store');
+  // Cacheable pages keep the cache headers Next gives them; every other page is private.
+  if (!cacheable) response.headers.set('Cache-Control', 'private, no-store');
   const indexable = environment.APP_ENV === 'production' && isPublicPath(request.nextUrl.pathname)
     && !hasDuplicateQuery(indexingQuery(request.nextUrl.pathname,Object.fromEntries(request.nextUrl.searchParams)));
   if (!indexable) response.headers.set('X-Robots-Tag', environment.APP_ENV === 'production' && !request.nextUrl.pathname.startsWith('/admin') ? 'noindex, follow' : 'noindex, nofollow');

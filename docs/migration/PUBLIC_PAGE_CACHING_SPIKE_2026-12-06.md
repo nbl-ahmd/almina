@@ -1,0 +1,38 @@
+# Public page caching, phase 1 spike: `/about` (2026-12-06)
+
+Stacked on PR 166 (Lighthouse work, which holds `PUBLIC_PAGE_CACHING_PLAN_2026-12-06.md`). Off by default: nothing changes
+unless `PUBLIC_PAGE_CACHE=1` is set **at build time**. Rollback: unset it and redeploy (the internal twin then has no route in front of it).
+
+## Design
+- **One root layout per route group.** The old shared `app/layout.tsx` called `connection()` and read headers, so no page under it could be static.
+  Now `(admin)`, `(wholesale)`, `(storefront)` and `(unmatched)` each render `DynamicRoot` (same `connection()`, same `<html lang>` rule as before),
+  and `(public)/edge/[locale]` is a root layout that never reads the request. No URL changes. Cross-root navigation is a full page load
+  (cost to weigh as more public pages join; `/about` links to `/products`, `/contact`).
+- **404s.** `app/not-found.tsx` cannot exist without a root layout. Unmatched URLs hit `(unmatched)/[...unmatched]` which calls `notFound()` and renders the same
+  storefront 404 shell (`components/not-found-shell.tsx`); admin and wholesale `notFound()` use the same shell. This avoids the experimental `globalNotFound`.
+- **Locale key.** `next.config` `rewrites().beforeFiles` maps `/about` to `/edge/ar/about` when cookie `almina_lang=ar`, else `/edge/en/about`.
+  Only that cookie is read. `getLocale()` returns the path locale (`next/root-params`) when present, so shared components need no changes.
+  Rewrites run after the proxy and the proxy does not run again for the rewritten path. `/edge/*` hit directly returns 404 from the proxy.
+- **CSP.** For cached paths the proxy emits `script-src 'self' 'unsafe-inline'` (no nonce, no `strict-dynamic`, which would disable `unsafe-inline`),
+  `style-src 'self'` plus the two existing Sonner hashes (the built page has no `<style>` elements), every other directive unchanged. It strips any caller `x-nonce`
+  and CSP request header and does not set `Cache-Control: private, no-store`, so Next's `s-maxage=300, stale-while-revalidate` applies. All other paths keep the nonce policy.
+- **Fails loudly.** The twin page has `dynamic = 'error'`: a `cookies()`/`headers()` read anywhere under it breaks the build (it did, until `getLocale` and `StructuredData` were fixed).
+- **Not built ahead.** `generateStaticParams` returns `[]`: a build-time render could bake an unreachable API (empty menu) in for the whole window. Each locale renders once from live data on first request.
+- **Purge.** The built page carries tags `storefront:growth`, `catalog:categories`, `catalog:products` (from the layout's profile, menu and popup reads), so the existing `revalidateTag(..., {expire: 0})` calls reach it.
+  The per-path purge tests are phase 3/4 work; here only the tag attachment was observed (`.next/server/app/edge/en/about.meta`).
+
+## Verified (local `next start`, fixture API)
+- `/about`: `x-nextjs-cache: HIT`, `Cache-Control: s-maxage=300, stale-while-revalidate=31535700`, no `Set-Cookie`, TTFB about 4-6 ms warm
+  (a per-request page like `/contact` on the same fixture: about 21 ms; `/cart`: about 200 ms; real production TTFB is about 240 ms with a live API, not re-measured).
+- Smoke (`scripts/tooling/smoke-storefront.mjs`, now with `PUBLIC_PAGE_CACHE=1`): policy shape, unchanged directives, no nonce in HTML, identical HTML for two visitors,
+  `ar` cookie gives `lang="ar" dir="rtl"`, cart/session cookies change nothing, query string served by the same twin, `/edge/*` is 404, `/cart` keeps nonce + `no-store`. Passes.
+- Browser load of `/about`: hydrates, no CSP violation.
+- `npm run test:unit`: 456 pass, 3 skipped. Web typecheck passes.
+
+## Not verified / known gaps
+- **No Vercel preview**: `x-vercel-cache: HIT`, and that the CDN keys the rewritten path per locale (rather than the public URL), are inferred from Vercel's documented behaviour, not observed. Check on a preview before enabling in production.
+- **Guest hint**: the shared page cannot render `data-customer-session`, so for a guest the client asks `/api/customer/me` and logs one 401 console error (seen). Phase 2 must supply the hint another way.
+- **Degraded data is cached**: `Navigation` and the shell swallow API failures (`.catch(() => [])`), so an outage during a revalidation caches an empty menu for up to 300 s. Cached routes should throw instead so Next keeps the last good copy (phase 2).
+- Playwright specs could not run in this worktree (`backend/node_modules` missing). Root `tsc` and `eslint` report errors in files this change does not touch (`tests/hero-preload.test.ts`, `components/coupon-field.tsx`).
+- Lighthouse/PSI not run for this spike (the chrome-devtools browser was held by another session); no score claims.
+- Unprefixed `/ar/*` storefront routes are separate and untouched.

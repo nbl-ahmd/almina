@@ -1,17 +1,17 @@
-import './(storefront)/storefront.css';
-import './(storefront)/storefront-pages.css';
-import './(storefront)/purchase-flow.css';
-import './(storefront)/storefront-chrome.css';
-import './(storefront)/storefront-system.css';
+import '../app/(storefront)/storefront.css';
+import '../app/(storefront)/storefront-pages.css';
+import '../app/(storefront)/purchase-flow.css';
+import '../app/(storefront)/storefront-chrome.css';
+import '../app/(storefront)/storefront-system.css';
 import { storefrontFontVariables } from '../lib/storefront-fonts';
 import { getLocale } from '../lib/server/i18n';
-import { Navigation, Footer } from '../components/navigation';
-import { ProductPhotoFallback } from '../components/product-photo-fallback';
-import { Analytics } from '../components/analytics';
+import { Navigation, Footer } from './navigation';
+import { ProductPhotoFallback } from './product-photo-fallback';
+import { Analytics } from './analytics';
 import { cookies } from 'next/headers';
 import { getWebEnvironment } from '../lib/server/env';
-import StorefrontNotFound from './(storefront)/not-found';
-export default async function NotFound() {
+import StorefrontNotFound from '../app/(storefront)/not-found';
+export async function NotFoundShell() {
   const locale = await getLocale();
   const env = getWebEnvironment();
   const analytics = env.POSTHOG_PROJECT_KEY ? { key: env.POSTHOG_PROJECT_KEY, host: env.POSTHOG_HOST, cookieless: env.POSTHOG_COOKIELESS_ENABLED, ga4: env.GA4_MEASUREMENT_ID } : undefined;
