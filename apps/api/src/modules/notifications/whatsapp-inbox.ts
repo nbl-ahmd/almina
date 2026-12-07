@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { type Db, type Document } from 'mongodb';
 import { z } from 'zod';
+import { withdrawWhatsappByAddress } from '../growth/consent.js';
 import { HttpError } from '../../errors.js';
 const identifier = z.string().min(1).max(512);
 const recipient = z.string().regex(/^\d{1,20}$/);
@@ -82,6 +83,8 @@ export async function processWhatsappEvent(db: Db, id: string) {
           if (!event.data.name) throw new HttpError(503, 'SERVICE_UNAVAILABLE');
           await conversations.insertOne({ from: event.data.from, name: event.data.name, promotionStatus: event.data.promotionStatus ?? 'true', messages: [entry] }, { session });
         }
+        // A quick-reply button other than the opt-in answer withdraws promotions consent for every account on that number.
+        if (event.data.promotionStatus !== undefined && !['true', 'Yes'].includes(event.data.promotionStatus)) await withdrawWhatsappByAddress(db, event.data.from, session);
         notification = { name: 'newMessage', payload: { recipient: event.data.from,
           promotionStatus: event.data.promotionStatus ?? existing?.promotionStatus ?? 'true', message: { content: event.data.content, sender: 'user' } } };
       } else if (event.kind === 'status') {

@@ -17,7 +17,7 @@ export async function recordEmailEvent(db: Db, raw: unknown, eventId: string) {
     { $setOnInsert: { emailId: event.data.email_id, type: event.type, receivedAt: new Date() } }, { upsert: true, maxTimeMS: 3000 });
   if (event.type === 'email.bounced' || event.type === 'email.complained' || event.type === 'email.suppressed') {
     await db.collection<Document & { _id: string }>('email_suppressions').updateOne({ _id: recipientHash },
-      { $set: { ...(event.type === 'email.bounced' ? { hardBounce: true } : { marketingBlocked: true }), updatedAt: new Date() } }, { upsert: true, maxTimeMS: 3000 });
+      { $set: { ...(event.type === 'email.bounced' ? { hardBounce: true } : { marketingBlocked: true, complaint: true }), updatedAt: new Date() } }, { upsert: true, maxTimeMS: 3000 });
   }
   // Delivery events can arrive out of order. Preserve each timestamp instead of overwriting a final status.
   await db.collection<Document & { _id: string }>('email_delivery').updateOne({ _id: event.data.email_id },

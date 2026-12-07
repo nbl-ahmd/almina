@@ -1,3 +1,7 @@
+## 2026-12-07 — Sign-up consent: clickwrap terms, unticked email and WhatsApp opt-ins, consent ledger (branch `claude/signup-consent`, not deployed)
+
+Sign-in now shows a clickwrap statement for the terms and privacy notice, and the server stamps the version. The first-time details form offers email and WhatsApp offers as two separate unticked boxes. WhatsApp consent is bound to the mobile number, and changing the number revokes it. Every decision is written to the `customer_consents` ledger. Re-opting in lifts the shopper's own unsubscribe, but never a bounce or a complaint. Admins can download the WhatsApp opt-in list as a CSV. No request schema changed. Details: [sign-up consent](SIGNUP_CONSENT_2026-12-07.md).
+
 ## 2026-12-07 — Location permission fixed site-wide; one geolocation path (branch `claude/location-flow`, not deployed)
 
 `Permissions-Policy` disabled location on every storefront page outside a fixed list, so customers were never asked and were told they had blocked it. Location is now allowed site-wide except `/admin`; the sheet, checkout and pin picker share one request with a network fallback and precise failure reasons. Details: [location flow](LOCATION_FLOW_2026-12-07.md).

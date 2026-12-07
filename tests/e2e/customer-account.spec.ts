@@ -87,12 +87,26 @@ test('email verification uses the real gateway, HttpOnly session, reload and log
  await reset(request);let deliveredCode='';
  await page.route('**/api/customer/options',route=>route.fulfill({json:{data:{googleClientId:null,emailEnabled:true}}}));
  await page.route('**/api/customer/email',async route=>{const result=await request.post(commerceOrigin+'/__fixture/customer-challenge');expect(result.ok()).toBeTruthy();const value=await result.json();deliveredCode=value.code;await route.fulfill({json:{data:{challenge:value.challenge}}});});
- await page.goto(adminOrigin+'/account');await page.getByLabel('Email address',{exact:true}).fill('shopper@example.invalid');
+ await page.goto(adminOrigin+'/account');
+ // Clickwrap: the terms statement sits beside the continue button and links both policies; there is no pre-ticked box.
+ await expect(page.getByText('By continuing, you agree to our',{exact:false})).toBeVisible();await expect(page.getByRole('link',{name:'Terms of Service',exact:true})).toHaveAttribute('href','/terms');await expect(page.getByRole('link',{name:'Privacy Notice',exact:true})).toHaveAttribute('href','/privacy');
+ await page.getByLabel('Email address',{exact:true}).fill('shopper@example.invalid');
  await page.getByRole('button',{name:'Continue with email',exact:true}).click();await expect(page.getByLabel('Six-digit code',{exact:true})).toBeVisible();
  await page.getByLabel('Six-digit code',{exact:true}).fill(deliveredCode);await page.getByRole('button',{name:'Verify & sign in',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Your contact details',exact:true})).toBeVisible();
- await page.getByLabel('Full name',{exact:true}).fill('Synthetic Shopper');await page.getByLabel('Mobile number',{exact:true}).fill('0501234567');await page.getByRole('button',{name:'Save and continue',exact:true}).click();
+ // Both offers are opt-in: unticked until the shopper chooses. WhatsApp names the number it will use.
+ const email=page.getByRole('checkbox',{name:'Email me offers and health tips',exact:true}),whatsapp=page.getByRole('checkbox',{name:'Send me offers on WhatsApp',exact:true});
+ await expect(email).not.toBeChecked();await expect(whatsapp).not.toBeChecked();
+ await page.getByLabel('Full name',{exact:true}).fill('Synthetic Shopper');await page.getByLabel('Mobile number',{exact:true}).fill('0501234567');
+ await expect(page.getByText('Flash deals and restock alerts to 0501234567.',{exact:false})).toBeVisible();
+ await whatsapp.check();await page.getByRole('button',{name:'Save and continue',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Your Al Mina account',exact:true})).toBeVisible();
+ // Settings show the saved choices and change them.
+ const settingsEmail=page.getByRole('checkbox',{name:'Email me offers and health tips',exact:true}),settingsWhatsapp=page.getByRole('checkbox',{name:'Send me offers on WhatsApp',exact:true});
+ await expect(settingsWhatsapp).toBeChecked();await expect(settingsEmail).not.toBeChecked();
+ await settingsEmail.check();await expect(page.getByText('Preferences saved.',{exact:true})).toBeVisible();
+ await page.reload();await expect(settingsEmail).toBeChecked();await expect(settingsWhatsapp).toBeChecked();
+ await settingsWhatsapp.uncheck();await expect(page.getByText('Preferences saved.',{exact:true})).toBeVisible();await page.reload();await expect(settingsWhatsapp).not.toBeChecked();
  const cookie=(await page.context().cookies()).find(value=>value.name==='almina_customer');expect(cookie?.httpOnly).toBe(true);expect(cookie?.sameSite).toBe('Lax');
  expect(await page.evaluate(()=>document.cookie)).not.toContain('almina_customer');
  await page.reload();await expect(page.getByText('Signed in as shopper@example.invalid',{exact:true})).toBeVisible();

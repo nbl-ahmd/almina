@@ -82,3 +82,5 @@ export * from './staff-notifications';
 export * from './home-layout';
 export * from './marketing-attribution';
 export * from './taxonomy';
+
+export * from './consent';

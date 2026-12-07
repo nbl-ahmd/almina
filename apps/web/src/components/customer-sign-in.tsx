@@ -16,6 +16,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { track } from '../lib/analytics/client';
 import { ArrowLeftIcon, ArrowRightIcon, ArrowPathIcon, CheckCircleIcon, PencilSquareIcon, TruckIcon, StarIcon, MapPinIcon } from './storefront-icons';
 import CheckoutLink from './checkout-link';
+import { consentCopy } from '../lib/account/consent-copy';
+import { policyPaths } from '../lib/policies';
 
 type Options = { googleClientId: string | null; emailEnabled: boolean };
 type GoogleApi = { accounts: { id: {
@@ -68,7 +70,7 @@ function GoogleSignIn({ clientId, nonce, onCredential, onUnavailable, busy }: { 
 }
 
 export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?: string | undefined; onSignedIn: (customer?: Customer) => Promise<void>; purpose?:'retail'|'wholesale' }) {
- const {a}=useAccountCopy();
+ const {a,locale}=useAccountCopy(),consent=consentCopy(locale);
 
   const [profile, setProfile] = useState<CustomerContact | null>(null);
   async function completeSignIn(method: 'email' | 'google' = 'email') {
@@ -149,7 +151,8 @@ export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?
         </FieldGroup></form> : options && !(options.googleClientId && googleFailed) ? <p className="mt-4 rounded-xl border p-4 text-sm leading-6">{options.googleClientId ? purpose === 'wholesale' ? a("Continue with Google using your invited email. Business access requires pharmacy approval.") : a("Email sign-in is temporarily unavailable. Use Google, or continue as a guest.") : purpose === 'wholesale' ? a("Business sign-in is not available. Please contact the pharmacy; wholesale access requires verified sign-in.") : a("Account sign-in is not connected yet. You can still browse, save products on this device and check out as a guest.")}</p> : null}
         {!options?.emailEnabled && error ? <p role="alert" className="mb-0 mt-4 rounded-xl p-3 text-sm leading-6">{a(error)}</p> : null}
         {notice ? <p role="status" className="mb-0 mt-3 flex items-start justify-center gap-1.5 text-xs leading-5"><CheckCircleIcon className="mt-0.5 size-4 shrink-0" />{a(notice)}</p> : null}
-        {!challenge ? <p className="mb-0 mt-5 text-center text-xs leading-5">{options?.emailEnabled || options?.googleClientId ? <>{a("Your email connects your account and purchases.")}<br />{a("Marketing is always optional. ")}</> : null}<Link href="/privacy" aria-label={a("account privacy notice")}>{a("Read our privacy notice")}</Link>.</p> : null}
+        {options?.emailEnabled || options?.googleClientId ? <p className="mb-0 mt-5 text-center text-xs leading-5">{consent.clickwrapLead}<Link className="underline underline-offset-2" href={policyPaths.terms}>{consent.terms}</Link>{consent.clickwrapMiddle}<Link className="underline underline-offset-2" href={policyPaths.privacy}>{consent.privacy}</Link>{consent.clickwrapEnd}</p>
+          : !challenge ? <p className="mb-0 mt-5 text-center text-xs leading-5"><Link href="/privacy" aria-label={a("account privacy notice")}>{a("Read our privacy notice")}</Link>.</p> : null}
       </div>
 
     </section>

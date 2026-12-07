@@ -16,6 +16,7 @@ import {
   unsubscribeMarketing,
 } from "./repository.js";
 import { marketingConnections } from "./delivery.js";
+import { whatsappAudience } from "../growth/consent.js";
 import { customerMutationQuota } from "../growth/limits.js";
 export function installMarketingRoutes(
   router: Router,
@@ -131,6 +132,10 @@ export function installMarketingRoutes(
         .toArray(),
     ),
   );
+  router.get(
+    "/admin/marketing/whatsapp-audience",
+    handler(true, false, async (_req, db) => whatsappAudience(db)),
+  );
   router.post(
     "/admin/marketing/contacts",
     handler(true, true, (req, db, user) =>
@@ -158,6 +163,7 @@ export function installMarketingRoutes(
     "templates",
     "template",
     "contacts",
+    "whatsapp-audience",
     "campaigns",
     "test",
   ])

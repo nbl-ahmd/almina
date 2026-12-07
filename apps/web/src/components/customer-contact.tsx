@@ -3,14 +3,18 @@ import { useState, useRef, type FormEvent } from 'react';
 import { accountRequest } from '../lib/account/request';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import { Field, FieldLabel } from './ui/field';
+import { Field, FieldLabel, FieldDescription } from './ui/field';
+import { Checkbox } from './ui/checkbox';
+import { consentCopy } from '../lib/account/consent-copy';
 import { useAccountCopy } from './account-locale';
 import { normalizeCheckoutMobile } from '../lib/checkout/validation';
 
 export type CustomerContact = { email: string; name?: string; mobile?: string };
-/** Collected once after verified sign-in, editable later. Never stores identity or contact details on the device. */
+/** Collected once after verified sign-in, editable later. Never stores identity or contact details on the device.
+ *  The first time (no onCancel) it also offers the two marketing opt-ins, both unticked: consent must be an action. */
 export function CustomerContactForm({ customer, onSaved, onCancel }: { onCancel?: () => void; customer: CustomerContact; onSaved: (contact: {name:string;mobile:string}) => Promise<void> }) {
-  const { locale } = useAccountCopy(), ar = locale === 'ar';
+  const { locale } = useAccountCopy(), ar = locale === 'ar', consent = consentCopy(locale), welcome = !onCancel;
+  const [marketingEmail,setMarketingEmail]=useState(false),[marketingWhatsapp,setMarketingWhatsapp]=useState(false),[mobileDraft,setMobileDraft]=useState(customer.mobile??'');
   const nameInput=useRef<HTMLInputElement>(null),mobileInput=useRef<HTMLInputElement>(null);
   const [invalid,setInvalid]=useState<{name?:string;mobile?:string}>({});
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -22,7 +26,13 @@ export function CustomerContactForm({ customer, onSaved, onCancel }: { onCancel?
     setInvalid(issues);
     if(issues.name||issues.mobile){(issues.name?nameInput:mobileInput).current?.focus();return;}
     setBusy(true); setError('');
-    try { await accountRequest('profile', contact); await onSaved(contact); }
+    try {
+      await accountRequest('profile', contact);
+      // Saved after the mobile, because WhatsApp consent is bound to the number on the account. A failure here leaves both
+      // channels off (the safe default) and never blocks the shopper; they can opt in later in their account.
+      if (welcome && (marketingEmail || marketingWhatsapp)) await accountRequest('preferences', { marketingEmail, marketingWhatsapp }).catch(() => undefined);
+      await onSaved(contact);
+    }
     catch { setError(ar ? 'تعذر حفظ التفاصيل. حاول مجدداً.' : 'Could not save your details. Please try again.'); }
     finally { setBusy(false); }
   }
@@ -32,7 +42,13 @@ export function CustomerContactForm({ customer, onSaved, onCancel }: { onCancel?
     <p className="text-sm"><bdi>{customer.email}</bdi></p>
     <form onSubmit={save} className="grid w-full gap-4" aria-busy={busy} onChange={()=>{setInvalid({});setError('');}}>
       <Field data-invalid={!!invalid.name}><FieldLabel htmlFor="profile-name">{ar?'الاسم الكامل':'Full name'}</FieldLabel><Input ref={nameInput} aria-invalid={!!invalid.name} aria-describedby={invalid.name?'profile-name-error':undefined} id="profile-name" name="name" defaultValue={customer.name} required maxLength={200} autoComplete="name" disabled={busy}/>{invalid.name?<p id="profile-name-error" role="alert" className="m-0 text-sm">{invalid.name}</p>:null}</Field>
-      <Field data-invalid={!!invalid.mobile}><FieldLabel htmlFor="profile-mobile">{ar?'رقم الهاتف':'Mobile number'}</FieldLabel><Input ref={mobileInput} aria-invalid={!!invalid.mobile} aria-describedby={invalid.mobile?'profile-mobile-error':undefined} id="profile-mobile" name="mobile" defaultValue={customer.mobile} type="tel" inputMode="tel" required maxLength={24} autoComplete="tel" disabled={busy}/>{invalid.mobile?<p id="profile-mobile-error" role="alert" className="m-0 text-sm">{invalid.mobile}</p>:null}</Field>
+      <Field data-invalid={!!invalid.mobile}><FieldLabel htmlFor="profile-mobile">{ar?'رقم الهاتف':'Mobile number'}</FieldLabel><Input ref={mobileInput} aria-invalid={!!invalid.mobile} aria-describedby={invalid.mobile?'profile-mobile-error':undefined} id="profile-mobile" name="mobile" defaultValue={customer.mobile} onInput={event=>setMobileDraft(event.currentTarget.value)} type="tel" inputMode="tel" required maxLength={24} autoComplete="tel" disabled={busy}/>{invalid.mobile?<p id="profile-mobile-error" role="alert" className="m-0 text-sm">{invalid.mobile}</p>:null}</Field>
+      {welcome?<fieldset className="m-0 grid gap-3 border-0 p-0">
+        <legend className="mb-1 p-0 text-sm font-semibold">{consent.optionalHeading}</legend>
+        <p className="m-0 text-xs leading-5">{consent.optionalLead}</p>
+        <Field orientation="horizontal" className="items-start"><Checkbox id="profile-marketing-email" className="mt-0.5" checked={marketingEmail} disabled={busy} onCheckedChange={value=>setMarketingEmail(value===true)} aria-describedby="profile-marketing-email-help"/><div className="grid gap-0.5"><FieldLabel htmlFor="profile-marketing-email" className="cursor-pointer">{consent.emailLabel}</FieldLabel><FieldDescription id="profile-marketing-email-help" className="text-xs">{consent.emailHelp}</FieldDescription></div></Field>
+        <Field orientation="horizontal" className="items-start"><Checkbox id="profile-marketing-whatsapp" className="mt-0.5" checked={marketingWhatsapp} disabled={busy} onCheckedChange={value=>setMarketingWhatsapp(value===true)} aria-describedby="profile-marketing-whatsapp-help"/><div className="grid gap-0.5"><FieldLabel htmlFor="profile-marketing-whatsapp" className="cursor-pointer">{consent.whatsappLabel}</FieldLabel><FieldDescription id="profile-marketing-whatsapp-help" className="text-xs">{consent.whatsappHelp(normalizeCheckoutMobile(mobileDraft))}</FieldDescription></div></Field>
+      </fieldset>:null}
       {error?<p role="alert" className="text-sm">{error}</p>:null}
       <Button type="submit" disabled={busy}>{busy?(ar?'جارٍ الحفظ…':'Saving…'):(ar?'حفظ ومتابعة':'Save and continue')}</Button>
       {onCancel?<Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>{ar?'إلغاء':'Cancel'}</Button>:null}

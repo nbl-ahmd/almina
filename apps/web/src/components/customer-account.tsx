@@ -4,7 +4,8 @@ import { useState, useEffect } from 'react';
 import { useAccountCopy } from './account-locale';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
-import { Field, FieldLabel } from './ui/field';
+import { Field, FieldLabel, FieldDescription } from './ui/field';
+import { consentCopy } from '../lib/account/consent-copy';
 import Link from './app-link';
 import { CustomerRewards } from './customer-rewards';
 import { CustomerAddressBook } from './customer-address-book';
@@ -14,6 +15,26 @@ import { ChatBubbleLeftRightIcon, HeartIcon, MapPinIcon, ShoppingBagIcon, Chevro
 import { AccountGate, useAccountSession, type AccountState } from './account/account-session';
 import { OrderCard } from './account/order-card';
 import { useOrderProducts } from './account/use-order-products';
+
+/** Offer opt-ins. Each toggle saves both channels, as the API expects; a failed save puts the box back as the server has it. */
+function MarketingPreferences({ user, setUser, setMessage }: Pick<AccountState, 'user' | 'setUser' | 'setMessage'>) {
+  const { a, locale } = useAccountCopy(), consent = consentCopy(locale);
+  const [saving, setSaving] = useState(false);
+  function save(next: { marketingEmail: boolean; marketingWhatsapp: boolean }) {
+    if (saving) return; setSaving(true);
+    // Optimistic: the box answers the tap at once and returns to the saved choice if the server refuses.
+    const previous = current;
+    setUser(value => value?.id === user.id ? { ...value, ...next } : value);
+    void accountRequest('preferences', next).then(() => setMessage(consent.saved))
+      .catch(() => { setUser(value => value?.id === user.id ? { ...value, ...previous } : value); setMessage(consent.saveFailed); }).finally(() => setSaving(false));
+  }
+  const current = { marketingEmail: user.marketingEmail === true, marketingWhatsapp: user.marketingWhatsapp === true };
+  const mobile = user.mobile?.trim() ?? '';
+  return <section className="account-card" aria-labelledby="account-preferences"><h2 id="account-preferences" className="account-heading">{a('Your communication preferences')}</h2><p className="m-0 text-sm">{consent.settingsLead}</p>
+    <Field orientation="horizontal" className="min-h-11 items-start"><Checkbox id="account-marketing-email" className="mt-0.5 w-5" checked={current.marketingEmail} disabled={saving} aria-describedby="account-marketing-email-help" onCheckedChange={value => save({ ...current, marketingEmail: value === true })} /><div className="grid flex-1 gap-0.5"><FieldLabel htmlFor="account-marketing-email" className="cursor-pointer">{consent.emailLabel}</FieldLabel><FieldDescription id="account-marketing-email-help" className="text-xs">{consent.settingsEmailHelp(user.email)}</FieldDescription></div></Field>
+    <Field orientation="horizontal" className="min-h-11 items-start"><Checkbox id="account-marketing-whatsapp" className="mt-0.5 w-5" checked={current.marketingWhatsapp} disabled={saving || (!mobile && !current.marketingWhatsapp)} aria-describedby="account-marketing-whatsapp-help" onCheckedChange={value => save({ ...current, marketingWhatsapp: value === true })} /><div className="grid flex-1 gap-0.5"><FieldLabel htmlFor="account-marketing-whatsapp" className="cursor-pointer">{consent.whatsappLabel}</FieldLabel><FieldDescription id="account-marketing-whatsapp-help" className="text-xs">{mobile ? <>{consent.settingsWhatsappHelp(mobile)} {consent.whatsappRebind}</> : consent.whatsappNeedsMobile}</FieldDescription></div></Field>
+  </section>;
+}
 
 /** Account home (Swiggy / Flipkart account screens): who is signed in, four shortcuts, the latest orders, then saved details. */
 function AccountHome({ user, setUser, orders, ordersFailed, signOut, busy, message, setMessage, cloudName }: AccountState & { cloudName?: string | undefined }) {
@@ -48,7 +69,7 @@ function AccountHome({ user, setUser, orders, ordersFailed, signOut, busy, messa
     <CustomerRewards />
     <div id="addresses" className="scroll-mt-24"><CustomerAddressBook /></div>
     <CustomerReminders />
-    <section className="account-card"><h2 className="account-heading">{a('Your communication preferences')}</h2><p className="m-0 text-sm">{a('Optional email offers are separate from essential order updates. You can change your choice at any time.')}</p><Field orientation="horizontal" className="min-h-11"><Checkbox id="customer-account-field-1" className="w-5" checked={user.marketingEmail === true} onCheckedChange={event => { const checked = (event === true); void accountRequest('preferences', { marketingEmail: checked, marketingWhatsapp: user.marketingWhatsapp === true }).then(() => setUser(current => current?.id === user.id ? { ...current, marketingEmail: checked } : current)).catch(error => setMessage(error.message)); }} /><FieldLabel htmlFor="customer-account-field-1" className="min-h-11 flex-1 cursor-pointer">{a('Email me eligible Al Mina offers and product updates')}</FieldLabel></Field></section>
+    <MarketingPreferences user={user} setUser={setUser} setMessage={setMessage} />
     <Link className="button button-secondary text-sm" href="/products">{a('Keep shopping')}</Link>
     <Button variant="outline" size="default" type="button" className="account-signout" disabled={busy} onClick={signOut}>{a('Sign out')}</Button>
   </div>;
