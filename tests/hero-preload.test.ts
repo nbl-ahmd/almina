@@ -3,15 +3,17 @@ import test from 'node:test';
 
 const cloud = 'https://res.cloudinary.com/demo/image/upload/v1/almina/banners/';
 
+type Page = { image: string; mobileImage: string };
 async function load() {
   // next/image only checks the configured image hosts outside production, and the test has no next.config.
-  process.env.NODE_ENV = 'production';
+  Object.assign(process.env, { NODE_ENV: 'production' });
+  // The component is JSX and the test project has no JSX setting, so it is loaded by a computed path and typed here.
+  const heroBanner = '../apps/web/src/components/hero-banner';
   const [{ createElement }, { renderToStaticMarkup }, { preloadHeroArt }, { bannerPhoneMedia }] = await Promise.all([
-    import('react'), import('react-dom/server'), import('../apps/web/src/components/hero-banner.tsx'), import('../apps/web/src/lib/storefront/artwork.ts'),
+    import('react'), import('react-dom/server'), import(heroBanner) as Promise<{ preloadHeroArt: (page: Page | undefined, cloudName?: string) => void }>, import('../apps/web/src/lib/storefront/artwork'),
   ]);
-  type Page = Parameters<typeof preloadHeroArt>[0];
   const page = (mobileImage: string) => ({ image: `${cloud}desktop.webp`, mobileImage }) as Page;
-  const render = (art: Page) => renderToStaticMarkup(createElement(() => { preloadHeroArt(art, 'demo'); return createElement('p', null, 'x'); }));
+  const render = (art: Page | undefined) => renderToStaticMarkup(createElement(() => { preloadHeroArt(art, 'demo'); return createElement('p', null, 'x'); }));
   return { page, render, bannerPhoneMedia };
 }
 

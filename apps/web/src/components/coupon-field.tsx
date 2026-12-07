@@ -8,6 +8,7 @@ import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { TagIcon } from './storefront-icons';
 import { CouponOffers } from './coupon-offers';
+import AppLink from './app-link';
 
 export function CouponField({ locale, code, disabled = false, busy = false, error = '', signIn, onApply, onRemove }: {
   locale: Locale;
@@ -57,7 +58,7 @@ export function CouponField({ locale, code, disabled = false, busy = false, erro
     </>}
     {signIn ? <p className="coupon-sign-in m-0 grid justify-items-start text-sm">
       <span>{signIn.code ? (ar ? 'رموز الخصم للعملاء المسجّلين. سلتك ورمزك محفوظان.' : 'Coupon codes are for signed-in customers. Your cart and code are kept.') : (ar ? 'رموز الخصم للعملاء المسجّلين.' : 'Coupon codes are for signed-in customers.')}</span>
-      <a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href="/account?checkout=1" onClick={signIn.onSignIn}>{signIn.code ? (ar ? 'سجّل الدخول لاستخدام الرمز' : 'Sign in to use your code') : (ar ? 'تسجيل الدخول' : 'Sign in')}</a>
+      <AppLink className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href="/account?checkout=1" onClick={() => signIn.onSignIn?.()}>{signIn.code ? (ar ? 'سجّل الدخول لاستخدام الرمز' : 'Sign in to use your code') : (ar ? 'تسجيل الدخول' : 'Sign in')}</AppLink>
     </p> : null}
     {!code && !signIn?.code ? <CouponOffers locale={locale} disabled={disabled} onApply={next => { setEntry(next); setInvalid(false); onApply(next); }} /> : null}
     {busy && <p role="status" className="m-0 text-xs">{ar ? 'جارٍ التحقق من الرمز…' : 'Checking coupon…'}</p>}
