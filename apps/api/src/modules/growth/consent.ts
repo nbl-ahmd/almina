@@ -76,6 +76,15 @@ export async function withdrawWhatsappByAddress(db: Db, from: string, session?: 
   await recordConsent(db, accounts.map(row => ({ customerId: row._id, subject: 'whatsapp', granted: false, source: 'whatsapp-reply', version: marketingConsentVersion, at: now, address })), session);
 }
 
+/** True when the latest WhatsApp decision recorded for this number is a withdrawal (settings, stop reply or number change).
+ *  The promotions sender checks this at send time, so an old CSV or a typed number cannot reach someone who said no. */
+export async function whatsappWithdrawn(db: Db, recipient: string) {
+  const address = whatsappAddress(recipient);
+  if (!address) return false;
+  const latest = await db.collection('customer_consents').find({ subject: 'whatsapp', address }, { projection: { granted: 1 }, maxTimeMS: 3000 }).sort({ at: -1, _id: -1 }).limit(1).next();
+  return latest?.granted === false;
+}
+
 /** Opted-in WhatsApp numbers for the promotions sender. Only the consented number is returned, never the current mobile. */
 export async function whatsappAudience(db: Db) {
   const rows = await db.collection('customers').find({ marketingWhatsapp: true, marketingWhatsappMobile: { $type: 'string' }, disabled: { $ne: true } },

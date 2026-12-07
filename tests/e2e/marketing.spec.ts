@@ -135,4 +135,14 @@ test("marketing staff can design but cannot import recipients or approve campaig
     { data: {} },
   );
   expect(csrf.status()).toBe(403);
+  // The WhatsApp opt-in export contains customer numbers: administrators only, read-only.
+  expect((await page.request.get(adminOrigin + "/api/marketing/whatsapp-audience")).status()).toBe(403);
+});
+test("administrators can download the WhatsApp opt-in list, read-only", async ({ page }) => {
+  await login(page);
+  const response = await page.request.get(adminOrigin + "/api/marketing/whatsapp-audience");
+  expect(response.status()).toBe(200);
+  expect(Array.isArray((await response.json()).data)).toBe(true);
+  expect((await page.request.post(adminOrigin + "/api/marketing/whatsapp-audience", { headers: { origin: adminOrigin, "X-CSRF-Protection": "1" }, data: {} })).status()).toBe(404);
+  expect((await page.request.get(adminOrigin + "/api/marketing/whatsapp-audience?limit=1")).status()).toBe(404);
 });

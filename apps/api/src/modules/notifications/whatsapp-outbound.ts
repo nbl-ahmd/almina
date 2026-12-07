@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { ObjectId, type Db, type Document } from 'mongodb';
 import { z } from 'zod';
 import { HttpError } from '../../errors.js';
+import { whatsappWithdrawn } from '../growth/consent.js';
 const recipient = z.string().regex(/^\+?[0-9]{1,20}$/);
 const textInput = z.object({ recipient, name: z.string().max(100), text: z.string().min(1).max(4000).refine(value => Boolean(value.trim())) }).strict();
 const templateInput = z.object({ recipient, template: z.string().regex(/^[a-z0-9_]{1,100}$/), link: z.string().max(2048).refine(value => {
@@ -84,7 +85,7 @@ export async function sendWhatsapp(db: Db, raw: unknown, kind: 'text' | 'templat
   // Respect an explicit recorded opt-out. CSV input never bypasses it.
   if (!existingReceipt && kind === 'template') {
     const optedOut = await db.collection('conversations').findOne({ from: { $in: [input.recipient, input.recipient.replace(/^\+/, '')] }, promotionStatus: { $exists: true, $nin: ['true', 'Yes'] } }, { projection: { _id: 1 }, maxTimeMS: 3000 });
-    if (optedOut) throw new HttpError(403, 'FORBIDDEN');
+    if (optedOut || await whatsappWithdrawn(db, input.recipient)) throw new HttpError(403, 'FORBIDDEN');
   }
   try {
     await receipts.insertOne({ _id: id, digest, actor, input, state: 'sending', createdAt: new Date(), schemaVersion: 1 }, { writeConcern: { w: 'majority' } }); inserted = true;

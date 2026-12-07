@@ -46,17 +46,31 @@
 ## Lists
 
 - **Email**: shoppers who opt in join the existing "Customers" audience (`marketingEmail: true`) automatically. Suppressions are still checked at send time.
+- **Send-time block**: a WhatsApp promotion (template) to a number whose latest ledger decision is a withdrawal is refused with 403. This covers settings, a stop reply and a number change, whatever list the number came from.
 - **WhatsApp**: Admin → Marketing → Contacts → **Download WhatsApp opt-ins (CSV)**. This lists only consented numbers, and always the number that agreed. It is administrators only, and the CSV cells are guarded against formula injection. A "stop promotions" quick-reply on the WhatsApp webhook withdraws consent for every account on that number.
 
-## Compatibility
+## Compatibility and deploy order
 
-No request schema changed: `verify`, `google`, `profile` and `preferences` accept the same bodies. The web and API can therefore deploy in either order. `/customers/me` returns the same fields.
+No request schema changed: `verify`, `google`, `profile` and `preferences` accept the same bodies, and `/customers/me` returns the same fields. Nothing breaks in either order, but **deploy the web first, then the API**:
+
+- **API first:** the server would stamp terms and write `signin` ledger entries for shoppers still on the old web, which never showed the statement. That is false evidence.
+- **Web first:** the worst case is a few WhatsApp opt-ins during the gap that are saved without a bound number or a ledger entry. They stay out of the export, which is safe.
+
+## Indexes
+
+Apply them with the existing index plan (`apps/api/src/database/indexes.ts`, through `scripts/migrations/api-indexes.ts`). Both are additive and idempotent.
+
+- `customers.customer_whatsapp_consent`: partial on `marketingWhatsappMobile`.
+- `customer_consents`: `consent_owner` (`customerId, at`) and `consent_whatsapp_address` (`address, at`, partial on `subject: 'whatsapp'`).
 
 ## Known risks / follow-ups
 
 - **Pre-existing risk:** a first inbound WhatsApp message with no button defaults `conversations.promotionStatus` to `'true'`. That inbox flag is not consent. The new WhatsApp list ignores it, but the legacy bulk sender's opt-out check still uses it.
 - **Not built yet:** guest checkout has no opt-in, and most orders are guest orders. Adding the same unticked boxes there, tied to the order's email and mobile, would grow both lists the most. That work needs a contract change, deployed API-first.
 - Shoppers who signed up before this change have no terms stamp until their next sign-in. That is expected.
+- Any WhatsApp quick-reply other than `true` or `Yes` counts as a withdrawal, matching the legacy sender. If a template ever has a button such as "Shop now", tapping it withdraws consent. Keep promotional templates to a single stop button, or extend the stop-reply rule.
+- If a shopper ticks nothing at sign-up and changes a setting within 24 hours, the ledger labels that change `signup`. This only affects the label.
+- Unsubscribes set `unsubscribedAt` only on a row that was not already blocked. An older complaint row therefore never becomes liftable.
 
 ## Tests
 
@@ -68,7 +82,9 @@ No request schema changed: `verify`, `google`, `profile` and `preferences` accep
   - WhatsApp needs a mobile, and keeps consent when the same number is written in another format;
   - a new number revokes WhatsApp consent;
   - a stop reply withdraws consent;
-  - re-opt-in after unsubscribe, while bounces and complaints stay blocked.
+  - re-opt-in after unsubscribe, while bounces and complaints (including old unflagged complaints) stay blocked;
+  - promotions to withdrawn numbers are refused, and resume after a fresh opt-in.
+- `tests/e2e/marketing.spec.ts`: the WhatsApp export is admin-only, read-only, and takes no query.
 - `tests/operations-integration.test.ts`: the signed webhook stop button withdraws customer consent.
 - `tests/e2e/customer-account.spec.ts`:
   - the clickwrap links;

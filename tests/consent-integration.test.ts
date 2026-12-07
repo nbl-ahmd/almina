@@ -5,6 +5,7 @@ import { MongoClient, ObjectId } from 'mongodb';
 import { customerTermsVersion, marketingConsentVersion } from '@almina/contracts';
 import { requestEmailCode, verifyEmailCode, saveCustomerProfile, saveCustomerPreferences, customerIdentity } from '../apps/api/src/modules/growth/customers';
 import { withdrawWhatsappByAddress, whatsappAudience } from '../apps/api/src/modules/growth/consent';
+import { sendWhatsapp } from '../apps/api/src/modules/notifications/whatsapp-outbound';
 import { unsubscribeMarketing } from '../apps/api/src/modules/marketing/repository';
 
 const uri = process.env.COMMERCE_TEST_URI;
@@ -89,6 +90,21 @@ test('shopper consent: terms stamp, opt-in ledger, number binding and re-opt-in'
       assert.equal(latest!.source, 'whatsapp-reply');
     });
 
+    await t.test('a number whose latest WhatsApp decision is a withdrawal cannot get a promotion, whatever list it came from', async () => {
+      let sends = 0; const send = async () => { sends++; return { providerId: 'synthetic-provider' }; };
+      const actor = String(new ObjectId()), template = (recipient: string) => ({ recipient, template: 'approved', link: 'https://example.com/synthetic.jpeg' });
+      // 971559876543 withdrew by stop reply above; 971501234567 lost consent when the mobile changed.
+      for (const recipient of ['+971559876543', '971501234567'])
+        await assert.rejects(sendWhatsapp(db, template(recipient), 'template', actor, randomUUID(), send), { status: 403 });
+      assert.equal(sends, 0);
+      // Choosing WhatsApp again in settings makes the latest decision a grant, so sends resume.
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: true });
+      await sendWhatsapp(db, template('+971559876543'), 'template', actor, randomUUID(), send);
+      assert.equal(sends, 1);
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: false });
+      await assert.rejects(sendWhatsapp(db, template('0559876543'), 'template', actor, randomUUID(), send), { status: 403 });
+    });
+
     await t.test('re-opting in lifts the shopper’s own unsubscribe but never a bounce or complaint', async () => {
       const emailHash = hash('consent@example.invalid'), token = 'u'.repeat(43);
       await db.collection<{ _id: string }>('marketing_unsubscribes').insertOne({ _id: hash(token), emailHash } as never);
@@ -107,6 +123,12 @@ test('shopper consent: terms stamp, opt-in ledger, number binding and re-opt-in'
       await saveCustomerPreferences(db, login.customer.id, { marketingEmail: false, marketingWhatsapp: false });
       await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: false });
       assert.equal(await db.collection<{ _id: string }>('email_suppressions').countDocuments({ _id: emailHash }), 1, 'a complaint stays suppressed');
+      // An older complaint row (no complaint flag) that later gets an unsubscribe never becomes liftable.
+      await db.collection<{ _id: string }>('email_suppressions').replaceOne({ _id: emailHash }, { marketingBlocked: true, updatedAt: new Date() });
+      await unsubscribeMarketing(db, token);
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: false, marketingWhatsapp: false });
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: false });
+      assert.equal(await db.collection<{ _id: string }>('email_suppressions').countDocuments({ _id: emailHash }), 1, 'an old complaint stays suppressed');
     });
   } finally {
     if (previous === undefined) delete process.env.CUSTOMER_AUTH_SECRET; else process.env.CUSTOMER_AUTH_SECRET = previous;

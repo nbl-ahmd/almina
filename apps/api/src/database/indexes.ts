@@ -76,7 +76,11 @@ export const indexPlan: Readonly<Record<string, readonly IndexDescription[]>> = 
   email_delivery: [{ name: 'email_delivery_expiry', key: { createdAt: 1 }, expireAfterSeconds: 30 * 86400 }],
   customer_reminders: [{name:'reminder_owner',key:{customerId:1,updatedAt:-1}},{name:'reminder_worker',key:{state:1,nextCheckAt:1,leaseUntil:1}},{name:'reminder_expiry',key:{expiresAt:1},expireAfterSeconds:0},{name:'reminder_unsubscribe',key:{unsubscribeHash:1}}],
   wholesale_terms:[{name:'wholesale_type_catalogue',key:{enabled:1,'prices.typeId':1,_id:1}}],
-  customers: [{name:'customer_email_identity',key:{emailHash:1},unique:true},{name:'customer_google_identity',key:{googleSub:1},unique:true,partialFilterExpression:{googleSub:{$type:'string'}}}],
+  customers: [{name:'customer_email_identity',key:{emailHash:1},unique:true},{name:'customer_google_identity',key:{googleSub:1},unique:true,partialFilterExpression:{googleSub:{$type:'string'}}},
+    // WhatsApp opt-ins: the stop-reply webhook finds accounts by consented number; the admin export lists them newest first.
+    {name:'customer_whatsapp_consent',key:{marketingWhatsappMobile:1,marketingWhatsappUpdatedAt:-1},partialFilterExpression:{marketingWhatsappMobile:{$type:'string'}}}],
+  // Append-only consent evidence: per shopper, and the latest WhatsApp decision per number for the send-time check.
+  customer_consents:[{name:'consent_owner',key:{customerId:1,at:-1}},{name:'consent_whatsapp_address',key:{address:1,at:-1},partialFilterExpression:{subject:'whatsapp'}}],
   customer_sessions:[{name:'customer_session_expiry',key:{expiresAt:1},expireAfterSeconds:0},{name:'customer_session_owner',key:{customerId:1}}],
   customer_auth_codes:[{name:'customer_code_expiry',key:{expiresAt:1},expireAfterSeconds:0}],
   customer_auth_limits:[{name:'customer_auth_limit_expiry',key:{expiresAt:1},expireAfterSeconds:0}],

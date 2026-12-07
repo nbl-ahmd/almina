@@ -272,7 +272,9 @@ export async function unsubscribeMarketing(db: Db, token: string) {
   if (!row) throw new HttpError(404, "NOT_FOUND");
   await collection(db, "email_suppressions").updateOne(
     { _id: row.emailHash },
-    { $set: { marketingBlocked: true, unsubscribedAt: new Date(), updatedAt: new Date() } },
+    // `unsubscribedAt` marks a block the shopper can lift by opting in again. A row that was already blocked (an older complaint
+    // has no `complaint` flag) never gains it, so re-opting in cannot clear a complaint.
+    [{ $set: { marketingBlocked: true, updatedAt: "$$NOW", unsubscribedAt: { $cond: [{ $eq: ["$marketingBlocked", true] }, "$unsubscribedAt", "$$NOW"] } } }],
     { upsert: true },
   );
   await collection(db, "marketing_contacts").updateOne(
