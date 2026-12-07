@@ -15,6 +15,8 @@ export type CachedPublicRoute = { path: string; contentQueryKeys: readonly strin
 const listingQueryKeys = ['page', 'q', 'brand', 'literal', 'category', 'inStock', 'minPrice', 'maxPrice', 'sort', 'form', 'size', 'audience', 'bodyArea', 'concern', 'feature'] as const;
 /** Add a route only after its twin renders without reading the request and the guards in the smoke test cover it. */
 export const cachedPublicRoutes: readonly CachedPublicRoute[] = [
+  // ?preview=layout shows the saved draft homepage to signed-in admins; it reads their session, so it never uses the twin.
+  { path: '/', contentQueryKeys: ['preview'] },
   { path: '/about', contentQueryKeys: [] },
   { path: '/privacy', contentQueryKeys: [] },
   { path: '/terms', contentQueryKeys: [] },
@@ -49,6 +51,8 @@ export function cachedRouteFor(env: Record<string, string | undefined>, method: 
 export function isCachedPublicRequest(env: Record<string, string | undefined>, method: string, pathname: string, search: URLSearchParams, known: KnownPublicPaths | null = null): boolean {
   return cachedRouteFor(env, method, pathname, search, known) !== null;
 }
+/** The internal address of a route's twin; the home page's twin is the language folder itself. */
+export function twinPath(locale: 'en' | 'ar', path: string) { return path === '/' ? `${publicCachePrefix}/${locale}` : `${publicCachePrefix}/${locale}${path}`; }
 export function isPublicCacheInternalPath(pathname: string): boolean {
   return pathname === publicCachePrefix || pathname.startsWith(`${publicCachePrefix}/`);
 }
@@ -60,8 +64,8 @@ export function publicCacheRewrites(env: Record<string, string | undefined>) {
     const missing = contentQueryKeys.map(key => ({ type: 'query' as const, key }));
     const gate = known ? [{ type: 'header' as const, key: knownHeader, value: '1' }] : [];
     return [
-      { source: path, has: [{ type: 'cookie' as const, key: localeCookie, value: 'ar' }, ...gate], ...(missing.length ? { missing } : {}), destination: `${publicCachePrefix}/ar${path}` },
-      { source: path, ...(gate.length ? { has: gate } : {}), ...(missing.length ? { missing } : {}), destination: `${publicCachePrefix}/en${path}` },
+      { source: path, has: [{ type: 'cookie' as const, key: localeCookie, value: 'ar' }, ...gate], ...(missing.length ? { missing } : {}), destination: twinPath('ar', path) },
+      { source: path, ...(gate.length ? { has: gate } : {}), ...(missing.length ? { missing } : {}), destination: twinPath('en', path) },
     ];
   });
 }

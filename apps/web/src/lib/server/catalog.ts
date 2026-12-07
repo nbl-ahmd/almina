@@ -10,6 +10,7 @@ import { publicImage } from '../catalog/image-delivery';
 import { CatalogUnavailable, catalogArray, readCatalogResponse } from './catalog-response';
 import { buildCategoryTree, emptyTaxonomy, findInTree, readTaxonomyData, type CategoryPlace } from '../catalog/taxonomy';
 import { fetchRead } from './api-read';
+import { isSharedRender } from './shared-render';
 
 export async function legacyRead(path: string, content = false, allowMissing = false, browse = false, view?: 'card'): Promise<unknown> {
   const env = getWebEnvironment();
@@ -55,7 +56,7 @@ export async function getProducts(options: { page?: number; category?: string; s
       ...Object.fromEntries((['form','size','audience','bodyArea','concern','feature'] as const).flatMap(key=>options[key]?[[key,options[key]]]:[])),
       ...(options.featured?{featured:'true'}:{}),...(options.offers?{offers:'true'}:{}),...(options.inStock===undefined?{}:{inStock:String(options.inStock)}),
       ...(options.minPrice===undefined?{}:{minPrice:options.minPrice}),...(options.maxPrice===undefined?{}:{maxPrice:options.maxPrice}),...(options.literal?{literal:'true'}:{})},options.sharedSearch===true);}
-    catch{return {products:[] as Product[],hasNext:false,page,search:undefined as SearchMetadata|undefined,searchUnavailable:true};}
+    catch(error){if(await isSharedRender())throw error;return {products:[] as Product[],hasNext:false,page,search:undefined as SearchMetadata|undefined,searchUnavailable:true};}
   }
   const filter: Record<string, boolean | string> = { disabled: false };
   if (options.category && objectId.test(options.category)) filter.category = options.category;

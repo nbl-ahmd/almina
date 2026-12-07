@@ -20,7 +20,7 @@ try {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   web = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
-    cwd: fileURLToPath(new URL('apps/web/', root)), stdio: 'ignore',
+    cwd: fileURLToPath(new URL('apps/web/', root)), stdio: process.env.SMOKE_DEBUG ? 'inherit' : 'ignore',
     env: { AL_MINA_ISOLATED_BUILD: process.env.AL_MINA_ISOLATED_BUILD, APP_ENV: 'development', NODE_ENV: 'production', WEB_ORIGIN: origin, API_ORIGIN: `http://127.0.0.1:${fixture.address().port}`, STOREFRONT_REDIRECTS_VERIFIED: 'true', NEXT_TELEMETRY_DISABLED: '1', PUBLIC_PAGE_CACHE: process.env.PUBLIC_PAGE_CACHE },
   });
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -112,7 +112,7 @@ try {
   const staleHint = await fetch(`${origin}/api/customer/me`, { headers: { cookie: 'almina_cs=1' } });
   assert.equal(staleHint.status, 401); assert.match(staleHint.headers.get('set-cookie') ?? '', /^almina_cs=;/);
   // Phase 3: each further cacheable page, in both languages, with the same guarantees as /about.
-  for (const [path, text] of [['/privacy', 'Privacy policy'], ['/terms', 'Terms of service'], ['/returns', 'Returns and refunds'], ['/shipping', 'Delivery and shipping'], ['/brands', 'brands'], ['/categories', 'Skin Care']]) {
+  for (const [path, text] of [['/', 'Your everyday essentials'], ['/privacy', 'Privacy policy'], ['/terms', 'Terms of service'], ['/returns', 'Returns and refunds'], ['/shipping', 'Delivery and shipping'], ['/brands', 'brands'], ['/categories', 'Skin Care']]) {
     for (const [cookie, lang] of [['', 'en'], ['almina_lang=ar', 'ar']]) {
       const first = await fetch(`${origin}${path}`, { headers: cookie ? { cookie } : {} });
       assert.equal(first.status, 200, `${path} ${lang}`);
@@ -122,7 +122,8 @@ try {
       assert.ok(!first.headers.get('cache-control')?.includes('no-store') && /s-maxage=\d+/.test(first.headers.get('cache-control') ?? ''), `${path} shared-cache lifetime`);
       assert.equal(first.headers.get('set-cookie'), null, `${path} sets no cookie`);
       const html = await first.text();
-      assert.ok(html.toLowerCase().includes(text.toLowerCase()), `${path} content`);
+      // The home page's copy is translated; the others are English in both languages.
+      if (path !== '/' || lang === 'en') assert.ok(html.toLowerCase().includes(text.toLowerCase()), `${path} ${lang} content`);
       assert.ok(html.includes(`lang="${lang}"`), `${path} language`);
       assert.ok(!/nonce="/.test(html) && !html.includes('data-customer-session'), `${path} HTML is the same for every visitor`);
       const headers = { ...(cookie ? { cookie } : {}) };
@@ -149,6 +150,9 @@ try {
     assert.ok(html.includes('Daily Care') && html.includes(`lang="${lang}"`) && !/nonce="/.test(html), 'category listing is shared HTML');
     assert.equal(await (await fetch(`${origin}${knownCategory}?utm_source=x`, { headers: { ...headers, cookie: [cookie, 'almina_cart=x'].filter(Boolean).join('; ') } })).text(), html);
   }
+  const preview = await fetch(`${origin}/?preview=layout`);
+  assert.match(preview.headers.get('content-security-policy'), /'nonce-/, '?preview=layout never uses the shared page');
+  assert.equal(preview.headers.get('cache-control'), 'private, no-store');
   for (const query of ['?sort=name', '?page=2', '?q=daily', '?inStock=true']) {
     const perRequest = await fetch(`${origin}${knownCategory}${query}`);
     assert.equal(perRequest.status, 200, query);
@@ -164,7 +168,7 @@ try {
     }
   }
   // The internal twin is not an address.
-  for (const path of ['/edge/en/about', '/edge/ar/about', '/edge/fr/about', '/edge', '/edge/en/brands', '/edge/en/categories', '/edge/ar/privacy', '/edge/en/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa', '/edge/en/brands/cerave']) assert.equal((await fetch(`${origin}${path}`)).status, 404, path);
+  for (const path of ['/edge/en/about', '/edge/ar/about', '/edge/fr/about', '/edge', '/edge/en/brands', '/edge/en/categories', '/edge/ar/privacy', '/edge/en/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa', '/edge/en/brands/cerave', '/edge/en', '/edge/ar']) assert.equal((await fetch(`${origin}${path}`)).status, 404, path);
   assert.ok(!strictOther.find(part => part.startsWith('script-src')).includes("'unsafe-inline'"));
   const literalQuery = new URLSearchParams({ q: 'Daily[', literal: 'true' });
   const literalSearch = await fetch(`${origin}/search?${literalQuery}`);

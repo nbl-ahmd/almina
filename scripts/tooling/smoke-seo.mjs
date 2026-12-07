@@ -35,7 +35,7 @@ try {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   web = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
-    cwd: fileURLToPath(new URL('apps/web/', root)), stdio: 'ignore', env: {
+    cwd: fileURLToPath(new URL('apps/web/', root)), stdio: process.env.SMOKE_DEBUG ? 'inherit' : 'ignore', env: {
       AL_MINA_ISOLATED_BUILD: process.env.AL_MINA_ISOLATED_BUILD,
       AL_MINA_VERIFICATION_TAG: process.env.AL_MINA_VERIFICATION_TAG,
       APP_ENV: 'production', NODE_ENV: 'production', WEB_ORIGIN: canonical, API_ORIGIN: fixtureOrigin, CLOUDINARY_CLOUD_NAME: 'synthetic',
@@ -188,7 +188,7 @@ try {
   assert.deepEqual(maps.sort(), ['/sitemaps/categories/first.xml', '/sitemaps/products/first.xml', '/sitemaps/static/first.xml']);
   const allUrls = [];
   for (const path of maps) {
-    const response = await fetch(`${origin}${path}`); assert.equal(response.status, 200);
+    const response = await fetch(`${origin}${path}`); assert.equal(response.status, 200, path);
     assert.match(response.headers.get('content-type'), /application\/xml/);
     const xml = await response.text();
     if (path.includes('/products/')) assert.match(xml, /<lastmod>2026-12-01T10:00:00\.000Z<\/lastmod>/);

@@ -1,5 +1,6 @@
-// Only public presentation content may use the persistent data cache. Product pages, search, cart, checkout, store status,
-// staff and customer reads always come from the API. See docs/migration/BANDWIDTH_OPTIMIZATION_2026-11-26.md.
+// Only public presentation content may use the persistent data cache. Search, cart, checkout, store status, staff and customer reads
+// always come from the API. Public pages that show prices and stock are cached at the edge by tag (lib/public-cache.ts) and
+// purged when staff change them; checkout never reads a price or stock from them. See docs/migration/BANDWIDTH_OPTIMIZATION_2026-11-26.md.
 export const catalogContentTags = { categories: 'catalog:categories', banners: 'catalog:banners', products: 'catalog:products', growth: 'storefront:growth' } as const;
 // Categories and banners carry no price or stock. Saves made through the website purge their tag at once; a change made
 // any other way shows within this many seconds.

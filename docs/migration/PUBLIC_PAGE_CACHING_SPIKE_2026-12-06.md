@@ -64,3 +64,72 @@ Cached twins now exist for `/privacy`, `/terms`, `/returns`, `/shipping`, `/bran
 - **Verified** (`smoke:storefront`, `smoke:public-cache`, unit): a known category is served from its twin in both languages with the shared CSP and no nonce, cookie or per-visitor markup; `?sort`, `?page`, `?q`, `?inStock` stay per request with the nonce policy; unknown addresses and a spoofed marker header stay per request; a price change shows on the cached category listing and brand page only after the product purge; an unknown category is never stored; an outage stores nothing and recovers.
 - **Cart stepper swap** (shared tiles render "Add" and swap to the stepper after hydration): the control row is `position: absolute` in a zero-height container, so replacing the 40 x 40 button with the 80 x 34 stepper cannot move other content. Measured geometry in the browser; not exercised end to end because the fixture's add-to-cart did not register in this environment, so no layout-shift trace was recorded.
 - **Not verified**: Vercel CDN keying, `x-vercel-cache`, and `expireTime` behaviour on a CDN; Playwright; Lighthouse/PSI; production TTFB; behaviour of the proxy's address check under production traffic (first request per instance waits for up to three API reads).
+
+## Phase 4a: the home page
+
+**What changed.** `/` is now edge-cacheable. Its content lives in `components/home-page.tsx`; the storefront route is a thin wrapper
+and `app/(public)/edge/[locale]/page.tsx` is the cacheable twin (`dynamic = 'error'`, `revalidate = 60`). `?preview=layout` is a
+content query key, so a preview request never reaches the twin and keeps the nonce policy. Every shelf read is strict on a shared
+render (`lib/server/shared-render.ts`: `tolerant`, `settled`), so a failed read fails the render instead of caching an empty shelf.
+The 300 ms hero preload race is skipped on shared renders.
+
+**Freshness.** The home page carries all three tags (categories, products, growth). A price or stock change purges
+`catalog:products`; `smoke:public-cache` shows 40 → 55 → 40 only after the purge, and a failed read stores nothing. Checkout does not
+read from the page: the request body carries only product ids and quantities (`tests/checkout-ux.test.ts`), and the server rejects
+client price, total, fee, VAT, discount and stock fields (`tests/commerce.test.ts`, "modified price, total ... never reach the
+database").
+
+**Shared-page script policy.** Shared pages carry neither a nonce nor `'strict-dynamic'` (either makes browsers ignore
+`'unsafe-inline'`), so their policy lists script hosts explicitly (`lib/security/script-policy.ts`): `www.googletagmanager.com` when
+GA4 is configured, and `apis.google.com`, `www.google.com`, `www.gstatic.com` on the home page when the merchant widget is enabled.
+Caveat: the widget host list is an assumption about which scripts the widget loads. In a local browser check the GTM script loaded
+and an ungated gstatic script was blocked as designed; the real widget and the GA4 consent flow were not exercised. Check the browser
+console for CSP violations on the first production deploy.
+
+**Phase 1 regressions fixed on this stack.** The home title lost its ` | Al Mina Pharmacy` suffix (the page shares a segment with the
+root layout, so the title template does not apply; it is now absolute), and `getLocale` threw inside Server Actions (it now falls back
+to the cookie).
+
+**Measured locally (not production).** Home p95 about 7 ms cached against about 20 ms before. Vercel CDN keying, `x-vercel-cache`,
+Lighthouse/PSI and production TTFB are not verified.
+
+## Phase 4b preconditions: who writes price and stock (audit, 2026-12-07)
+
+Product pages show price, stock and availability, so every writer must purge `catalog:products` before they are cached. Today only
+the Next.js layer purges: the admin gateway (`catalogMutationTags`), `/api/catalog/revalidate`, checkout start/cancel, growth POST.
+Anything the API does on its own, or any write that does not pass through the gateway, leaves a cached page stale until its
+`revalidate` (60 s) and the `expireTime` bound (360 s).
+
+| Writer | Reaches a purge today? |
+| --- | --- |
+| Admin product create/edit/publish/visibility, media commit, catalog import commit/rollback, enrichment apply (`updateProductInventory`, `import.ts`) | Yes, via the gateway tags |
+| Order cancel/edit by staff (restock) | Yes (`orders/:id`) |
+| Shopper checkout start and cancel (stock decrement/restore) | Yes (`checkout.ts`) |
+| Stripe expiry and refund restock (`payments/stripe.ts:133`, run by `stripeReconciler` and the webhook inside the API process) | **Now yes, once configured.** After the restock commits the API sends a signed purge (`apps/api/src/modules/catalog/storefront-purge.ts`). Without `CATALOG_PURGE_SECRET` it sends nothing and the 60 s bound applies. |
+| Catalogue quality fixes, recovery commit, taxonomy moves (`quality.ts`, `recovery/catalog.ts`, `taxonomy.ts`) | Yes. The only quality write is GTIN-from-barcode (`products/gtin-from-barcode`, in the gateway list); it touches neither price nor stock. Recovery commit and taxonomy are in the list. |
+| Order creation outside the web checkout (`orders/commerce.ts:220`) | Callers: web checkout and Stripe start (purge), Stripe's API-side attempt creation (follows a web start), and **wholesale checkout, which did not purge: fixed here** (`app/api/wholesale/[...path]/route.ts`, guarded by a test) |
+| Branch stock (`delivery/service.ts`, `branch_inventory`) | Not applicable: storefront catalogue reads do not use branch stock |
+| `scripts/` backfills and tooling | No, and they run outside the app; each needs a documented manual purge |
+| Legacy Express (`backend/`) | It is the host that mounts the same API modules (`backend/commerce/dist/service.cjs` is a bundle of them); `routes/products.js` has no write routes of its own. Admin writes reach it through the gateway. A direct API client with an admin session (a script, curl) bypasses the gateway and purges nothing; use `/api/catalog/revalidate` afterwards. |
+
+**Decisions needed before 4b**
+1. How the API purges on its own writes (Stripe reconciler, quality fixes, non-web order paths): a signed call to the web
+   revalidate endpoint, or accept the `revalidate = 60` bound for those cases and document it.
+2. Product known set: `/api/v1/catalog/sitemap?kind=products` pages at up to 1000 items per page with a cursor; load all pages
+   in the proxy's known-address refresh (slower cadence than the 60 s used for categories), and unit-test that every address
+   equals `productHref(product)`.
+3. The product route redirects non-canonical slugs (`resolveProductRoute`); on the twin that must be not-found, with the proxy
+   gate only sending canonical addresses.
+4. Reviews, shipping policy, variants and recommendations need strict reads on shared renders; SaveProduct, ReminderSignup and
+   RecordProductView need the session hint and no guest 401 calls.
+5. Expected hit rate: every order purges the global products tag, so the whole product catalogue regenerates after each order.
+   Measure before promising a gain.
+
+### Signed purge from the API (decision: signed call)
+
+`POST /api/catalog/revalidate` also accepts a request signed with `CATALOG_PURGE_SECRET`: headers `x-almina-purge-timestamp` and
+`x-almina-purge-signature` (hex HMAC-SHA256 of `timestamp.body`). It is limited to `products` and `categories`, refuses requests older than
+five minutes and secrets shorter than 32 characters, and a replay only refreshes a cache. The admin cookie path is unchanged.
+**Deployment step (not done here):** set the same random value as `CATALOG_PURGE_SECRET` on the API and the web host; until then the API
+sends nothing. Only the Stripe restock calls it so far; the other API-side writers listed above still need a call or a test each.
+Covered by `tests/public-cache.test.ts` and `smoke:public-cache` (wrong signature, stale signature and growth are refused; a valid one refreshes the home page).

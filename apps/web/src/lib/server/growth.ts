@@ -6,6 +6,7 @@ import { getWebEnvironment } from './env';
 import { catalogContentTags, windowedReadPolicy } from '../catalog/cache-policy';
 import type { ShippingPolicy } from '../policies';
 import { fetchRead } from './api-read';
+import { isSharedRender } from './shared-render';
 // Published storefront content is shared for a short window and purged when staff save through the website.
 async function read(path:string) {
   const response=await fetchRead(new URL('/api/v1/growth/'+path,getWebEnvironment().API_ORIGIN),{...windowedReadPolicy(catalogContentTags.growth),redirect:'error'},6000);
@@ -34,7 +35,7 @@ export async function getProductReviews(productId:string){
 export async function getHomepageCampaigns(locale: 'en' | 'ar') { return z.array(growthPageSchema).max(24).parse(await read('campaigns?'+new URLSearchParams({locale}))??[]); }
 
 /** Published homepage layout, or null for the built-in homepage (no layout, unpublished, invalid or service unavailable). */
-export const getHomeLayout=cache(async(locale:'en'|'ar')=>{try{const row=await read('home-layout?'+new URLSearchParams({locale}));const parsed=row?homeLayoutSchema.safeParse(row):null;return parsed?.success?parsed.data:null;}catch{return null;}});
+export const getHomeLayout=cache(async(locale:'en'|'ar')=>{try{const row=await read('home-layout?'+new URLSearchParams({locale}));const parsed=row?homeLayoutSchema.safeParse(row):null;return parsed?.success?parsed.data:null;}catch(error){if(await isSharedRender())throw error;return null;}});
 
 /** Staff preview of the saved (unpublished) homepage layout. Only an admin session can read it; anyone else gets null. */
 export async function getHomeLayoutDraft(locale:'en'|'ar'){

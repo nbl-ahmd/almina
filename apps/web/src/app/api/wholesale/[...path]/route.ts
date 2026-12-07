@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { type NextRequest,NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { quoteDtoSchema } from '@almina/contracts';
+import { catalogContentTags } from '../../../../lib/catalog/cache-policy';
 import { getWebEnvironment } from '../../../../lib/server/env';
 import { boundedBody } from '../../../../lib/server/bounded-body';
 const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
@@ -19,6 +21,8 @@ async function handle(request:NextRequest,{params}:{params:Promise<{path:string[
   const result=await upstream.json();
   if(!upstream.ok)return NextResponse.json({error:'Unable to complete this request.',code:result.error?.code},{status:upstream.status,headers});
   if(path==='quote'){const quote=quoteDtoSchema.parse(result.data);return NextResponse.json({data:quote,quoteHash:createHash('sha256').update(JSON.stringify(quote)).digest('hex')},{headers});}
+  // A wholesale order takes stock, so cached public pages must stop showing the old count. Never fail a committed order over it.
+  if(path==='checkout'){try{revalidateTag(catalogContentTags.products,{expire:0});}catch{console.error('Storefront stock cache refresh failed');}}
   return NextResponse.json(result,{status:upstream.status,headers});
  }catch{return NextResponse.json({error:'Wholesale service unavailable. Please try again.'},{status:503,headers});}
 }
