@@ -13,6 +13,7 @@ import { legacyMediaTarget } from './lib/catalog/legacy-media';
 import { mediaOrigin, mediaTarget } from './lib/catalog/image-delivery';
 import { cachedRouteFor, isPublicCacheInternalPath, knownHeader } from './lib/public-cache';
 import { knownPublicPaths } from './lib/public-cache-known';
+import { scriptPolicy } from './lib/security/script-policy';
 export async function proxy(request: NextRequest) {
   const isMediaHost = request.nextUrl.hostname === new URL(mediaOrigin).hostname;
   if (request.nextUrl.pathname.startsWith('/media/') || isMediaHost) {
@@ -85,7 +86,7 @@ export async function proxy(request: NextRequest) {
   const policy = [
     "default-src 'self'",
     // A nonce or 'strict-dynamic' makes browsers ignore 'unsafe-inline', so the cacheable policy has neither.
-    nonce ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ''}` : `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ''}`,
+    scriptPolicy(nonce, development, [...(google4 ? ['https://www.googletagmanager.com'] : []), ...(googlePage ? ['https://apis.google.com', 'https://www.google.com', 'https://www.gstatic.com'] : [])]),
     stylesheetPolicy(nonce, environment.APP_ENV, process.env.NODE_ENV, request.nextUrl.pathname === '/admin/marketing', true)+(signInPage?' https://accounts.google.com/gsi/style':''),
     "style-src-attr 'unsafe-inline'", // next/image uses generated style attributes; scripts retain strict nonces.
     `img-src 'self' data: blob: https://tile.openstreetmap.org https://cdn.alminapharmacy.com ${apiMediaOrigin}${environment.CLOUDINARY_CLOUD_NAME ? ` https://res.cloudinary.com/${environment.CLOUDINARY_CLOUD_NAME}/image/upload/` : ''}${ga4Images}`,

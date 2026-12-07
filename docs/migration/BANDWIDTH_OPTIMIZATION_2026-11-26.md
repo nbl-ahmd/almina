@@ -16,8 +16,9 @@ suspension; that was never established.
    window, and `routes`, the route patterns that caused the database work (names, counts and totals only; sizes are measured before
    compression). `NET_USAGE_LOG=false` turns off both.
 3. **Compact browse records.** Shopper list requests send `x-catalog-view: card`. The API then leaves out description,
-   ingredients, usage, warnings, storage, SEO text and internal media/review fields. Product pages, staff reads and clients that do
-   not send the header are unchanged; an older API ignores the header. On a 100-product public sample the same fields were 38% of
+   ingredients, usage, warnings, storage, SEO text and internal media/review fields. Staff reads and clients that do
+   not send the header are unchanged (product pages still read full records; see PUBLIC_PAGE_CACHING_SPIKE_2026-12-06.md for the
+   public pages that are now edge-cached by tag); an older API ignores the header. On a 100-product public sample the same fields were 38% of
    the JSON (41% after gzip).
 4. **Bounded caching** (below).
 5. **Direct artwork uploads** (below).

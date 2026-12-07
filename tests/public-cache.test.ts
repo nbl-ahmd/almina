@@ -4,6 +4,7 @@ import { cachedPublicPaths, cachedPublicRoutes, isCachedPublicRequest, knownHead
 import { knownFrom, knownPublicPaths, resetKnownPublicPaths } from '../apps/web/src/lib/public-cache-known';
 import { catalogMutationTags } from '../apps/web/src/lib/admin/gateway-policy';
 import { catalogContentTags } from '../apps/web/src/lib/catalog/cache-policy';
+import { scriptPolicy } from '../apps/web/src/lib/security/script-policy';
 import { sessionHintCookie, sessionHintOptions } from '../apps/web/src/lib/account/session-hint-cookie';
 
 const on = { PUBLIC_PAGE_CACHE: '1' };
@@ -27,8 +28,12 @@ test('shared catalogue reads switched off (CATALOG_CACHE_SECONDS=0) turn the pag
 test('rewrites choose the variant from the language cookie only, Arabic first', () => {
   const rewrites = publicCacheRewrites(on);
   assert.equal(rewrites.length, cachedPublicRoutes.length * 2);
-  assert.deepEqual(rewrites[0], { source: '/about', has: [{ type: 'cookie', key: 'almina_lang', value: 'ar' }], destination: '/edge/ar/about' });
-  assert.deepEqual(rewrites[1], { source: '/about', destination: '/edge/en/about' });
+  const about = rewrites.filter(rewrite => rewrite.source === '/about');
+  assert.deepEqual(about[0], { source: '/about', has: [{ type: 'cookie', key: 'almina_lang', value: 'ar' }], destination: '/edge/ar/about' });
+  assert.deepEqual(about[1], { source: '/about', destination: '/edge/en/about' });
+  const home = rewrites.filter(rewrite => rewrite.source === '/');
+  assert.deepEqual(home.map(rewrite => rewrite.destination), ['/edge/ar', '/edge/en'], 'the home twin is the language folder itself');
+  assert.ok(home.every(rewrite => JSON.stringify(rewrite.missing) === JSON.stringify([{ type: 'query', key: 'preview' }])), '?preview= (the admin draft) never uses the twin');
   assert.ok(rewrites.every(rewrite => !('has' in rewrite) || rewrite.has.filter(condition => condition.type === 'cookie').every(condition => condition.key === 'almina_lang')), 'the only cookie that selects a variant is the language');
 });
 test('the rewrite and the proxy agree: a content query key keeps the request on the per-request page, tracking keys do not', () => {
@@ -49,9 +54,11 @@ test('only GET and HEAD of listed paths are cacheable; private areas never are',
   assert.equal(request(on, 'GET', '/about'), true);
   assert.equal(request(on, 'HEAD', '/about'), true);
   assert.equal(request(on, 'POST', '/about'), false);
-  for (const path of ['/privacy', '/terms', '/returns', '/shipping', '/brands', '/categories']) assert.equal(request(on, 'GET', path), true, path);
+  for (const path of ['/', '/privacy', '/terms', '/returns', '/shipping', '/brands', '/categories']) assert.equal(request(on, 'GET', path), true, path);
+  assert.equal(request(on, 'GET', '/', 'preview=layout'), false);
+  assert.equal(request(on, 'GET', '/', 'utm_source=x'), true);
   // Pages not on the list, and addresses the catalogue does not have, are never cached.
-  for (const path of ['/products', '/offers', '/search', '/categories/skin-care', '/categories/other--bbbbbbbbbbbbbbbbbbbbbbbb', '/brands/unknown', '/', '/products/x', '/categories/a/b']) assert.equal(request(on, 'GET', path), false, path);
+  for (const path of ['/products', '/offers', '/search', '/categories/skin-care', '/categories/other--bbbbbbbbbbbbbbbbbbbbbbbb', '/brands/unknown', '/products/x', '/categories/a/b']) assert.equal(request(on, 'GET', path), false, path);
   for (const path of ['/categories/skin-care--aaaaaaaaaaaaaaaaaaaaaaaa', '/brands/cerave']) assert.equal(request(on, 'GET', path), true, path);
   for (const path of ['/cart', '/checkout', '/account', '/search', '/wholesale', '/admin', '/api/customer/me', '/edge/en/about']) assert.equal(request(on, 'GET', path), false, path);
   assert.ok(cachedPublicPaths.every(path => !/^\/(cart|checkout|account|search|wholesale|admin|api)(\/|$)/.test(path)));
@@ -113,4 +120,12 @@ test('known addresses are derived from the catalogue, and an unreachable API nev
   assert.deepEqual([...(await knownPublicPaths(source, failing, 100_000 + 61_000))!.brands], ['/brands/cerave'], 'the last good answer is kept while the API is down');
   assert.equal(await knownPublicPaths(source, failing, 100_000 + 1_000_000), null, 'but not forever');
   resetKnownPublicPaths();
+});
+
+test('the shared script policy names the hosts its scripts come from; the per-request policy is unchanged', () => {
+  assert.equal(scriptPolicy(null, false), "script-src 'self' 'unsafe-inline'");
+  assert.equal(scriptPolicy('abc', false, ['https://www.googletagmanager.com']), "script-src 'self' 'nonce-abc' 'strict-dynamic'", 'hosts never apply to a nonce policy');
+  assert.equal(scriptPolicy('abc', true), "script-src 'self' 'nonce-abc' 'strict-dynamic' 'unsafe-eval'");
+  assert.equal(scriptPolicy(null, false, ['https://www.googletagmanager.com', 'https://www.gstatic.com']), "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://www.gstatic.com");
+  assert.ok(!/strict-dynamic|nonce-/.test(scriptPolicy(null, true, ['https://x.example'])), 'a shared policy has neither, or browsers would ignore unsafe-inline');
 });

@@ -64,3 +64,31 @@ Cached twins now exist for `/privacy`, `/terms`, `/returns`, `/shipping`, `/bran
 - **Verified** (`smoke:storefront`, `smoke:public-cache`, unit): a known category is served from its twin in both languages with the shared CSP and no nonce, cookie or per-visitor markup; `?sort`, `?page`, `?q`, `?inStock` stay per request with the nonce policy; unknown addresses and a spoofed marker header stay per request; a price change shows on the cached category listing and brand page only after the product purge; an unknown category is never stored; an outage stores nothing and recovers.
 - **Cart stepper swap** (shared tiles render "Add" and swap to the stepper after hydration): the control row is `position: absolute` in a zero-height container, so replacing the 40 x 40 button with the 80 x 34 stepper cannot move other content. Measured geometry in the browser; not exercised end to end because the fixture's add-to-cart did not register in this environment, so no layout-shift trace was recorded.
 - **Not verified**: Vercel CDN keying, `x-vercel-cache`, and `expireTime` behaviour on a CDN; Playwright; Lighthouse/PSI; production TTFB; behaviour of the proxy's address check under production traffic (first request per instance waits for up to three API reads).
+
+## Phase 4a: the home page
+
+**What changed.** `/` is now edge-cacheable. Its content lives in `components/home-page.tsx`; the storefront route is a thin wrapper
+and `app/(public)/edge/[locale]/page.tsx` is the cacheable twin (`dynamic = 'error'`, `revalidate = 60`). `?preview=layout` is a
+content query key, so a preview request never reaches the twin and keeps the nonce policy. Every shelf read is strict on a shared
+render (`lib/server/shared-render.ts`: `tolerant`, `settled`), so a failed read fails the render instead of caching an empty shelf.
+The 300 ms hero preload race is skipped on shared renders.
+
+**Freshness.** The home page carries all three tags (categories, products, growth). A price or stock change purges
+`catalog:products`; `smoke:public-cache` shows 40 → 55 → 40 only after the purge, and a failed read stores nothing. Checkout does not
+read from the page: the request body carries only product ids and quantities (`tests/checkout-ux.test.ts`), and the server rejects
+client price, total, fee, VAT, discount and stock fields (`tests/commerce.test.ts`, "modified price, total ... never reach the
+database").
+
+**Shared-page script policy.** Shared pages carry neither a nonce nor `'strict-dynamic'` (either makes browsers ignore
+`'unsafe-inline'`), so their policy lists script hosts explicitly (`lib/security/script-policy.ts`): `www.googletagmanager.com` when
+GA4 is configured, and `apis.google.com`, `www.google.com`, `www.gstatic.com` on the home page when the merchant widget is enabled.
+Caveat: the widget host list is an assumption about which scripts the widget loads. In a local browser check the GTM script loaded
+and an ungated gstatic script was blocked as designed; the real widget and the GA4 consent flow were not exercised. Check the browser
+console for CSP violations on the first production deploy.
+
+**Phase 1 regressions fixed on this stack.** The home title lost its ` | Al Mina Pharmacy` suffix (the page shares a segment with the
+root layout, so the title template does not apply; it is now absolute), and `getLocale` threw inside Server Actions (it now falls back
+to the cookie).
+
+**Measured locally (not production).** Home p95 about 7 ms cached against about 20 ms before. Vercel CDN keying, `x-vercel-cache`,
+Lighthouse/PSI and production TTFB are not verified.

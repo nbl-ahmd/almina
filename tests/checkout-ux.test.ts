@@ -21,3 +21,11 @@ test('mobile keyboard formatting preserves a canonical phone number without acce
  assert.equal(detailError('mobile','+971 (50) 123-4567','en'),undefined);
  assert.ok(detailError('mobile','050ABC4567','en'));
 });
+
+test('the checkout request carries only product ids and quantities, never a price, stock or total from a cached page', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../apps/web/src/components/checkout-form.tsx', import.meta.url), 'utf8');
+  const builders = (source.match(/storedCart\(\)\.map\(line\s*=>\s*\(\{[^}]*\}\)\)/g) ?? []).filter(text => text.includes('productId'));
+  assert.ok(builders.length >= 1, 'the checkout form builds its items from the stored cart');
+  for (const builder of builders) assert.match(builder, /^storedCart\(\)\.map\(line\s*=>\s*\(\{\s*productId:\s*line\.id,\s*quantity:\s*line\.quantity\s*\}\)\)$/, 'only productId and quantity are sent');
+});
