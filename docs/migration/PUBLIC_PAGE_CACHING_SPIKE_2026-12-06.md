@@ -92,3 +92,35 @@ to the cookie).
 
 **Measured locally (not production).** Home p95 about 7 ms cached against about 20 ms before. Vercel CDN keying, `x-vercel-cache`,
 Lighthouse/PSI and production TTFB are not verified.
+
+## Phase 4b preconditions: who writes price and stock (audit, 2026-12-07)
+
+Product pages show price, stock and availability, so every writer must purge `catalog:products` before they are cached. Today only
+the Next.js layer purges: the admin gateway (`catalogMutationTags`), `/api/catalog/revalidate`, checkout start/cancel, growth POST.
+Anything the API does on its own, or any write that does not pass through the gateway, leaves a cached page stale until its
+`revalidate` (60 s) and the `expireTime` bound (360 s).
+
+| Writer | Reaches a purge today? |
+| --- | --- |
+| Admin product create/edit/publish/visibility, media commit, catalog import commit/rollback, enrichment apply (`updateProductInventory`, `import.ts`) | Yes, via the gateway tags |
+| Order cancel/edit by staff (restock) | Yes (`orders/:id`) |
+| Shopper checkout start and cancel (stock decrement/restore) | Yes (`checkout.ts`) |
+| Stripe expiry and refund restock (`payments/stripe.ts:133`, run by `stripeReconciler` and the webhook inside the API process) | **No.** The API cannot purge the web cache. Needs a purge call from the API (admin-authenticated `/api/catalog/revalidate` equivalent) or accept the 60 s bound. |
+| Catalogue quality fixes, recovery commit, taxonomy moves (`quality.ts`, `recovery/catalog.ts`, `taxonomy.ts`) | Only where the gateway path is in the regex (taxonomy and `recovery/commit` yes; quality fixes not confirmed) |
+| Order creation outside the web checkout (admin or wholesale routes, `orders/commerce.ts:220`) | Not confirmed; needs a test |
+| Branch stock (`delivery/service.ts`, `branch_inventory`) | Not applicable: storefront catalogue reads do not use branch stock |
+| `scripts/` backfills and tooling | No, and they run outside the app; each needs a documented manual purge |
+| Legacy Express (`backend/routes/products.js`, `backend/commerce/dist/service.cjs`) | The bundled service mirrors the API modules; the legacy route is still mounted in `backend/app.js`. Confirm whether it is deployed before 4b. |
+
+**Decisions needed before 4b**
+1. How the API purges on its own writes (Stripe reconciler, quality fixes, non-web order paths): a signed call to the web
+   revalidate endpoint, or accept the `revalidate = 60` bound for those cases and document it.
+2. Product known set: `/api/v1/catalog/sitemap?kind=products` pages at up to 1000 items per page with a cursor; load all pages
+   in the proxy's known-address refresh (slower cadence than the 60 s used for categories), and unit-test that every address
+   equals `productHref(product)`.
+3. The product route redirects non-canonical slugs (`resolveProductRoute`); on the twin that must be not-found, with the proxy
+   gate only sending canonical addresses.
+4. Reviews, shipping policy, variants and recommendations need strict reads on shared renders; SaveProduct, ReminderSignup and
+   RecordProductView need the session hint and no guest 401 calls.
+5. Expected hit rate: every order purges the global products tag, so the whole product catalogue regenerates after each order.
+   Measure before promising a gain.
