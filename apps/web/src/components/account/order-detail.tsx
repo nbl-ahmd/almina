@@ -73,6 +73,7 @@ function Detail({ orderId, orders, ordersFailed, setOrders, user, cloudName }: A
         {order.totals.discountMinor ? <div className="order-bill-saving"><dt>{a('You saved')}</dt><dd><CurrencyAmount value={order.totals.discountMinor / 100} locale={locale} /></dd></div> : null}
         {order.paymentMethod ? <div><dt>{a('Payment')}</dt><dd>{a(paymentLabels[order.paymentMethod])}</dd></div> : null}
       </dl>
+      {order.status === 'dispatched' ? <p className="mt-3 text-sm"><Link href={'/account/orders/' + order.orderId + '/receipt'} prefetch={false}>{a('View VAT receipt')}</Link></p> : null}
       {canReorder(order) ? <BuyAgain order={order} /> : null}
     </section>
 

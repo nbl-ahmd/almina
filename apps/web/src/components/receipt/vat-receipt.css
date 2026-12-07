@@ -1,0 +1,44 @@
+.vat-receipt { max-width: 860px; margin: 24px auto; padding: 28px; background: #fff; color: #17211b; border: 1px solid #e3e7e4; border-radius: 16px; font-size: 14px; line-height: 1.5; }
+.vat-receipt h1 { margin: 0 0 4px; font-size: 24px; line-height: 1.25; }
+.vat-receipt h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #5b665f; }
+.vat-receipt p { margin: 0; }
+.vat-receipt__muted { color: #5b665f; }
+.vat-receipt__head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; padding-bottom: 20px; border-bottom: 1px solid #e3e7e4; }
+.vat-receipt__print { min-height: 44px; padding: 0 18px; border: 1px solid #17211b; border-radius: 999px; background: #fff; color: #17211b; font: inherit; font-weight: 600; cursor: pointer; }
+.vat-receipt__print:focus-visible { outline: 3px solid #0b6b3a; outline-offset: 2px; }
+.vat-receipt__parties { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); padding: 20px 0; }
+.vat-receipt__parties dl, .vat-receipt__totals { margin: 0; display: grid; gap: 6px; }
+.vat-receipt__parties dl div, .vat-receipt__totals div { display: flex; justify-content: space-between; gap: 12px; }
+.vat-receipt dt { color: #5b665f; }
+.vat-receipt dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.vat-receipt__table-wrap { overflow-x: auto; }
+.vat-receipt__table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.vat-receipt__table th, .vat-receipt__table td { padding: 10px 8px; border-bottom: 1px solid #e3e7e4; text-align: end; vertical-align: top; }
+.vat-receipt__table th:first-child, .vat-receipt__table td:first-child { text-align: start; }
+.vat-receipt__table th { font-size: 12px; color: #5b665f; font-weight: 600; white-space: nowrap; }
+.vat-receipt__totals { max-width: 360px; margin: 16px 0 0 auto; }
+.vat-receipt__grand { padding-top: 8px; border-top: 1px solid #17211b; font-size: 16px; }
+.vat-receipt__grand dt { color: #17211b; font-weight: 700; }
+.vat-receipt__note { margin-top: 20px !important; font-size: 13px; }
+.vat-receipt--message { text-align: center; }
+.vat-receipt--message p { margin-top: 8px; color: #5b665f; }
+.vat-receipt__table td { white-space: nowrap; }
+.vat-receipt__table td:first-child { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .vat-receipt { margin: 12px; padding: 18px; }
+  /* Each line becomes a small card: label on the left, amount on the right. */
+  .vat-receipt__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .vat-receipt__table tr { display: block; padding: 10px 0; border-bottom: 1px solid #e3e7e4; }
+  .vat-receipt__table td { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border: 0; text-align: end; }
+  .vat-receipt__table td::before { content: attr(data-label); color: #5b665f; text-align: start; }
+  .vat-receipt__table td:first-child { display: block; font-weight: 600; text-align: start; }
+  .vat-receipt__table td:first-child::before { content: none; }
+  .vat-receipt__totals { max-width: none; }
+}
+@media print {
+  @page { margin: 14mm; }
+  body * { visibility: hidden !important; }
+  .vat-receipt, .vat-receipt * { visibility: visible !important; }
+  .vat-receipt { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; margin: 0; border: 0; padding: 0; }
+  .vat-receipt__print { display: none !important; }
+}

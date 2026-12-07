@@ -125,6 +125,7 @@ export const arabicAccountCopy: Record<string, string> = {
   "Thank you. Your review is awaiting moderation before it appears on the product page.":"شكراً لك. تقييمك بانتظار المراجعة قبل ظهوره في صفحة المنتج.",
   "Rate this product":"قيّم هذا المنتج",
   "Bill summary":"ملخص الفاتورة",
+  "View VAT receipt":"عرض إيصال ضريبة القيمة المضافة",
   "Items":"المنتجات",
   "Delivery":"التوصيل",
   "Original order total":"إجمالي الطلب الأصلي",

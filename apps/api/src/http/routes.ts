@@ -1,3 +1,9 @@
+import { readTaxIssuers, saveTaxIssuers, vatReceipt, receiptTokenOrder } from '../modules/orders/vat-receipts.js';
+import { taxIssuersSchema, vatReceiptSchema } from '@almina/contracts';
+import { customerOrderFilter } from '../modules/growth/ownership.js';
+import { branchOrderFilter } from '../modules/orders/routing.js';
+import { orderFilter } from '../modules/orders/repository.js';
+import { placedOnly } from '../modules/orders/visibility.js';
 import { categoryArtwork } from '../modules/catalog/compatibility-reads.js';
 import { adminHomeLayout, catalogueBrandNames, publicBrandNames, publishedHomeLayout, saveHomeLayout } from '../modules/growth/home-layout.js';
 import { homeLayoutAdminSchema, homeLayoutSchema } from '@almina/contracts';
@@ -248,6 +254,29 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
     const user = await identity(req); validate(emptyQuerySchema, req.query);
     send(res, orderDetailDtoSchema, await orders.detail(validate(resourceParamsSchema, req.params).id, user));
   });
+  // VAT receipts. The filter carries the reader's scope; the receipt module never widens it.
+  read('/admin/orders/:id/receipt', async (req, res) => {
+    const user = await identity(req); validate(emptyQuerySchema, req.query);
+    const { id } = validate(resourceParamsSchema, req.params);
+    if (!/^[a-f0-9]{24}$/i.test(id)) throw new HttpError(400, 'INVALID_REQUEST');
+    const db = await getDb();
+    send(res, vatReceiptSchema, await vatReceipt(db, placedOnly({ ...await branchOrderFilter(db, user, orderFilter({ limit: 1 }, user)), _id: new ObjectId(id) })));
+  });
+  read('/admin/tax-issuers', async (req, res) => {
+    await identity(req, true); validate(emptyQuerySchema, req.query);
+    send(res, taxIssuersSchema, await readTaxIssuers(await getDb()));
+  });
+  router.put('/admin/tax-issuers', async (req, res) => {
+    const user = await identity(req, true); validate(emptyQuerySchema, req.query);
+    verifyBrowserMutation(req, origins, () => new HttpError(403, 'FORBIDDEN'));
+    send(res, taxIssuersSchema, await saveTaxIssuers(await getDb(), req.body, user.id));
+  });
+  read('/receipts/:token', async (req, res) => {
+    validate(emptyQuerySchema, req.query);
+    const id = receiptTokenOrder(String(req.params.token ?? ''));
+    if (!id) throw new HttpError(404, 'NOT_FOUND');
+    send(res, vatReceiptSchema, await vatReceipt(await getDb(), placedOnly({ _id: id })));
+  });
   read('/admin/users', async (req, res) => {
     const user = await identity(req, true);
     const query = validate(cursorQuerySchema, req.query);
@@ -283,6 +312,7 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
   read('/catalog/category-artwork',async(req,res)=>{validate(emptyQuerySchema,req.query);send(res,growthZ.array(growthZ.object({_id:growthZ.unknown(),image:growthZ.unknown().optional(),images:growthZ.unknown().optional(),cloudinaryImages:growthZ.unknown().optional()})),await categoryArtwork(await getDb()));});
   read('/customers/options',async(req,res)=>{validate(emptyQuerySchema,req.query);send(res,growthZ.object({googleClientId:growthZ.string().nullable(),emailEnabled:growthZ.boolean()}),customerAuthOptions());});
   read('/customers/me',async(req,res)=>{validate(emptyQuerySchema,req.query);send(res,customerSchema,await sessionCustomer(req));});
+  read('/customers/orders/:orderId/receipt',async(req,res)=>{validate(emptyQuerySchema,req.query);const {orderId}=validate(growthZ.object({orderId:growthZ.string().regex(/^OD\d{1,12}$/)}).strict(),req.params);const customer=await sessionCustomer(req);send(res,vatReceiptSchema,await vatReceipt(await getDb(),placedOnly({...customerOrderFilter(customer.email),orderId})));});
   read('/customers/orders',async(req,res)=>{validate(emptyQuerySchema,req.query);const customer=await sessionCustomer(req);send(res,growthZ.array(customerOrderDtoSchema),await customerOrders(await getDb(),customer));});
   const addressDto=growthZ.object({coordinates:deliveryPointSchema.optional(),id:growthZ.string().uuid(),label:growthZ.string(),name:growthZ.string(),mobile:growthZ.string(),emirate:growthZ.string(),city:growthZ.string(),address:growthZ.string(),buildingname:growthZ.string(),flatno:growthZ.string(),note:growthZ.string(),maplink:growthZ.string(),isDefault:growthZ.boolean(),createdAt:growthZ.coerce.date()});
   router.get('/customers/addresses',(req,_res,next)=>{noBody(req);next();},async(req,res)=>{validate(emptyQuerySchema,req.query);const customer=await sessionCustomer(req);send(res,growthZ.array(addressDto),await customerAddresses(await getDb(),customer.id));});
