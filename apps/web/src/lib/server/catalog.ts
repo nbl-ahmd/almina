@@ -35,6 +35,8 @@ const getFreshCategories = cache(async () => array(await legacyRead('/api/catego
 /** Main categories and subcategories (names, order and artwork only), shared and purged like the category list. An API
  *  from before the hierarchy answers "not found", which reads as an empty hierarchy. A failed request throws. */
 export const getTaxonomy = cache(async () => readTaxonomyData(await legacyRead('/api/taxonomy', true, true)));
+/** For cached pages: a failed read must fail the render (Next then keeps the last good copy) instead of caching an empty menu. */
+export const getCategoryTreeStrict = cache(async () => buildCategoryTree(await getTaxonomy()));
 /** For menus and breadcrumbs, which stay useful without the hierarchy. */
 export const getCategoryTree = cache(async () => buildCategoryTree(await getTaxonomy().catch(() => emptyTaxonomy)));
 export async function getCategory(identity: string) {

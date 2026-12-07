@@ -36,3 +36,9 @@ unless `PUBLIC_PAGE_CACHE=1` is set **at build time**. Rollback: unset it and re
 - Playwright specs could not run in this worktree (`backend/node_modules` missing). Root `tsc` and `eslint` report errors in files this change does not touch (`tests/hero-preload.test.ts`, `components/coupon-field.tsx`).
 - Lighthouse/PSI not run for this spike (the chrome-devtools browser was held by another session); no score claims.
 - Unprefixed `/ar/*` storefront routes are separate and untouched.
+
+## Phase 2 (request-free shell for the public group)
+- **Session hint**: server sets a readable `almina_cs=1` cookie (no credential) from `/api/customer/*` when a session is created or proven, and clears it at sign-out, on a 401 with a session, or when it is stale. Shared pages have no `data-customer-session`, so `renderedAsGuest()` reads that cookie; without it the visitor is a guest and no `/api/customer/*` request (and no 401 console error) happens. Signed-in visitors whose session predates the cookie look like guests on shared pages until a cart, checkout or account page reads their session and sets it.
+- **Cart state**: `cartQuantities()` returns an empty map on shared pages (locale in the path), so tiles never read the cart cookie there. The stepper appears after hydration for products already in the cart. **Layout shift of that swap is not yet measured**; check it in phase 3 when product tiles first appear on a shared page.
+- **Outage behaviour**: `strict` shell, menu and popup feed make a failed catalogue read fail the render instead of being cached as an empty menu. Verified: cold cache + API down gives 500 and nothing is stored. A failed revalidation of a warm entry keeping the old copy is Next's documented behaviour, not tested here.
+- Tests: `tests/public-cache.test.ts` (flag, rewrites, method/path rules, hint cookie), smoke checks for the hint cookie.
