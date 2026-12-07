@@ -1,8 +1,28 @@
 import Image, { getImageProps } from 'next/image';
+import { preload } from 'react-dom';
 import Link from './app-link';
 import { ArrowRightIcon } from './storefront-icons';
 import { campaignImageUrl, growthPagePath, type GrowthPage } from '@almina/contracts';
 import { bannerPhoneMedia, heroArtwork, stripArtwork, type ArtworkFrames } from '../lib/storefront/artwork';
+
+/** Tells the browser about the first slide's artwork from the page shell. The slide itself streams in after the catalogue,
+ *  so without this hint the image is not requested until the last part of the document arrives. Mirrors Art's markup:
+ *  phone artwork below the phone breakpoint, desktop artwork otherwise. */
+export function preloadHeroArt(page: GrowthPage | undefined, cloudName?: string): void {
+  if (!page) return;
+  const desktop = campaignImageUrl(page.image, cloudName), mobile = campaignImageUrl(page.mobileImage, cloudName) ?? desktop;
+  if (!desktop || !mobile) return;
+  const sizes = '(max-width: 899px) 100vw, 1280px';
+  const props = (src: string) => getImageProps({ src, alt: '', width: heroArtwork.mobile.width, height: heroArtwork.mobile.height, sizes }).props;
+  if (mobile === desktop) {
+    const art = props(desktop);
+    preload(art.src, { as: 'image', imageSrcSet: art.srcSet, imageSizes: sizes, fetchPriority: 'high' });
+    return;
+  }
+  const phone = props(mobile), wide = props(desktop);
+  preload(phone.src, { as: 'image', imageSrcSet: phone.srcSet, imageSizes: sizes, fetchPriority: 'high', media: bannerPhoneMedia });
+  preload(wide.src, { as: 'image', imageSrcSet: wide.srcSet, imageSizes: sizes, fetchPriority: 'high', media: `not ${bannerPhoneMedia}` });
+}
 
 export function campaignHref(page: GrowthPage) { return page.ctaHref || growthPagePath(page); }
 
@@ -12,7 +32,7 @@ function Art({ page, cloudName, eager, sizes, size, preview }: { page: GrowthPag
   if (!src) return <span className="qc-banner-empty">{page.locale === 'ar' ? 'أضف صورة لعرض المعاينة' : 'Add artwork to preview it here'}</span>;
   return <picture className="qc-banner-art">
     {!preview && mobile && mobile !== desktop ? <source media={bannerPhoneMedia} srcSet={getImageProps({ src: mobile, alt: '', width: size.mobile.width, height: size.mobile.height, sizes: '100vw' }).props.srcSet} /> : null}
-    <Image src={src} alt={page.imageAlt} fill sizes={sizes} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} />
+    <Image src={src} alt={page.imageAlt} width={size.mobile.width} height={size.mobile.height} sizes={sizes} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} />
   </picture>;
 }
 

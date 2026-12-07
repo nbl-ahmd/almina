@@ -23,7 +23,7 @@ function Picture({ art, cloudName, sizes, width, height, eager = false }: { art:
   if (!desktop) return null;
   return <picture className="qc-banner-art">
     {mobile && mobile !== desktop ? <source media={bannerPhoneMedia} srcSet={getImageProps({ src: mobile, alt: '', width, height, sizes: '100vw' }).props.srcSet} /> : null}
-    <Image src={desktop} alt={art.href ? '' : art.alt} fill sizes={sizes} loading={eager ? 'eager' : 'lazy'} />
+    <Image src={desktop} alt={art.href ? '' : art.alt} width={width} height={height} sizes={sizes} loading={eager ? 'eager' : 'lazy'} />
   </picture>;
 }
 function Linked({ art, className, children, data }: { art: Art; className: string; children: React.ReactNode; data?: Record<string, string> }) {

@@ -30,7 +30,7 @@
   .footer-content { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; }
   .footer-intro, .footer-contact, .footer-policy, .footer-bottom { grid-column: 1 / -1; }
   .footer-intro { display: flex; flex-direction: column; align-items: start; gap: 8px; }
-  .footer-intro img { inline-size: 144px; block-size: auto; margin-block-end: 8px; }
+  .footer-intro img { inline-size: 144px; block-size: auto; aspect-ratio: 2789 / 910; object-fit: contain; margin-block-end: 8px; }
   .footer-intro p { max-inline-size: 40ch; margin: 0; }
   .footer-intro>span { color: var(--color-muted); font-size: .875rem; }
   .footer-content nav { display: flex; flex-direction: column; align-items: start; }

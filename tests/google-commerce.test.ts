@@ -29,8 +29,8 @@ test('survey is minimal, validates receipt, and never includes product, medical,
  for(const patch of [{email:'invalid'},{deliveryCountry:'US'},{createdAt:undefined},{products:[{gtin:'synthetic'}]}])assert.equal(surveyPayload(config,{...receipt,...patch}),null);
 });
 test('the store widget needs a document opened on a widget page, because its security policy is fixed then',()=>{
- for(const [opened,current] of [['/','/'],['/','/categories'],['/brands','/']])assert.equal(merchantWidgetAllowed(true,opened!,current!),true);
- for(const [opened,current] of [['/products','/'],['/cart','/categories'],['/checkout','/'],['/','/products'],['/','/brands/synthetic']])assert.equal(merchantWidgetAllowed(true,opened!,current!),false);
+ for(const [opened,current] of [['/','/']])assert.equal(merchantWidgetAllowed(true,opened!,current!),true);
+ for(const [opened,current] of [['/products','/'],['/cart','/categories'],['/checkout','/'],['/','/products'],['/','/brands/synthetic'],['/','/categories'],['/brands','/'],['/categories','/categories']])assert.equal(merchantWidgetAllowed(true,opened!,current!),false);
  assert.equal(merchantWidgetAllowed(true,null,'/'),false);
  assert.equal(merchantWidgetAllowed(false,'/','/'),false);
 });

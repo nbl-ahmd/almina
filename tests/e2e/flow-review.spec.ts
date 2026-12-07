@@ -25,11 +25,11 @@ test('closed or superseded address responses cannot reveal a previous address li
   count++;if(count===1){await new Promise<void>(resolve=>{release=resolve;});await route.fulfill({json:{data:[{id:'previous',label:'Previous shopper',city:'Private area',address:'Previous private address',emirate:'Ras al-Khaimah',coordinates:{latitude:25.79,longitude:55.94}}]}});}else await route.fulfill({status:401,json:{error:{code:'UNAUTHORIZED'}}});
  });
  await page.goto(checkoutOrigin+'/');
- await page.getByRole('button',{name:'Choose delivery area',exact:true}).click();
+ await page.getByRole('button',{name: /^Deliver to/ }).click();
  const sheet=page.getByRole('dialog',{name:'Where are we delivering?'});
  await expect.poll(()=>Boolean(release)).toBe(true);
  await sheet.getByRole('button',{name:'Close delivery area',exact:true}).click();
- await page.getByRole('button',{name:'Choose delivery area',exact:true}).click();await expect.poll(()=>count).toBe(2);
+ await page.getByRole('button',{name: /^Deliver to/ }).click();await expect.poll(()=>count).toBe(2);
  release!();await page.waitForTimeout(250);
  await expect(sheet.getByText('Previous private address')).toHaveCount(0);
 });

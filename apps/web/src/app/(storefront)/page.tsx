@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react';
 import { campaignImageUrl, defaultHomeLayout, sectionLive, withTopSections, type HomeBuiltinKey } from '@almina/contracts';
 import { getGrowthPages, getHomeLayout, getHomeLayoutDraft } from '../../lib/server/growth';
 import { CustomHomeSection } from '../../components/home-sections';
-import { SectionStrips } from '../../components/hero-banner';
+import { SectionStrips, preloadHeroArt } from '../../components/hero-banner';
 import { getHomepageCampaigns } from '../../lib/server/growth';
 import { getLocale } from '../../lib/server/i18n';
 import { shopText as u } from '../../lib/i18n-storefront';
@@ -59,6 +59,11 @@ const homepageCampaigns = cache(async () => getHomepageCampaigns(await getLocale
 export default async function HomePage({ searchParams }: { searchParams: Promise<Query> }) {
   // ?preview=layout shows the saved draft from Website & growth → Homepage, for signed-in admins only.
   const preview = (await searchParams).preview === 'layout';
+  if (!preview) {
+    // The first slide is the largest paint. Announce it from the shell, using the same cached read the slide uses; never wait long.
+    const campaigns = await Promise.race([homepageCampaigns(), new Promise<never[]>(resolve => setTimeout(() => resolve([]), 300))]);
+    preloadHeroArt(campaigns.find(page => page.homepagePlacement === 'hero'), getWebEnvironment().CLOUDINARY_CLOUD_NAME);
+  }
   return <div className="home-page flex flex-col gap-6 pb-2 [&_section]:mb-0 md:gap-10">
     <Suspense fallback={<CatalogLoading />}><HomeLead preview={preview} /></Suspense>
     <Suspense fallback={<CatalogLoading showHeading={false} />}><HomeContent preview={preview} /></Suspense>
