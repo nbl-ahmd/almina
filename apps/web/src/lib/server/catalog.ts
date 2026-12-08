@@ -78,8 +78,13 @@ export async function getProducts(options: { page?: number; category?: string; s
 /** A category with nothing to show is a soft 404: keep it out of the index and the sitemap until products are listed.
  *  Reads the same first page the listing renders; if the catalogue cannot answer, the page keeps its normal indexing. */
 export async function categoryHasNoProducts(filter: { category?: string; subcategory?: string; mainCategory?: string }, strict = false) {
+  const first = await categoryFirstPage(filter, strict);
+  return first !== null && first.length === 0;
+}
+/** The products on a category's first page, the same read the listing renders; null when the catalogue cannot answer. */
+export async function categoryFirstPage(filter: { category?: string; subcategory?: string; mainCategory?: string }, strict = false) {
   const first = strict ? await getProducts({ ...filter, sort: 'relevance' }) : await getProducts({ ...filter, sort: 'relevance' }).catch(() => null);
-  return first !== null && first.products.length === 0;
+  return first?.products ?? null;
 }
 const noDetail = () => ({product:null,variants:[] as Product[],related:[] as Product[]});
 /** `shared` (cached pages): read through the browse window, purged with the products tag, and let a failure or an unreadable

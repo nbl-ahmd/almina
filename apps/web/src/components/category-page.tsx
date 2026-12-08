@@ -1,7 +1,8 @@
 import { categoryContent } from '../lib/catalog/category-content';
 import { notFound, permanentRedirect, redirect } from 'next/navigation';
 import { objectId } from '../lib/catalog/model';
-import { categoryHasNoProducts, getCategoryArtwork, resolveCategoryPlace } from '../lib/server/catalog';
+import { categoryFirstPage, getCategoryArtwork, resolveCategoryPlace } from '../lib/server/catalog';
+import { categoryDescription } from '../lib/catalog/category-facts';
 import { categoryTrail, localName, nodeHref } from '../lib/catalog/taxonomy';
 import { getWebEnvironment } from '../lib/server/env';
 import { getLocale } from '../lib/server/i18n';
@@ -38,10 +39,13 @@ export async function categoryMetadata(slug: string, query: SearchParams, shared
     : categoryContent(node.name).description;
   // "Skin Care Products in Ras Al Khaimah | Al Mina Pharmacy": the query people type, the place, then the brand (about 55 characters).
   // Staff-written copy replaces these defaults field by field; an empty field keeps the default.
-  const { title, description } = seoSummary(node.seo, { title: `${node.name} Products in Ras Al Khaimah`, description: generated, h1: node.name });
-  const metadata = metadataFor(title, description, nodeHref(node), query);
   const filter = section ? { category: section._id, ...(subcategory ? { subcategory: subcategory._id } : {}) } : { mainCategory: main!._id };
-  return await categoryHasNoProducts(filter, shared) ? { ...metadata, robots: { index: false, follow: true } } : metadata;
+  const products = await categoryFirstPage(filter, shared);
+  // The brands it stocks make the default description specific to the page; prices stay out of the search snippet.
+  const { title, description } = seoSummary(node.seo, { title: `${node.name} Products in Ras Al Khaimah`, description: categoryDescription(node.name, products ?? [], generated), h1: node.name });
+  const metadata = metadataFor(title, description, nodeHref(node), query);
+  // A category with nothing to show is kept out of the index; if the catalogue cannot answer, it keeps its normal indexing.
+  return products !== null && products.length === 0 ? { ...metadata, robots: { index: false, follow: true } } : metadata;
 }
 /** One category address's page, shared by the per-request route and its cacheable twin (`shared`: no query, shared reads, strict). */
 export async function CategoryPage({ slug, query, shared = false }: { slug: string; query: SearchParams; shared?: boolean }) {
