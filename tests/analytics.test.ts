@@ -95,6 +95,10 @@ test('search words pass unless they could identify someone', () => {
 test('anonymous counting carries no search words or medicine details', () => {
   assert.deepEqual(withoutPermission({ event: 'product_viewed', properties: { search_term: 'panadol', product_otc: true, product_id: 'x', product_name: 'Panadol', price_aed: 5, quantity: 1 } })?.properties, { quantity: 1 });
   assert.deepEqual(withoutPermission({ event: 'product_viewed', properties: { product_name: 'Lotion' } })?.properties, { product_name: 'Lotion' });
+  // A page view does not say whether its product is a medicine, so no product address leaves without permission.
+  assert.deepEqual(withoutPermission({ event: '$pageview', properties: { $current_url: 'https://shop.example/products/insulin-pen--PD1?utm_source=news', $pathname: '/ar/products/insulin-pen--PD1', $referrer: 'https://shop.example/products/insulin-pen--PD1', $prev_pageview_pathname: '/products/insulin-pen--PD1', locale: 'en' } })?.properties,
+    { $current_url: 'https://shop.example/products/:product?utm_source=news', $pathname: '/ar/products/:product', $referrer: 'https://shop.example/products/:product', $prev_pageview_pathname: '/products/:product', locale: 'en' });
+  assert.equal(withoutPermission({ event: '$pageview', properties: { $pathname: '/brands/medico' } })?.properties.$pathname, '/brands/medico', 'other catalogue addresses keep their name');
 });
 
 test('checkout starts and opened search results pass without unlisted properties', () => {

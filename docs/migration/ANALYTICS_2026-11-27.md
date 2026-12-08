@@ -257,3 +257,11 @@ number, which is sequential and would be guessable from any hash. The filter acc
 
 **Owner steps:** deploy, set `GA4_CONSENT_MODE=advanced` on the Vercel web project and redeploy. Rollback: set it to `basic`
 (or remove it) and redeploy. The legal review noted above applies to the pings too.
+
+**Product addresses without permission (8 December 2026).** The 6 December rules name a medicine only with permission, but the page
+address of a medicine (`/products/insulin-pen--…`) still went out in anonymous counts: page views, cart and web-vitals events carry
+the address and do not say what kind of product the page shows. `withoutPermission` now reduces every product address (current URL,
+path, referrer, previous path) to `/products/:product`, and the GA4 tag's referrer gets the same treatment in pings. General-sale
+products are still named in their own product events; brand, category and other catalogue addresses keep their names. This matters
+most once advanced consent mode is on, because Google then receives pings before any choice. Two browser tests in
+`tests/e2e/analytics.spec.ts` (not run in CI) still checked the rules from before 6 December and were brought up to date.
