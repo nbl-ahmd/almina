@@ -2,7 +2,10 @@
  *  The sanitizer denies by default: a property or event that is not listed here is never sent. */
 import { validCampaignTag as campaignTag } from '@almina/contracts/marketing-attribution';
 
-export type AnalyticsConfig = { key: string; host: string; cookieless: boolean; ga4?: string | undefined };
+export type AnalyticsConfig = { key: string; host: string; cookieless: boolean; ga4?: string | undefined; ga4Advanced?: boolean | undefined };
+/** What Google may receive: `granted` with permission; `denied` is consent mode's cookieless ping (no cookies, no names);
+ *  `off` sends nothing. */
+export type GoogleMode = 'granted' | 'denied' | 'off';
 export type AnalyticsMode = 'full' | 'anonymous' | 'off';
 
 /** PostHog serves a project's settings (replay on or off, sampling, triggers) from a separate assets host:
@@ -17,6 +20,13 @@ export function analyticsMode(choice: 'allowed' | 'declined' | 'unset', blocked:
   if (blocked) return 'off';
   if (choice === 'allowed') return 'full';
   return cookieless ? 'anonymous' : 'off';
+}
+
+/** A privacy signal (GPC or Do Not Track) sends Google nothing. Without permission, `advanced` sends cookieless pings; basic sends nothing. */
+export function googleMode(choice: 'allowed' | 'declined' | 'unset', blocked: boolean, advanced: boolean): GoogleMode {
+  if (blocked) return 'off';
+  if (choice === 'allowed') return 'granted';
+  return advanced ? 'denied' : 'off';
 }
 
 const fixedPaths = new Set(['', 'products', 'categories', 'brands', 'offers', 'search', 'cart', 'checkout', 'checkout/stripe',
@@ -96,6 +106,8 @@ const shopKeys: Record<string, (value: unknown) => unknown> = {
   contact_source: matching(/^(not_found|assisted_page|search_empty|out_of_stock)$/), missing_section: matching(/^(products|brands|categories|offers|other)$/),
   missing_term: matching(/^(?=.{1,60}$)[\p{L}\p{N}]+( [\p{L}\p{N}]+)*$/u), assisted: flag, locale: matching(/^(en|ar)$/),
   ...Object.fromEntries(['LCP', 'INP', 'CLS', 'FCP', 'TTFB'].map(name => [`$web_vitals_${name}_value`, amount])),
+  // A random ID per order (see analytics/purchase.ts), never the order number: lets Google count a repeated sale once.
+  purchase_id: matching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
   test_payment: flag, product_otc: flag, sign_in_method: matching(/^(email|google)$/), search_term: value => searchTerm(value),
 };
 

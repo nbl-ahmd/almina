@@ -1,6 +1,6 @@
 import type { PostHog, PostHogConfig } from 'posthog-js/dist/module.full.no-external';
-import { sendGa4, stopGa4 } from './ga4';
-import { sanitizeCapture, withoutPermission, type AnalyticsConfig, type AnalyticsMode } from './policy';
+import { denyGa4, sendGa4, stopGa4 } from './ga4';
+import { sanitizeCapture, withoutPermission, type AnalyticsConfig, type AnalyticsMode, type GoogleMode } from './policy';
 
 /** The only module that touches the analytics SDK. It is downloaded after the page is idle, and only when something may be sent.
  *  Every failure is swallowed: measurement can never affect shopping or checkout. */
@@ -9,6 +9,8 @@ type Properties = Record<string, unknown>;
 
 let config: AnalyticsConfig | undefined;
 let mode: AnalyticsMode | undefined;
+/** Google's state is separate from PostHog's mode: advanced consent mode pings Google even when PostHog counts nothing. */
+let google: GoogleMode = 'off';
 const clients: Partial<Record<Active, Promise<PostHog>>> = {};
 // Page components report before the layout has read the shopper's choice.
 let waiting: [string, Properties][] = [];
@@ -57,16 +59,20 @@ function load(kind: Active, settings: AnalyticsConfig) {
 }
 
 function send(event: string, properties: Properties) {
+  sendToGoogle(event, properties);
+  sendToPostHog(event, properties);
+}
+
+function sendToPostHog(event: string, properties: Properties) {
   const kind = mode, settings = config;
   if (!settings || !kind || kind === 'off') return;
-  sendToGoogle(event, properties);
   void load(kind, settings).then(client => { if (mode === kind) client.capture(event, properties); }).catch(() => undefined);
 }
 
-/** Google receives events only with permission; there is no anonymous form of it. */
+/** With permission Google gets the full events; under advanced consent mode, without it, cookieless pings of the reduced ones. */
 function sendToGoogle(event: string, properties: Properties) {
-  if (!config?.ga4 || mode !== 'full' || privacySignal()) return;
-  try { sendGa4(config.ga4, event, properties); } catch { /* Measurement is optional. */ }
+  if (!config?.ga4 || google === 'off' || privacySignal()) return;
+  try { sendGa4(config.ga4, event, properties, google === 'granted'); } catch { /* Measurement is optional. */ }
 }
 
 export function track(event: string, properties: Properties = {}) {
@@ -85,9 +91,9 @@ function forgetDevice() {
   }
 }
 
-export function configureAnalytics(settings: AnalyticsConfig, next: AnalyticsMode) {
-  const previous = mode;
-  config = settings; mode = next;
+export function configureAnalytics(settings: AnalyticsConfig, next: AnalyticsMode, nextGoogle: GoogleMode = next === 'full' ? 'granted' : 'off') {
+  const previous = mode, previousGoogle = google;
+  config = settings; mode = next; google = nextGoogle;
   try {
     if (previous === 'full' && next !== 'full') {
       void clients.full?.then(client => { client.opt_out_capturing(); client.reset(); forgetDevice(); }).catch(() => undefined);
@@ -96,16 +102,18 @@ export function configureAnalytics(settings: AnalyticsConfig, next: AnalyticsMod
     }
     // A visitor who declined earlier must not keep identifiers from an earlier permission.
     if (next !== 'full' && !clients.full) forgetDevice();
-    if (next !== 'full') stopGa4();
+    if (nextGoogle === 'off') stopGa4();
+    else if (nextGoogle === 'denied') denyGa4();
   } catch { /* Storage may be unavailable. */ }
   // With permission the recorder starts on this page, not after the shopper's next action.
   if (next === 'full' && replayAllowed(window.location.pathname) && !privacySignal()) void load('full', settings).catch(() => undefined);
   const queued = waiting; waiting = [];
   for (const entry of queued) send(...entry);
-  // Permission given on a page that was not being measured: count that page.
-  if (previous === 'off' && next === 'full') track('$pageview');
-  // PostHog already counted this page anonymously; Google has not seen it.
-  if (previous === 'anonymous' && next === 'full') sendToGoogle('$pageview', { $current_url: window.location.href, $pathname: window.location.pathname });
+  // Permission given on a page a destination was not measuring: that destination counts the page. One that already counted it
+  // (PostHog anonymously, Google as a cookieless ping) does not count it twice.
+  const here = { $current_url: window.location.href, $pathname: window.location.pathname };
+  if (previous === 'off' && next === 'full') sendToPostHog('$pageview', here);
+  if (previousGoogle === 'off' && nextGoogle === 'granted') sendToGoogle('$pageview', here);
 }
 
 /** Screens that show a person's own details are never replayed; everything else is, with inputs masked, once permission is given. */

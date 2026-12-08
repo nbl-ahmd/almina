@@ -417,7 +417,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       setReceipt({ lines: (reviewed?.quote.lines ?? []).map(line => ({ productId: line.productId, name: line.name, variantLabel: line.variantLabel, quantity: line.quantity, lineTotalMinor: line.lineTotalMinor, image: basket.find(item => item.id === line.productId)?.image ?? '/product-placeholder.svg' })),
         address: `${input.customer.address}, ${input.customer.city}`, payment: input.customer.payment, minutes: reviewed?.quote.delivery?.estimatedMinutes, customerName: input.customer.name });
       setResult(committed); setCelebrating(true); setAttempt(null); setReviewed(null);
-      recordCommerceEvent('checkout_confirmed',undefined,purchaseDetails(committed.totals,input.customer.payment));
+      recordCommerceEvent('checkout_confirmed',undefined,purchaseDetails(committed.totals,input.customer.payment,committed.orderId));
       clearPending();
       try {
         const purchased = new Map(input.items.map(item => [item.productId, item.quantity]));

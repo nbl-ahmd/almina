@@ -230,3 +230,30 @@ Once the project settings load, the SDK compresses what it sends (gzip). The bro
 A recording uploads only after the visitor interacts with the page (scroll, mouse or touch).
 
 Rollback: revert the change. Replay stops again, and nothing else in measurement depends on it.
+
+## Advanced consent mode and purchase IDs (8 December 2026, owner request, not deployed)
+
+**What GA4 showed.** The property (`al-mina-ba5a8`) had no data from 23 October to 5 December: the old storefront's tag went
+with it, and the new one shipped on 6 December. Since then it receives real traffic, but only from visitors who press Accept
+(4–9 a day against hundreds of Search Console impressions). The property's currency was USD; the site sends AED.
+
+**Advanced consent mode (`GA4_CONSENT_MODE=advanced`, default `basic`).** At the owner's request Google may now receive consent
+mode v2 cookieless pings from visitors who have not chosen or who refused:
+- The consent default (all four types `denied`) is queued before `config` and before `gtag.js` loads, with `ads_data_redaction`.
+  Accept sends `consent update` with `analytics_storage: granted`.
+- Pings carry the events anonymous counting carries (`withoutPermission`): no search words, and no product name, ID, category,
+  brand or price for medicines and other products that are not plain general-sale goods. No cookies or other storage.
+- Refusal after permission sends `consent update denied` and removes the `_ga` cookies; pings continue. Do Not Track, Global
+  Privacy Control, and staff and wholesale screens still send Google nothing; basic mode is unchanged.
+- Google's state is separate from PostHog's mode (`googleMode` in `policy.ts`), so it works with `POSTHOG_COOKIELESS_ENABLED`
+  off. A page already pinged is not counted again when permission arrives.
+- The popup's "If you reject or don't choose…" sentence and the privacy page describe it while it is on.
+- Expect little change in GA4's own user counts at this traffic: Google models unconsented visitors only above its volume
+  thresholds. The pings still reach Google Ads conversion modelling. PostHog's cookieless mode is what counts every visit.
+
+**Purchase ID.** `purchase` now carries `transaction_id`: a random UUID per order, kept on the device with the order reference
+(the newest 20, `almina.analytics.purchase-ids`), so a repeat of the same order counts once. It is not derived from the order
+number, which is sequential and would be guessable from any hash. The filter accepts only a UUID in `purchase_id`.
+
+**Owner steps:** deploy, set `GA4_CONSENT_MODE=advanced` on the Vercel web project and redeploy. Rollback: set it to `basic`
+(or remove it) and redeploy. The legal review noted above applies to the pings too.
