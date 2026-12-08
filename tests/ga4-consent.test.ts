@@ -66,7 +66,7 @@ function fakeBrowser(): Fake {
   Object.assign(globalThis, {
     window: win,
     document: {
-      referrer: '', head: { append: () => { fake.scripts++; } }, createElement: () => ({}),
+      referrer: `${origin}/products/panadol--PD1`, head: { append: () => { fake.scripts++; } }, createElement: () => ({}),
       get cookie() { return [...fake.cookies].map(([name, value]) => `${name}=${value}`).join('; '); },
       set cookie(value: string) { const [pair] = value.split(';'); const [name] = pair!.split('='); if (/Max-Age=0/.test(value)) fake.cookies.delete(name!.trim()); },
     },
@@ -88,7 +88,7 @@ test('the Google tag starts with everything denied, sends reduced pings, and is 
   assert.equal(consent(fake).length, 1, 'no update to granted without permission');
   const ping = commands(fake).at(-1)!;
   assert.equal(ping[0], 'event'); assert.equal(ping[1], 'view_item');
-  assert.ok(!JSON.stringify(ping).includes('Panadol'), 'medicine names are left out of pings');
+  assert.ok(!JSON.stringify(commands(fake)).toLowerCase().includes('panadol'), 'medicine names are left out of pings, page addresses included');
   assert.equal(fake.scripts, 1);
 
   sendGa4('G-TEST1234', 'product_viewed', medicine, true);
