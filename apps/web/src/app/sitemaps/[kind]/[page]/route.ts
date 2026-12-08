@@ -36,7 +36,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ kin
       if (!growth.hasNext) break;
     }
     const hasGuides = editorial.some(path => path.includes('/health-guides/'));
-    // Brand landing pages for brands with at least three in-stock products, read from the catalogue (bounded at 100 pages of 30).
+    // Brand landing pages for brands with at least two in-stock products, read from the catalogue (bounded at 100 pages of 30).
     const brandPaths: string[] = [];
     if (staticKind) {
       const products = [];

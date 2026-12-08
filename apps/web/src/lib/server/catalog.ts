@@ -49,9 +49,11 @@ export async function getCategory(identity: string, shared = false) {
   return (await getFreshCategories()).find(category => category._id === identity) ?? null;
 }
 export async function getProducts(options: { page?: number; category?: string; subcategory?: string; mainCategory?: string; offers?: boolean; featured?: boolean; q?: string; inStock?: boolean; minPrice?: number; maxPrice?: number; sort?: 'relevance'|'price-asc'|'price-desc'|'name'; brand?:string;locale?:'en'|'ar';literal?:boolean;form?:string;size?:string;audience?:string;bodyArea?:string;concern?:string;feature?:string; /** The storefront chose this search term, so its result may be shared for the browse cache window. */ sharedSearch?:boolean } = {}) {
-  const page = Math.max(1, Math.min(options.q?10:1000, options.page ?? 1));
-  if(options.q){
-    try{return await searchProducts({q:options.q.slice(0,80),page,locale:options.locale??'en',sort:options.sort??'relevance',
+  const page = Math.max(1, Math.min(options.q||options.brand?10:1000, options.page ?? 1));
+  // The plain catalogue listing has no brand filter, so a brand on its own is searched by its name and narrowed to that brand.
+  const q=options.q||options.brand;
+  if(q){
+    try{return await searchProducts({q:q.slice(0,80),page,locale:options.locale??'en',sort:options.sort??'relevance',
       ...(options.category&&objectId.test(options.category)?{category:options.category}:{}),...(options.subcategory&&objectId.test(options.subcategory)?{subcategory:options.subcategory}:{}),...(options.mainCategory&&objectId.test(options.mainCategory)?{mainCategory:options.mainCategory}:{}),...(options.brand?{brand:options.brand}:{}),
       ...Object.fromEntries((['form','size','audience','bodyArea','concern','feature'] as const).flatMap(key=>options[key]?[[key,options[key]]]:[])),
       ...(options.featured?{featured:'true'}:{}),...(options.offers?{offers:'true'}:{}),...(options.inStock===undefined?{}:{inStock:String(options.inStock)}),
