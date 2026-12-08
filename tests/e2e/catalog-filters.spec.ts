@@ -1,4 +1,4 @@
-import {test,expect} from './fixtures';
+import {test,expect,reset,commerceOrigin} from './fixtures';
 
 for(const width of [360,390,768,1440])test(`filter panel supports responsive keyboard behavior at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:1000});
@@ -40,4 +40,17 @@ test('Arabic filters keep price labels, decimal entry and inline validation read
  expect(await upper.evaluate((element:HTMLInputElement)=>element.validationMessage)).toContain('السعر');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:test.info().outputPath('filters-ar-390.png')});
+});
+
+test('a brand link on its own lists that brand only, not the whole catalogue',async({page,request})=>{
+ await reset(request);
+ await page.request.post(commerceOrigin+'/__fixture/products',{data:{products:[
+  {name:'Calm Gentle Lotion',brand:'Calm',productType:'general',description:'Synthetic'},
+  {name:'Calm Night Balm',brand:'Calm',productType:'general',description:'Synthetic'},
+  {name:'Bright Day Gel',brand:'Bright',productType:'general',description:'Synthetic'}]}});
+ await page.goto('http://127.0.0.1:4750/search?brand=Calm');
+ const names=page.locator('.catalog-results a[aria-label^="View "]');
+ await expect(names.first()).toBeVisible();
+ const labels=[...new Set(await names.evaluateAll(links=>links.map(link=>link.getAttribute('aria-label'))))];
+ expect(labels.sort()).toEqual(['View Calm Gentle Lotion','View Calm Night Balm']);
 });

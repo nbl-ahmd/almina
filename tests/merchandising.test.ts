@@ -33,10 +33,11 @@ test('the sitemap lists every brand with enough stock, not just the eight-brand 
   const many=Array.from({length:12},(_,i)=>items(`Brand${String.fromCharCode(65+i)}`,3)).flat();
   assert.equal(catalogueBrands(many).length,8);
   assert.equal(sitemapBrands(many).length,12);
-  assert.deepEqual(sitemapBrands([...items('Thin',2),...items('Full',3)]),['Full']);
+  assert.deepEqual(sitemapBrands([...items('Thin',1),...items('Pair',2),...items('Full',3)]),['Full','Pair']);
   assert.deepEqual(sitemapBrands(items('Gone',3,0)),[]);
-  assert.deepEqual(sitemapBrands(items('Thin',2),2),['Thin']);
-  assert.equal(isThinBrand(items('Thin',2),'thin'),true);
+  assert.deepEqual(sitemapBrands(items('Pair',2),3),[],'a stricter minimum can still be asked for');
+  assert.equal(isThinBrand(items('Thin',1),'thin'),true,'one product: the product page is the better result');
+  assert.equal(isThinBrand(items('Pair',2),'pair'),false,'two in-stock products make an indexable brand page');
   assert.equal(isThinBrand(items('Full',3),'full'),false);
   assert.equal(isThinBrand(items('Full',3),'other'),true);
 });

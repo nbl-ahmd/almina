@@ -80,8 +80,10 @@ const knownBrands = [
 export function catalogueBrands(products: Product[]) {
   return [...brandProductCounts(products).keys()].sort((a, b) => a.localeCompare(b)).slice(0, 8);
 }
-/** Brands worth submitting for search: those with at least `minimum` in-stock products. Thinner brand pages stay reachable by link. */
-export function sitemapBrands(products: Product[], minimum = 3) {
+/** Brands worth submitting for search: those with at least `minimum` in-stock products. Two is the point where a brand page offers
+ *  a choice no single product page does; a one-product brand page would compete with that product's own page, which is indexed.
+ *  Thinner brand pages stay reachable by link, and their links are still followed (noindex, follow). */
+export function sitemapBrands(products: Product[], minimum = 2) {
   return [...brandProductCounts(products)].filter(([, count]) => count >= minimum).map(([name]) => name).sort((a, b) => a.localeCompare(b));
 }
 /** A brand page too thin to submit for search: the same rule the sitemap applies. */
