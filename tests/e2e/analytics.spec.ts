@@ -215,6 +215,29 @@ test('Google Analytics loads only after permission and receives cleaned addresse
   await expect(page.getByRole('article')).toContainText('Google Analytics');
 });
 
+test('in advanced consent mode Google gets cookieless pings before a choice, without medicine names, and storage only after Accept', async ({ page }) => {
+  const tag = await google(page), pages = await products(page);
+  const advanced = pages.medicine.replace(origin, 'http://127.0.0.1:4751');
+  const views = async () => (JSON.parse(await tag.queue()) as unknown[][]).filter(([kind, name]) => kind === 'event' && name === 'page_view').length;
+  await page.goto(advanced);
+  const banner = page.getByRole('region', { name: 'Cookie consent' });
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText('storing nothing on your device');
+  await expect.poll(() => tag.requests.length).toBe(1);
+  await expect.poll(views).toBe(1);
+  const before = await tag.queue();
+  expect(before).toContain('["consent","default",{"ad_storage":"denied","ad_user_data":"denied","ad_personalization":"denied","analytics_storage":"denied"}]');
+  expect(before).not.toContain('"granted"');
+  expect(before).not.toContain('Insulin Pen');
+  await banner.getByRole('button', { name: 'Accept all', exact: true }).click();
+  await expect.poll(tag.queue).toContain('["consent","update",{"analytics_storage":"granted"}]');
+  expect(await views()).toBe(1);
+  await page.getByRole('button', { name: 'Add to cart: Insulin Pen' }).first().click();
+  await expect.poll(tag.queue).toContain('Insulin Pen');
+  await page.goto('http://127.0.0.1:4751/privacy');
+  await expect(page.getByRole('article')).toContainText('consent mode');
+});
+
 test('a browser privacy signal and staff screens send nothing', async ({ page }) => {
   const sent = await provider(page);
   const scripts: Promise<string>[] = [];

@@ -1,3 +1,7 @@
+## 2026-12-08 — GA4 advanced consent mode and purchase IDs (branch `claude/ga4-consent-mode`, not deployed)
+
+At the owner's request, with `GA4_CONSENT_MODE=advanced`, Google receives consent mode v2 cookieless pings from visitors who have not chosen or who refused. Everything starts denied and Accept grants storage. Pings carry no search words and no medicine details. Do Not Track, GPC and staff screens still send nothing, and the default stays basic. The GA4 `purchase` event now carries a random per-order `transaction_id`, so a repeated sale counts once; the order number still never leaves the device. The popup and privacy page describe the pings while they are on. See `ANALYTICS_2026-11-27.md`, "Advanced consent mode and purchase IDs".
+
 ## 2026-12-08 — Category intros and descriptions from catalogue facts (branch `claude/category-intro-facts`, not deployed)
 
 A plain category listing (page 1, unfiltered) now opens with facts from its own products: the in-stock count, the leading brands and the current price range, in English or Arabic. When there is a second page, no exact count or price range is given. The meta description names the leading brands but no prices. Staff SEO copy still overrides both. Titles are unchanged. Found along the way: most products are not placed in their subcategories, so high-demand pages like Sunscreen and Shampoo list one or two products. That is catalogue work for staff. See `CATEGORY_INTRO_FACTS_2026-12-08.md`.

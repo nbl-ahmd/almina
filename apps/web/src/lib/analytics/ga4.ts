@@ -1,7 +1,9 @@
 /** Google Analytics as a second destination of the same filtered events, never a second set of tracking calls.
  *  It receives shopping, search, campaign, checkout, removed-page and pharmacist-page events, page speed, faults and frustrated clicks.
- *  Loaded only after permission. The property's Enhanced Measurement must stay off: it reads the page itself. */
-import { safeReferrer, safeUrl, sanitizeCapture } from './policy';
+ *  With permission it is ordinary GA4. Without it, and only when the owner turns on advanced consent mode, Google gets consent
+ *  mode's cookieless pings: no cookies, and the same reduced events anonymous counting sends (no product names or search words).
+ *  The property's Enhanced Measurement must stay off: it reads the page itself. */
+import { safeReferrer, safeUrl, sanitizeCapture, withoutPermission } from './policy';
 
 type Properties = Record<string, unknown>;
 export type Ga4Event = { name: string; params: Properties };
@@ -37,9 +39,9 @@ export function ga4Event(event: string, properties: Properties): Ga4Event | null
     case 'checkout_reviewed': return { name: 'add_payment_info', params: { payment_type: properties.payment_method } };
     case 'customer_signed_in': return { name: 'login', params: { method: properties.sign_in_method } };
     case 'product_saved': return shopping('add_to_wishlist', properties);
-    // No transaction_id: the order number stays on the device.
+    // The transaction ID is a random one per order, so Google counts a repeated sale once; the order number stays on the device.
     case 'checkout_confirmed': return properties.test_payment ? null
-      : { name: 'purchase', params: { currency: 'AED', value: properties.value_aed, payment_type: properties.payment_method } };
+      : { name: 'purchase', params: { currency: 'AED', value: properties.value_aed, payment_type: properties.payment_method, ...(properties.purchase_id ? { transaction_id: properties.purchase_id } : {}) } };
     // Words that were withheld still count as a search.
     case 'search_performed': return properties.search_term ? { name: 'search', params: { search_term: properties.search_term } } : { name: 'site_search', params: {} };
     case 'search_result_clicked': { const clicked = shopping('select_item', properties); const items = clicked.params.items as Properties[] | undefined;
@@ -72,8 +74,9 @@ export function ga4Page(properties: Properties, referrer: string, origin: string
 }
 
 type Tagged = Window & { dataLayer?: unknown[] } & Record<string, unknown>;
-const denied = { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' };
+const denied = { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied' };
 let loaded: string | undefined;
+/** What Google was last told: storage granted, or cookieless pings only. */
 let allowed = false;
 
 // gtag.js reads the `arguments` object itself, so this cannot take a rest parameter.
@@ -87,7 +90,10 @@ function load(id: string, page: ReturnType<typeof ga4Page>) {
   if (loaded) return;
   loaded = id;
   (window as unknown as Tagged).dataLayer ??= [];
-  gtag('consent', 'default', { ...denied, analytics_storage: 'granted' });
+  // Everything starts denied, before the tag is configured or its script runs; permission is granted by an update.
+  gtag('consent', 'default', denied);
+  // Ad click identifiers are removed from what Google receives while advertising storage is denied (always, here).
+  gtag('set', 'ads_data_redaction', true);
   gtag('js', new Date());
   gtag('set', page);
   gtag('config', id, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false });
@@ -97,14 +103,18 @@ function load(id: string, page: ReturnType<typeof ga4Page>) {
   document.head.append(script);
 }
 
-export function sendGa4(id: string, event: string, properties: Properties) {
+/** `granted`: the shopper gave permission. Otherwise the event goes as a cookieless ping, reduced as anonymous counting is. */
+export function sendGa4(id: string, event: string, properties: Properties, granted: boolean) {
   const origin = window.location.origin;
-  const safe = sanitizeCapture({ event, properties }, origin);
+  const sanitized = sanitizeCapture({ event, properties }, origin);
+  const safe = granted ? sanitized : withoutPermission(sanitized);
   const mapped = safe && ga4Event(event, safe.properties);
   if (!safe || !mapped) return;
   const page = ga4Page(safe.properties, document.referrer, origin);
   load(id, page);
-  if (!allowed) { allowed = true; (window as unknown as Tagged)[`ga-disable-${id}`] = false; gtag('consent', 'update', { analytics_storage: 'granted' }); }
+  (window as unknown as Tagged)[`ga-disable-${id}`] = false;
+  if (granted && !allowed) { allowed = true; gtag('consent', 'update', { analytics_storage: 'granted' }); }
+  if (!granted && allowed) denyGa4();
   gtag('set', page);
   gtag('event', mapped.name, mapped.params);
 }
@@ -117,7 +127,14 @@ function removeCookies() {
   }
 }
 
-/** Permission withdrawn or never given: stop the tag and remove what it stored. */
+/** Permission withdrawn under advanced consent mode: back to cookieless pings, and what the tag stored is removed. */
+export function denyGa4() {
+  if (loaded && allowed) gtag('consent', 'update', { analytics_storage: 'denied' });
+  allowed = false;
+  removeCookies();
+}
+
+/** Nothing may reach Google (basic mode without permission, or a privacy signal): stop the tag and remove what it stored. */
 export function stopGa4() {
   if (loaded) {
     allowed = false;

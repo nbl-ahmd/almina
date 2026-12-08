@@ -12,9 +12,9 @@ const reportsCopy = {
   ar: 'نستخدم ملفات تعريف الارتباط الأساسية ليعمل موقع صيدلية المينة بشكل صحيح. وبإذنك نحصي أيضاً التصفح وعمليات البحث وخطوات الشراء، ونحتفظ بكلمات بحثك سبعة أيام مع النتائج التي تفتحها وتشتريها، لتحسين تجربة التسوق. لا تتضمن هذه التقارير اسمك أو بيانات الاتصال بك أو رقم طلبك. قد تُضمَّن أسماء الحملات المنشورة.',
 };
 
-export function UsagePreferences({locale='en',reporting=true,analytics,orderSource=false}:{locale?:'en'|'ar';reporting?:boolean;analytics?:{cookieless:boolean}|undefined;orderSource?:boolean}) {
+export function UsagePreferences({locale='en',reporting=true,analytics,orderSource=false}:{locale?:'en'|'ar';reporting?:boolean;analytics?:{cookieless:boolean;ga4?:string|undefined;ga4Advanced?:boolean|undefined}|undefined;orderSource?:boolean}) {
   const pathname=usePathname();
-  const copy=consentCopy(locale,analytics?.cookieless??false,reporting),ar=locale==='ar';
+  const copy=consentCopy(locale,analytics?.cookieless??false,reporting,Boolean(analytics?.ga4)&&analytics?.ga4Advanced===true),ar=locale==='ar';
   useEffect(()=>{const timer=setTimeout(()=>recordCommerceEvent('page_viewed'),0);return()=>clearTimeout(timer);},[pathname]);
   const [choice, setChoice] = useState<Choice>('unset');
   const [blocked, setBlocked] = useState(true);

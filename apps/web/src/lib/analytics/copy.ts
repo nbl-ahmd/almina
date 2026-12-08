@@ -9,7 +9,8 @@ export function orderSourceCopy(locale: Locale) {
 
 /** Shopper-facing wording for the cookie choice, shared by the first-visit popup and the footer's Cookie settings.
  *  It must stay true to `policy.ts` and the privacy page, which is where the analytics provider is named. */
-export function consentCopy(locale: Locale, cookieless: boolean, searchReports = false) {
+/** `googlePings`: GA4 runs in advanced consent mode, so a refusal still sends Google cookieless pings. */
+export function consentCopy(locale: Locale, cookieless: boolean, searchReports = false, googlePings = false) {
   const t = (en: string, ar: string) => locale === 'ar' ? ar : en;
   /** While the shop's own search reports are on, the one analytics permission covers them too. */
   const searches = searchReports ? t('We also keep the words you search for seven days on our own system, to improve search.',
@@ -21,8 +22,8 @@ export function consentCopy(locale: Locale, cookieless: boolean, searchReports =
     body: [t('We use essential cookies to make Al Mina Pharmacy work properly. With your permission, we also use analytics to understand how visitors use our website and improve your shopping experience.',
       'نستخدم ملفات تعريف الارتباط الأساسية ليعمل موقع صيدلية المينة بشكل صحيح. وبإذنك نستخدم أيضاً التحليلات لفهم كيفية استخدام الزوار لموقعنا وتحسين تجربة التسوق.'), searches].filter(Boolean).join(' '),
     never: t('We don’t use analytics to collect your prescription documents, contact details or card details.', 'لا نستخدم التحليلات لجمع وثائق وصفاتك الطبية أو بيانات الاتصال بك أو بيانات بطاقتك.'),
-    /** Only while anonymous counting is on: what happens without permission. */
-    anonymous: cookieless ? t('If you reject or don’t choose, we still count visits and shopping steps anonymously, storing nothing on your device.',
+    /** Only while anonymous counting (PostHog's, or Google's cookieless pings) is on: what happens without permission. */
+    anonymous: cookieless || googlePings ? t('If you reject or don’t choose, we still count visits and shopping steps anonymously, storing nothing on your device.',
       'إذا رفضت أو لم تختر، نحصي الزيارات وخطوات التسوق دون هوية ودون تخزين أي شيء على جهازك.') : '',
     change: t('You can change your choice anytime in Cookie settings.', 'يمكنك تغيير اختيارك في أي وقت من «إعدادات ملفات تعريف الارتباط».'),
     accept: t('Accept all', 'قبول الكل'),

@@ -6,7 +6,7 @@ import Link from './app-link';
 import { configureAnalytics, syncReplay, track } from '../lib/analytics/client';
 import { consentCopy, orderSourceCopy } from '../lib/analytics/copy';
 import { chooseOrderSource, orderSourceConsentKey, shownChoice } from '../lib/attribution/order-source';
-import { analyticsMode, contactChannel, contactContext, type AnalyticsConfig } from '../lib/analytics/policy';
+import { analyticsMode, contactChannel, contactContext, googleMode, type AnalyticsConfig } from '../lib/analytics/policy';
 import { chooseUsage, consentKey, privacyBlocked, usageChoice } from '../lib/telemetry/browser';
 import type { Locale } from '../lib/i18n';
 
@@ -24,12 +24,12 @@ export function Analytics({ config, locale = 'en', orderSource = false, searchRe
   // Optional cookies start off: nothing is chosen for the shopper.
   const [wanted, setWanted] = useState(false);
   const counted = useRef<string | null>(null);
-  const { key, host, cookieless, ga4 } = config;
+  const { key, host, cookieless, ga4, ga4Advanced = false } = config;
   useReportWebVitals(reportVital);
   useEffect(() => {
     const synchronize = () => {
       const choice = usageChoice(), blocked = privacyBlocked();
-      configureAnalytics({ key, host, cookieless, ga4 }, analyticsMode(choice, blocked, cookieless));
+      configureAnalytics({ key, host, cookieless, ga4, ga4Advanced }, analyticsMode(choice, blocked, cookieless), googleMode(choice, blocked, ga4Advanced));
       setAsk(!blocked && shownChoice(orderSource) === 'unset');
     };
     const storage = (event: StorageEvent) => { if (event.key === consentKey || event.key === orderSourceConsentKey || event.key === null) synchronize(); };
@@ -37,7 +37,7 @@ export function Analytics({ config, locale = 'en', orderSource = false, searchRe
     window.addEventListener('storage', storage);
     window.addEventListener('almina-usage-change', synchronize);
     return () => { window.removeEventListener('storage', storage); window.removeEventListener('almina-usage-change', synchronize); };
-  }, [key, host, cookieless, ga4, orderSource]);
+  }, [key, host, cookieless, ga4, ga4Advanced, orderSource]);
   useEffect(() => {
     if (counted.current === pathname) return;
     counted.current = pathname;
@@ -56,7 +56,7 @@ export function Analytics({ config, locale = 'en', orderSource = false, searchRe
   }, []);
   // The question never interrupts a purchase; the same controls stay in the footer.
   if (!ask || pathname.startsWith('/checkout')) return null;
-  const copy = consentCopy(locale, cookieless, searchReports);
+  const copy = consentCopy(locale, cookieless, searchReports, Boolean(ga4) && ga4Advanced);
   const choose = (value: 'allowed' | 'declined') => {
     if (!chooseUsage(value)) { setFailed(true); setAsk(false); return; }
     if (orderSource) chooseOrderSource(value === 'allowed');

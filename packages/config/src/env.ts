@@ -64,6 +64,9 @@ export function readWebEnvironment(source: EnvironmentSource) {
     POSTHOG_COOKIELESS_ENABLED: z.enum(['true', 'false']).catch('false').transform(value => value === 'true'),
     // Second analytics destination, used only beside PostHog and only with the shopper's permission.
     GA4_MEASUREMENT_ID: z.string().regex(/^G-[A-Z0-9]{6,20}$/).optional().catch(undefined),
+    // `advanced`: before permission (and after a refusal) Google gets cookieless, permission-free pings instead of nothing.
+    // Anything else, including a mistyped value, keeps the basic mode: nothing reaches Google without permission.
+    GA4_CONSENT_MODE: z.enum(['basic', 'advanced']).catch('basic'),
     CATALOG_FEEDS_ENABLED: z.enum(['true','false']).default('false').transform(value=>value==='true'),
     STRIPE_TEST_ENABLED: z.enum(['true','false']).default('false').transform(value=>value==='true'),
     CHECKOUT_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
@@ -96,6 +99,7 @@ export function readWebEnvironment(source: EnvironmentSource) {
     POSTHOG_HOST: source.POSTHOG_HOST,
     POSTHOG_COOKIELESS_ENABLED: source.POSTHOG_COOKIELESS_ENABLED,
     GA4_MEASUREMENT_ID: source.GA4_MEASUREMENT_ID,
+    GA4_CONSENT_MODE: source.GA4_CONSENT_MODE,
     LEGACY_MEDIA_FALLBACK_ENABLED: source.LEGACY_MEDIA_FALLBACK_ENABLED,
     STOREFRONT_REDIRECTS_VERIFIED: source.STOREFRONT_REDIRECTS_VERIFIED,
     STOREFRONT_PRODUCT_REPLACEMENTS: source.STOREFRONT_PRODUCT_REPLACEMENTS,
