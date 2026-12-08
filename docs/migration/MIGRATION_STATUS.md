@@ -1,3 +1,7 @@
+## 2026-12-08 — Category intros and descriptions from catalogue facts (branch `claude/category-intro-facts`, not deployed)
+
+A plain category listing (page 1, unfiltered) now opens with facts from its own products: the in-stock count, the leading brands and the current price range, in English or Arabic. When there is a second page, no exact count or price range is given. The meta description names the leading brands but no prices. Staff SEO copy still overrides both. Titles are unchanged. Found along the way: most products are not placed in their subcategories, so high-demand pages like Sunscreen and Shampoo list one or two products. That is catalogue work for staff. See `CATEGORY_INTRO_FACTS_2026-12-08.md`.
+
 ## 2026-12-07 — Arabic local pages (branch `claude/arabic-local-pages`, not deployed)
 
 The ten Ras Al Khaimah pages (hub, branches, areas and hotels) now also exist in Arabic under `/ar/ras-al-khaimah/…`, with the same slugs. Each pair carries hreflang both ways, and the Arabic addresses are in the sitemap. An `/ar/` address now always renders in Arabic, shell included, whatever the language cookie says; this also applies to the existing `/ar/` growth pages. Google listing names are kept as listed. The Arabic copy needs review by a native speaker. See `ARABIC_LOCAL_PAGES_2026-12-07.md`.
