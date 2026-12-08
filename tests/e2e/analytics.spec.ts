@@ -48,12 +48,12 @@ async function products(page: Page) {
     otc: `${origin}/products/allergy-tablets--${productIds[3]}` };
 }
 
-test('before a choice, counting is anonymous, stores nothing and never names medicines or searches', async ({ page }) => {
+test('before a choice, counting is anonymous, stores nothing and never names medicines or searches; general products are named', async ({ page }) => {
   const sent = await provider(page), pages = await products(page);
   await page.goto(`${pages.general}?utm_source=newsletter&q=metformin`);
   await expect(page.getByRole('region', { name: 'Cookie consent' })).toBeVisible();
   await sent.arrives('product_viewed');
-  expect(sent.named('product_viewed')[0]!.properties).toMatchObject({ product_name: 'Gentle Lotion', $cookieless_mode: true, $pathname: expect.stringMatching(/^\/products\/[^:]/), utm_source: 'newsletter' });
+  expect(sent.named('product_viewed')[0]!.properties).toMatchObject({ product_name: 'Gentle Lotion', $cookieless_mode: true, $pathname: '/products/:product', utm_source: 'newsletter' });
   await page.goto(pages.medicine);
   await sent.arrives('product_viewed', 2);
   expect(sent.named('product_viewed')[1]!.properties.product_name).toBeUndefined();
@@ -64,8 +64,8 @@ test('before a choice, counting is anonymous, stores nothing and never names med
   expect(sent.named('product_added_to_cart')[0]!.properties.product_name).toBeUndefined();
   await page.goto(pages.sensitive);
   await sent.arrives('product_viewed', 3);
-  expect(sent.named('product_viewed')[2]!.properties.product_name).toBeUndefined();
-  expect(sent.named('product_viewed')[2]!.properties.product_category).toBeUndefined();
+  // Owner decision, 6 Dec 2026: general-sale products are named in every category, sensitive ones included.
+  expect(sent.named('product_viewed')[2]!.properties).toMatchObject({ product_name: 'Quiet Pack', product_category: 'Condoms' });
   await page.goto(pages.otc);
   await sent.arrives('product_viewed', 4);
   expect(sent.named('product_viewed')[3]!.properties.product_name).toBeUndefined();
@@ -77,10 +77,10 @@ test('before a choice, counting is anonymous, stores nothing and never names med
   for (const item of sent.events) expect(item.properties.$cookieless_mode).toBe(true);
   expect(await deviceKeys(page)).toEqual([]);
   const wire = sent.bodies.join('\n').toLowerCase();
-  for (const secret of ['insulin', 'metformin', 'medico', 'insulin-pen', 'gentle-lotion', 'quiet pack', 'discreet', 'condom', 'allergy tablets', 'relief']) expect(wire).not.toContain(secret);
+  for (const secret of ['insulin', 'metformin', 'medico', 'allergy', 'relief', 'gentle-lotion']) expect(wire).not.toContain(secret);
 });
 
-test('with permission, OTC names and search words are sent but sensitive and personal words are not', async ({ page }) => {
+test('with permission, medicine names and search words are sent but contact details typed as a search are not', async ({ page }) => {
   const sent = await provider(page), pages = await products(page);
   await page.addInitScript(storageKey => localStorage.setItem(storageKey, 'allowed'), key);
   await page.goto(pages.otc);
@@ -90,7 +90,7 @@ test('with permission, OTC names and search words are sent but sensitive and per
     await page.goto(`${origin}/search?q=${query}`);
     await sent.arrives('search_performed', index + 1);
   }
-  expect(sent.named('search_performed').map(item => item.properties.search_term)).toEqual(['lotion', undefined, undefined]);
+  expect(sent.named('search_performed').map(item => item.properties.search_term)).toEqual(['lotion', 'insulin', undefined]);
 });
 
 test('opening a search result and starting checkout are counted', async ({ page }) => {

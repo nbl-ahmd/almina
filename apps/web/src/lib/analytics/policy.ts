@@ -170,11 +170,17 @@ export function productSignal(product: { _id: string; name: string; productType?
     ...(brand ? { product_brand: brand } : {}), price_aed: price, ...(product.productType !== 'general' ? { product_otc: true } : {}) };
 }
 
-/** Without permission, anonymous counts carry no search words and no medicine details. */
+/** A product address names the product, and a medicine may be named only with permission. A page view does not say what
+ *  kind of product its page shows, so without permission every product address becomes the page type. */
+export const withoutProductAddress = (value: string) => value.replace(/(\/products\/)[^/?#]+/, '$1:product');
+const addressKey = /url|pathname|referrer/i;
+
+/** Without permission, anonymous counts carry no search words, no medicine details and no product addresses. */
 export function withoutPermission<T extends Capture>(capture: T | null): T | null {
   if (!capture) return null;
   const properties = { ...capture.properties };
   delete properties.search_term;
+  for (const [key, value] of Object.entries(properties)) if (addressKey.test(key) && typeof value === 'string') properties[key] = withoutProductAddress(value);
   if (properties.product_otc) for (const key of ['product_otc', 'product_id', 'product_name', 'product_category', 'product_brand', 'price_aed']) delete properties[key];
   return { ...capture, properties };
 }

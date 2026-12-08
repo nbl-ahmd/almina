@@ -3,7 +3,7 @@
  *  With permission it is ordinary GA4. Without it, and only when the owner turns on advanced consent mode, Google gets consent
  *  mode's cookieless pings: no cookies, and the same reduced events anonymous counting sends (no product names or search words).
  *  The property's Enhanced Measurement must stay off: it reads the page itself. */
-import { safeReferrer, safeUrl, sanitizeCapture, withoutPermission } from './policy';
+import { safeReferrer, safeUrl, sanitizeCapture, withoutPermission, withoutProductAddress } from './policy';
 
 type Properties = Record<string, unknown>;
 export type Ga4Event = { name: string; params: Properties };
@@ -110,7 +110,8 @@ export function sendGa4(id: string, event: string, properties: Properties, grant
   const safe = granted ? sanitized : withoutPermission(sanitized);
   const mapped = safe && ga4Event(event, safe.properties);
   if (!safe || !mapped) return;
-  const page = ga4Page(safe.properties, document.referrer, origin);
+  // The tag is told the previous page too; without permission that address is reduced like the others.
+  const page = ga4Page(safe.properties, granted ? document.referrer : withoutProductAddress(document.referrer), origin);
   load(id, page);
   (window as unknown as Tagged)[`ga-disable-${id}`] = false;
   if (granted && !allowed) { allowed = true; gtag('consent', 'update', { analytics_storage: 'granted' }); }
