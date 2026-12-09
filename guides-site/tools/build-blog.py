@@ -53,11 +53,6 @@ STORE_NAME = "Al Mina Pharmacy"
 WHATSAPP = "971504825007"  # Al Jazeera Al Hamra branch: the number the storefront uses for WhatsApp.
 PHONE, PHONE_DISPLAY = "+971504825007", "050 482 5007"
 EMAIL = "info@alminapharmacy.com"  # The contact address the storefront's own Organization data gives.
-# Top-level paths the storefront already owns: a guide slug must never shadow one.
-RESERVED = {"about", "account", "admin", "api", "ar", "brands", "cart", "categories", "checkout", "collections", "contact",
-            "feeds", "foundation", "guides", "health-guides", "map", "offers", "pages", "privacy", "productdetails",
-            "products", "ras-al-khaimah", "receipt", "returns", "routines", "saved", "search", "sections", "shipping",
-            "shop", "sitemap", "sitemaps", "terms", "unsubscribe", "img", "assets"}
 
 
 class BuildError(Exception):
@@ -81,7 +76,7 @@ class Guide:
 
     @property
     def path(self) -> str:
-        return "/" + self.slug
+        return "/guides/" + self.slug
 
 
 # ── Guide list ──────────────────────────────────────────────────────────────────────────────
@@ -102,8 +97,6 @@ def load_guides() -> list[Guide]:
             raise BuildError(f"{where}: every column needs a value")
         if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", g.slug):
             raise BuildError(f"{where}: slug '{g.slug}' must be lower-case words joined by hyphens")
-        if g.slug in RESERVED:
-            raise BuildError(f"{where}: slug '{g.slug}' is already a storefront address")
         if g.slug in seen:
             raise BuildError(f"{where}: slug '{g.slug}' is listed twice")
         if not (BLOG / g.slug / "index.md").is_file():
@@ -197,10 +190,17 @@ class Renderer:
         """Resolve a link; the flag says whether it leaves the guides (store or another site)."""
         if url.startswith("/"):
             path = url.split("#")[0].split("?")[0].strip("/")
-            if path in self.slugs or path == "guides":
-                if path in self.slugs and path != self.guide.slug and not (BLOG / path).is_dir():
+            anchor = url[len(url.split("#")[0]):]
+            # A guide may be linked as /dark-spots or /guides/dark-spots; both resolve to its one address, /guides/dark-spots.
+            short = path[len("guides/"):] if path.startswith("guides/") else path
+            if short in self.slugs:
+                if short != self.guide.slug and not (BLOG / short).is_dir():
                     raise BuildError(f"{self.guide.slug}: link to missing guide {url}")
+                return f"/guides/{short}{anchor}", False
+            if path == "guides":
                 return url, False
+            if path.startswith("guides/"):
+                raise BuildError(f"{self.guide.slug}: link to missing guide {url}")
             return SITE + url, False
         if url.startswith(("https://", "http://", "mailto:", "tel:", "#")):
             return url, not url.startswith(("#", SITE))
@@ -761,7 +761,8 @@ def build() -> list[Guide]:
         (OUT / "img" / g.slug).mkdir(parents=True, exist_ok=True)
         for file, *_ in g.images:
             shutil.copy2(BLOG / g.slug / file, OUT / "img" / g.slug / file)
-        (OUT / f"{g.slug}.html").write_text(guide_page(g, guides), encoding="utf-8")
+        (OUT / "guides").mkdir(exist_ok=True)
+        (OUT / "guides" / f"{g.slug}.html").write_text(guide_page(g, guides), encoding="utf-8")
     (OUT / "guides.html").write_text(index_page(guides), encoding="utf-8")
     (OUT / "sitemap.xml").write_text(sitemap(guides), encoding="utf-8")
     (OUT / "robots.txt").write_text(robots(), encoding="utf-8")
@@ -792,7 +793,7 @@ def export_next(guides: list[Guide]) -> None:
         shutil.rmtree(static)
     shutil.copytree(OUT / "assets", static / "assets")
     shutil.copytree(OUT / "img", static / "img")
-    pages = {g.slug: {"title": g.title, "updated": g.updated.isoformat(), "html": for_storefront((OUT / f"{g.slug}.html").read_text(encoding="utf-8"))}
+    pages = {g.slug: {"title": g.title, "updated": g.updated.isoformat(), "html": for_storefront((OUT / "guides" / f"{g.slug}.html").read_text(encoding="utf-8"))}
              for g in guides}
     data = {"pages": pages, "hub": for_storefront((OUT / "guides.html").read_text(encoding="utf-8")),
             "llms": (OUT / "llms.txt").read_text(encoding="utf-8"),

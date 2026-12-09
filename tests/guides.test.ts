@@ -12,7 +12,7 @@ test('every guide has one public address, indexable, with a rewrite to its handl
   assert.equal(pages.length, guidePaths.length);
   for (const path of [...guidePaths, guideHubPath]) { assert.ok(isGuidePath(path), path); assert.ok(isPublicPath(path), path); assert.ok(guideRewrites().some(rule => rule.source === path), path); }
   assert.ok(isGuidePath('/llms.txt'));
-  assert.ok(!isGuidePath('/products') && !isGuidePath('/guides/extra') && !isGuidePath('/face-serums/'));
+  assert.ok(!isGuidePath('/products') && !isGuidePath('/guides/extra') && !isGuidePath('/guides/face-serums/') && !isGuidePath('/face-serums'));
 });
 
 test('the internal handler path is never public', () => {
@@ -22,7 +22,7 @@ test('the internal handler path is never public', () => {
 
 test('a guide is canonical at its own address and carries its structured data', () => {
   for (const [slug, page] of pages) {
-    assert.match(page.html, new RegExp(`<link rel="canonical" href="https://alminapharmacy.com/${slug}">`), slug);
+    assert.match(page.html, new RegExp(`<link rel="canonical" href="https://alminapharmacy.com/guides/${slug}">`), slug);
     const types = jsonLd(page.html).map(item => item['@type']);
     for (const type of ['BlogPosting', 'BreadcrumbList', 'FAQPage']) assert.ok(types.includes(type), `${slug} ${type}`);
   }

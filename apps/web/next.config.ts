@@ -4,6 +4,7 @@ import type { NextConfig } from 'next';
 import { readWebEnvironment } from '@almina/config/env';
 import { publicCacheEnabled, publicCacheRewrites } from './src/lib/public-cache';
 import { guideRewrites } from './src/lib/guides/paths';
+import { localeCookie } from './src/lib/i18n';
 import { permissionsPolicyRules } from './src/lib/security/permissions-policy';
 
 // Validate at dev/build/start, but never inject the resulting env into next.config.env.
@@ -60,6 +61,9 @@ const config: NextConfig = {
   },
   // Cacheable public pages (off unless PUBLIC_PAGE_CACHE=1 at build). Rewrites run after the proxy, which has already set the policy.
   async rewrites() { return { beforeFiles: [...publicCacheRewrites(process.env), ...guideRewrites()], afterFiles: [], fallback: [] }; },
+  // One guides section: the English /health-guides address, which held no published guide, goes to /guides. Arabic readers (who choose their
+  // language with a cookie) keep the Arabic page, since the guides are English only.
+  async redirects() { return [{ source: '/health-guides', missing: [{ type: 'cookie' as const, key: localeCookie, value: 'ar' }], destination: '/guides', permanent: true }]; },
   async headers() {
     return [{ source: '/:path*', headers: [
       { key: 'X-Frame-Options', value: 'DENY' },

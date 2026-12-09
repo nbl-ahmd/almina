@@ -65,7 +65,7 @@ robots.txt only asks: the storefront's server enforces the list, a plain static 
 The storefront (Next.js, `apps/web`) already serves `/sitemap.xml` and `/robots.txt` for the whole domain. If the
 guides go on the same domain, don't copy this site's `sitemap.xml` or `robots.txt` over those: add the guide URLs to
 the storefront sitemap (or list this one as a second sitemap) and keep the storefront's robots rules. The host must
-serve `/<slug>` from `<slug>.html` (Vercel `cleanUrls: true`). The existing `/health-guides` page should then
+serve `/guides/<slug>` from `guides/<slug>.html` (Vercel `cleanUrls: true`). The existing `/health-guides` page should then
 link or redirect to `/guides`.
 
 ## Serving from the storefront

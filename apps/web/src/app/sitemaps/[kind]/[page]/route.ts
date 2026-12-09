@@ -62,7 +62,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ kin
       ...(hasGuides ? ['/health-guides'] : []), guideHubPath, ...guidePaths, policyPaths.returns, policyPaths.shipping, policyPaths.terms, policyPaths.privacy];
     let entries: { path: string; lastmod?: string | undefined }[];
     // The guides carry the date they were last edited; every other static address is listed without one, as before.
-    const guideDates = new Map<string, string>([[guideHubPath, guidesData.hubUpdated], ...Object.entries(guidesData.pages).map(([slug, page]) => [`/${slug}`, page.updated] as [string, string])]);
+    const guideDates = new Map<string, string>([[guideHubPath, guidesData.hubUpdated], ...Object.entries(guidesData.pages).map(([slug, page]) => [`${guideHubPath}/${slug}`, page.updated] as [string, string])]);
     if (staticKind) entries = [...new Set([...staticPaths, ...editorial, ...eligibleCollections, ...brandPaths])].map(path => ({ path, lastmod: guideDates.get(path) }));
     else {
       const listed = (await sitemapPage(kind as 'products' | 'categories', page === 'first.xml' ? undefined : page.slice(0, -4))).entries;
