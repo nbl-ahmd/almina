@@ -97,10 +97,16 @@ function load(id: string, page: ReturnType<typeof ga4Page>) {
   gtag('js', new Date());
   gtag('set', page);
   gtag('config', id, { send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false });
-  const script = document.createElement('script');
-  script.async = true;
-  script.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
-  document.head.append(script);
+  // The commands above are queued in dataLayer, so nothing is lost by fetching the 190 KB library later: it replays them when it arrives.
+  // Fetching it during first load only competed with the page's own scripts and its main picture on a slow phone connection.
+  const inject = () => {
+    const script = document.createElement('script');
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
+    document.head.append(script);
+  };
+  const afterLoad = () => { if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(inject, { timeout: 3000 }); else setTimeout(inject, 1500); };
+  if (document.readyState === 'complete') afterLoad(); else window.addEventListener('load', afterLoad, { once: true });
 }
 
 /** `granted`: the shopper gave permission. Otherwise the event goes as a cookieless ping, reduced as anonymous counting is. */

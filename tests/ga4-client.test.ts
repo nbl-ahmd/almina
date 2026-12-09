@@ -4,9 +4,9 @@ import test from 'node:test';
 // The routing between PostHog and Google, with PostHog left off so only the Google tag is exercised.
 const origin = 'https://shop.example.invalid';
 const dataLayer: IArguments[] = [];
-const win = { location: { origin, hostname: 'shop.example.invalid', href: `${origin}/`, pathname: '/' } } as Record<string, unknown>;
+const win = { location: { origin, hostname: 'shop.example.invalid', href: `${origin}/`, pathname: '/' }, addEventListener: () => undefined, requestIdleCallback: (callback: () => void) => callback() } as Record<string, unknown>;
 Object.defineProperty(win, 'dataLayer', { get: () => dataLayer, set: () => undefined, configurable: true });
-Object.assign(globalThis, { window: win, document: { referrer: '', cookie: '', head: { append: () => undefined }, createElement: () => ({}) } });
+Object.assign(globalThis, { window: win, document: { readyState: 'complete', referrer: '', cookie: '', head: { append: () => undefined }, createElement: () => ({}) } });
 const pageViews = () => dataLayer.map(entry => Array.from(entry)).filter(([kind, name]) => kind === 'event' && name === 'page_view').length;
 const settings = { key: `phc_${'a'.repeat(40)}`, host: 'https://eu.i.posthog.com', cookieless: false, ga4: 'G-TEST1234', ga4Advanced: true };
 
