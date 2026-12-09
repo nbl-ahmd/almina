@@ -55,7 +55,7 @@ export async function Navigation({ locale = 'en', strict = false }: { locale?: L
 
 const groups: { title: MessageKey; aria: MessageKey; links: [MessageKey, string][] }[] = [
   { title: 'footerShop', aria: 'footerShopAria', links: [['linkCategories', '/categories'], ['linkOffers', '/offers'], ['linkShopBrands', '/brands']] },
-  { title: 'footerHelp', aria: 'footerHelpAria', links: [['linkGuides', '/health-guides'], ['linkAbout', '/about'], ['linkContact', '/contact'], ['linkBranches', '/ras-al-khaimah'], ['linkDelivery', '/contact#delivery']] },
+  { title: 'footerHelp', aria: 'footerHelpAria', links: [['linkGuides', '/health-guides'], ['linkProductGuides', '/guides'], ['linkAbout', '/about'], ['linkContact', '/contact'], ['linkBranches', '/ras-al-khaimah'], ['linkDelivery', '/contact#delivery']] },
   { title: 'footerAccount', aria: 'footerAccountAria', links: [['linkSaved', '/saved'], ['linkAccount', '/account'], ['linkCart', '/cart']] },
 ];
 
@@ -72,7 +72,8 @@ export function Footer({ telemetryEnabled = false, analytics, orderSource = fals
       </div>
       {groups.map(group => <nav key={group.title} aria-label={t(locale, group.aria)}>
         <h2>{t(locale, group.title)}</h2>
-        {group.links.map(([key, href]) => <Link href={locale === 'ar' && href === '/ras-al-khaimah' ? '/ar/ras-al-khaimah' : href} key={key}>{t(locale, key)}</Link>)}
+        {/* The product guides are English only, so the Arabic footer does not send readers to them. */}
+        {group.links.filter(([, href]) => !(locale === 'ar' && href === '/guides')).map(([key, href]) => <Link href={locale === 'ar' && href === '/ras-al-khaimah' ? '/ar/ras-al-khaimah' : href} key={key}>{t(locale, key)}</Link>)}
       </nav>)}
       <div className="footer-contact">
         <h2>{t(locale, 'footerTalk')}</h2>
