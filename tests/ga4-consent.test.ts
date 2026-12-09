@@ -61,12 +61,13 @@ test('the cookie popup says what happens on refusal when Google gets cookieless 
 type Fake = { dataLayer: IArguments[]; cookies: Map<string, string>; scripts: number };
 function fakeBrowser(): Fake {
   const fake: Fake = { dataLayer: [], cookies: new Map([['_ga', '1'], ['_ga_TEST', '2'], ['cart', '3']]), scripts: 0 };
-  const win = { location: { origin, hostname: 'shop.example.invalid', href: `${origin}/products/panadol--PD1`, pathname: '/products/panadol--PD1' } } as Record<string, unknown>;
+  const win = { location: { origin, hostname: 'shop.example.invalid', href: `${origin}/products/panadol--PD1`, pathname: '/products/panadol--PD1' },
+    addEventListener: () => undefined, requestIdleCallback: (callback: () => void) => callback() } as Record<string, unknown>;
   Object.defineProperty(win, 'dataLayer', { get: () => fake.dataLayer, set: (value: IArguments[]) => { fake.dataLayer = value; }, configurable: true });
   Object.assign(globalThis, {
     window: win,
     document: {
-      referrer: `${origin}/products/panadol--PD1`, head: { append: () => { fake.scripts++; } }, createElement: () => ({}),
+      readyState: 'complete', referrer: `${origin}/products/panadol--PD1`, head: { append: () => { fake.scripts++; } }, createElement: () => ({}),
       get cookie() { return [...fake.cookies].map(([name, value]) => `${name}=${value}`).join('; '); },
       set cookie(value: string) { const [pair] = value.split(';'); const [name] = pair!.split('='); if (/Max-Age=0/.test(value)) fake.cookies.delete(name!.trim()); },
     },
