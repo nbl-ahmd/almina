@@ -17,6 +17,7 @@
     "./delivery-emirates": "./src/delivery-emirates.ts",
     "./marketing-attribution": "./src/marketing-attribution.ts",
     "./media": "./src/media.ts",
+    "./rich-text": "./src/rich-text.ts",
     "./search": "./src/search.ts"
   }
 }

@@ -1,4 +1,5 @@
 import { AssistCard } from './assist-card';
+import { richTextToPlain } from '@almina/contracts/rich-text';
 import { CurrencyAmount } from './currency-amount';
 import { TruckIcon, ChevronRightIcon, ArrowReturnIcon } from './storefront-icons';
 import { brandSlug } from '../lib/catalog/merchandising';
@@ -139,7 +140,7 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
               <AddToCart locale={locale} signal={signal} key={product._id} id={product._id} name={product.name} stock={product.stock} quantityPicker />
             </div>
           </ProductPurchaseDock>
-          {product.warnings && <p className="product-purchase-warnings text-sm leading-relaxed">{product.warnings}</p>}
+          {product.warnings && <p className="product-purchase-warnings text-sm leading-relaxed">{richTextToPlain(product.warnings)}</p>}
           {product.summary && <p className="product-summary my-4 text-sm leading-relaxed">{product.summary}</p>}
 
           {product.stock <= 0 && <div className="stock-assist"><AssistCard source="out_of_stock" term={product.name} /></div>}

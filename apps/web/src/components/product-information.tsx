@@ -4,24 +4,9 @@ import Link from './app-link';
 import type { Product } from '../lib/catalog/model';
 import { categoryHref } from '../lib/catalog/model';
 import { Icon } from './storefront-icon';
+import { RichText } from './rich-text';
 
-const sectionTitles = new Set(['Key benefits', 'Suitable for', 'Pack details']);
-
-/** Plain text only: preserve older descriptions and never interpret imported HTML. */
-function Description({ text }: { text: string }) {
-  return <div className="product-prose space-y-5 text-sm leading-7 wrap-anywhere">
-    {text.split(/\n\s*\n/).filter(block => block.trim()).map((block, index) => {
-      const lines = block.trim().split('\n');
-      const heading = sectionTitles.has(lines[0] ?? '') ? lines.shift() : undefined;
-      const bullets = lines.length > 0 && lines.every(line => /^[•*-]\s+/.test(line));
-      return <div key={index}>
-        {heading ? <h3 className="mb-2 text-base font-bold">{heading}</h3> : null}
-        {bullets ? <ul className="m-0 list-disc space-y-1 pl-5">{lines.map((line, item) => <li key={item}>{line.replace(/^[•*-]\s+/, '')}</li>)}</ul>
-          : <p className="m-0 whitespace-pre-wrap">{lines.join('\n')}</p>}
-      </div>;
-    })}
-  </div>;
-}
+const Description = ({ text }: { text: string }) => <RichText text={text} />;
 
 export async function ProductInformation({ product }: { product: Product }) {
   const locale = await getLocale();

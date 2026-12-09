@@ -22,6 +22,7 @@ import { useConfirm } from "./confirm-dialog";
 import { whatsappRetryKey } from '../../lib/admin/whatsapp-retry';
 import { readCatalogueContext, type CatalogueContext, type ProductPlacement, type Taxonomy } from '@almina/contracts';
 import { CategoryPicker } from './category-picker';
+import { RichTextField } from './rich-text-field';
 import { PlacementsPicker } from './placements-picker';
 import { editorHref, listHref } from '../../lib/admin/catalogue-links';
 import { nextInQueue } from '../../lib/admin/catalogue-client';
@@ -35,6 +36,7 @@ export type FieldKind =
   | "email"
   | "search"
   | "textarea"
+  | "richtext"
   | "select"
   | "segmented"
   | "toggle"
@@ -91,6 +93,7 @@ function resolveKind(field: Field): FieldKind {
   if (field.kind) return field.kind;
   if (field.type === "hidden") return "hidden";
   if (field.type === "file") return "file";
+  if (field.type === "richtext") return "richtext";
   if (field.type === "textarea") return "textarea";
   if (field.options) return isBooleanOptions(field) ? "toggle" : "select";
   if (field.type === "password") return "password";
@@ -105,7 +108,7 @@ function resolveKind(field: Field): FieldKind {
 function isWide(field: Field, kind: FieldKind) {
   if (field.span === "full") return true;
   if (field.span === "half") return false;
-  return kind === "textarea" || kind === "file" || kind === "tags";
+  return kind === "textarea" || kind === "richtext" || kind === "file" || kind === "tags";
 }
 
 function FieldShell({
@@ -369,6 +372,9 @@ function renderField(field: Field) {
         ))}
       </select>
     );
+  } else if (kind === "richtext") {
+    control = <RichTextField id={id} name={field.name} value={field.value} max={Number(field.max) || 4000} rows={field.rows ?? 5}
+      required={field.required} label={field.label} describedBy={describedBy} placeholder={field.placeholder} />;
   } else if (kind === "textarea") {
     control = (
       <textarea className={textareaClass}
