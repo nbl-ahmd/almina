@@ -8,7 +8,7 @@ import { GrowthActivity } from './growth-activity';
 import { getLocale } from '../lib/server/i18n';
 import { shopText as u } from '../lib/i18n-storefront';
 import { RecordProductView } from './recently-viewed';
-import { ReminderSignup } from './customer-reminders';
+import { ProductReminder } from './product-reminder';
 import { ProductReviews } from './product-reviews';
 import { SaveProduct } from './save-product';
 import { ShareProduct } from './share-product';
@@ -150,7 +150,7 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
             <li><Link href="/shipping"><TruckIcon className="pdp-info-icon" aria-hidden="true" /><span><strong>{locale === 'ar' ? 'توصيل مجاني في رأس الخيمة' : 'Free delivery in Ras Al Khaimah'}</strong><small>{locale==='ar'?'يتم تأكيد الإجمالي النهائي عند إتمام الطلب.':'Your final total is confirmed at checkout.'}</small></span><ChevronRightIcon className="pdp-info-chevron rtl:rotate-180" aria-hidden="true" /></Link></li>
             <li><Link href="/returns"><ArrowReturnIcon className="pdp-info-icon" aria-hidden="true" /><span><strong>{u(locale, 'Returns & refunds')}</strong><small>{u(locale, 'How returns work for pharmacy items.')}</small></span><ChevronRightIcon className="pdp-info-chevron rtl:rotate-180" aria-hidden="true" /></Link></li>
           </ul>
-          {product.productType === 'general' && product.contentReviewed === true && <ReminderSignup locale={locale} key={product._id} productId={product._id} stock={product.stock} />}
+          {product.productType === 'general' && product.contentReviewed === true && <ProductReminder locale={locale} key={product._id} productId={product._id} stock={product.stock} />}
         </div>
       </div>
       <ProductInformation product={product} />
