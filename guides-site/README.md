@@ -67,3 +67,7 @@ guides go on the same domain, don't copy this site's `sitemap.xml` or `robots.tx
 the storefront sitemap (or list this one as a second sitemap) and keep the storefront's robots rules. The host must
 serve `/<slug>` from `<slug>.html` (Vercel `cleanUrls: true`). The existing `/health-guides` page should then
 link or redirect to `/guides`.
+
+## Serving from the storefront
+
+Run `python3 tools/build-blog.py --next` to export the pages into `apps/web`. See `docs/migration/GUIDES_2026-12-09.md`.

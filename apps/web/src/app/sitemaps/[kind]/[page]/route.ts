@@ -8,6 +8,8 @@ import { getWebEnvironment } from '../../../../lib/server/env';
 import { sitemapPage, xmlResponse, unavailableSitemap } from '../../../../lib/server/sitemap';
 import { policyPaths } from '../../../../lib/policies';
 import { arabicLocalPaths, localPaths } from '../../../../lib/local-seo';
+import { guideHubPath, guidePaths } from '../../../../lib/guides/paths';
+import { guidesData } from '../../../../lib/guides/generated';
 export const dynamic = 'force-dynamic';
 /** The same rule that marks a category page noindex, so the sitemap never submits one. A few reads at a time. */
 async function withProducts<T>(items: readonly T[], filter: (item: T) => Parameters<typeof categoryHasNoProducts>[0]) {
@@ -57,9 +59,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ kin
       }
     }
     const staticPaths = ['/', '/products', '/categories', '/offers', '/about', '/contact', ...localPaths, ...arabicLocalPaths, '/brands',
-      ...(hasGuides ? ['/health-guides'] : []), policyPaths.returns, policyPaths.shipping, policyPaths.terms, policyPaths.privacy];
+      ...(hasGuides ? ['/health-guides'] : []), guideHubPath, ...guidePaths, policyPaths.returns, policyPaths.shipping, policyPaths.terms, policyPaths.privacy];
     let entries: { path: string; lastmod?: string | undefined }[];
-    if (staticKind) entries = [...new Set([...staticPaths, ...editorial, ...eligibleCollections, ...brandPaths])].map(path => ({ path }));
+    // The guides carry the date they were last edited; every other static address is listed without one, as before.
+    const guideDates = new Map<string, string>([[guideHubPath, guidesData.hubUpdated], ...Object.entries(guidesData.pages).map(([slug, page]) => [`/${slug}`, page.updated] as [string, string])]);
+    if (staticKind) entries = [...new Set([...staticPaths, ...editorial, ...eligibleCollections, ...brandPaths])].map(path => ({ path, lastmod: guideDates.get(path) }));
     else {
       const listed = (await sitemapPage(kind as 'products' | 'categories', page === 'first.xml' ? undefined : page.slice(0, -4))).entries;
       entries = kind === 'categories' ? await withProducts(listed, item => ({ category: item.id })) : listed;

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
 import { readWebEnvironment } from '@almina/config/env';
 import { publicCacheEnabled, publicCacheRewrites } from './src/lib/public-cache';
+import { guideRewrites } from './src/lib/guides/paths';
 import { permissionsPolicyRules } from './src/lib/security/permissions-policy';
 
 // Validate at dev/build/start, but never inject the resulting env into next.config.env.
@@ -58,7 +59,7 @@ const config: NextConfig = {
     dangerouslyAllowSVG: false,
   },
   // Cacheable public pages (off unless PUBLIC_PAGE_CACHE=1 at build). Rewrites run after the proxy, which has already set the policy.
-  async rewrites() { return { beforeFiles: publicCacheRewrites(process.env), afterFiles: [], fallback: [] }; },
+  async rewrites() { return { beforeFiles: [...publicCacheRewrites(process.env), ...guideRewrites()], afterFiles: [], fallback: [] }; },
   async headers() {
     return [{ source: '/:path*', headers: [
       { key: 'X-Frame-Options', value: 'DENY' },
