@@ -38,6 +38,13 @@ subcategory, selected paths as removable chips, children of a chosen parent show
 picker without ordering buttons. Optional lists are disclosures that show their count and open when filled. Errors sit
 under their field and repeat beside Save. State who is excluded and when a rule is read differently from how it was saved.
 
+## Product text editor
+Description, usage, ingredients, warnings and storage use `RichTextField` (`kind: 'richtext'`, with `max`). It is a textarea with a
+toolbar (bold, heading, bulleted list, numbered list, Ctrl/Cmd+B) and a Write / Preview switch. The saved value stays plain text
+with a small Markdown subset (`**bold**`, `## heading`, `- item`, `1. item`, blank line between paragraphs), defined once in
+`packages/contracts/src/rich-text.ts`. The storefront and the preview render it with `RichText` (elements only, never HTML);
+JSON-LD, product feeds and one-line warnings use `richTextToPlain`. The textarea stays in the form while the preview shows.
+
 ## Data table
 - Header row soft fill, 12px uppercase-free labels, 13px.
 - Zebra rows on soft fill; hover darkens slightly; the row is a link target when it opens a detail.

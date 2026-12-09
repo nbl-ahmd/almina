@@ -1,4 +1,5 @@
 import { familyProfile, sameFamilyIdentity, optionFields, optionLabels } from '@almina/contracts';
+import { richTextToPlain } from '@almina/contracts/rich-text';
 import type { Metadata } from 'next';
 import type { Product } from './catalog/model';
 import { productHref, displayPrice } from './catalog/model';
@@ -124,7 +125,7 @@ function baseProductData(origin: string, product: Product, images: string[], shi
     // Only what staff recorded; never inferred from the brand.
     ...(product.manufacturer?{manufacturer:{'@type':'Organization',name:product.manufacturer}}:{}),
     ...(product.condition?{itemCondition:`https://schema.org/${{new:'NewCondition',used:'UsedCondition',refurbished:'RefurbishedCondition'}[product.condition]}`}:{}) ,
-    ...(product.description ? { description: product.description } : {}),
+    ...(product.description ? { description: richTextToPlain(product.description) } : {}),
     // Keep the visible missing-photo state, but never present a placeholder to
     // Google as a product photograph merely to pass required-field checks.
     ...(photos.length ? { image: photos } : {}),
