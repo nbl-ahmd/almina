@@ -1,0 +1,46 @@
+# Al Mina Pharmacy care & buying guides
+# Search engines, readers and AI search assistants may read every page.
+
+User-agent: *
+Allow: /
+
+# OpenAI search and ChatGPT browsing
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+# Anthropic search and Claude browsing
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+# Perplexity search and browsing
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Perplexity-User
+Allow: /
+
+# Refused: AI training crawlers, SEO tool crawlers and other bulk crawlers that cost page renders and bring no customers.
+# Same list as the storefront's robots.txt and server.
+User-agent: meta-externalagent
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: PetalBot
+User-agent: Amazonbot
+User-agent: AhrefsBot
+User-agent: SemrushBot
+User-agent: MJ12bot
+User-agent: DotBot
+User-agent: SERankingBacklinksBot
+User-agent: DataForSeoBot
+User-agent: BLEXBot
+Disallow: /
+
+Sitemap: https://alminapharmacy.com/sitemap.xml

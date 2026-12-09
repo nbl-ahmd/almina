@@ -16,6 +16,7 @@ import { knownProductPaths, knownPublicPaths } from './lib/public-cache-known';
 import { scriptPolicy } from './lib/security/script-policy';
 import { analyticsAssetsOrigin } from './lib/analytics/policy';
 import { localeCookie } from './lib/i18n';
+import { isGuideInternalPath, isGuidePath } from './lib/guides/paths';
 export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const isMediaHost = request.nextUrl.hostname === new URL(mediaOrigin).hostname;
   if (request.nextUrl.pathname.startsWith('/media/') || isMediaHost) {
@@ -41,6 +42,10 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const userAgent = request.headers.get('user-agent');
   if (refusedAsCrawler(userAgent) && isCrawlerRefusalPath(request.nextUrl.pathname)) return refuse('This site is not available to this crawler.\n');
   if (isSearchPage(request.nextUrl.pathname) && refusedOnSearch(userAgent)) return refuse('Search is not available to automated clients.\n');
+  // The guide pages are fixed files with their own hash-based policy and cache headers, set where they are served. Their internal
+  // handler is reached only through next.config's rewrite, which runs after this proxy, never by URL.
+  if (isGuideInternalPath(request.nextUrl.pathname)) return new NextResponse('Not found\n', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' } });
+  if (isGuidePath(request.nextUrl.pathname)) return NextResponse.next();
   const destination = legacyAdminDestination(request.nextUrl.pathname);
   if (destination) {
     const target = new URL(destination, request.url);
@@ -122,4 +127,4 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
 }
 // Every excluded path saves a proxy run. Product images (/media/) are validated by their own route handler, including
 // on the media host; the rest are fixed public files that need no nonce. The media host's other paths still run here.
-export const config = { matcher: ['/((?!_next/static|_next/image|media/|og/|currency/dirham\\.svg$|favicon-16x16\\.png$|maskable-(?:192x192|512x512)\\.png$|admin/manifest\\.webmanifest$|favicon\\.ico$|design/.*\\.(?:png|jpe?g|webp|svg|avif)$|logo\\.png$|product-placeholder\\.svg$|manifest\\.json$|service-worker\\.js$|android-chrome-(?:192x192|512x512)\\.png$|apple-touch-icon\\.png$|favicon-32x32\\.png$|admin/worker\\.js$|templates/recovery-products\\.xlsx$).*)'] };
+export const config = { matcher: ['/((?!_next/static|_next/image|media/|og/|guides-static/|currency/dirham\\.svg$|favicon-16x16\\.png$|maskable-(?:192x192|512x512)\\.png$|admin/manifest\\.webmanifest$|favicon\\.ico$|design/.*\\.(?:png|jpe?g|webp|svg|avif)$|logo\\.png$|product-placeholder\\.svg$|manifest\\.json$|service-worker\\.js$|android-chrome-(?:192x192|512x512)\\.png$|apple-touch-icon\\.png$|favicon-32x32\\.png$|admin/worker\\.js$|templates/recovery-products\\.xlsx$).*)'] };
