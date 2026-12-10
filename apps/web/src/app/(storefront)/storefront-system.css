@@ -294,6 +294,10 @@
     .tile-stepper button:hover:not(:disabled) { background: var(--qc-action-tint); }
   }
   .product-grid, .home-product-grid { gap: 10px; }
+  /* A listing has 30 cards; the browser need not style, lay out or paint the ones far below the screen until they near it. Measured on the
+     live page: the first 8 cards stay always rendered (first screen and what a quick scroll reaches), the rest remember their real height
+     once seen. Card heights run 295 to 368 px on a phone, so 330 px is the stand-in until then. */
+  .catalog-layout .product-grid > .product-card:nth-child(n+9) { content-visibility: auto; contain-intrinsic-size: auto 330px; }
   .compact-product-card { border: 1px solid var(--qc-line); border-radius: var(--qc-r-lg); padding: 10px; }
   .compact-product-media { border-radius: var(--qc-r-md); background: var(--qc-well); }
   .catalog-filters { border-radius: var(--qc-r-lg); }
