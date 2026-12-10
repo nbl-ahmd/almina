@@ -3,7 +3,7 @@ import {
   catalogueGapLabels, catalogueGaps, enrichmentExportLimit, enrichmentScopeLabels, enrichmentScopes,
   type CatalogueFilter, type CatalogueGap, type EnrichmentQuery, type EnrichmentQueue, type QualityReport,
 } from '@almina/contracts';
-import Link from '../app-link';
+import Link from './link';
 import { Card, Note, PageHeader, buttonVariants, cn } from './ui';
 import { EnrichmentImport, EnrichmentTable, type QueueRow } from './catalogue-quality-actions';
 import { editorHref, listHref } from '../../lib/admin/catalogue-links';

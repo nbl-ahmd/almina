@@ -1,9 +1,9 @@
 "use client";
-/* eslint-disable @next/next/no-location-assign-relative-destination -- Revoked sessions discard privileged router state. */
+import { useAdminPaths } from './paths';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { BellAlertIcon, BellSlashIcon } from '@heroicons/react/24/outline';
-import Link from '../app-link';
+import Link from './link';
 import { receivingSignalSchema, waitingMinutes } from '../../lib/admin/receiving';
 import { connectOrderStream } from '../../lib/admin/order-stream-client';
 import { getOrderAlarm } from '../../lib/admin/order-alarm';
@@ -22,6 +22,7 @@ const waiting = (minutes: number) => minutes >= 1440 ? `${Math.floor(minutes / 1
 /** Order inbox signals. One server-sent-events stream carries tiny invalidations; the page refetches only when something changed.
  *  Nothing is polled while the stream is healthy, and nothing runs while the tab is hidden. */
 export function OrderMonitor() {
+  const { admin: adminHref } = useAdminPaths();
   const router = useRouter();
   const [link, setLink] = useState<LinkState>('connecting');
   const alarm = getOrderAlarm();
@@ -80,7 +81,7 @@ export function OrderMonitor() {
       reading = true;
       try {
         const result = await fetch('/api/admin/orders/receiving', { cache: 'no-store' });
-        if (result.status === 401 || result.status === 403) { window.location.assign('/admin/login'); return; }
+        if (result.status === 401 || result.status === 403) { window.location.assign(adminHref('/admin/login')); return; }
         if (!result.ok) throw new Error();
         const summary: unknown = await result.json();
         const signature = JSON.stringify(summary);
@@ -104,7 +105,7 @@ export function OrderMonitor() {
       disconnect = connectOrderStream({
         onReady: live,
         onOrders: () => { live(); void readReceiving(true); window.dispatchEvent(new Event('almina:notifications-changed')); },
-        onRevoked: () => { window.location.assign('/admin/login'); },
+        onRevoked: () => { window.location.assign(adminHref('/admin/login')); },
         onDown: startGapTimer,
       });
     }
@@ -148,7 +149,7 @@ export function OrderMonitor() {
       window.removeEventListener('pagehide', close);
       window.removeEventListener('pageshow', comeBack); window.removeEventListener('focus', comeBack);
     };
-  }, [router, alarm]);
+  }, [router, alarm, adminHref]);
 
   const age = waitingMinutes(oldest, clock ?? 0);
   const item = 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs text-ink-2 no-underline outline-0 first:pl-0 hover:text-ink focus-visible:outline-2 focus-visible:outline-ink';

@@ -1,6 +1,6 @@
 # Plan: admin on `admin.alminapharmacy.com` (10 December 2026)
 
-Status: **Stage 1 code is written; nothing is deployed** (see "Stage 1 as built"). Later stages are not started. Estimates and the file list come from reading the code, not from a trial run.
+Status: **Stages 1 to 5 are written and tested locally; nothing is deployed and no production setting has changed.** Roll out with "Going live" below.
 
 ## Goal
 | | Today | Finished |
@@ -23,9 +23,11 @@ to one host, so a separate host closes that path. This does not speed anything u
 ## Rule for every stage: local first, deploy only when it is right
 1. Make the change on a branch and run it locally. Nothing is merged or deployed while it is being built. Merging to
    `master` may deploy, so do not merge early.
-2. Run `npm run typecheck`, `npm run lint`, `npm run test:unit`, `npm run test:api`, `npm run test:security`,
-   `npm run build:foundation` and `npm run test:e2e:smoke` (with `AL_MINA_ISOLATED_BUILD=1`). Add tests for the new
-   host rules and origin checks.
+2. While a stage is being built, run `npm run check:quick -- <browser specs for the area changed>` (about 5 minutes).
+   Add tests for the new host rules and origin checks. **Before any production deploy, `npm run check:ship` must pass**
+   on the exact commit being shipped: the quick checks plus integration tests, every browser test, the admin specs again
+   on the second address, and the SEO check (about an hour). Owner's decision of 10 December 2026: this long run comes
+   after the stages are built, when the migration is ready to ship.
 3. Test both hosts by hand locally, for example `localhost` as the shop and `admin.localhost` as the admin (confirm in
    Stage 1 that sign-in cookies work this way in the browsers used).
 4. Go through the stage's checklist. Deploy only when every item passes and the shop, checkout, account and wholesale
@@ -92,6 +94,15 @@ Local testing used `localhost` against `127.0.0.1` for sign-in and admin work, a
 Test the whole checklist below on `admin.alminapharmacy.com` and fix what fails (locally first). Only you or a test
 account use the new host; staff stay on the old address. Nothing is removed yet.
 
+#### Stage 2 as built, local part (10 December 2026)
+- `E2E_ADMIN_HOST=second` runs the admin browser specs on the second address; their shopper steps stay on the shop.
+- Fixed: the homepage draft preview. It was redirected to the shop, where there is no staff session, so it showed the
+  live page. `/?preview=layout` is now served on the admin host.
+- Staff email and push-notification links still open the old address until Stage 4.
+- The admin manifest and notification worker use relative paths, so they need no change before Stage 3.
+- One browser test (coupons) fails on this branch because of the API's shared request limit, fixed separately on
+  `claude/pensive-borg-c546c0`. `check:ship` cannot be fully green until that is merged here.
+
 ### Stage 3. Remove `/admin` from the new host
 Staff have not moved yet, so the old shop-domain addresses (`/admin/...`) must keep working at the same time.
 1. In `proxy.ts`, on the admin host only, rewrite `/orders` to the `/admin/orders` page, and `/` to `/admin`. Leave
@@ -133,6 +144,41 @@ These do not depend on the move and can be brought forward at any time. The move
   Vercel firewall (check current rules first), or pass the address with proof that it came from the web app. Never trust
   a plain forwarded header: the API is public.
 
+## Stages 3 to 5 as built (10 December 2026)
+One web setting, `ADMIN_HOST_MODE`, applies on top of `ADMIN_ORIGIN`. A value other than `shared` without a separate
+`ADMIN_ORIGIN` fails the build. Changing it needs a redeploy, not a code change.
+
+| Value | Stage | Admin address | Shop address |
+|---|---|---|---|
+| unset or `shared` | 1, 2 | admin under `/admin`; shop pages go to the shop | unchanged |
+| `short` | 3 | `/orders`, `/login`, `/`; `/admin/...` redirects to the short form | unchanged |
+| `moved` | 4 | admin pages, admin requests and their files only | `/admin/...` redirects across; admin requests are 404 |
+| `closed` | 5 | as `moved` | `/admin/...` is 404 |
+
+- From `moved`, staff changes are accepted only from the admin address, whatever path is used.
+- The routing rules are in `apps/web/src/lib/security/admin-origin.ts` (tested in `tests/admin-origin.test.ts` and
+  `tests/e2e/admin-host.spec.ts`). Admin code writes `/admin/...` and uses `components/admin/link.tsx` and
+  `useAdminPaths()`; links to the shop from the admin use `shop()`.
+- The admin address has its own manifest and registers the notification worker for the whole host. The header rules for
+  that are matched by the host name `admin.<domain>`, so the admin address must start with `admin.`.
+- No API code changed. Staff email links keep the `/admin/orders/...` form and arrive through the redirect.
+- The homepage draft preview still renders a shop page on the admin address. Links clicked inside it may open admin
+  screens. Moving it under `/admin/...` would remove both oddities.
+- A device that keeps the old installed app may still get a plain "new activity" notification; remove that app.
+
+## Going live (each step needs the owner's go-ahead)
+0. Merge the request-limit fix into this branch and run `npm run check:ship` on the final commit.
+1. Stage 1 deploy steps 1 to 5 above (`ADMIN_HOST_MODE` unset), then the Stage 2 live checks.
+2. Vercel: `ADMIN_HOST_MODE=short`, redeploy. **Open `https://admin.alminapharmacy.com/` at once** and confirm it reaches
+   sign-in without a redirect loop (a local server looped when it listened on a different name than it was visited by,
+   so check this on the real host). Then the whole checklist, including installing the app and a notification on a phone.
+3. Tell branches. Vercel: `ADMIN_HOST_MODE=moved`, redeploy. Render (API): `ADMIN_ORIGIN=https://admin.alminapharmacy.com`
+   so staff emails point there. Everyone signs in again, installs the app and turns notifications on.
+4. Weeks later: `ADMIN_HOST_MODE=closed`.
+
+Rollback at any step: set `ADMIN_HOST_MODE` back one value (`short` makes the shop address work again) and redeploy.
+Keep `ADMIN_ORIGIN` set. Staff sign in again on the address they move back to.
+
 ## Checklist (stages 1 to 4)
 - Sign in, sign out, sign out everywhere; administrator, staff and branch accounts.
 - Order list, order status change, receipts, live alerts and the new-order sound.
@@ -150,7 +196,7 @@ a test notification and hears the new-order sound.
 
 ## Rollback
 - Stages 1 to 3: redeploy the previous release if needed. Staff are still on the old address, which keeps working.
-- Stage 4: turn the setting off and unset `ADMIN_ORIGIN`, so `/admin` works on the shop host again. Staff sign in again
+- Stage 4: set `ADMIN_HOST_MODE=short`, so `/admin` works on the shop host again. Staff sign in again
   and may need to turn notifications back on. Links already sent in the short form still open on the admin host.
 - Stage 5: turn the redirect back on.
 

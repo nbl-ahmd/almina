@@ -11,7 +11,7 @@ import { adminPortal, cn } from './cn';
 import { Button } from './shadcn/button';
 import { Switch } from './shadcn/switch';
 import { Badge } from './ui';
-import Link from '../app-link';
+import Link from './link';
 import { editorHref } from '../../lib/admin/catalogue-links';
 import { withRateLimitRetry } from '../../lib/admin/catalogue-client';
 import { codeCandidates, imageFiles, photoTypes, uploadWithReceipt } from '../../lib/admin/photo-upload';

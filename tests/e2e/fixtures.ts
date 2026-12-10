@@ -1,6 +1,10 @@
+import { adminRoute } from '../../apps/web/src/lib/security/admin-origin';
 import { test as base, expect, type Page, type APIRequestContext, type Locator } from '@playwright/test';
 export const commerceOrigin = 'http://127.0.0.1:4730';
-export const adminOrigin = 'http://127.0.0.1:4720';
+// The admin test server answers as the shop on 127.0.0.1 and as the admin host on localhost. Admin specs use adminOrigin,
+// so E2E_ADMIN_HOST=second runs them all on the admin host; their shopper steps use adminShopOrigin, as the shop does.
+export const adminShopOrigin = 'http://127.0.0.1:4720';
+export const adminOrigin = process.env.E2E_ADMIN_HOST === 'second' ? 'http://localhost:4720' : adminShopOrigin;
 export const customer = { name: 'Synthetic', mobile: '0501234567', email: 'synthetic@example.invalid',
   emirate: 'Ras al-Khaimah', city: 'City A', address: 'Synthetic address', payment: 'cash' };
 export const productId = 'bbbbbbbbbbbbbbbbbbbbbbbb';
@@ -9,15 +13,25 @@ export const test = base.extend<{ isolatedNetwork: void; expectedReactBoundaryFa
   isolatedNetwork: [async ({ page, expectedReactBoundaryFailure }, use) => {
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
+    // On the admin address, note anything the moved admin host would stop serving: such a request breaks a screen after the move.
+    const refusedAfterMove: string[] = [];
+    if (process.env.E2E_ADMIN_HOST === 'second') page.context().on('request', sent => {
+      const url = new URL(sent.url());
+      if (url.origin !== adminOrigin || url.pathname.startsWith('/__')) return;
+      const route = adminRoute(new Request(url, { method: sent.method(), headers: { host: url.host, ...(sent.resourceType() === 'document' ? { 'sec-fetch-dest': 'document' } : {}) } }),
+        { WEB_ORIGIN: adminShopOrigin, ADMIN_ORIGIN: adminOrigin, ADMIN_HOST_MODE: 'moved' });
+      if (route.kind === 'notFound' || (route.kind === 'redirect' && route.to.origin !== adminOrigin)) refusedAfterMove.push(`${sent.method()} ${url.pathname}`);
+    });
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
-      if (['127.0.0.1', 'localhost'].includes(url.hostname)) { await route.continue(); return; }
+      if (['127.0.0.1', 'localhost'].includes(url.hostname) || url.hostname.endsWith('.localhost')) { await route.continue(); return; }
       if (route.request().resourceType() === 'image') {
         await route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#eee"/></svg>' }); return;
       }
       await route.abort('blockedbyclient');
     });
     await use();
+    expect(refusedAfterMove, 'Requests the moved admin host would refuse').toEqual([]);
     if (expectedReactBoundaryFailure) {
       // React 419 reports intentional aborted SSR Suspense boundaries; every other error fails.
       // Reporting depends on hydration timing; an observed error boundary is asserted in the test.

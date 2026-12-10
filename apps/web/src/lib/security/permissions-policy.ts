@@ -8,6 +8,7 @@
  */
 const closed = 'camera=(), microphone=(), geolocation=(), payment=()';
 const storefront = 'camera=(), microphone=(), geolocation=(self), payment=()';
+export const adminPermissionsPolicy = closed;
 /** Order matters: Next applies every matching rule, and a later rule with the same key wins. */
 export const permissionsPolicyRules = [
   { source: '/:path*', value: storefront },

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, reset, login, adminOrigin, productId, saveProductButton, savedToast, chooseBrand, streamSettled } from './fixtures';
+import { test, expect, reset, login, adminOrigin, adminShopOrigin, productId, saveProductButton, savedToast, chooseBrand, streamSettled } from './fixtures';
 
 test.beforeEach(async ({ request }) => { await reset(request); });
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
@@ -80,7 +80,7 @@ test('staff list one product in several categories, and every one of those pages
   const shop = await context.newPage();
   await shop.addInitScript(() => localStorage.setItem('almina.delivery-skip.v1', String(Date.now())));
   const listed = async (id: string) => {
-    await shop.goto(adminOrigin + `/categories/place--${id}`);
+    await shop.goto(adminShopOrigin + `/categories/place--${id}`);
     await expect(shop.getByRole('link', { name: /Synthetic care product/ }).first()).toBeVisible();
     // A card links to the product from its picture and its name: one product means one address.
     return new Set(await shop.locator('a[href*="/products/"]').evaluateAll(links => links.map(link => link.getAttribute('href'))));

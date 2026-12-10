@@ -66,7 +66,7 @@ test('signed-out wholesale portal has no guest or public enrollment switch',asyn
 });
 
 test('admin can configure a profile, verified business and invitation',async({page})=>{
- const {login,adminOrigin}=await import('./fixtures');await login(page);
+ const {login,adminOrigin, adminShopOrigin}=await import('./fixtures');await login(page);
  let accounts:unknown[]=[];
  await page.route('**/api/growth/admin/categories',route=>route.fulfill({json:{data:[]}}));
  await page.route('**/api/wholesale/admin/**',async route=>{
@@ -89,7 +89,7 @@ test('admin can configure a profile, verified business and invitation',async({pa
  await page.getByRole('button',{name:'Save business',exact:true}).click();
  await expect(page.getByRole('status').filter({hasText:'Business saved'})).toBeVisible();
  await page.getByRole('button',{name:'Create and email invitation'}).click();
- await expect(page.getByLabel('Private invitation link',{exact:true})).toHaveValue(adminOrigin+'/wholesale?invite='+'a'.repeat(43));
+ await expect(page.getByLabel('Private invitation link',{exact:true})).toHaveValue(adminShopOrigin+'/wholesale?invite='+'a'.repeat(43));
  await page.evaluate(()=>window.scrollTo(0,0));
  await page.screenshot({path:'.verification-results/wholesale-admin.png',fullPage:true});
  await page.setViewportSize({width:360,height:900});
@@ -98,17 +98,17 @@ test('admin can configure a profile, verified business and invitation',async({pa
 });
 
 test('real gateway binds the admin invitation to the verified customer session',async({page,request})=>{
- const {login,reset,adminOrigin,commerceOrigin}=await import('./fixtures');await reset(request);await login(page);
+ const {login,reset,adminOrigin, adminShopOrigin,commerceOrigin}=await import('./fixtures');await reset(request);await login(page);
  const headers={origin:adminOrigin,'x-csrf-protection':'1'};
  const post=(path:string,data:unknown)=>page.request.post(adminOrigin+'/api/wholesale/admin/'+path,{headers,data});
  expect((await post('types',{id:'salon',name:'Salon',active:true,allowMedicines:false,revision:0})).status()).toBe(200);
  expect((await post('accounts',{email:'shopper@example.invalid',businessName:'Gateway Salon',typeId:'salon',approval:'approved',verificationReference:'Synthetic verified business',scope:'assigned',productIds:[],categoryIds:[],revision:0})).status()).toBe(200);
  const invite=await post('invite',{email:'shopper@example.invalid',revision:1});expect(invite.status()).toBe(200);const token=(await invite.json()).data.token;
- expect((await page.request.get(adminOrigin+'/api/wholesale/catalog')).status()).toBe(401);
+ expect((await page.request.get(adminShopOrigin+'/api/wholesale/catalog')).status()).toBe(401);
  let code='';
  await page.route('**/api/customer/options',route=>route.fulfill({json:{data:{googleClientId:null,emailEnabled:true}}}));
  await page.route('**/api/customer/email',async route=>{const response=await request.post(commerceOrigin+'/__fixture/customer-challenge');const value=await response.json();code=value.code;await route.fulfill({json:{data:{challenge:value.challenge}}});});
- await page.goto(adminOrigin+'/wholesale?invite='+token);
+ await page.goto(adminShopOrigin+'/wholesale?invite='+token);
  await page.getByLabel('Email address',{exact:true}).fill('shopper@example.invalid');
  await page.getByRole('button',{name:'Continue with email',exact:true}).click();
  await expect(page.getByLabel('Six-digit code',{exact:true})).toBeVisible();
@@ -116,7 +116,7 @@ test('real gateway binds the admin invitation to the verified customer session',
  await page.getByRole('button',{name:'Verify & sign in',exact:true}).click();
  await page.getByRole('button',{name:'Accept business invitation'}).click();
  await expect(page.getByRole('heading',{name:'Gateway Salon',exact:true})).toBeVisible();
- const catalog=await page.request.get(adminOrigin+'/api/wholesale/catalog');expect(catalog.status()).toBe(200);expect((await catalog.json()).data.products).toEqual([]);
+ const catalog=await page.request.get(adminShopOrigin+'/api/wholesale/catalog');expect(catalog.status()).toBe(200);expect((await catalog.json()).data.products).toEqual([]);
  const customerCookie=(await page.context().cookies()).find(cookie=>cookie.name==='almina_customer');expect(customerCookie!.httpOnly).toBe(true);
  await page.reload();await expect(page.getByRole('heading',{name:'Gateway Salon',exact:true})).toBeVisible();
 });

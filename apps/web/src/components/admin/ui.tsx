@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import Link from '../app-link';
+import Link from './link';
 /* Server-safe primitives for the administration console. Styling is Tailwind
    utilities backed by the tokens in app/(admin)/admin/admin.css; see
    docs/design/admin/components.md. */

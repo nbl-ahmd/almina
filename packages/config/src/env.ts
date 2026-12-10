@@ -57,6 +57,8 @@ export function readWebEnvironment(source: EnvironmentSource) {
   const value = parse(z.object({
     // A second address staff may use for the admin (admin.example.com). Unset, it is the shop's own address.
     ADMIN_ORIGIN: originSchema,
+    // How far the admin has moved to that address; see docs/migration/ADMIN_SUBDOMAIN_PLAN_2026-12-10.md.
+    ADMIN_HOST_MODE: z.enum(['shared', 'short', 'moved', 'closed']),
     API_ORIGIN: originSchema,
     GOOGLE_SITE_VERIFICATION: z.string().regex(/^[A-Za-z0-9_-]{8,200}$/).optional(),
     CLOUDINARY_CLOUD_NAME: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/).optional(),
@@ -90,6 +92,7 @@ export function readWebEnvironment(source: EnvironmentSource) {
     }),
   }), {
     ADMIN_ORIGIN: source.ADMIN_ORIGIN || shared.WEB_ORIGIN,
+    ADMIN_HOST_MODE: source.ADMIN_HOST_MODE || 'shared',
     API_ORIGIN: source.API_ORIGIN ?? (shared.APP_ENV === 'development' ? 'http://127.0.0.1:4000' : undefined),
     GOOGLE_SITE_VERIFICATION: source.GOOGLE_SITE_VERIFICATION,
     CATALOG_FEEDS_ENABLED: source.CATALOG_FEEDS_ENABLED,
@@ -112,6 +115,8 @@ export function readWebEnvironment(source: EnvironmentSource) {
     const invalid = (['ADMIN_ORIGIN', 'API_ORIGIN', 'LEGACY_API_ORIGIN'] as const).filter(field => new URL(value[field]).protocol !== 'https:');
     if (invalid.length) throw new ConfigurationError(invalid);
   }
+  // Without a second address there is nowhere to move the admin to; failing the build is better than locking staff out.
+  if (value.ADMIN_HOST_MODE !== 'shared' && value.ADMIN_ORIGIN === shared.WEB_ORIGIN) throw new ConfigurationError(['ADMIN_HOST_MODE (needs ADMIN_ORIGIN)']);
   return { ...shared, ...value };
 }
 

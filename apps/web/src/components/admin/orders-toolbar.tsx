@@ -1,4 +1,4 @@
-import Link from '../app-link';
+import Link, { AdminSearchForm } from './link';
 import { inputClass, selectClass } from './shadcn/styles';
 import { Badge, buttonVariants } from './ui';
 import { cn } from './cn';
@@ -33,7 +33,7 @@ export function OrdersToolbar({ active, review, q, branch, counts, branches }: {
       })}
     </nav>
     <div className="flex flex-wrap items-end gap-3">
-      <form method="get" action="/admin/orders" role="search" className="flex min-w-0 flex-1 flex-wrap items-end gap-2">
+      <AdminSearchForm method="get" action="/admin/orders" role="search" className="flex min-w-0 flex-1 flex-wrap items-end gap-2">
         {active !== 'all' ? <input type="hidden" name="status" value={active} /> : null}
         {review ? <input type="hidden" name="review" value="1" /> : null}
         <label className="grid min-w-[14rem] flex-1 gap-1 text-[13px] font-medium text-ink-2">Find an order
@@ -44,7 +44,7 @@ export function OrdersToolbar({ active, review, q, branch, counts, branches }: {
         </label> : null}
         <button type="submit" className={buttonVariants({ variant: 'default' })}>Search</button>
         {q || branch ? <Link href={clearHref} className={buttonVariants({ variant: 'ghost' })}>Clear</Link> : null}
-      </form>
+      </AdminSearchForm>
       <div className="flex flex-wrap gap-2">
         {counts && counts.review > 0 ? <Link href={keep({ review: '1' })} aria-current={review ? 'page' : undefined} className={buttonVariants({ variant: review ? 'default' : 'outline' })}>Address needs review <Badge tone="warning" className="ms-2">{shown(counts.review)}</Badge></Link> : null}
         <Link href={keep({})} aria-current={active === 'all' && !review ? 'page' : undefined} className={buttonVariants({ variant: active === 'all' && !review ? 'default' : 'outline' })}>All orders</Link>

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, adminOrigin, login, reset } from './fixtures';
+import { test, expect, adminOrigin, adminShopOrigin, login, reset } from './fixtures';
 
 const catalog = 'http://127.0.0.1:4711/__fixture/';
 const productId = 'bbbbbbbbbbbbbbbbbbbbbbbb';
@@ -118,14 +118,14 @@ async function ordersFixture(page: Page) {
 for (const width of [360, 1280]) test(`past orders, order status and rating live in the account at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   const reviews = await ordersFixture(page);
-  await page.goto(adminOrigin + '/account');
+  await page.goto(adminShopOrigin + '/account');
   await expect(page.getByRole('heading', { name: 'Your Al Mina account', exact: true })).toBeVisible();
   await expect(page.getByRole('article', { name: /OD7002/ })).toContainText('Dispatched');
   expect(await fits(page)).toBe(true);
   await page.screenshot({ path: test.info().outputPath(`account-${width}.png`), fullPage: true });
 
   await page.getByRole('link', { name: 'View all orders' }).click();
-  await expect(page).toHaveURL(adminOrigin + '/account/orders');
+  await expect(page).toHaveURL(adminShopOrigin + '/account/orders');
   await expect(page.getByRole('article')).toHaveCount(2);
   await page.getByRole('button', { name: 'In progress', exact: true }).click();
   await expect(page.getByRole('article')).toHaveCount(1);
@@ -139,8 +139,8 @@ for (const width of [360, 1280]) test(`past orders, order status and rating live
     expect(Math.min(Math.abs(name.x - (quantity.x + quantity.width)), Math.abs(quantity.x - (name.x + name.width)))).toBeLessThanOrEqual(10);
   };
   await chip();
-  await locale(page, 'ar', adminOrigin); await page.reload(); await expect(page.getByRole('article')).toHaveCount(2); await chip();
-  await locale(page, 'en', adminOrigin); await page.reload(); await expect(page.getByRole('article')).toHaveCount(2);
+  await locale(page, 'ar', adminShopOrigin); await page.reload(); await expect(page.getByRole('article')).toHaveCount(2); await chip();
+  await locale(page, 'en', adminShopOrigin); await page.reload(); await expect(page.getByRole('article')).toHaveCount(2);
   // One field, not a box inside a pill.
   await expect(page.getByRole('searchbox', { name: 'Search your orders' })).toHaveCSS('border-top-width', '0px');
   await page.getByRole('searchbox', { name: 'Search your orders' }).fill('waiting tablet');
@@ -156,7 +156,7 @@ for (const width of [360, 1280]) test(`past orders, order status and rating live
   await expect(page.getByRole('heading', { name: 'Order OD7001', exact: true })).toBeVisible();
   await expect(page.getByRole('group', { name: /^Rate Synthetic/ })).toHaveCount(0);
 
-  await page.goto(adminOrigin + '/account/orders/OD7002');
+  await page.goto(adminShopOrigin + '/account/orders/OD7002');
   await expect(page.getByRole('heading', { name: 'Order OD7002', exact: true })).toBeVisible();
   await expect(page.locator('.order-steps li')).toHaveCount(4);
   await expect(page.locator('.order-bill')).toContainText('Cash on delivery');
@@ -182,8 +182,8 @@ for (const width of [360, 1280]) test(`past orders, order status and rating live
   expect(await fits(page)).toBe(true);
   await page.screenshot({ path: test.info().outputPath(`order-${width}.png`), fullPage: true });
 
-  await locale(page, 'ar', adminOrigin);
-  await page.goto(adminOrigin + '/account/orders/OD7002');
+  await locale(page, 'ar', adminShopOrigin);
+  await page.goto(adminShopOrigin + '/account/orders/OD7002');
   await expect(page.getByRole('heading', { name: 'الطلب OD7002', exact: true })).toBeVisible();
   await expect(page.locator('.order-steps')).toContainText('تم الإرسال');
   expect(await fits(page)).toBe(true);
@@ -191,7 +191,7 @@ for (const width of [360, 1280]) test(`past orders, order status and rating live
 });
 
 test('signed-out shoppers are asked to sign in on order screens, and the product page points there to review', async ({ page }) => {
-  await page.goto(adminOrigin + '/account/orders/OD7002');
+  await page.goto(adminShopOrigin + '/account/orders/OD7002');
   await expect(page.getByRole('heading', { name: 'Welcome to Al Mina' })).toBeVisible();
   await page.goto('/products/daily-care--PD0001');
   await expect(page.getByRole('button', { name: 'Write a review' })).toHaveCount(0);
@@ -233,7 +233,7 @@ test('an administrator creates a brand with a logo and publishes its page', asyn
   expect(await fits(page)).toBe(true);
   await page.screenshot({ path: test.info().outputPath('brand-editor-390.png'), fullPage: true });
 
-  await page.goto(adminOrigin + '/brands/synthetic-botanics');
+  await page.goto(adminShopOrigin + '/brands/synthetic-botanics');
   await expect(page.getByRole('heading', { name: 'Synthetic Botanics', exact: true })).toBeVisible();
   await expect(page.getByRole('img', { name: 'Synthetic Botanics logo' })).toBeVisible();
 });

@@ -93,11 +93,12 @@ try {
   const checkout = launch([next, 'start', '--hostname', '127.0.0.1', '--port', '4740'], new URL('apps/web/', root), {
     WEB_ORIGIN: 'http://127.0.0.1:4740', ADMIN_ORIGIN: 'http://localhost:4740', API_ORIGIN: 'http://127.0.0.1:4730', LEGACY_API_ORIGIN: 'http://127.0.0.1:4730', CHECKOUT_ENABLED: 'true', STRIPE_TEST_ENABLED:'true', COMMERCE_TELEMETRY_ENABLED: 'true',
   });
-  // Shop and admin on two host names, neither the address the server listens on, as in production.
-  const twoHosts = launch([next, 'start', '--hostname', '127.0.0.1', '--port', '4752'], new URL('apps/web/', root), {
-    WEB_ORIGIN: 'http://shop.localhost:4752', ADMIN_ORIGIN: 'http://admin.localhost:4752', API_ORIGIN: 'http://127.0.0.1:4730', LEGACY_API_ORIGIN: 'http://127.0.0.1:4730',
+  // Shop and admin on two host names, neither the address the server listens on, with the admin already moved.
+  // It listens on `localhost`: bound to 127.0.0.1, `next start` takes its own proxy rewrites for another site and loops.
+  const twoHosts = launch([next, 'start', '--hostname', 'localhost', '--port', '4752'], new URL('apps/web/', root), {
+    WEB_ORIGIN: 'http://shop.localhost:4752', ADMIN_ORIGIN: 'http://admin.localhost:4752', ADMIN_HOST_MODE: 'moved', API_ORIGIN: 'http://127.0.0.1:4730', LEGACY_API_ORIGIN: 'http://127.0.0.1:4730',
   });
-  await Promise.all([wait('http://127.0.0.1:4752/admin/login', twoHosts), wait('http://127.0.0.1:4710/cart', storefront), wait('http://127.0.0.1:4720/admin/login', admin), wait('http://127.0.0.1:4740/checkout', checkout),
+  await Promise.all([wait('http://127.0.0.1:4752/cart', twoHosts), wait('http://127.0.0.1:4710/cart', storefront), wait('http://127.0.0.1:4720/admin/login', admin), wait('http://127.0.0.1:4740/checkout', checkout),
     wait('http://127.0.0.1:4750/cart', analytics), wait('http://127.0.0.1:4751/cart', advanced)]);
   ready = createServer((_req, res) => res.end('almina-e2e-ready'));
   await new Promise((resolve, reject) => { ready.once('error', reject); ready.listen(4709, '127.0.0.1', resolve); });

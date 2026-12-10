@@ -1,9 +1,10 @@
 'use client';
+import { useAdminPaths } from './paths';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import Image from 'next/image';
 import { ArrowLeftIcon, PlusIcon, TagIcon } from '@heroicons/react/24/outline';
 import { campaignImageUrl, growthPagePath, growthPageSchema, type GrowthPage } from '@almina/contracts';
-import Link from '../app-link';
+import Link from './link';
 import { brandDirectory, brandPageState, brandProblem, newBrandPage, type BrandEntry, type BrandLocale, type BrandPageState } from '../../lib/admin/brand-directory';
 import { brandSlug } from '../../lib/catalog/merchandising';
 import { rememberBrand } from '../../lib/admin/catalogue-options';
@@ -48,6 +49,7 @@ function Logo({ entry, cloudName }: { entry: BrandEntry; cloudName?: string | un
 /** Catalogue → Brands: create brands, give them a logo and write their /brands/<name> page, one language at a time.
  *  Pages are the same records Website & growth uses (page type "brand"), so nothing is stored twice. */
 export function BrandManager({ cloudName, initial }: { cloudName?: string | undefined; initial?: string | undefined }) {
+  const { shop } = useAdminPaths();
   const [entries, setEntries] = useState<BrandEntry[] | null>(null);
   const [page, setPage] = useState<GrowthPage | null>(null);
   const [creating, setCreating] = useState(false), [dirty, setDirty] = useState(false);
@@ -124,7 +126,7 @@ export function BrandManager({ cloudName, initial }: { cloudName?: string | unde
     return <>
       <PageHeader title={entry?.name ?? (page.title || 'New brand')} description={<>Brand page at <code>{path}</code></>}
         actions={<>
-          {page.published && !dirty ? <a className={buttonVariants({ variant: 'ghost' })} href={path} target="_blank" rel="noopener noreferrer">View page</a> : null}
+          {page.published && !dirty ? <a className={buttonVariants({ variant: 'ghost' })} href={shop(path)} target="_blank" rel="noopener noreferrer">View page</a> : null}
           <button type="button" className={buttonVariants({ variant: 'outline' })} onClick={() => { if (leave()) open(null); }}><ArrowLeftIcon className="size-4" aria-hidden="true" />All brands</button>
         </>} />
       {notices}

@@ -1,5 +1,5 @@
 import { mkdir } from 'node:fs/promises';
-import { test, expect, reset, login, adminOrigin, commerceOrigin, productId } from './fixtures';
+import { test, expect, reset, login, adminOrigin, adminShopOrigin, commerceOrigin, productId } from './fixtures';
 
 for (const width of [390, 1280]) test(`staff can preview, review and place a campaign at ${width}px`, async ({ page, request }) => {
   await mkdir('outputs/campaign-merchandising-2026-10-20',{recursive:true});
@@ -39,14 +39,14 @@ for (const width of [390, 1280]) test(`staff can preview, review and place a cam
   await page.getByLabel('Publish this page', { exact: true }).check();
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Saved. Published pages appear' })).toBeVisible();
-  const rows = await page.request.get(adminOrigin + '/api/growth/campaigns?locale=en');
+  const rows = await page.request.get(adminShopOrigin + '/api/growth/campaigns?locale=en');
   expect(rows.status()).toBe(200);
   const body = await rows.json(); expect(body.data[0].productIds).toEqual([productId]); expect(body.data[0].priority).toBe(75);
-  await page.goto(adminOrigin + '/');
+  await page.goto(adminShopOrigin + '/');
   await expect(page.getByRole('heading', { name: 'Synthetic care campaign', exact: true })).toBeVisible();
   await page.screenshot({path:`outputs/campaign-merchandising-2026-10-20/home-${width}.png`});
   await page.getByRole('link', { name: 'Explore synthetic care', exact: true }).click();
-  await expect(page).toHaveURL(adminOrigin + '/offers/synthetic-care');
+  await expect(page).toHaveURL(adminShopOrigin + '/offers/synthetic-care');
   await expect(page.getByRole('heading', { name: 'Synthetic care campaign', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Synthetic care product', exact: true })).toBeVisible();
   await page.reload();

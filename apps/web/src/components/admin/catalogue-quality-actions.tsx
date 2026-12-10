@@ -9,7 +9,7 @@ import { DocumentArrowUpIcon, PhotoIcon, XMarkIcon } from '@heroicons/react/24/o
 import {
   catalogueGapLabels, type BarcodeGtinResult, type EnrichmentApplyResult, type EnrichmentChange, type EnrichmentItem, type EnrichmentPreview,
 } from '@almina/contracts';
-import Link from '../app-link';
+import Link from './link';
 import { adminRequest } from './controls';
 import { adminPortal, cn } from './cn';
 import { Badge } from './ui';

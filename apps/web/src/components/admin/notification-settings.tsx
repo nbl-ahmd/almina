@@ -1,4 +1,5 @@
 "use client";
+import { useAdminPaths } from './paths';
 import { useEffect, useState } from 'react';
 import { adminRequest } from './controls';
 import { buttonVariants } from './ui';
@@ -10,6 +11,9 @@ export function NotificationSettings({
 }: {
   publicKey?: string | undefined;
 }) {
+  const { short } = useAdminPaths();
+  // On the admin address the console sits at the root, so its notification worker must cover the whole host.
+  const workerScope = short ? '/' : '/admin/';
   const [message, setMessage] = useState("");
   const [feedback,setFeedback]=useState<'success'|'error'>('success');
   const [deviceSubscribed,setDeviceSubscribed]=useState(false);
@@ -25,7 +29,7 @@ export function NotificationSettings({
       try{
         const settings=await adminRequest('orders/notification-settings') as {enabled:boolean;publicKey:string|null;registeredDeviceIds:string[]};
         if(!stopped)setSupported("serviceWorker" in navigator && "PushManager" in window && "Notification" in window);
-        const registration='serviceWorker' in navigator?await navigator.serviceWorker.getRegistration('/admin/'):undefined;
+        const registration='serviceWorker' in navigator?await navigator.serviceWorker.getRegistration(workerScope):undefined;
         const subscription=await registration?.pushManager.getSubscription();
         let connected=false;
         if(subscription){const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(subscription.endpoint));const fingerprint=[...new Uint8Array(bytes)].map(byte=>byte.toString(16).padStart(2,'0')).join('');connected=settings.registeredDeviceIds.includes(fingerprint);}
@@ -34,7 +38,7 @@ export function NotificationSettings({
       }catch{if(!stopped){setFeedback('error');setMessage('Could not check notification delivery. Reload before enabling notifications.');}}
     })();
     return()=>{stopped=true;};
-  },[]);
+  },[workerScope]);
   return (
     <div className="grid gap-3 [&_p]:m-0 [&_p]:text-[13px] [&_p]:leading-5 [&_p]:text-ink-2">
       {!supported?<p role="status">Push is not available in this browser. On iPhone or iPad, add this admin page to your Home Screen, open the installed app, then enable notifications.</p>:null}
@@ -47,7 +51,7 @@ export function NotificationSettings({
         onClick={async () => {
           setPending(true);setMessage('');
           try {
-            const registration = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration("/admin/") : undefined;
+            const registration = "serviceWorker" in navigator ? await navigator.serviceWorker.getRegistration(workerScope) : undefined;
             const subscription=await registration?.pushManager.getSubscription();
             if(subscription){
               await adminRequest("orders/subscribe", "DELETE", {endpoint:subscription.endpoint});
@@ -79,7 +83,7 @@ export function NotificationSettings({
               );
             const registration = await navigator.serviceWorker.register(
               "/admin/worker.js",
-              { scope: "/admin/" },
+              { scope: workerScope },
             );
             await new Promise<void>((resolve, reject) => {
               if (registration.active) return resolve();

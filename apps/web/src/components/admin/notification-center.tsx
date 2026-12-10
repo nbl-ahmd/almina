@@ -3,7 +3,7 @@ import { inputClass } from './shadcn/styles';
 import { buttonVariants } from "./ui";
 import { toast } from "sonner";
 import { useCallback, useEffect, useState } from "react";
-import Link from "../app-link";
+import Link from "./link";
 import {
   ShoppingBagIcon,
   CubeIcon,

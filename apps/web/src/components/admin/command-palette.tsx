@@ -1,4 +1,5 @@
 'use client';
+import { useAdminPaths } from './paths';
 import { useMemo, useState, type ComponentType, type SVGProps } from 'react';
 import { useRouter } from 'next/navigation';
 import { Dialog } from 'radix-ui';
@@ -11,6 +12,7 @@ export type PaletteItem = { id: string; label: string; href: string; group: stri
 export function CommandPalette({ open, onOpenChange, items, canSearchProducts }: {
   open: boolean; onOpenChange: (open: boolean) => void; items: PaletteItem[]; canSearchProducts: boolean;
 }) {
+  const { admin: adminHref } = useAdminPaths();
   const router = useRouter();
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -20,7 +22,7 @@ export function CommandPalette({ open, onOpenChange, items, canSearchProducts }:
     const search = canSearchProducts && needle ? [{ id: 'search', label: `Search products for “${query.trim()}”`, href: `/admin/products?q=${encodeURIComponent(query.trim().slice(0, 80))}`, group: 'Products', icon: MagnifyingGlassIcon }] : [];
     return [...search, ...sections];
   }, [items, query, canSearchProducts]);
-  const go = (href: string) => { onOpenChange(false); router.push(href); };
+  const go = (href: string) => { onOpenChange(false); router.push(adminHref(href)); };
   return (
     <Dialog.Root open={open} onOpenChange={value => { onOpenChange(value); if (!value) { setQuery(''); setActive(0); } }}>
       <Dialog.Portal container={adminPortal()}>

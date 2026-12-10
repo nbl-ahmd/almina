@@ -1,4 +1,5 @@
 "use client";
+import { useAdminPaths } from './paths';
 import { buttonVariants, inputClass, selectClass, textareaClass } from './shadcn/styles';
 import { ProductAudienceFields, type ProductAudience } from "./product-audience";
 import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
@@ -15,7 +16,7 @@ import { artworkShapeWarning, type ArtworkSize } from "../../lib/storefront/artw
 import { ProductChannels, WholesalePrices, useProductTrade, productTradeTerms, type TradeTerms } from './product-pricing';
 import { wholesaleRequest } from '../wholesale/request';
 import { useRouter } from "next/navigation";
-import Link from '../app-link';
+import Link from './link';
 import { CloudArrowUpIcon } from "@heroicons/react/24/outline";
 import { adminRequest } from "./controls";
 import { useConfirm } from "./confirm-dialog";
@@ -523,6 +524,7 @@ export function AdminForm({
   /** The saved product has no confirmed type: it is never filled in or published without a person choosing one. */
   typeUnconfirmed?: boolean;
 }) {
+  const { admin: adminHref } = useAdminPaths();
   const router = useRouter();
   const { ask, dialog } = useConfirm();
   const [saving, setPending] = useState(false);
@@ -580,8 +582,8 @@ export function AdminForm({
     try {
       // The following product does not change when this one is saved, so the page's answer is used when it has one.
       const nextId = queue?.nextId ?? (await nextInQueue(current, context, seconds => toast.message(`Pausing ${seconds} seconds before opening the next product.`))).nextId;
-      if (nextId) router.push(editorHref(nextId, context));
-      else { toast.success('That was the last product in this list.'); router.push(listHref(context)); }
+      if (nextId) router.push(adminHref(editorHref(nextId, context)));
+      else { toast.success('That was the last product in this list.'); router.push(adminHref(listHref(context))); }
     } catch (failure) {
       // The product is saved; only the lookup failed. Stay here with the button available.
       router.refresh();
@@ -702,8 +704,8 @@ export function AdminForm({
         if (publish !== liveAtLoad) await adminRequest(`products/publish/${savedProductId}`, 'PUT', {});
         toast.success(downgraded || (publish ? 'Saved and live' : 'Saved as draft'));
         if (mode === 'next' && productId) await openNext(productId);
-        else if (mode === 'another') router.push('/admin/products/new');
-        else if (path === 'products') router.push(`/admin/products/${savedProductId}`);
+        else if (mode === 'another') router.push(adminHref('/admin/products/new'));
+        else if (path === 'products') router.push(adminHref(`/admin/products/${savedProductId}`));
         // The fields are rebuilt together with the saved record. Rebuilt any sooner they take the values from before this
         // save, and saving again would put those back.
         else startRefresh(() => { setPublished(publish); router.refresh(); setVersion(value => value + 1); setStockChanged(false); });
@@ -745,7 +747,7 @@ export function AdminForm({
             pricing.saved(same ? current : (await wholesaleRequest<TradeTerms>('admin/terms', partialSave.terms)).data);
             setPartialSave(null); setError(''); setMessage('Product and channel prices saved.');
             if (published !== liveAtLoad) await adminRequest(`products/publish/${partialSave.terms.productId}`, 'PUT', {});
-            router.push(`/admin/products?saved=${published ? 'published' : 'draft'}`);
+            router.push(adminHref(`/admin/products?saved=${published ? 'published' : 'draft'}`));
             router.refresh();
           } catch (failure) { setError(failure instanceof Error ? failure.message : 'Wholesale pricing could not be saved.'); }
           finally { setPending(false); }

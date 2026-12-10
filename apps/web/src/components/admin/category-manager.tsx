@@ -13,7 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { CategoryDialog, DialogActions, SelectField, TextField, createRecord } from './category-dialog';
 import { StarterTreeDialog } from './starter-tree-dialog';
 import { CategorySeoDialog } from './category-seo-dialog';
-import Link from '../app-link';
+import Link from './link';
 import { uploadArtwork } from '../../lib/admin/artwork-upload';
 import { adminGroups, type AdminSection } from '../../lib/admin/taxonomy-options';
 

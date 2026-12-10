@@ -6,7 +6,7 @@ import { ImageUploadField } from './image-upload-field';
 import { campaignFrames } from '../../lib/storefront/campaign-frames';
 import { sizeLabel } from '../../lib/storefront/artwork';
 import { inputClass, listItemClass, selectClass, textareaClass, buttonVariants } from './shadcn/styles';
-import Link from '../app-link';
+import Link from './link';
 import { CampaignEditor } from './campaign-editor';
 import { ReviewsManager } from './reviews-manager';
 import { RetentionEditor } from './retention-editor';

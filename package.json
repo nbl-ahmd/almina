@@ -13,6 +13,8 @@
     "test:security": "tsx --test tests/auth-security.test.ts tests/upload-security.test.ts",
     "test:integration": "npm run build:commerce && node scripts/tooling/test-commerce-integration.mjs",
     "test:performance": "npm run build:commerce && node scripts/tooling/test-commerce-integration.mjs tests/performance-api.test.ts",
+    "check:quick": "node scripts/tooling/check.mjs quick",
+    "check:ship": "node scripts/tooling/check.mjs ship",
     "test:e2e:smoke": "playwright test",
     "test:e2e:storefront": "playwright test tests/e2e/storefront.spec.ts tests/e2e/navigation.spec.ts tests/e2e/arabic.spec.ts tests/e2e/public-routes.spec.ts",
     "audit:security": "node scripts/tooling/audit-dependencies.mjs",

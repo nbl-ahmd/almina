@@ -1,4 +1,4 @@
-import { test, expect, adminOrigin, commerceOrigin, reset } from './fixtures';
+import { test, expect, adminShopOrigin, commerceOrigin, reset } from './fixtures';
 import type { Page } from '@playwright/test';
 
 async function accountFixture(page: Page, mode: 'ready' | 'unconfigured' | 'google-failure' = 'ready') {
@@ -30,7 +30,7 @@ async function accountFixture(page: Page, mode: 'ready' | 'unconfigured' | 'goog
 }
 for (const width of [360, 390, 768, 1280]) test(`email account flow handles codes, reload and logout at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 }); await accountFixture(page);
-  await page.goto(adminOrigin + '/account');
+  await page.goto(adminShopOrigin + '/account');
   await expect(page.getByRole('heading', { name: 'Welcome to Al Mina' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'With an account' }).getByRole('listitem')).toHaveCount(3);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -63,7 +63,7 @@ for (const width of [360, 390, 768, 1280]) test(`email account flow handles code
   await page.screenshot({ path: test.info().outputPath(`sign-in-${width}.png`) });
 });
 test('Google button callback signs in and can render again after logout', async ({ page }) => {
-  await accountFixture(page); await page.goto(adminOrigin + '/account');
+  await accountFixture(page); await page.goto(adminShopOrigin + '/account');
   await page.getByRole('button', { name: 'Continue with Google', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Your Al Mina account', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
@@ -71,7 +71,7 @@ test('Google button callback signs in and can render again after logout', async 
   await expect(page.getByRole('heading', { name: 'Your Al Mina account', exact: true })).toBeVisible();
 });
 test('provider failure keeps email available; missing setup offers honest guest fallback', async ({ page }) => {
-  await accountFixture(page, 'google-failure'); await page.goto(adminOrigin + '/account');
+  await accountFixture(page, 'google-failure'); await page.goto(adminShopOrigin + '/account');
   await expect(page.getByText('Google sign-in could not load.', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continue with email', exact: true })).toBeEnabled();
   await page.unrouteAll({ behavior: 'wait' }); await accountFixture(page, 'unconfigured'); await page.reload();
@@ -87,7 +87,7 @@ test('email verification uses the real gateway, HttpOnly session, reload and log
  await reset(request);let deliveredCode='';
  await page.route('**/api/customer/options',route=>route.fulfill({json:{data:{googleClientId:null,emailEnabled:true}}}));
  await page.route('**/api/customer/email',async route=>{const result=await request.post(commerceOrigin+'/__fixture/customer-challenge');expect(result.ok()).toBeTruthy();const value=await result.json();deliveredCode=value.code;await route.fulfill({json:{data:{challenge:value.challenge}}});});
- await page.goto(adminOrigin+'/account');
+ await page.goto(adminShopOrigin+'/account');
  // Clickwrap: the terms statement sits beside the continue button and links both policies; there is no pre-ticked box.
  await expect(page.getByText('By continuing, you agree to our',{exact:false})).toBeVisible();await expect(page.getByRole('link',{name:'Terms of Service',exact:true})).toHaveAttribute('href','/terms');await expect(page.getByRole('link',{name:'Privacy Notice',exact:true})).toHaveAttribute('href','/privacy');
  await page.getByLabel('Email address',{exact:true}).fill('shopper@example.invalid');
@@ -111,13 +111,13 @@ test('email verification uses the real gateway, HttpOnly session, reload and log
  expect(await page.evaluate(()=>document.cookie)).not.toContain('almina_customer');
  await page.reload();await expect(page.getByText('Signed in as shopper@example.invalid',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page.getByRole('heading',{name:'Welcome to Al Mina',exact:true})).toBeVisible();
- expect((await page.request.get(adminOrigin+'/api/customer/me')).status()).toBe(401);
+ expect((await page.request.get(adminShopOrigin+'/api/customer/me')).status()).toBe(401);
 });
 
 test('late purchase history cannot repopulate the next sign-in after logout',async({page})=>{
  await accountFixture(page);let resolveFirst:(()=>void)|undefined,resolveSecond:(()=>void)|undefined,count=0;
  await page.route('**/api/customer/orders',async route=>{count++;if(count===1){await new Promise<void>(resolve=>{resolveFirst=resolve;});await route.fulfill({json:{data:[{orderId:'OD-OLD',status:'confirmed',createdAt:'2026-10-20',totals:{totalMinor:100,lines:[{productId:'old-private-id',name:'Previous customer item',quantity:1}]}}]}});}else{await new Promise<void>(resolve=>{resolveSecond=resolve;});await route.fulfill({json:{data:[]}});}});
- await page.goto(adminOrigin+'/account');await page.getByRole('button',{name:'Continue with Google',exact:true}).click();
+ await page.goto(adminShopOrigin+'/account');await page.getByRole('button',{name:'Continue with Google',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Your Al Mina account',exact:true})).toBeVisible();await expect.poll(()=>Boolean(resolveFirst)).toBe(true);
  await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page.getByRole('heading',{name:'Welcome to Al Mina',exact:true})).toBeVisible();resolveFirst!();
  await page.getByRole('button',{name:'Continue with Google',exact:true}).click();await expect(page.getByRole('heading',{name:'Your Al Mina account',exact:true})).toBeVisible();await expect.poll(()=>Boolean(resolveSecond)).toBe(true);
@@ -125,7 +125,7 @@ test('late purchase history cannot repopulate the next sign-in after logout',asy
 });
 
 test('shared controls keep keyboard focus, required fields and checkbox labels usable', async ({page}) => {
-  await accountFixture(page); await page.goto(adminOrigin+'/account');
+  await accountFixture(page); await page.goto(adminShopOrigin+'/account');
   const email=page.getByLabel('Email address',{exact:true});
   await email.focus();
   expect(await email.evaluate(el=>getComputedStyle(el).outlineStyle)).toBe('solid');
@@ -154,7 +154,7 @@ test('Google-only wholesale sign-in keeps the invitation and never offers retail
   if(new URL(route.request().url()).pathname.endsWith('/accept')){expect(route.request().postDataJSON()).toEqual({token:'a'.repeat(43)});accepted=true;return route.fulfill({json:{data:{accepted:true}}});}
   return route.fulfill(accepted?{json:{data:{businessName:'Google Salon',typeName:'Salon',products:[],nextCursor:null}}}:{status:403,json:{code:'FORBIDDEN'}});
  });
- await page.goto(adminOrigin+'/wholesale?invite='+'a'.repeat(43));
+ await page.goto(adminShopOrigin+'/wholesale?invite='+'a'.repeat(43));
  await expect(page.getByRole('heading',{name:'Business sign-in',exact:true})).toBeVisible();
  await expect(page.getByText('or continue with email',{exact:true})).toHaveCount(0);
  await expect(page.getByText('Business sign-in is not available.',{exact:false})).toHaveCount(0);
@@ -172,7 +172,7 @@ test('Google origin errors do not misdirect a Google-only customer to unavailabl
  await accountFixture(page);
  await page.route('**/api/customer/options',route=>route.fulfill({json:{data:{googleClientId:'synthetic.apps.googleusercontent.com',emailEnabled:false}}}));
  await page.route('**/api/customer/google',route=>route.fulfill({status:403,json:{error:'Access denied'}}));
- await page.goto(adminOrigin+'/account');await page.getByRole('button',{name:'Continue with Google',exact:true}).click();
+ await page.goto(adminShopOrigin+'/account');await page.getByRole('button',{name:'Continue with Google',exact:true}).click();
  const error=page.getByRole('region',{name:'Welcome to Al Mina',exact:true}).getByRole('alert');
  await expect(error).toContainText('securely');
  await expect(error).not.toContainText('email code');
@@ -181,7 +181,7 @@ test('Google origin errors do not misdirect a Google-only customer to unavailabl
 test('retail purchase history labels wholesale orders and does not send them to retail buy again',async({page})=>{
  await accountFixture(page);
  await page.route('**/api/customer/orders',route=>route.fulfill({json:{data:[{orderId:'OD-TRADE',channel:'wholesale',status:'confirmed',createdAt:'2026-10-22',totals:{totalMinor:1400,lines:[{productId:'bbbbbbbbbbbbbbbbbbbbbbbb',name:'Trade hand wash',quantity:2}]}},{orderId:'OD-RETAIL',status:'confirmed',createdAt:'2026-10-22',totals:{totalMinor:2500,lines:[{productId:'bbbbbbbbbbbbbbbbbbbbbbbb',name:'Retail hand wash',quantity:1}]}}]}}));
- await page.goto(adminOrigin+'/account');await page.getByRole('button',{name:'Continue with Google',exact:true}).click();
+ await page.goto(adminShopOrigin+'/account');await page.getByRole('button',{name:'Continue with Google',exact:true}).click();
  const trade=page.getByRole('article').filter({hasText:'OD-TRADE'}),retail=page.getByRole('article').filter({hasText:'OD-RETAIL'});
  await expect(trade).toContainText('Wholesale');await expect(trade).toContainText('Confirmed');
  await expect(trade.getByRole('button',{name:'Buy available items again'})).toHaveCount(0);
@@ -189,9 +189,9 @@ test('retail purchase history labels wholesale orders and does not send them to 
 });
 
 for(const width of [360,390,768,1280])test(`Arabic account sign-in and reload at ${width}px`,async({page,context})=>{
- await context.addCookies([{name:'almina_lang',value:'ar',url:adminOrigin}]);await page.setViewportSize({width,height:900});await accountFixture(page);
+ await context.addCookies([{name:'almina_lang',value:'ar',url:adminShopOrigin}]);await page.setViewportSize({width,height:900});await accountFixture(page);
  const failures:string[]=[];page.on('pageerror',error=>failures.push(error.message));
- await page.goto(adminOrigin+'/account');await expect(page.locator('.storefront-shell')).toHaveAttribute('dir','rtl');
+ await page.goto(adminShopOrigin+'/account');await expect(page.locator('.storefront-shell')).toHaveAttribute('dir','rtl');
  await expect(page.getByRole('heading',{name:'مرحباً بك في الميناء'})).toBeVisible();
  await page.getByLabel('البريد الإلكتروني',{exact:true}).fill('shopper@example.invalid');
  await page.getByRole('button',{name:'المتابعة بالبريد الإلكتروني',exact:true}).click();
@@ -205,7 +205,7 @@ test('an in-page sign-in re-enables account reads after client-side navigation, 
   await accountFixture(page);
   const reads: string[] = [];
   page.on('request', request => { const path = new URL(request.url()).pathname; if (/\/api\/customer\/(addresses|saved|me)$/.test(path)) reads.push(path); });
-  await page.goto(adminOrigin + '/account');
+  await page.goto(adminShopOrigin + '/account');
   const shell = page.locator('[data-customer-session]');
   await expect(shell).toHaveAttribute('data-customer-session', '0');
   await page.getByLabel('Email address', { exact: true }).fill('shopper@example.invalid');

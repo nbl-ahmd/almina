@@ -1,4 +1,4 @@
-import { test, expect, reset, commerceOrigin, checkoutOrigin, customer, login, openMoreDetails, saveProductButton, savedToast, chooseBrand } from './fixtures';
+import { adminOrigin, test, expect, reset, commerceOrigin, checkoutOrigin, customer, login, openMoreDetails, saveProductButton, savedToast, chooseBrand } from './fixtures';
 test.beforeEach(async({request})=>{await reset(request);expect((await request.post(commerceOrigin+'/__fixture/families')).ok()).toBeTruthy();});
 for(const width of [360,390,768,1280]) {
   test(`family selection is responsive and each SKU is directly accessible at ${width}px`,async({page})=>{
@@ -53,13 +53,13 @@ test('selected SKU survives cart, server checkout and immutable staff order deta
   await expect(page.getByRole('heading',{name:/order.*confirmed|order.*received/i})).toBeVisible();
   const state=await(await request.get(commerceOrigin+'/__fixture/state')).json();
   await login(page);
-  await page.goto('http://127.0.0.1:4720/admin/orders/'+state.orders[0]._id);
+  await page.goto(adminOrigin+'/admin/orders/'+state.orders[0]._id);
   await expect(page.getByRole('cell',{name:'Size: Large · Flavour: Chocolate',exact:true})).toBeVisible();
 });
 
 test('staff can maintain a verified family option through the existing product form',async({page})=>{
   await login(page);
-  await page.goto('http://127.0.0.1:4720/admin/products/ccccccccccccccccccccccc1');
+  await page.goto(adminOrigin+'/admin/products/ccccccccccccccccccccccc1');
   await expect(page.getByLabel(/^Product family key/)).toHaveValue('synthetic-options');
   await chooseBrand(page, 'Synthetic'); await openMoreDetails(page);
   await page.getByLabel('Variant size',{exact:true}).fill('Medium');

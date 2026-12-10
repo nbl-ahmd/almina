@@ -5,7 +5,7 @@ import { readWebEnvironment } from '@almina/config/env';
 import { publicCacheEnabled, publicCacheRewrites } from './src/lib/public-cache';
 import { guideRewrites } from './src/lib/guides/paths';
 import { localeCookie } from './src/lib/i18n';
-import { permissionsPolicyRules } from './src/lib/security/permissions-policy';
+import { adminPermissionsPolicy, permissionsPolicyRules } from './src/lib/security/permissions-policy';
 
 // Validate at dev/build/start, but never inject the resulting env into next.config.env.
 const environment = readWebEnvironment(process.env);
@@ -20,8 +20,10 @@ if (verificationTag && !/^[a-z0-9-]{1,40}$/.test(verificationTag)) throw new Err
 // replaced file can take that long to appear. Service workers and downloadable templates are deliberately not listed.
 const publicAssetSources = [
   '/:file(logo\\.png|favicon\\.ico|favicon-16x16\\.png|favicon-32x32\\.png|apple-touch-icon\\.png|android-chrome-192x192\\.png|android-chrome-512x512\\.png|maskable-192x192\\.png|maskable-512x512\\.png|manifest\\.json|product-placeholder\\.svg)',
-  '/currency/dirham.svg', '/admin/manifest.webmanifest', '/design/:path*',
+  '/currency/dirham.svg', '/admin/manifest.webmanifest', '/admin/manifest-host.webmanifest', '/design/:path*',
 ];
+// By name, not by ADMIN_ORIGIN: these rules are fixed at build time and the admin host is admin.<domain>.
+const adminHostRule = [{ type: 'host' as const, value: 'admin\\..+' }];
 const publicAssetCache = 'public, max-age=86400, stale-while-revalidate=604800';
 
 const config: NextConfig = {
@@ -60,7 +62,8 @@ const config: NextConfig = {
     dangerouslyAllowSVG: false,
   },
   // Cacheable public pages (off unless PUBLIC_PAGE_CACHE=1 at build). Rewrites run after the proxy, which has already set the policy.
-  async rewrites() { return { beforeFiles: [...publicCacheRewrites(process.env), ...guideRewrites()], afterFiles: [], fallback: [] }; },
+  // The admin host never serves the shop's own service worker.
+  async rewrites() { return { beforeFiles: [{ source: '/service-worker.js', has: [...adminHostRule], destination: '/_not-served' }, ...publicCacheRewrites(process.env), ...guideRewrites()], afterFiles: [], fallback: [] }; },
   // One guides section: the English /health-guides address, which held no published guide, goes to /guides. Arabic readers (who choose their
   // language with a cookie) keep the Arabic page, since the guides are English only.
   async redirects() { return [{ source: '/health-guides', missing: [{ type: 'cookie' as const, key: localeCookie, value: 'ar' }], destination: '/guides', permanent: true }]; },
@@ -70,7 +73,10 @@ const config: NextConfig = {
       ...(process.env.APP_ENV === 'production' || process.env.APP_ENV === 'staging' ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000' }] : []),
       { key: 'X-Content-Type-Options', value: 'nosniff' },
       { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-    ] }, ...permissionsPolicyRules.map(rule => ({ source: rule.source, headers: [{ key: 'Permissions-Policy', value: rule.value }] })), ...publicAssetSources.map(source => ({ source, headers: [{ key: 'Cache-Control', value: publicAssetCache }] }))];
+    ] }, ...permissionsPolicyRules.map(rule => ({ source: rule.source, headers: [{ key: 'Permissions-Policy', value: rule.value }] })),
+    // Header rules see the address before the proxy's rewrite, so the admin host is matched by name. Its worker may cover the host.
+    { source: '/:path*', has: [...adminHostRule], headers: [{ key: 'Permissions-Policy', value: adminPermissionsPolicy }] },
+    { source: '/admin/worker.js', has: [...adminHostRule], headers: [{ key: 'Service-Worker-Allowed', value: '/' }] }, ...publicAssetSources.map(source => ({ source, headers: [{ key: 'Cache-Control', value: publicAssetCache }] }))];
   },
 };
 

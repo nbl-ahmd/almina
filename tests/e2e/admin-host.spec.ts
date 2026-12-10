@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect, reset, streamSettled, adminOrigin, commerceOrigin, customer, productId } from './fixtures';
+import type { APIRequestContext } from '@playwright/test';
+import { test, expect, reset, openAdminSection, streamSettled, adminShopOrigin, commerceOrigin, customer, productId } from './fixtures';
 // The same server answers on a second address, as admin.alminapharmacy.com will. Cookies and origins are separate.
 const adminHost = 'http://localhost:4720';
 const sectionId = 'aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -19,7 +20,7 @@ test('staff sign in on the admin address, save, follow live orders and sign out'
   await expect(page.getByRole('status').filter({ hasText: 'Live' }).first()).toBeVisible();
   // The session belongs to this address alone.
   expect((await context.cookies(adminHost)).map(cookie => cookie.name)).toContain('almina_session');
-  expect(await context.cookies(adminOrigin)).toEqual([]);
+  expect(await context.cookies(adminShopOrigin)).toEqual([]);
 
   const created = await request.post(commerceOrigin + '/api/orders', { headers: { origin: commerceOrigin, 'x-csrf-protection': '1' },
     data: { customer, items: [{ productId, quantity: 1 }], idempotencyKey: randomUUID() } });
@@ -49,11 +50,91 @@ test('shop requests never accept the admin address, and its pages stay out of se
   expect((await page.request.get(adminHost + '/')).headers()['x-robots-tag']).toBe('noindex, nofollow');
 });
 
-test('a person opening a shop page on the admin host is taken to the shop; admin pages stay', async ({ request }) => {
-  const visit = (path: string, host: string) => request.get('http://127.0.0.1:4752' + path, { maxRedirects: 0, headers: { host, 'sec-fetch-dest': 'document' } });
-  const moved = await visit('/wholesale?invite=synthetic', 'admin.localhost:4752');
-  expect([moved.status(), moved.headers()['location']]).toEqual([307, 'http://shop.localhost:4752/wholesale?invite=synthetic']);
-  expect((await visit('/', 'admin.localhost:4752')).headers()['location']).toBe('http://shop.localhost:4752/');
-  expect((await visit('/admin/login', 'admin.localhost:4752')).status()).toBe(200);
-  expect((await visit('/cart', 'shop.localhost:4752')).status()).toBe(200);
+// The admin already moved (ADMIN_HOST_MODE=moved), on two real host names.
+const moved = { shop: 'http://shop.localhost:4752', admin: 'http://admin.localhost:4752' };
+const asHost = (request: APIRequestContext, host: 'shop' | 'admin', path: string, method = 'GET') =>
+  request.fetch('http://127.0.0.1:4752' + path, { method, maxRedirects: 0, headers: { host: new URL(moved[host]).host, 'sec-fetch-dest': 'document', origin: moved[host], 'x-csrf-protection': '1' } });
+
+test.describe('moved admin in the browser', () => {
+test.use({ serviceWorkers: 'allow' });
+test('the moved admin uses short addresses from sign-in to sign-out', async ({ page, request }) => {
+  await reset(request);
+  const shopTelemetry: string[] = [], longPages: string[] = [], consoleErrors: string[] = [];
+  page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+  page.on('request', sent => { if (/\/api\/(commerce-events|search\/events)/.test(sent.url())) shopTelemetry.push(sent.url()); });
+  page.on('framenavigated', frame => { if (frame === page.mainFrame() && new URL(frame.url()).pathname.startsWith('/admin')) longPages.push(frame.url()); });
+  await page.goto(moved.admin + '/');
+  await expect(page).toHaveURL(moved.admin + '/login');
+  await page.getByLabel('Username', { exact: true }).fill('synthetic-admin');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-test-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL(moved.admin + '/');
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
+  await streamSettled(page);
+  await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/admin/manifest-host.webmanifest');
+  await expect(page.getByRole('link', { name: 'View storefront' }).first()).toHaveAttribute('href', moved.shop + '/');
+  expect(await page.locator('a[href^="/admin"]').count()).toBe(0);
+
+  for (const [name, path] of [['Orders', '/orders'], ['Products', '/products'], ['Categories', '/categories']] as const) {
+    await openAdminSection(page, name);
+    await expect(page).toHaveURL(moved.admin + path);
+    await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+    await expect(page.locator('a[href^="/admin"]')).toHaveCount(0);
+  }
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: 'Categories' })).toBeVisible();
+  await page.goto(moved.admin + '/products?view=all');
+  await page.getByRole('search').getByRole('searchbox').fill('Synthetic');
+  await page.getByRole('search').getByRole('searchbox').press('Enter');
+  await expect(page).toHaveURL(/^http:\/\/admin\.localhost:4752\/products\?/);
+  expect(longPages).toEqual([]);
+
+  // Old bookmarks and staff email links still arrive.
+  await page.goto(moved.admin + '/admin/orders?status=pending');
+  await expect(page).toHaveURL(moved.admin + '/orders?status=pending');
+  await page.goto(moved.shop + '/admin/orders?status=pending');
+  await expect(page).toHaveURL(moved.admin + '/orders?status=pending');
+  await expect(page.getByRole('heading', { level: 1, name: 'Orders' })).toBeVisible();
+
+  // The notification worker may cover the whole admin host, and is allowed only there.
+  expect(await page.evaluate(async () => new URL((await navigator.serviceWorker.register('/admin/worker.js', { scope: '/' })).scope).pathname)).toBe('/');
+  expect(shopTelemetry).toEqual([]);
+
+  await page.getByRole('button', { name: 'Sign out', exact: true }).first().click();
+  await expect(page).toHaveURL(moved.admin + '/login');
+  expect(consoleErrors).toEqual([]);
+
+  // A session that ends while the console is open leads back to the short sign-in address from an in-app click.
+  await page.getByLabel('Username', { exact: true }).fill('synthetic-admin');
+  await page.getByLabel('Password', { exact: true }).fill('synthetic-test-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
+  await streamSettled(page);
+  await page.context().clearCookies();
+  await openAdminSection(page, 'Orders');
+  await expect(page).toHaveURL(moved.admin + '/login');
+  await expect(page.getByLabel('Username', { exact: true })).toBeVisible();
+});
+});
+
+test('the moved shop address has no admin left, and the admin address serves nothing else', async ({ request }) => {
+  const handover = await asHost(request, 'shop', '/admin/orders?status=pending');
+  expect([handover.status(), handover.headers()['location']]).toEqual([307, moved.admin + '/orders?status=pending']);
+  for (const path of ['/api/admin/auth/me', '/api/growth/admin/coupons', '/api/wholesale/admin/types', '/api/marketing/templates']) {
+    expect((await asHost(request, 'shop', path)).status(), path).toBe(404);
+  }
+  expect((await asHost(request, 'shop', '/api/admin/auth/login', 'POST')).status()).toBe(404);
+  expect((await asHost(request, 'admin', '/api/checkout/quote', 'POST')).status()).toBe(404);
+  expect((await asHost(request, 'shop', '/cart')).status()).toBe(200);
+  const away = await asHost(request, 'admin', '/cart');
+  expect([away.status(), away.headers()['location']]).toEqual([307, moved.shop + '/cart']);
+  const signIn = await asHost(request, 'admin', '/login');
+  expect(signIn.status()).toBe(200);
+  expect(signIn.headers()['cache-control']).toContain('no-store');
+  expect(signIn.headers()['x-robots-tag']).toBe('noindex, nofollow');
+  expect(signIn.headers()['content-security-policy']).toContain("'nonce-");
+  expect(signIn.headers()['permissions-policy']).toContain('geolocation=()');
+  expect((await asHost(request, 'admin', '/service-worker.js')).status()).toBe(404);
+  expect((await asHost(request, 'admin', '/admin/worker.js')).headers()['service-worker-allowed']).toBe('/');
+  expect((await asHost(request, 'shop', '/admin/worker.js')).headers()['service-worker-allowed']).toBeUndefined();
 });

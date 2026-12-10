@@ -1,3 +1,11 @@
+## 2026-12-10 — Admin on its own address, Stages 3 to 5 (same branch)
+Written and tested locally behind `ADMIN_HOST_MODE` (unset keeps today's behaviour); not deployed. Rollout and rollback:
+"Going live" in `ADMIN_SUBDOMAIN_PLAN_2026-12-10.md`.
+
+## 2026-12-10 — Admin on a second address, Stage 2 local part, and test tiers (same branch)
+
+Not deployed. Admin browser specs can run on the second address; the homepage draft preview works there. New `npm run check:quick` (work in progress) and `npm run check:ship` (full gate before any deploy). Details in `ADMIN_SUBDOMAIN_PLAN_2026-12-10.md`.
+
 ## 2026-12-10 — Admin on a second address, Stage 1 (branch `claude/admin-subdomain`)
 Staff requests are accepted from `ADMIN_ORIGIN` as well as the shop address; not deployed and no production setting changed.
 Plan, deploy order and rollback: `ADMIN_SUBDOMAIN_PLAN_2026-12-10.md`.

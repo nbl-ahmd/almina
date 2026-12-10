@@ -1,5 +1,5 @@
 "use client";
-import Link from '../../../components/app-link';
+import Link from '../../../components/admin/link';
 import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
 
 // `retry` asks the server again; `reset` would only redraw the same failed result.

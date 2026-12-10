@@ -1,7 +1,7 @@
 'use client';
 import { inputClass, listItemClass, selectClass, textareaClass } from './shadcn/styles';
 import { buttonVariants } from './ui';
-import Link from '../app-link';
+import Link from './link';
 import { SectionTabs } from './section-tabs';
 import { Callout, PageHeader } from './ui';
 import { useEffect,useId,useState,type FormEvent } from 'react';

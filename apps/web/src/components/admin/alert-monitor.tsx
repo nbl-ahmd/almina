@@ -1,10 +1,12 @@
 "use client";
+import { useAdminPaths } from './paths';
 import { useEffect, useRef } from "react";
 import { toast, Toaster } from "sonner";
 import { staffAlertFeedSchema } from "@almina/contracts";
 import { newStaffAlerts } from "../../lib/admin/alert-events";
 
 export function AlertMonitor({ actor }: { actor: string }) {
+  const { admin: adminHref, short } = useAdminPaths();
   const cutoff = useRef<string | null>(null),
     seen = useRef(new Set<string>());
   useEffect(() => {
@@ -58,7 +60,7 @@ export function AlertMonitor({ actor }: { actor: string }) {
               duration: 8000,
               action: {
                 label: "View",
-                onClick: () => window.location.assign(item.href),
+                onClick: () => window.location.assign(adminHref(item.href)),
               },
             });
             interrupted = true;
@@ -94,7 +96,7 @@ export function AlertMonitor({ actor }: { actor: string }) {
     // Updating an existing registration never prompts for permission or adds a device.
     if ("serviceWorker" in navigator)
       void navigator.serviceWorker
-        .getRegistration("/admin/")
+        .getRegistration(short ? '/' : '/admin/')
         .then((registration) => registration?.update())
         .catch(() => undefined);
     void poll();
@@ -113,7 +115,7 @@ export function AlertMonitor({ actor }: { actor: string }) {
       window.removeEventListener("online", resume);
       navigator.serviceWorker?.removeEventListener("message", message);
     };
-  }, [actor]);
+  }, [actor, adminHref, short]);
   return (
     <Toaster
       position="top-right"

@@ -3,7 +3,7 @@ import { inputClass, selectClass, fileClass, labelClass as fieldLabel } from './
 import { ArrowDownTrayIcon } from '@heroicons/react/24/outline';
 import { Badge, Callout, Card, buttonVariants } from './ui';
 import { useConfirm } from './confirm-dialog';
-import Link from '../app-link';
+import Link from './link';
 import { useSyncExternalStore, useState } from 'react';
 import { adminRequest } from './controls';
 type Row={sourceKey:string;name:string;action:string;price:string;previousPrice?:string;websiteStockProposed:number;changedFields:string[]};
