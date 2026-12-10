@@ -23,9 +23,12 @@ not go through `nodemailer`; the checks below still apply.
 | Order confirmation (checkout) | Customer | `z.email()` at checkout |
 | Order confirmation (retained SMTP) and administrative email | Stored order / staff | Local regex in `notifications/email.ts` |
 
-The local regex allows `"`, `(` and `)`, but rejects whitespace, `<`, `>`, `;`, `,` and a second `@`.
-The three advisory examples all need characters it rejects; `tests/email-smtp.test.ts` covers this and
-the parser itself. The regex is left unchanged so that older stored addresses behave as before.
+The upgrade fixes the three advisory shapes. The local regex rejects all three examples (whitespace,
+`<`, `>`, `;`, `,` and a second `@` are refused), but it is not a full address validator: it still
+admits malformed comment, quote and bracket forms that `nodemailer` reads differently from the raw
+text, the same on 10.0.14 and 10.6.6. Checkout validates new orders with `z.email()`, so this concerns
+only older stored addresses and staff input. It is left unchanged so that those behave as before.
+`tests/email-smtp.test.ts` covers the three examples and a successful loopback delivery.
 
 ## `glob` and `minimatch` overrides
 
@@ -41,4 +44,8 @@ existing lockfile; the parent entries (`mjml`, `mjml-core`, `mjml-cli`, `js-beau
 
 ## Left open
 
-The development-only alerts (`hono`, `@hono/node-server`, `fast-uri`) are outside this change.
+None of the five packages above appears in `npm audit` for either lockfile. Outside this change:
+
+- The development-only alerts (`hono`, `@hono/node-server`, `fast-uri`).
+- `npm audit` also reports moderate `css-what` advisories, reached through `mjml`. They predate this
+  change and had no open Dependabot alert on 11 December.
