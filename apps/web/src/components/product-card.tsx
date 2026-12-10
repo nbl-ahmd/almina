@@ -86,12 +86,13 @@ export async function ProductCard({ product, headingLevel = 3, className, eager 
       </div>
     </div>
     {places.length ? <ul className="product-places" aria-label={locale === 'ar' ? 'مدرج في' : 'Listed in'}>
-      {places.map(place => <li key={place.id}><Link href={place.href} className="product-place">{place.label}</Link></li>)}
+      {places.map(place => <li key={place.id}><Link href={place.href} className="product-place" title={place.label}><span dir="auto">{place.label}</span></Link></li>)}
     </ul> : null}
-    <div className="product-card-identity grid min-w-0 gap-1">
-      <Heading><Link href={productHref(product)}>{product.name}</Link></Heading>
-      {(pack || product.brand) && <p className="product-tile-meta">{pack || product.brand}</p>}
-      {options && <p className="product-tile-meta">{locale === 'ar' ? `${product.familyOptionCount} خيارات متاحة` : `${product.familyOptionCount} options available`}</p>}
+    {/* The name sets the direction for itself and its pack size, so an English name in the Arabic shop is cut at its end. */}
+    <div className="product-card-identity grid min-w-0 gap-1" dir="auto">
+      <Heading><Link href={productHref(product)} className="product-title" title={product.name}>{product.name}</Link></Heading>
+      {(pack || product.brand) && <p className="product-tile-meta product-tile-pack" title={pack || product.brand} dir="auto">{pack || product.brand}</p>}
+      {options && <p className="product-tile-meta"><bdi>{locale === 'ar' ? `${product.familyOptionCount} خيارات متاحة` : `${product.familyOptionCount} options available`}</bdi></p>}
     </div>
     <div className="product-card-purchase mt-auto">
       <div className="product-card-buy-row">
@@ -107,7 +108,7 @@ export async function CompactProductCard({ product }: { product: Product }) {
   return <article className="compact-product-card">
     <Link href={productHref(product)} className="compact-product-media" aria-label={locale === 'ar' ? `عرض ${product.name}` : `View ${product.name}`}><ProductPhoto product={product} /></Link>
     <div className="compact-product-identity">
-      <h3><Link href={productHref(product)}>{product.name}</Link></h3>
+      <h3><Link href={productHref(product)} className="product-title" title={product.name} dir="auto">{product.name}</Link></h3>
       <ProductPrice product={product} />
     </div>
     <Link href={productHref(product)} className="compact-product-open" aria-label={locale === 'ar' ? `عرض ${product.name}` : `View ${product.name}`}><ArrowRightIcon aria-hidden="true" /></Link>
