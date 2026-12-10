@@ -14,7 +14,7 @@ import { guideHubPath, guidePaths } from './guides/paths';
 import { arabicLocalPaths, branchMapsUrl, branchPath, localAreas, localBranches, localPaths, type LocalBranch } from './local-seo';
 
 export const siteName = 'Al Mina Pharmacy';
-export const siteDescription = 'Order skincare, baby care, vitamins and health essentials from Al Mina Pharmacy, Ras Al Khaimah. Branches in Al Hamra, Sheikh Saqr City and Al Hudeeba.';
+export const siteDescription = 'Order skincare, baby care, vitamins and health essentials online with UAE delivery. Al Mina Pharmacy has branches in Al Hamra, Sheikh Saqr City and Al Hudeeba, Ras Al Khaimah.';
 export type Query = Record<string, string | string[] | undefined>;
 export function hasDuplicateQuery(query: Query) {
   return Object.keys(query).some(key => !/^(utm_[a-z_]+|gclid|fbclid|srsltid)$/i.test(key) && query[key] !== undefined);
@@ -73,7 +73,7 @@ export function organizationData(origin: string, profile?: { verified: boolean; 
     currenciesAccepted: 'AED', hasMap: businessContact.mapUrl,
     sameAs: [branchMapsUrl(localBranches[0]!)],
     subOrganization: localBranches.map(branch => ({ '@id': `${origin}${branchPath(branch)}#pharmacy` })),
-    areaServed: [{ '@type': 'AdministrativeArea', name: 'Ras Al Khaimah' }, ...localAreas.map(area => ({ '@type': 'Place', name: area.name }))],
+    areaServed: [{ '@type': 'Country', name: 'United Arab Emirates' }, { '@type': 'AdministrativeArea', name: 'Ras Al Khaimah' }, ...localAreas.map(area => ({ '@type': 'Place', name: area.name }))],
     ...(verified?.licence ? { hasCredential: { '@type': 'EducationalOccupationalCredential', credentialCategory: 'license', identifier: verified.licence } } : {}), paymentAccepted: 'Cash, Credit Card',
     logo: new URL('/logo.png', origin).href, image: new URL('/logo.png', origin).href };
 }

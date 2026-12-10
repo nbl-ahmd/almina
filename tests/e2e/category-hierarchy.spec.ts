@@ -95,10 +95,20 @@ test('staff build the three levels, place a product, and shoppers browse them in
   await expect(rail.getByRole('link', { name: 'Beauty Care' })).toHaveAttribute('aria-current', 'page');
   await expect(shop.getByRole('heading', { level: 1, name: 'Beauty Care' })).toBeVisible();
   await expect(shop.getByRole('heading', { level: 2, name: 'Synthetic category' })).toBeVisible();
+  // Every stocked section and subcategory is one link away, whichever main category the browser shows.
+  const index = shop.getByRole('region', { name: 'All categories' });
+  await expect(index.getByRole('link', { name: 'Synthetic category', exact: true })).toBeVisible();
+  await expect(index.getByRole('link', { name: 'Shampoo', exact: true })).toHaveAttribute('href', /\/categories\/shampoo--[a-f0-9]{24}$/);
   await accessible(shop, 'main');
   for (const width of [360, 390, 768, 1280]) { await shop.setViewportSize({ width, height: 900 }); await noOverflow(shop); }
+  if (process.env.SHOT_DIR) {
+    await shop.setViewportSize({ width: 1280, height: 900 }); await index.screenshot({ path: `${process.env.SHOT_DIR}/index-desktop.png` });
+    await shop.setViewportSize({ width: 390, height: 800 }); await index.screenshot({ path: `${process.env.SHOT_DIR}/index-mobile.png` });
+    await shop.setViewportSize({ width: 1280, height: 900 });
+  }
   await shop.locator('.subcategory-tile').filter({ hasText: 'Shampoo' }).click();
   await expect(shop).toHaveURL(/\/categories\/shampoo--[a-f0-9]{24}$/);
+  await expect(shop).toHaveTitle('Shampoo Products Online in UAE & Ras Al Khaimah | Al Mina Pharmacy');
   await expect(shop.getByRole('heading', { level: 1, name: 'Shampoo' })).toBeVisible();
   await expect(shop.getByRole('link', { name: 'Synthetic care product' }).first()).toBeVisible();
   const trail = shop.getByRole('navigation', { name: 'Breadcrumb' });

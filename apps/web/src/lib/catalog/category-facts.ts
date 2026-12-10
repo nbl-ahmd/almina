@@ -39,7 +39,7 @@ export function categoryFacts(name: string, products: Product[], hasNext: boolea
     ? `Shop ${first}+ products in ${name} at Al Mina Pharmacy in Ras Al Khaimah${brands.length ? `, from brands including ${englishList(brands)}` : ''}.`
     : `Al Mina Pharmacy in Ras Al Khaimah has ${live.length} ${live.length === 1 ? 'product' : 'products'} in stock in ${name}${brands.length ? `, from ${englishList(brands)}` : ''}.`];
   if (prices.length) parts.push(low === high ? `The current price is ${money(low)}.` : `Current prices range from ${money(low)} to ${money(high)}.`);
-  parts.push('Each product page shows its pack size, current price and availability; the delivery charge and final total are confirmed at checkout.');
+  parts.push('Each product page shows its pack size, current price and availability. We deliver across the UAE; the delivery charge and final total are confirmed at checkout.');
   return parts.join(' ');
 }
 
@@ -49,7 +49,7 @@ export function categoryDescription(name: string, products: Product[], fallback:
   const brands = leadingBrands(products.filter(product => product.stock > 0));
   if (!brands.length) return fallback;
   for (let count = brands.length; count > 0; count--) {
-    const text = `Shop ${name} from ${englishList(brands.slice(0, count))} at Al Mina Pharmacy in Ras Al Khaimah. Compare current prices, pack sizes and availability.`;
+    const text = `Shop ${name} from ${englishList(brands.slice(0, count))} at Al Mina Pharmacy, Ras Al Khaimah, with UAE delivery. Compare prices and pack sizes.`;
     if (text.length <= 155) return text;
   }
   return fallback;

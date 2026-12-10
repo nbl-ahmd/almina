@@ -4,11 +4,12 @@ import { taxonomySeoSchema, taxonomySeoUpdateSchema, productMoveSchema, taxonomy
 import { parseSeoBody, searchPreview, seoOr, seoParts, seoSummary } from '../apps/web/src/lib/catalog/category-seo';
 import { buildCategoryTree, findInTree, nodeHref, readTaxonomyData } from '../apps/web/src/lib/catalog/taxonomy';
 import { accessPolicy } from '../apps/web/src/lib/admin/policy';
+import { brandDescription, brandSearchCopy } from '../apps/web/src/lib/seo-copy';
 
 const id = (digit: string) => digit.repeat(24);
 
 test('empty staff copy keeps today\'s generated title and description exactly', () => {
-  const defaults = { title: 'Hair Care Products in Ras Al Khaimah', description: 'Explore hair care at Al Mina.', h1: 'Hair Care' };
+  const defaults = { title: 'Hair Care Products Online in UAE & Ras Al Khaimah', description: 'Explore hair care at Al Mina.', h1: 'Hair Care' };
   assert.deepEqual(seoSummary(undefined, defaults), { ...defaults, body: [] });
   assert.deepEqual(seoSummary({ title: '  ', description: '', h1: '\n' }, defaults), { ...defaults, body: [] });
   const custom = seoSummary({ title: 'Hair care in RAK', body: 'Hello' }, defaults);
@@ -60,4 +61,14 @@ test('every new taxonomy route needs an administrator at the website gateway', (
   for (const [method, path] of [['PUT', 'taxonomy/seo'], ['POST', 'taxonomy/move'], ['POST', 'taxonomy/move/undo']] as const) {
     assert.equal(accessPolicy(method, path), 'admin', `${method} ${path}`);
   }
+});
+
+test('brand pages use the search phrasing until staff write their own wording', () => {
+  const phrased = 'Buy Optimum Nutrition/ON Products Online in UAE & Ras Al Khaimah';
+  const saved = { title: 'Optimum Nutrition/ON', slug: 'optimum-nutrition-on', revision: 3,
+    description: 'Shop Optimum Nutrition/ON products at Al Mina Pharmacy in Ras Al Khaimah. Compare current prices, pack sizes and availability.' };
+  assert.deepEqual(brandSearchCopy(saved), { title: phrased, description: brandDescription('Optimum Nutrition/ON') });
+  assert.equal(brandSearchCopy({ ...saved, revision: 0, description: 'generated' }).title, phrased);
+  const written = { ...saved, title: 'Optimum Nutrition protein range', description: 'Our own words about the range.' };
+  assert.deepEqual(brandSearchCopy(written), { title: written.title, description: written.description });
 });
