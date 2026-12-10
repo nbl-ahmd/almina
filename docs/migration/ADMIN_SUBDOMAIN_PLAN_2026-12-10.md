@@ -64,13 +64,29 @@ Paths still include `/admin`: `admin.alminapharmacy.com/admin/orders`.
   Stage 3's short addresses must be matched before this redirect.
 - The API needs no code change: its allowed origins come from `AUTH_ALLOWED_ORIGINS` (live stream and socket).
 
-Deploy order, each step needing the owner's go-ahead:
-1. Render (API): append `https://admin.alminapharmacy.com` to the **end** of `AUTH_ALLOWED_ORIGINS` (the first entry is a
-   fallback address for customer emails). Leave the API's `ADMIN_ORIGIN` unset.
-2. Vercel: add the domain `admin.alminapharmacy.com` to the web project, then the DNS record it asks for.
-3. Vercel: set `ADMIN_ORIGIN=https://admin.alminapharmacy.com` for production, and deploy by merging.
-4. On the live site: sign in on both addresses, check the "Live" order indicator, save one harmless change, and check that
-   the Vercel firewall does not challenge staff on the new host.
+Deploy order, each step needing the owner's go-ahead. The settings come before the domain, so the new host is protected
+from its first request.
+1. Merge with `ADMIN_ORIGIN` unset. Behaviour does not change, except wholesale invitation links, which are built from
+   `WEB_ORIGIN`. Check the shop and the admin.
+2. Vercel: set `ADMIN_ORIGIN=https://admin.alminapharmacy.com` for production and redeploy. **Open the shop home page at
+   once**: the setting is read on every request, so a wrong value (not an exact HTTPS origin) breaks every page, the shop
+   included. Roll back by removing the variable and redeploying.
+3. Render (API): append `https://admin.alminapharmacy.com` (no trailing slash) to the **end** of `AUTH_ALLOWED_ORIGINS`;
+   the first entry is a fallback address for customer emails. **Count the entries first.** The API refuses to start, taking
+   checkout and the admin down, if the list has more than 10, a duplicate, or anything that is not an exact origin. Watch
+   the restart. Leave the API's `ADMIN_ORIGIN` unset.
+4. Vercel: add the domain `admin.alminapharmacy.com` to the web project, then the DNS record it asks for.
+5. On the live site:
+   - sign in on both addresses, check the "Live" order indicator and save one harmless change;
+   - upload one picture on the new host (picture storage was simulated in every local test);
+   - open a shop page on the admin host and confirm it lands on the shop without looping (tested only on a local server);
+   - confirm the Vercel firewall does not challenge staff on the new host.
+
+Until Stage 3, the bare address `admin.alminapharmacy.com/` goes to the shop: staff need `/admin`.
+
+Local testing used `localhost` against `127.0.0.1` for sign-in and admin work, and `shop.localhost` against
+`admin.localhost` (requests with a set Host header) for the redirect. The full browser suite, which includes
+`tests/e2e/admin-host.spec.ts`, runs by hand or locally; pull request checks run a storefront subset only.
 
 ### Stage 2. Make everything work on the new host
 Test the whole checklist below on `admin.alminapharmacy.com` and fix what fails (locally first). Only you or a test
