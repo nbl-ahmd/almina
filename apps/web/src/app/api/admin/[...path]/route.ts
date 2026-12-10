@@ -1,3 +1,4 @@
+import { fromStaffOrigin } from "../../../../lib/security/admin-origin";
 import { canAccessAdminRoute } from '../../../../lib/admin/policy';
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidateTag } from 'next/cache';
@@ -31,7 +32,7 @@ async function handle(
     const mutation = request.method !== "GET";
     if (
       mutation &&
-      (request.headers.get("origin") !== getWebEnvironment().WEB_ORIGIN ||
+      (!fromStaffOrigin(request, getWebEnvironment()) ||
         request.headers.get("x-csrf-protection") !== "1" ||
         request.headers.get("sec-fetch-site") === "cross-site")
     )

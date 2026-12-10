@@ -1,6 +1,6 @@
 # Plan: admin on `admin.alminapharmacy.com` (10 December 2026)
 
-Status: **proposed, nothing implemented**. Estimates and the file list come from reading the code, not from a trial run.
+Status: **Stage 1 code is written; nothing is deployed** (see "Stage 1 as built"). Later stages are not started. Estimates and the file list come from reading the code, not from a trial run.
 
 ## Goal
 | | Today | Finished |
@@ -49,6 +49,28 @@ Paths still include `/admin`: `admin.alminapharmacy.com/admin/orders`.
 4. Find every other admin-only request and server action (for example `lib/server/admin/reporting.ts`).
 5. Check direct browser connections: the live order stream to the API, and picture uploads to Cloudinary.
 6. After local checks pass: add the domain in Vercel and DNS, then deploy.
+
+#### Stage 1 as built (10 December 2026)
+- Web setting `ADMIN_ORIGIN`; unset, it equals `WEB_ORIGIN`. It must be an HTTPS origin outside development, and a wrong
+  value stops the web app from starting, as a wrong `WEB_ORIGIN` does.
+- Accepted from either address: `api/admin/*`, the live-order ticket, admin growth paths, admin wholesale paths and
+  `api/marketing/*` (the last two were not in the list above). Shop routes still accept `WEB_ORIGIN` only.
+- Requests the web server sends to the API still carry `WEB_ORIGIN`, so server pages and reports needed no change.
+- Pages served on the admin host send `X-Robots-Tag: noindex, nofollow` (brought forward from Stage 4, because the host
+  serves the whole shop until then).
+- Opening a shop page on the admin host (View storefront, a brand's View page, a saved shop link) redirects to the shop.
+  Only whole-page visits move. Wholesale invitation links are now built from `WEB_ORIGIN`. Running the admin browser tests
+  against the second address found this: shop actions such as accepting an invitation are refused there by design.
+  Stage 3's short addresses must be matched before this redirect.
+- The API needs no code change: its allowed origins come from `AUTH_ALLOWED_ORIGINS` (live stream and socket).
+
+Deploy order, each step needing the owner's go-ahead:
+1. Render (API): append `https://admin.alminapharmacy.com` to the **end** of `AUTH_ALLOWED_ORIGINS` (the first entry is a
+   fallback address for customer emails). Leave the API's `ADMIN_ORIGIN` unset.
+2. Vercel: add the domain `admin.alminapharmacy.com` to the web project, then the DNS record it asks for.
+3. Vercel: set `ADMIN_ORIGIN=https://admin.alminapharmacy.com` for production, and deploy by merging.
+4. On the live site: sign in on both addresses, check the "Live" order indicator, save one harmless change, and check that
+   the Vercel firewall does not challenge staff on the new host.
 
 ### Stage 2. Make everything work on the new host
 Test the whole checklist below on `admin.alminapharmacy.com` and fix what fails (locally first). Only you or a test

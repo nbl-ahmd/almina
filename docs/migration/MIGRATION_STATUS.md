@@ -1,3 +1,7 @@
+## 2026-12-10 — Admin on a second address, Stage 1 (branch `claude/admin-subdomain`)
+Staff requests are accepted from `ADMIN_ORIGIN` as well as the shop address; not deployed and no production setting changed.
+Plan, deploy order and rollback: `ADMIN_SUBDOMAIN_PLAN_2026-12-10.md`.
+
 ## 2026-12-08 — Brand pages from two products; brand filter fixed (branch `claude/brand-pages-and-filter`, not deployed)
 
 Search Console listed 328 URLs as excluded by noindex. Almost all are correct: search results, private pages, an empty category and an empty guides hub. Three categories that are indexable now were crawled while noindex; indexing was requested. Generated brand pages are now indexable, and in the sitemap, from two in-stock products instead of three. One-product brand pages stay `noindex, follow`, so their links still count. `/search?brand=X` without a search term used to list the whole catalogue; it now lists that brand. See `BRAND_INDEXING_2026-12-08.md`.

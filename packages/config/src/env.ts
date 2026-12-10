@@ -55,6 +55,8 @@ function common(source: EnvironmentSource) {
 export function readWebEnvironment(source: EnvironmentSource) {
   const shared = common(source);
   const value = parse(z.object({
+    // A second address staff may use for the admin (admin.example.com). Unset, it is the shop's own address.
+    ADMIN_ORIGIN: originSchema,
     API_ORIGIN: originSchema,
     GOOGLE_SITE_VERIFICATION: z.string().regex(/^[A-Za-z0-9_-]{8,200}$/).optional(),
     CLOUDINARY_CLOUD_NAME: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/).optional(),
@@ -87,6 +89,7 @@ export function readWebEnvironment(source: EnvironmentSource) {
       return z.NEVER;
     }),
   }), {
+    ADMIN_ORIGIN: source.ADMIN_ORIGIN || shared.WEB_ORIGIN,
     API_ORIGIN: source.API_ORIGIN ?? (shared.APP_ENV === 'development' ? 'http://127.0.0.1:4000' : undefined),
     GOOGLE_SITE_VERIFICATION: source.GOOGLE_SITE_VERIFICATION,
     CATALOG_FEEDS_ENABLED: source.CATALOG_FEEDS_ENABLED,
@@ -106,7 +109,7 @@ export function readWebEnvironment(source: EnvironmentSource) {
     LEGACY_API_ORIGIN: source.LEGACY_API_ORIGIN ?? source.API_ORIGIN ?? (shared.APP_ENV === 'development' ? 'http://127.0.0.1:4000' : undefined),
   });
   if (shared.APP_ENV !== 'development') {
-    const invalid = (['API_ORIGIN', 'LEGACY_API_ORIGIN'] as const).filter(field => new URL(value[field]).protocol !== 'https:');
+    const invalid = (['ADMIN_ORIGIN', 'API_ORIGIN', 'LEGACY_API_ORIGIN'] as const).filter(field => new URL(value[field]).protocol !== 'https:');
     if (invalid.length) throw new ConfigurationError(invalid);
   }
   return { ...shared, ...value };

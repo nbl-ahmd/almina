@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { revalidateTag } from 'next/cache';
 import { catalogContentTags, windowedReadPolicy } from '../../../../lib/catalog/cache-policy';
 import { getWebEnvironment } from '../../../../lib/server/env';
+import { fromStaffOrigin } from '../../../../lib/security/admin-origin';
 import { currentIdentity, sessionHeader } from '../../../../lib/server/admin/gateway';
 const privateHeaders={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
 async function handle(request:NextRequest,{params}:{params:Promise<{path:string[]}>}) {
@@ -13,7 +14,7 @@ async function handle(request:NextRequest,{params}:{params:Promise<{path:string[
   const env=getWebEnvironment();
   try{
     if(admin&&(await currentIdentity())?.role!=='admin')return NextResponse.json({error:'Access denied'},{status:403,headers:privateHeaders});
-    if(request.method!=='GET'&&(request.headers.get('origin')!==env.WEB_ORIGIN||request.headers.get('x-csrf-protection')!=='1'||request.headers.get('sec-fetch-site')==='cross-site'||!request.headers.get('content-type')?.startsWith('application/json')))return NextResponse.json({error:'Access denied'},{status:403,headers:privateHeaders});
+    if(request.method!=='GET'&&((admin?!fromStaffOrigin(request,env):request.headers.get('origin')!==env.WEB_ORIGIN)||request.headers.get('x-csrf-protection')!=='1'||request.headers.get('sec-fetch-site')==='cross-site'||!request.headers.get('content-type')?.startsWith('application/json')))return NextResponse.json({error:'Access denied'},{status:403,headers:privateHeaders});
     const body=request.method==='GET'?undefined:await boundedBody(request,64000);
     if(body&&Buffer.byteLength(body)>64000)return NextResponse.json({error:'Too large'},{status:413,headers:privateHeaders});
     const target=admin?`/api/v1/admin/growth/${path.slice(6)}`:`/api/v1/growth/${path}`;

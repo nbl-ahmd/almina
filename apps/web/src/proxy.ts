@@ -14,6 +14,7 @@ import { mediaOrigin, mediaTarget } from './lib/catalog/image-delivery';
 import { cachedRouteFor, isPublicCacheInternalPath, knownHeader } from './lib/public-cache';
 import { knownProductPaths, knownPublicPaths } from './lib/public-cache-known';
 import { scriptPolicy } from './lib/security/script-policy';
+import { isAdminHost, shopDestination } from './lib/security/admin-origin';
 import { analyticsAssetsOrigin } from './lib/analytics/policy';
 import { localeCookie } from './lib/i18n';
 import { isGuideInternalPath, isGuidePath } from './lib/guides/paths';
@@ -45,6 +46,11 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   // The guide pages are fixed files with their own hash-based policy and cache headers, set where they are served. Their internal
   // handler is reached only through next.config's rewrite, which runs after this proxy, never by URL.
   if (isGuideInternalPath(request.nextUrl.pathname)) return new NextResponse('Not found\n', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' } });
+  if (request.headers.get('sec-fetch-dest') === 'document' && !legacyAdminDestination(request.nextUrl.pathname)) {
+    const shop = shopDestination(request, readWebEnvironment(process.env));
+    // Next turns a redirect to its own host into a relative one, which would loop, so that case is served instead.
+    if (shop && shop.host !== request.nextUrl.host) return NextResponse.redirect(shop, { status: 307, headers: { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' } });
+  }
   if (isGuidePath(request.nextUrl.pathname)) return NextResponse.next();
   const destination = legacyAdminDestination(request.nextUrl.pathname);
   if (destination) {
@@ -123,6 +129,8 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     && !hasDuplicateQuery(indexingQuery(request.nextUrl.pathname,Object.fromEntries(request.nextUrl.searchParams)));
   if (!indexable) response.headers.set('X-Robots-Tag', environment.APP_ENV === 'production' && !request.nextUrl.pathname.startsWith('/admin') ? 'noindex, follow' : 'noindex, nofollow');
   if(request.nextUrl.pathname.startsWith('/wholesale'))response.headers.set('X-Robots-Tag','noindex, nofollow');
+  // The admin address serves the same app; its copies of shop pages must not be listed beside the shop's own.
+  if (isAdminHost(request.headers.get('host'), environment)) response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   return response;
 }
 // Every excluded path saves a proxy run. Product images (/media/) are validated by their own route handler, including
