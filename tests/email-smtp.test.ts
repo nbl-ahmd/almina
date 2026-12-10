@@ -25,3 +25,25 @@ test('real Nodemailer stalled greeting is cancelled by closing its owned loopbac
     await new Promise<void>(resolve => server.close(() => resolve()));
   }
 });
+
+// Recipient text from GHSA-8c8m-p3m8-cjg8, GHSA-m943-m63m-w62w and GHSA-85x2-q946-cp5h.
+const misreadRecipients = [
+  { to: 'Victim (x(y) <evil@evil.invalid>) <v@victim.invalid>', recipient: /^v@victim\.invalid$/ },
+  { to: 'G: (a; <evil@evil.invalid>) <v@victim.invalid>;', recipient: /^v@victim\.invalid$/ },
+  { to: '<"a@evil.invalid>"@good.invalid>', // Only the domain matters here: the mailer rewrites ">" inside the quoted local part.
+    recipient: /^"[^"]+"@good\.invalid$/ },
+];
+test('installed Nodemailer addresses the envelope to the mailbox the header names', async () => {
+  // streamTransport composes the message in memory and opens no connection.
+  const transport = mailer.createTransport({ streamTransport: true, buffer: true });
+  for (const { to, recipient } of misreadRecipients) {
+    const info = await transport.sendMail({ from: credentials.user, to, subject: 'Synthetic', text: 'Synthetic' });
+    assert.equal(info.envelope.to.length, 1);
+    assert.match(info.envelope.to[0], recipient);
+  }
+});
+test('order confirmations reject those recipients before reaching the mailer', () => {
+  for (const { to } of misreadRecipients) {
+    assert.throws(() => confirmationMessage({ orderId: 'OD5001', customer: { email: to } }, credentials.user), { code: 'INVALID_REQUEST' });
+  }
+});
