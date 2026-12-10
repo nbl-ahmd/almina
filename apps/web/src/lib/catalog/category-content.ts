@@ -31,7 +31,7 @@ export function categoryContent(name: string, locale: 'en' | 'ar' = 'en', shown:
   const match = categoryCopy.find(([pattern]) => pattern.test(name)), ar = locale === 'ar', subject = name.toLowerCase();
   return {
     description: ar ? `تصفح ${shown} في صيدلية الميناء برأس الخيمة. قارن الأسعار الحالية وأحجام العبوات والتوفر.`
-      : `Explore ${subject} at Al Mina Pharmacy in Ras Al Khaimah. Compare current prices, pack sizes and availability.`,
+      : `Explore ${subject} at Al Mina Pharmacy, Ras Al Khaimah, with UAE delivery. Compare current prices and pack sizes.`,
     body: (ar ? match?.[2] : match?.[1]) ?? fallback[locale],
     topics: (match?.[3] ?? []).map(([q, label]) => ({ q, label: ar ? label : q })),
     faqs: ar ? [

@@ -44,8 +44,8 @@ import { getCollectionProducts } from "../lib/server/collections";
 /** Title, description and canonical for the home page, shared by the per-request route and its cacheable twin. */
 export function homeMetadata(query: Query = {}) {
   const metadata = metadataFor(
-    "Online Pharmacy in Ras Al Khaimah, UAE",
-    "Order skincare, baby care, vitamins and health essentials from Al Mina Pharmacy in Ras Al Khaimah. Four branches in Al Hamra, Sheikh Saqr City and Al Hudeeba.",
+    "Online Pharmacy in UAE & Ras Al Khaimah",
+    "Order skincare, baby care, vitamins and health essentials online with UAE delivery. Al Mina Pharmacy has four branches in Ras Al Khaimah.",
     "/",
     query,
   );

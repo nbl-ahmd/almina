@@ -35,14 +35,14 @@ export async function categoryMetadata(slug: string, query: SearchParams, shared
   if (!place) return missingCategory(slug, query, shared);
   const { main, section, subcategory } = place, node = subcategory ?? section ?? main!;
   const generated = subcategory
-    ? `Explore ${subcategory.name} in ${section!.name} at Al Mina Pharmacy in Ras Al Khaimah. Compare current prices, pack sizes and availability.`
+    ? `Explore ${subcategory.name} in ${section!.name} at Al Mina Pharmacy, Ras Al Khaimah, with UAE delivery. Compare current prices and pack sizes.`
     : categoryContent(node.name).description;
-  // "Skin Care Products in Ras Al Khaimah | Al Mina Pharmacy": the query people type, the place, then the brand (about 55 characters).
+  // "Skin Care Products Online in UAE & Ras Al Khaimah". No "Buy" here: many categories are conditions ("Fever", "Toothache").
   // Staff-written copy replaces these defaults field by field; an empty field keeps the default.
   const filter = section ? { category: section._id, ...(subcategory ? { subcategory: subcategory._id } : {}) } : { mainCategory: main!._id };
   const products = await categoryFirstPage(filter, shared);
   // The brands it stocks make the default description specific to the page; prices stay out of the search snippet.
-  const { title, description } = seoSummary(node.seo, { title: `${node.name} Products in Ras Al Khaimah`, description: categoryDescription(node.name, products ?? [], generated), h1: node.name });
+  const { title, description } = seoSummary(node.seo, { title: `${node.name} Products Online in UAE & Ras Al Khaimah`, description: categoryDescription(node.name, products ?? [], generated), h1: node.name });
   const metadata = metadataFor(title, description, nodeHref(node), query);
   // A category with nothing to show is kept out of the index; if the catalogue cannot answer, it keeps its normal indexing.
   return products !== null && products.length === 0 ? { ...metadata, robots: { index: false, follow: true } } : metadata;

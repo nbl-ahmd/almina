@@ -1,3 +1,5 @@
+import type { GrowthPage } from '@almina/contracts';
+import { brandSlug } from './catalog/merchandising';
 import { siteName } from './seo';
 
 /**
@@ -24,7 +26,7 @@ export function productTitle(name: string, optionLabel = '', staff = '') {
   const base = seoProductName(name);
   const labelled = optionLabel && !base.toLowerCase().includes(optionLabel.toLowerCase()) ? `${base} — ${optionLabel}` : base;
   // Long supplier names cannot fit; "Buy … Online" still tells a shopper and a link preview what the page is.
-  for (const [candidate, limit] of [[`Buy ${labelled} Online in Ras Al Khaimah`, 72], [`Buy ${labelled} Online`, 82]] as const)
+  for (const [candidate, limit] of [[`Buy ${labelled} Online in UAE`, 76], [`Buy ${labelled} Online`, 82]] as const)
     if (candidate.length + suffixLength <= limit) return candidate;
   return labelled;
 }
@@ -39,5 +41,20 @@ export function productDescription(input: { name: string; brand?: string | undef
   const name = seoProductName(input.name);
   const label = input.optionLabel && !name.toLowerCase().includes(input.optionLabel.toLowerCase()) ? ` (${input.optionLabel})` : '';
   const brand = input.brand && !name.toLowerCase().includes(input.brand.toLowerCase()) ? ` by ${input.brand}` : '';
-  return clip(`Buy ${name}${label}${brand} online from Al Mina Pharmacy in Ras Al Khaimah, UAE. Shop ${input.category} with delivery and branch help. Check price and stock.`, 160);
+  return clip(`Buy ${name}${label}${brand} online in the UAE from Al Mina Pharmacy, Ras Al Khaimah. Shop ${input.category} with delivery and branch help. Check price and stock.`, 160);
+}
+
+/** The search description of a brand page nobody has rewritten. */
+export const brandDescription = (name: string) => `Buy ${name} products online at Al Mina Pharmacy, Ras Al Khaimah, with UAE delivery. Compare current prices and pack sizes.`;
+
+/** Search title and description for an English brand page. A saved page whose title is only the brand's name, or whose
+ *  description is the starting text we once filled in, counts as not rewritten; staff wording is kept. */
+export function brandSearchCopy(page: Pick<GrowthPage, 'title' | 'description' | 'slug' | 'revision'>) {
+  const nameOnly = page.revision === 0 || brandSlug(page.title) === page.slug;
+  const starter = page.revision === 0 || page.description === `Shop ${page.title} products at Al Mina Pharmacy in Ras Al Khaimah. Compare current prices, pack sizes and availability.`
+    || page.description === brandDescription(page.title);
+  return {
+    title: nameOnly ? `Buy ${page.title} Products Online in UAE & Ras Al Khaimah` : page.title,
+    description: starter ? brandDescription(page.title).slice(0, 320) : page.description,
+  };
 }

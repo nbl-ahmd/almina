@@ -23,7 +23,7 @@ async function find(id: string) {
 export async function generateMetadata({ params }: Props) {
   const section = await find((await params).id);
   if (!section) notFound();
-  return metadataFor(section.title, section.subtitle || `${section.title} at Al Mina Pharmacy in Ras Al Khaimah. Compare current prices and availability.`, `/sections/${section.id}`, {});
+  return metadataFor(section.title, section.subtitle || `${section.title} at Al Mina Pharmacy, Ras Al Khaimah, with UAE delivery. Compare current prices.`, `/sections/${section.id}`, {});
 }
 export default async function SectionPage({ params }: Props) {
   const section = await find((await params).id);

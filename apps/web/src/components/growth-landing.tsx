@@ -13,6 +13,7 @@ import { metadataFor } from '../lib/server/seo';
 import { getWebEnvironment } from '../lib/server/env';
 import { breadcrumbData, collectionData, faqData } from '../lib/seo';
 import { brandSlug, isThinBrand } from '../lib/catalog/merchandising';
+import { brandDescription, brandSearchCopy } from '../lib/seo-copy';
 import { categoryHref, money, productHref, type Product } from '../lib/catalog/model';
 import { StructuredData } from './structured-data';
 import { ProductGrid, Breadcrumb } from './storefront';
@@ -48,7 +49,7 @@ async function resolve(kind:GrowthPage['kind'],slug:string,locale='en',shared=fa
   }
   if(!name)return null;
   if(!(await search(name,shared)).products.length)return null;
-  return {kind:'brand',slug,locale:'en',title:name,description:`Explore ${name} products, current AED prices and availability at Al Mina Pharmacy in Ras Al Khaimah.`,body:`Browse the available ${name} range below. Compare pack sizes and product details to find the option that suits your routine.\n\nEach product page includes its current price and available details. Check the packaging directions and ask the pharmacy if you need help choosing. Delivery charges and the final total are confirmed at checkout.`,image:'',imageAlt:'',mobileImage:'',homepagePlacement:'none',priority:0,ctaLabel:'',heroLayout:'image',textTone:'dark',ctaHref:'',stripSlot:'home-middle',popupLayout:'card',productIds:[],categories:[],faqs:[],published:true,healthContent:false,reviewer:'',startsAt:null,endsAt:null,bundle:false,bundleReason:'',terms:'',revision:0,sections:[]} satisfies GrowthPage;
+  return {kind:'brand',slug,locale:'en',title:name,description:brandDescription(name),body:`Browse the available ${name} range below. Compare pack sizes and product details to find the option that suits your routine.\n\nEach product page includes its current price and available details. Check the packaging directions and ask the pharmacy if you need help choosing. Delivery charges and the final total are confirmed at checkout.`,image:'',imageAlt:'',mobileImage:'',homepagePlacement:'none',priority:0,ctaLabel:'',heroLayout:'image',textTone:'dark',ctaHref:'',stripSlot:'home-middle',popupLayout:'card',productIds:[],categories:[],faqs:[],published:true,healthContent:false,reviewer:'',startsAt:null,endsAt:null,bundle:false,bundleReason:'',terms:'',revision:0,sections:[]} satisfies GrowthPage;
 }
 export async function growthMetadata(kind:GrowthPage['kind'],slug:string,locale='en',shared=false) {
   const page=await resolve(kind,slug,locale,shared);
@@ -59,9 +60,10 @@ export async function growthMetadata(kind:GrowthPage['kind'],slug:string,locale=
     const text=assistedMetadata(assisted,await getLocale()==='ar'?'ar':'en');
     return metadataFor(text.title,text.description,assisted.path,{});
   }
-  // Generated brand pages (no staff page yet) use the search phrasing; staff pages keep the title they wrote.
+  // Brand pages use the search phrasing unless staff wrote their own wording.
   const generated=kind==='brand'&&page.revision===0;
-  const metadata=metadataFor(generated?`Buy ${page.title} Products Online in Ras Al Khaimah`:page.title,page.description,growthPagePath(page),{});
+  const copy=kind==='brand'&&page.locale==='en'?brandSearchCopy(page):page;
+  const metadata=metadataFor(copy.title,copy.description,growthPagePath(page),{});
   // Generated pages follow the sitemap's threshold; staff-written pages and a failed catalogue read stay indexable.
   const listing=generated?await (shared?search(page.title,true):getProducts({q:page.title,sharedSearch:true}).catch(()=>null)):null;
   const thin=listing!==null&&!listing.searchUnavailable&&isThinBrand(listing.products,slug);

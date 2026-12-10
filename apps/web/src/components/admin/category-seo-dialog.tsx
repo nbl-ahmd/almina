@@ -14,8 +14,8 @@ const levelNames: Record<TaxonomyLevel, string> = { main: 'main category', secti
 /** The text the shop writes itself when a field is left empty. Shown as the placeholder so staff see what they replace. */
 export function generatedCopy(level: TaxonomyLevel, name: string, parent?: string) {
   return {
-    title: `${name} Products in Ras Al Khaimah`,
-    description: level === 'subcategory' ? `Explore ${name} in ${parent ?? 'our range'} at Al Mina Pharmacy in Ras Al Khaimah. Compare current prices, pack sizes and availability.` : categoryContent(name).description,
+    title: `${name} Products Online in UAE & Ras Al Khaimah`,
+    description: level === 'subcategory' ? `Explore ${name} in ${parent ?? 'our range'} at Al Mina Pharmacy, Ras Al Khaimah, with UAE delivery. Compare current prices and pack sizes.` : categoryContent(name).description,
     h1: name,
   };
 }
@@ -57,7 +57,7 @@ export function CategorySeoDialog({ level, id, name, parent, seo, onClose }: { l
         <figcaption className="mt-1 text-xs text-mute">Preview only. Search engines choose their own wording and may show something different.</figcaption>
       </figure>
       <Counter id={`${base}-title`} label="Search title" value={form.title} max={taxonomySeoLimits.title} ideal={seoLengths.title - brandSuffix.length}
-        hint={`Shown in the browser tab and as the blue link. “${brandSuffix.trim()}” is added automatically. Lead with what shoppers search for, for example “Shampoo in Ras Al Khaimah”.`}>
+        hint={`Shown in the browser tab and as the blue link. “${brandSuffix.trim()}” is added automatically. Lead with what shoppers search for, for example “Shampoo Online in UAE”.`}>
         <input id={`${base}-title`} className={inputClass} value={form.title} maxLength={taxonomySeoLimits.title} placeholder={generated.title} aria-describedby={`${base}-title-hint`} onChange={event => set('title')(event.target.value)} />
       </Counter>
       <Counter id={`${base}-description`} label="Meta description" value={form.description} max={taxonomySeoLimits.description} ideal={seoLengths.description}

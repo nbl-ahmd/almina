@@ -1,5 +1,6 @@
 import { growthPageSchema, type GrowthPage } from '@almina/contracts';
 import { brandSlug } from '../catalog/merchandising';
+import { brandDescription } from '../seo-copy';
 
 export type BrandLocale = 'en' | 'ar';
 export type BrandEntry = { slug: string; name: string; onProducts: boolean; en?: GrowthPage | undefined; ar?: GrowthPage | undefined };
@@ -38,7 +39,7 @@ export function newBrandPage(name: string, locale: BrandLocale = 'en', slug = br
   const defaults = growthPageSchema.parse({ kind: 'brand', slug: 'brand', locale, title: 'Brand', description: '' });
   return { ...defaults, slug: slug.replace(/-+$/, ''), title: brand,
     description: (ar ? `تسوق منتجات ${brand} من صيدلية المينا في رأس الخيمة. قارن الأسعار الحالية وأحجام العبوات والتوفر.`
-      : `Shop ${brand} products at Al Mina Pharmacy in Ras Al Khaimah. Compare current prices, pack sizes and availability.`).slice(0, 320),
+      : brandDescription(brand)).slice(0, 320),
     body: ar ? `تصفح منتجات ${brand} المتوفرة أدناه. تعرض صفحة كل منتج سعره الحالي وتفاصيله.` : `Browse the available ${brand} range below. Each product page shows its current price, pack size and availability.`,
   };
 }

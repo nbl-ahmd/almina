@@ -48,7 +48,7 @@ test('brands are ranked by in-stock products, then name, and products without a 
 test('the search description names brands but never prices, and falls back when it cannot', () => {
   const fallback = 'Explore face cream at Al Mina Pharmacy.';
   const text = categoryDescription('Face Cream', [item({ brand: 'CeraVe' }), item({ brand: 'La Roche-Posay' })], fallback);
-  assert.equal(text, 'Shop Face Cream from CeraVe and La Roche-Posay at Al Mina Pharmacy in Ras Al Khaimah. Compare current prices, pack sizes and availability.');
+  assert.equal(text, 'Shop Face Cream from CeraVe and La Roche-Posay at Al Mina Pharmacy, Ras Al Khaimah, with UAE delivery. Compare prices and pack sizes.');
   assert.ok(!/AED/.test(text));
   assert.equal(categoryDescription('Face Cream', [item({})], fallback), fallback);
   const long = 'A very long brand name that goes on and on';
