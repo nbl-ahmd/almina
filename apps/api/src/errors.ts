@@ -28,6 +28,7 @@ export const errorMessages: Record<ErrorCode, string> = {
   VOUCHER_MINIMUM: 'Add enough eligible products to meet this voucher’s minimum spend.',
   CATALOG_REVIEW_REQUIRED: 'Choose the product type (General or Pharmacy medicine) and give it a complete name before publishing. Prescription items are never sold online.',
   PRODUCT_FAMILY_CONFLICT: 'Check the family name, brand, form, strength, category and option combinations. Each combination must be unique.',
+  RECEIPT_DETAILS_MISSING: 'The VAT receipt cannot be issued until the issuing branch’s VAT details (legal name, address and TRN) are saved.',
   RECEIPT_NOT_READY: 'The VAT receipt is available once the order is dispatched and its branch VAT details are set.',
   LOCATION_NOT_FOUND: 'A complete delivery address could not be found.',
   LOCATION_OUTSIDE_UAE: 'Delivery is available only in the United Arab Emirates.',

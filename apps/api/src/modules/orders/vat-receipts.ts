@@ -71,7 +71,7 @@ export async function vatReceipt(db: Db, filter: Filter<Document>): Promise<VatR
     const issuers = await readTaxIssuers(db), branchId = await issuingBranch(db, order);
     const issuer = issuers.branches.find(branch => branch.branchId === branchId) ?? issuers.defaultIssuer;
     // Never borrow another business's registration: without details for this order's issuer there is no receipt yet.
-    if (!issuer) throw new HttpError(409, 'RECEIPT_NOT_READY');
+    if (!issuer) throw new HttpError(409, 'RECEIPT_DETAILS_MISSING');
     try { await receipts.insertOne({ _id: order._id, orderId: order.orderId, issuer: cleanIssuer(issuer), branchId, frozenAt: new Date() }); }
     catch (error) { if (!(error instanceof Error && 'code' in error && error.code === 11000)) throw error; }
     frozen = await receipts.findOne({ _id: order._id }, query);

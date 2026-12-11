@@ -5,7 +5,7 @@ import { getWebEnvironment } from './env';
 import { sessionHeader } from './admin/gateway';
 import { visitorIdentity } from '@almina/config/web-identity';
 
-export type ReceiptResult = { kind: 'ok'; receipt: VatReceipt } | { kind: 'not-ready' | 'sign-in' | 'not-found' | 'unavailable' };
+export type ReceiptResult = { kind: 'ok'; receipt: VatReceipt } | { kind: 'not-ready' | 'details-missing' | 'sign-in' | 'not-found' | 'unavailable' };
 
 /** Reads a VAT receipt on the server, so the receipt is rendered complete and printable without client fetching.
  *  The API applies the reader's scope (own orders, branch orders, or a keyed guest link). */
@@ -23,6 +23,7 @@ async function read(path: string, cookie: string): Promise<ReceiptResult> {
     }
     const code = apiErrorSchema.safeParse(body);
     if (response.status === 409 && code.success && code.data.error.code === 'RECEIPT_NOT_READY') return { kind: 'not-ready' };
+    if (response.status === 409 && code.success && code.data.error.code === 'RECEIPT_DETAILS_MISSING') return { kind: 'details-missing' };
     if (response.status === 401) return { kind: 'sign-in' };
     if (response.status === 404 || response.status === 403 || response.status === 400) return { kind: 'not-found' };
     return { kind: 'unavailable' };

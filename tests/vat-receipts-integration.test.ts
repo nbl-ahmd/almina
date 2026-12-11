@@ -75,7 +75,7 @@ test('VAT receipts: issuer per branch, frozen snapshot, exact amounts and scoped
     await t.test('a branch without details never borrows another registration; the default fills in once set', async () => {
       const row = order({ statusHistory: [{ status: 'dispatched', at: new Date(), actorId: southStaff }] });
       await db.collection('orders').insertOne(row);
-      await assert.rejects(vatReceipt(db, { _id: row._id }), { code: 'RECEIPT_NOT_READY' });
+      await assert.rejects(vatReceipt(db, { _id: row._id }), { code: 'RECEIPT_DETAILS_MISSING' });
       assert.equal(await db.collection('vat_receipts').countDocuments({ _id: row._id }), 0);
       await saveTaxIssuers(db, { revision: 1, defaultIssuer: fallback, branches: [{ ...north, branchId: northId }] }, String(admin));
       assert.equal((await vatReceipt(db, { _id: row._id })).issuer.trn, fallback.trn);
