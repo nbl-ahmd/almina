@@ -157,7 +157,7 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
     const login = await auth.login(input);
     const prior = readSessionCookie(req.headers, development);
     if (prior) await auth.logout(prior);
-    res.cookie(cookieName(development), login.token, cookieOptions(development));
+    res.cookie(cookieName(development), login.token, cookieOptions(development, login.lifetimeMs));
     send(res, loginDtoSchema, { expiresAt: login.expiresAt, user: login.user });
   });
   router.all('/auth/login', (_req, res, next) => { res.set('Allow', 'POST'); next(new HttpError(405, 'METHOD_NOT_ALLOWED')); });

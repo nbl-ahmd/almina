@@ -5,7 +5,7 @@ import { staffDtoSchema, type ErrorCode, type Staff } from '@almina/contracts';
 import type { GetDb } from '../../database.js';
 import { HttpError } from '../../errors.js';
 import { id } from '../dto-values.js';
-import { sessionLifetimeMs } from './cookies.js';
+import { sessionPolicy } from './cookies.js';
 import { ownersConfigured, isOwner } from './owners.js';
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 const dummyHash = '$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW';
@@ -37,10 +37,11 @@ export function createSessionService(getDb: GetDb, error: ErrorFactory = (status
       const password = typeof doc?.password === 'string' && /^\$2[aby]\$(0[4-9]|1[0-4])\$[./A-Za-z0-9]{53}$/.test(doc.password) ? doc.password : undefined;
       const valid = await compare(input.password, password ?? dummyHash);
       if (!doc || !password || !valid || doc.disabled === true || !['admin', 'user'].includes(doc.role)) throw unauthorized();
-      const user = identity(doc), token = randomBytes(32).toString('base64url'), expiresAt = new Date(Date.now() + sessionLifetimeMs);
-      await db.collection('api_sessions').insertOne({ tokenHash: digest(token), userId: doc._id, expiresAt,
+      const user = identity(doc), token = randomBytes(32).toString('base64url'), policy = sessionPolicy(user), now = Date.now();
+      const absoluteExpiresAt = new Date(now + policy.absoluteMs), expiresAt = new Date(now + policy.idleMs);
+      await db.collection('api_sessions').insertOne({ tokenHash: digest(token), userId: doc._id, expiresAt, absoluteExpiresAt,
         passwordFingerprint: digest(password), scheme: 'cookie-v2' }, queryOptions);
-      return { token, expiresAt: expiresAt.toISOString(), user };
+      return { token, expiresAt: absoluteExpiresAt.toISOString(), lifetimeMs: policy.absoluteMs, user };
     },
     async authenticate(token: string | undefined) {
       if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) throw unauthorized();
@@ -54,6 +55,17 @@ export function createSessionService(getDb: GetDb, error: ErrorFactory = (status
       if (!doc || !['admin', 'user'].includes(doc.role) || typeof doc.password !== 'string'
         || session?.passwordFingerprint !== digest(doc.password)) throw unauthorized();
       const user = identity(doc);
+      // The session is renewed as it is used, never past its cap. Sessions made before this limit existed have no cap of their own,
+      // keep their original end and do not slide. Renewal is throttled to one write per ten minutes per session.
+      const now = Date.now(), policy = sessionPolicy(user), cap = session.absoluteExpiresAt instanceof Date ? session.absoluteExpiresAt : null;
+      if (cap && cap.getTime() <= now) throw unauthorized();
+      if (cap && session.expiresAt.getTime() - now < policy.idleMs - 10 * 60 * 1000) {
+        const renewed = new Date(Math.min(now + policy.idleMs, cap.getTime()));
+        if (renewed.getTime() > session.expiresAt.getTime()) {
+          session.expiresAt = renewed;
+          void db.collection('api_sessions').updateOne({ tokenHash: key }, { $set: { expiresAt: renewed } }, queryOptions).catch(() => undefined);
+        }
+      }
       if (cacheMs) {
         if (cache.size >= 500) for (const [stale, entry] of cache) { if (entry.until <= Date.now() || cache.size >= 500) cache.delete(stale); if (cache.size < 400) break; }
         cache.set(key, { user, userId: id(doc._id)!, until: Math.min(Date.now() + cacheMs, session.expiresAt.getTime()) });
