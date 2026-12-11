@@ -68,7 +68,7 @@ function stop() {
 }
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => { void stop().then(() => process.exit(process.exitCode ?? 0)); });
 try {
-  await assertExclusiveLoopbackPorts([4709, 4710, 4711, 4720, 4730, 4740, 4750, 4751]);
+  await assertExclusiveLoopbackPorts([4709, 4710, 4711, 4720, 4730, 4740, 4750, 4751, 4752]);
   const catalog = launch(['scripts/tooling/storefront-fixture.mjs'], root, { PORT: '4711', PAGINATED_FIXTURE: '1' });
   const commerce = launch(['--import', 'tsx', 'scripts/tooling/e2e-commerce-fixture.mts'], root, { COMMERCE_TELEMETRY_ENABLED: 'true' });
   await Promise.all([wait('http://127.0.0.1:4711/__fixture/health', catalog, fixtureHealth('almina-synthetic-catalog', runId)),
@@ -78,7 +78,7 @@ try {
     WEB_ORIGIN: 'http://127.0.0.1:4710', API_ORIGIN: 'http://127.0.0.1:4711', LEGACY_API_ORIGIN: 'http://127.0.0.1:4711', STOREFRONT_REDIRECTS_VERIFIED: 'true',
   });
   const admin = launch([next, 'start', '--hostname', '127.0.0.1', '--port', '4720'], new URL('apps/web/', root), {
-    WEB_ORIGIN: 'http://127.0.0.1:4720', API_ORIGIN: 'http://127.0.0.1:4730', LEGACY_API_ORIGIN: 'http://127.0.0.1:4730', CLOUDINARY_CLOUD_NAME: 'synthetic',
+    WEB_ORIGIN: 'http://127.0.0.1:4720', ADMIN_ORIGIN: 'http://localhost:4720', API_ORIGIN: 'http://127.0.0.1:4730', LEGACY_API_ORIGIN: 'http://127.0.0.1:4730', CLOUDINARY_CLOUD_NAME: 'synthetic',
   });
   // The only server with analytics configured; its provider host does not resolve and tests intercept it.
   const analytics = launch([next, 'start', '--hostname', '127.0.0.1', '--port', '4750'], new URL('apps/web/', root), {
@@ -91,9 +91,16 @@ try {
     POSTHOG_PROJECT_KEY: 'phc_syntheticSyntheticSynthetic000', POSTHOG_HOST: 'https://analytics.example.invalid', GA4_MEASUREMENT_ID: 'G-SYNTHETIC0', GA4_CONSENT_MODE: 'advanced',
   });
   const checkout = launch([next, 'start', '--hostname', '127.0.0.1', '--port', '4740'], new URL('apps/web/', root), {
-    WEB_ORIGIN: 'http://127.0.0.1:4740', API_ORIGIN: 'http://127.0.0.1:4730', LEGACY_API_ORIGIN: 'http://127.0.0.1:4730', CHECKOUT_ENABLED: 'true', STRIPE_TEST_ENABLED:'true', COMMERCE_TELEMETRY_ENABLED: 'true',
+    WEB_ORIGIN: 'http://127.0.0.1:4740', ADMIN_ORIGIN: 'http://localhost:4740', API_ORIGIN: 'http://127.0.0.1:4730', LEGACY_API_ORIGIN: 'http://127.0.0.1:4730', CHECKOUT_ENABLED: 'true', STRIPE_TEST_ENABLED:'true', COMMERCE_TELEMETRY_ENABLED: 'true',
   });
-  await Promise.all([wait('http://127.0.0.1:4710/cart', storefront), wait('http://127.0.0.1:4720/admin/login', admin), wait('http://127.0.0.1:4740/checkout', checkout),
+  // Shop and admin on two host names, neither the address the server listens on, with the admin already moved.
+  // It listens on `localhost`: bound to 127.0.0.1, `next start` takes its own proxy rewrites for another site and loops.
+  // IPv4 first: where `localhost` resolves to ::1 (Linux CI), it would otherwise be out of reach at 127.0.0.1.
+  const twoHosts = launch([next, 'start', '--hostname', 'localhost', '--port', '4752'], new URL('apps/web/', root), {
+    WEB_ORIGIN: 'http://shop.localhost:4752', ADMIN_ORIGIN: 'http://admin.localhost:4752', ADMIN_HOST_MODE: 'moved', API_ORIGIN: 'http://127.0.0.1:4730', LEGACY_API_ORIGIN: 'http://127.0.0.1:4730',
+    NODE_OPTIONS: '--dns-result-order=ipv4first',
+  });
+  await Promise.all([wait('http://127.0.0.1:4752/cart', twoHosts), wait('http://127.0.0.1:4710/cart', storefront), wait('http://127.0.0.1:4720/admin/login', admin), wait('http://127.0.0.1:4740/checkout', checkout),
     wait('http://127.0.0.1:4750/cart', analytics), wait('http://127.0.0.1:4751/cart', advanced)]);
   ready = createServer((_req, res) => res.end('almina-e2e-ready'));
   await new Promise((resolve, reject) => { ready.once('error', reject); ready.listen(4709, '127.0.0.1', resolve); });

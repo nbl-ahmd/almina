@@ -1,5 +1,6 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- thumbnails come from the catalogue CDN or the legacy media origin. */
+import { useAdminPaths } from './paths';
 import { useRef, useState, type DragEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -10,7 +11,7 @@ import { SubcategoryAssignDialog } from './subcategory-assign-dialog';
 import { PlacementEditDialog } from './placement-edit-dialog';
 import { ProductMoveDialog, undoMove } from './product-move-dialog';
 import { BulkTypeDialog } from './bulk-type-dialog';
-import Link from '../app-link';
+import Link from './link';
 import { adminRequest } from './controls';
 import { useConfirm } from './confirm-dialog';
 import { Badge, Callout } from './ui';
@@ -47,6 +48,7 @@ const setVisibility = (ids: string[], live: boolean) => withRateLimitRetry(() =>
 
 /** One-click publish for a single product. */
 function PublishSwitch({ product }: { product: ProductRow }) {
+  const { admin: adminHref } = useAdminPaths();
   const router = useRouter();
   const [pending, setPending] = useState<boolean | null>(null);
   const live = pending ?? product.live;
@@ -58,7 +60,7 @@ function PublishSwitch({ product }: { product: ProductRow }) {
     } catch (error) {
       setPending(null);
       // A product that cannot go live needs its type, name or price fixed: offer the editor.
-      toast.error(error instanceof Error ? error.message : 'Could not change publishing.', { action: { label: 'Open product', onClick: () => router.push(editorHref(product._id)) }, duration: 8000 });
+      toast.error(error instanceof Error ? error.message : 'Could not change publishing.', { action: { label: 'Open product', onClick: () => router.push(adminHref(editorHref(product._id))) }, duration: 8000 });
       return;
     }
     // Keep the new position until the refreshed row arrives.

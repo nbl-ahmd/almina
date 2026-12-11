@@ -1,4 +1,4 @@
-import { test, expect, login, commerceOrigin, adminOrigin } from './fixtures';
+import { test, expect, login, commerceOrigin, adminOrigin, adminShopOrigin } from './fixtures';
 const csv = 'product_id,name,category,barcode,price,salePrice,vat,featured,description,cloudinaryImages\nRECOVERY--0001,Reviewed care,Care,000001234567890123,12.50,0.00,true,false,Reviewed,https://res.cloudinary.com/synthetic/image/upload/v1/care.webp\n';
 for (const width of [360, 390, 768, 1280]) test(`recovery preview and commit preserves reviewed identifiers at ${width}px`, async ({ page, request }) => {
   expect((await request.post(commerceOrigin + '/__fixture/recovery')).status()).toBe(204);
@@ -26,8 +26,8 @@ for (const width of [360, 390, 768, 1280]) test(`recovery preview and commit pre
   for (const path of [`products/publish/${recovered!._id}`, `category/disable/${recovered!.category._id}`]) {
     expect((await page.request.put(adminOrigin + '/api/admin/' + path, { headers, data: {} })).status()).toBe(200);
   }
-  await page.goto(adminOrigin + '/productdetails/RECOVERY--0001?utm_source=recovery');
-  await expect(page).toHaveURL(adminOrigin + '/products/reviewed-care--RECOVERY--0001?utm_source=recovery');
+  await page.goto(adminShopOrigin + '/productdetails/RECOVERY--0001?utm_source=recovery');
+  await expect(page).toHaveURL(adminShopOrigin + '/products/reviewed-care--RECOVERY--0001?utm_source=recovery');
   await expect(page.getByRole('heading', { name: 'Reviewed care', exact: true })).toBeVisible();
   await expect(page.locator('.product-information').getByText('AED 0.00',{exact:true}).first()).toBeVisible();
   await expect(page.getByText('Out of stock', { exact: true }).first()).toBeVisible();

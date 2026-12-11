@@ -1,20 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { test, expect, reset, state, login, streamSettled, commerceOrigin, adminOrigin, customer, productId, confirmClick, saveProductButton, savedToast, chooseBrand } from './fixtures';
+import { test, expect, reset, state, login, streamSettled, commerceOrigin, adminOrigin, adminShopOrigin, customer, productId, confirmClick, saveProductButton, savedToast, chooseBrand } from './fixtures';
 const localRequire = createRequire(process.cwd() + '/package.json');
 const axe = readFileSync(localRequire.resolve('axe-core/axe.min.js'), 'utf8');
 
 test.beforeEach(async ({ request }) => { await reset(request); });
 test('authorized category edits refresh the warmed storefront cache and oversized uploads fail before mutation', async ({ page }) => {
-  await page.goto(adminOrigin + '/categories');
+  await page.goto(adminShopOrigin + '/categories');
   await expect(page.getByRole('link', { name: 'Synthetic category', exact: false }).first()).toBeVisible();
   await login(page);
   const changed = await page.request.put(adminOrigin + '/api/admin/category/aaaaaaaaaaaaaaaaaaaaaaaa', {
     headers: { origin: adminOrigin, 'x-csrf-protection': '1' }, data: { name: 'Updated synthetic category' },
   });
   expect(changed.status()).toBe(200);
-  await page.goto(adminOrigin + '/categories');
+  await page.goto(adminShopOrigin + '/categories');
   await expect(page.getByRole('link', { name: 'Updated synthetic category', exact: false }).first()).toBeVisible();
   const oversized = await page.request.post(adminOrigin + '/api/admin/banners', {
     headers: { origin: adminOrigin, 'x-csrf-protection': '1', 'content-type': 'application/json' },

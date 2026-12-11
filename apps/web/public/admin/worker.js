@@ -2,8 +2,10 @@
 // Push messages carry no payload (nothing about a customer travels through the push service). When one arrives the worker
 // asks the console for the order counts with the staff session cookie, so the notification can say what is waiting.
 // Counts are not personal data; if the session is gone the notification stays generic.
-const ORDERS = '/admin/orders?status=pending';
-const FALLBACK = '/admin/notifications';
+// Registered at "/" on the admin address (pages have no "/admin" prefix there) and at "/admin/" on the shop address.
+const BASE = new URL(self.registration.scope).pathname === '/' ? '' : '/admin';
+const ORDERS = `${BASE}/orders?status=pending`;
+const FALLBACK = `${BASE}/notifications`;
 // Whether an open console page has its loud alarm armed. The page tells us; when we do not know, the system notification keeps its sound.
 let alarmArmed = false;
 const ICON = '/android-chrome-192x192.png';
@@ -12,7 +14,7 @@ self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
 const adminClients = async () => (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
-  .filter(client => new URL(client.url).pathname.startsWith('/admin'));
+  .filter(client => new URL(client.url).pathname.startsWith(BASE || '/'));
 
 async function pendingSummary() {
   try {
@@ -52,7 +54,7 @@ self.addEventListener('push', event => event.waitUntil((async () => {
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const target = event.notification.data && typeof event.notification.data.url === 'string' && event.notification.data.url.startsWith('/admin/')
+  const target = event.notification.data && typeof event.notification.data.url === 'string' && /^\/(?!\/)/.test(event.notification.data.url) && event.notification.data.url.startsWith(`${BASE}/`)
     ? event.notification.data.url : FALLBACK;
   event.waitUntil((async () => {
     const existing = (await adminClients())[0];

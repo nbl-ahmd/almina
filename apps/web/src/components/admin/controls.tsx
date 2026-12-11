@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-location-assign-relative-destination -- Session changes need a full reload to discard privileged router state. */
+import { useAdminPaths } from './paths';
 import { useState } from "react";
 import { isTaxonomyConflict, taxonomyConflictMessages } from '@almina/contracts';
 import { useRouter } from "next/navigation";
@@ -108,13 +109,14 @@ const loginSchema = z.object({
 type LoginValues = z.infer<typeof loginSchema>;
 
 export function LoginForm() {
+  const { admin: adminHref } = useAdminPaths();
   const [reveal, setReveal] = useState(false);
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<LoginValues>({ resolver: zodResolver(loginSchema) });
   const input = "h-12 w-full rounded-lg border-0 bg-fill px-5 text-sm text-ink outline-none placeholder:text-mute focus:bg-white focus:ring-2 focus:ring-ink aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-bad";
   async function submit(values: LoginValues) {
     try {
       await adminRequest("auth/login", "POST", { username: values.username, password: values.password });
-      window.location.assign("/admin");
+      window.location.assign(adminHref("/admin"));
     } catch (error) {
       setError('root', { message: error instanceof Error ? error.message : "Sign in failed." });
     }
@@ -140,6 +142,7 @@ export function LoginForm() {
   );
 }
 export function SessionControls() {
+  const { admin: adminHref } = useAdminPaths();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   return (
@@ -152,7 +155,7 @@ export function SessionControls() {
           setPending(true);
           try {
             await adminRequest("auth/logout", "POST");
-            window.location.assign("/admin/login");
+            window.location.assign(adminHref("/admin/login"));
           } catch {
             setError("Sign out failed. Retry.");
             setPending(false);

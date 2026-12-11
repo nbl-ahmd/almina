@@ -402,7 +402,7 @@ test('both maintained push worker URLs ignore incoming PII, group alerts and reu
     let windows:object[]=[],task:Promise<unknown>|undefined,focused=0,messages=0;
     const waitUntil=(value:Promise<unknown>)=>{task=value;};
     runInNewContext(source, {URL, self: { addEventListener: (type: string, handler: (event: unknown) => void) => { handlers[type] = handler; },
-      registration: { showNotification: (title: string, options: typeof notifications[number]['options']) => { notifications.push({ title, options }); return Promise.resolve(); } },
+      registration: { scope: 'https://example.invalid/admin/', showNotification: (title: string, options: typeof notifications[number]['options']) => { notifications.push({ title, options }); return Promise.resolve(); } },
       clients: {matchAll:async()=>windows, openWindow: (path: string) => { opened.push(path); return Promise.resolve(); } } } });
     for (const payload of [{ title: 'Synthetic PII', body: 'Sensitive detail' }, { notification: { title: 'Synthetic PII', body: 'Sensitive detail' } }]) {
       handlers.push!({ data: { json: () => payload }, waitUntil });await task;
@@ -422,6 +422,20 @@ test('both maintained push worker URLs ignore incoming PII, group alerts and reu
     } else assert.equal(notifications.at(-1)!.options.silent,true);
     handlers.notificationclick!({notification:{close:()=>undefined},waitUntil});await task;assert.deepEqual(navigated,['/admin/notifications']);assert.equal(focused,1);assert.equal(opened.length,1);
   }
+});
+
+test('on the admin address the push worker covers the whole host and opens short addresses', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const handlers: Record<string, (event: unknown) => void> = {};
+  const opened: string[] = [];
+  let task: Promise<unknown> | undefined;
+  const waitUntil = (value: Promise<unknown>) => { task = value; };
+  runInNewContext(readFileSync('apps/web/public/admin/worker.js', 'utf8'), { URL, self: { addEventListener: (type: string, handler: (event: unknown) => void) => { handlers[type] = handler; },
+    registration: { scope: 'https://admin.example.invalid/' }, clients: { matchAll: async () => [], openWindow: async (path: string) => { opened.push(path); } } } });
+  for (const url of [undefined, '/orders?status=pending', '//elsewhere.example', 'https://elsewhere.example']) {
+    handlers.notificationclick!({ notification: { close: () => undefined, data: { url } }, waitUntil }); await task;
+  }
+  assert.deepEqual(opened, ['/notifications', '/orders?status=pending', '/notifications', '/notifications']);
 });
 
 test('published poster media remains public for Meta while poster listings stay private', async () => {

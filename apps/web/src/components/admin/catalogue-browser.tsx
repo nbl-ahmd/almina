@@ -1,5 +1,5 @@
 import { catalogueFilterLabels, catalogueViewLabels, catalogueViews, type CatalogueContext, type CatalogueFilter, type CatalogueList } from '@almina/contracts';
-import Link from '../app-link';
+import Link, { AdminSearchForm } from './link';
 import { listHref } from '../../lib/admin/catalogue-links';
 import { cn } from './cn';
 import { buttonVariants, focusRing, inputClass, selectClass } from './shadcn/styles';
@@ -38,7 +38,7 @@ export function CatalogueFiltersBar({ list, context, limit, categories, subcateg
           </Link>;
         })}
       </nav>
-      <form role="search" action="/admin/products" className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-3">
+      <AdminSearchForm role="search" action="/admin/products" className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-3">
         <label htmlFor="q" className="sr-only">Search products</label>
         <input id="q" name="q" type="search" key={context.q ?? ''} defaultValue={context.q ?? ''} maxLength={80} placeholder="Search name, PD number, brand or barcode" className={cn(inputClass, 'min-w-0 flex-1 basis-64')} />
         {categories.length ? <div className="w-52 max-sm:w-full"><label htmlFor="category" className="sr-only">Category</label>
@@ -54,7 +54,7 @@ export function CatalogueFiltersBar({ list, context, limit, categories, subcateg
         {limit !== 25 ? <input type="hidden" name="limit" value={limit} /> : null}
         <button className={buttonVariants({ variant: 'dark' })}>Search</button>
         {context.q || context.category || context.view !== 'all' || context.filter !== 'all' ? <Link className={buttonVariants({ variant: 'outline' })} href="/admin/products">Reset</Link> : null}
-      </form>
+      </AdminSearchForm>
     </>
   );
 }

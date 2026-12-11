@@ -1,4 +1,4 @@
-import Link from '../../../../../components/app-link';
+import Link from '../../../../../components/admin/link';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import { EmptyState } from '../../../../../components/admin/ui';
 

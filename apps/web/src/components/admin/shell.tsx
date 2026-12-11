@@ -1,5 +1,7 @@
 "use client";
-import Link from '../app-link';
+import { longAdminPath } from '../../lib/admin/paths';
+import { useAdminPaths } from './paths';
+import Link from './link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { Dialog } from 'radix-ui';
@@ -130,7 +132,9 @@ export function AdminShell({ user, allowed, children }: {
   allowed: string[];
   children: ReactNode;
 }) {
-  const pathname = usePathname();
+  const { shop } = useAdminPaths();
+  // Under the admin host's short addresses the browser shows /orders; menu entries are written as /admin/orders.
+  const pathname = longAdminPath(usePathname());
   // The sheet is scoped to the route it was opened on, so navigating closes it.
   const [openFor, setOpenFor] = useState<string | null>(null);
   const open = openFor === pathname;
@@ -199,7 +203,7 @@ export function AdminShell({ user, allowed, children }: {
             ))}
           </nav>
           <div className="grid gap-1 border-t border-line pt-3">
-            <Link className={navLink} href="/" prefetch={false}>
+            <Link className={navLink} href={shop('/')} prefetch={false}>
               <ArrowTopRightOnSquareIcon className="size-5 shrink-0" aria-hidden="true" />
               View storefront
             </Link>
@@ -302,7 +306,7 @@ export function AdminShell({ user, allowed, children }: {
             </div>
             <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
               <Account user={user} />
-              <Link href="/" prefetch={false} onClick={closeSheet} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong px-4 text-[13px] font-medium text-ink no-underline">
+              <Link href={shop('/')} prefetch={false} onClick={closeSheet} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong px-4 text-[13px] font-medium text-ink no-underline">
                 <ArrowTopRightOnSquareIcon className="size-4" aria-hidden="true" />
                 Storefront
               </Link>

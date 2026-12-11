@@ -1,4 +1,5 @@
 'use client';
+import { useAdminPaths } from './paths';
 import { buttonVariants } from './shadcn/styles';
 
 import { useState, useTransition } from 'react';
@@ -17,10 +18,11 @@ export function ReloadReport() {
 }
 
 export function DashboardControls({ report, days }: { report: Pick<DashboardReport, 'days' | 'daily'> | null; days: 7 | 30 | 90 }) {
+  const { admin: adminHref } = useAdminPaths();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   return <div className="flex flex-wrap items-center gap-2" aria-busy={pending}>
-    <Select value={String(days)} disabled={pending} onValueChange={value => startTransition(() => router.push(`/admin?days=${value}`))}>
+    <Select value={String(days)} disabled={pending} onValueChange={value => startTransition(() => router.push(adminHref(`/admin?days=${value}`)))}>
       <SelectTrigger aria-label="Report period" className="min-w-40"><CalendarDaysIcon className="size-4 text-mute" aria-hidden="true" /><SelectValue /></SelectTrigger>
       <SelectContent>
         <SelectItem value="7">Last 7 days</SelectItem><SelectItem value="30">Last 30 days</SelectItem><SelectItem value="90">Last 90 days</SelectItem>

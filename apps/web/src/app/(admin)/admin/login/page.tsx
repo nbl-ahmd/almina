@@ -1,6 +1,6 @@
-import Link from '../../../../components/app-link';
-import { redirect } from "next/navigation";
+import Link from '../../../../components/admin/link';
 import { CheckIcon, ShieldCheckIcon, SparklesIcon } from "@heroicons/react/24/outline";
+import { adminAddresses, adminRedirect } from "../../../../lib/server/admin/paths";
 import { currentIdentity } from "../../../../lib/server/admin/gateway";
 import { LoginForm } from "../../../../components/admin/controls";
 
@@ -22,7 +22,8 @@ function Brand() {
 export default async function LoginPage() {
   // An unreachable API must not turn the sign-in page into an error page: show the form and let sign-in report the outage.
   const signedIn = await currentIdentity().then((identity) => Boolean(identity), () => false);
-  if (signedIn) redirect("/admin");
+  if (signedIn) await adminRedirect("/admin");
+  const { shopBase } = await adminAddresses();
   return (
     <main className="grid min-h-dvh gap-3 p-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <aside className="hidden flex-col justify-between rounded-lg bg-ink p-10 text-white lg:flex">
@@ -48,7 +49,7 @@ export default async function LoginPage() {
           <p className="m-0 text-sm text-mute">Use your Al Mina staff account to continue.</p>
           <LoginForm />
           <p className="mt-6 text-[13px] leading-5 text-mute">Forgot your password or need access? Ask an administrator to reset your account. Staff order access follows the branch assigned to your account.</p>
-          <p className="m-0"><Link href="/" className="text-[13px] font-medium text-ink underline underline-offset-4">Return to the storefront</Link></p>
+          <p className="m-0"><Link href={shopBase + "/"} className="text-[13px] font-medium text-ink underline underline-offset-4">Return to the storefront</Link></p>
         </div>
       </div>
     </main>

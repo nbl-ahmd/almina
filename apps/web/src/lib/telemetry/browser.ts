@@ -17,7 +17,7 @@ export function usageChoice(): Choice {
   }
   catch { return 'unset'; }
 }
-const reporter = createCommerceReporter({ allowed: () => typeof window !== 'undefined' && !window.location.pathname.startsWith('/admin')
+const reporter = createCommerceReporter({ allowed: () => typeof window !== 'undefined' && !window.location.pathname.startsWith('/admin') && !window.location.hostname.startsWith('admin.')
   && !privacyBlocked() && usageChoice() === 'allowed',
   send: (body, signal) => fetch('/api/commerce-events', { method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error',
     referrerPolicy: 'no-referrer', headers: { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1' }, body: JSON.stringify(body), signal }),

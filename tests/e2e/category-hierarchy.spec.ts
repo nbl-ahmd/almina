@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import type { Page } from '@playwright/test';
-import { test, expect, reset, login, adminOrigin, productId, confirmClick, saveProductButton, savedToast, chooseBrand, storage, streamSettled } from './fixtures';
+import { test, expect, reset, login, adminOrigin, adminShopOrigin, productId, confirmClick, saveProductButton, savedToast, chooseBrand, storage, streamSettled } from './fixtures';
 
 const localRequire = createRequire(process.cwd() + '/package.json');
 const axe = readFileSync(localRequire.resolve('axe-core/axe.min.js'), 'utf8');
@@ -34,7 +34,7 @@ test('staff build the three levels, place a product, and shoppers browse them in
   await shop.addInitScript(() => localStorage.setItem('almina.delivery-skip.v1', String(Date.now())));
 
   // Before any main category exists the shop keeps its flat list, and the old category address works.
-  await shop.goto(adminOrigin + '/categories');
+  await shop.goto(adminShopOrigin + '/categories');
   await expect(shop.getByRole('heading', { name: 'Shop by category' })).toBeVisible();
   await expect(shop.getByRole('navigation', { name: 'Main categories' })).toHaveCount(0);
 
@@ -90,7 +90,7 @@ test('staff build the three levels, place a product, and shoppers browse them in
   await page.reload();
   await expect(category).toContainText('Beauty Care › Synthetic category › Shampoo');
 
-  await shop.goto(adminOrigin + '/categories');
+  await shop.goto(adminShopOrigin + '/categories');
   const rail = shop.getByRole('navigation', { name: 'Main categories' });
   await expect(rail.getByRole('link', { name: 'Beauty Care' })).toHaveAttribute('aria-current', 'page');
   await expect(shop.getByRole('heading', { level: 1, name: 'Beauty Care' })).toBeVisible();
@@ -121,7 +121,7 @@ test('staff build the three levels, place a product, and shoppers browse them in
   await shop.setViewportSize({ width: 1280, height: 900 });
 
   // A main category lists everything in its sections, and narrows by section.
-  await shop.goto(adminOrigin + '/categories');
+  await shop.goto(adminShopOrigin + '/categories');
   await shop.getByRole('link', { name: 'View all Beauty Care products', exact: true }).first().click();
   await expect(shop).toHaveURL(/\/categories\/beauty-care--[a-f0-9]{24}$/);
   await expect(shop.getByRole('heading', { level: 1, name: 'Beauty Care' })).toBeVisible();
@@ -133,7 +133,7 @@ test('staff build the three levels, place a product, and shoppers browse them in
   for (const width of [360, 768, 1280]) { await shop.setViewportSize({ width, height: 900 }); await noOverflow(shop); }
 
   // The desktop menu: main categories, then sections, then subcategories, by pointer and by keyboard.
-  await shop.goto(adminOrigin + '/');
+  await shop.goto(adminShopOrigin + '/');
   const trigger = shop.getByRole('button', { name: 'Shop by category', exact: true });
   await trigger.click();
   const menu = shop.getByRole('dialog', { name: 'Shop by category' });
@@ -152,26 +152,26 @@ test('staff build the three levels, place a product, and shoppers browse them in
   await menu.getByRole('link', { name: 'Shampoo', exact: true }).click();
   await expect(shop).toHaveURL(subcategoryUrl);
   // One address per language answers the menu; anything else is refused.
-  const answered = await shop.request.get(adminOrigin + '/api/category-menu?locale=en');
+  const answered = await shop.request.get(adminShopOrigin + '/api/category-menu?locale=en');
   expect(answered.headers()['cache-control']).toBe('public, max-age=60, s-maxage=120');
-  for (const query of ['', '?locale=fr', '?locale=en&x=1']) expect((await shop.request.get(adminOrigin + '/api/category-menu' + query)).status()).toBe(400);
+  for (const query of ['', '?locale=fr', '?locale=en&x=1']) expect((await shop.request.get(adminShopOrigin + '/api/category-menu' + query)).status()).toBe(400);
   // On a phone the menu lists the main categories, and each opens its products.
   await shop.setViewportSize({ width: 390, height: 844 });
-  await shop.goto(adminOrigin + '/');
+  await shop.goto(adminShopOrigin + '/');
   await shop.getByRole('button', { name: 'Open shopping menu', exact: true }).click();
   await shop.getByRole('dialog').getByRole('link', { name: 'Beauty Care', exact: true }).click();
   await expect(shop).toHaveURL(mainUrl);
   await shop.setViewportSize({ width: 1280, height: 900 });
 
   // The section address shared before the hierarchy still lists the same product.
-  await shop.goto(adminOrigin + `/categories/synthetic-category--${sectionId}`);
+  await shop.goto(adminShopOrigin + `/categories/synthetic-category--${sectionId}`);
   await expect(shop.getByRole('link', { name: 'Synthetic care product' }).first()).toBeVisible();
-  await shop.goto(adminOrigin + '/products/synthetic-care-product--PD0001');
+  await shop.goto(adminShopOrigin + '/products/synthetic-care-product--PD0001');
   await expect(shop.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Shampoo', exact: true })).toBeVisible();
 
-  await context.addCookies([{ name: 'almina_lang', value: 'ar', url: adminOrigin }]);
+  await context.addCookies([{ name: 'almina_lang', value: 'ar', url: adminShopOrigin }]);
   await shop.setViewportSize({ width: 390, height: 844 });
-  await shop.goto(adminOrigin + '/categories');
+  await shop.goto(adminShopOrigin + '/categories');
   await expect(shop.getByRole('heading', { level: 1, name: 'العناية بالجمال' })).toBeVisible();
   await expect(shop.locator('.subcategory-tile').filter({ hasText: 'الشامبو' })).toBeVisible();
   await noOverflow(shop);
@@ -188,7 +188,7 @@ test('staff build the three levels, place a product, and shoppers browse them in
   await expect(page.getByText('Beauty Care hidden', { exact: true })).toBeVisible();
   expect((await shop.goto(subcategoryUrl))!.status()).toBe(404);
   expect((await shop.goto(mainUrl))!.status()).toBe(404);
-  await shop.goto(adminOrigin + '/products/synthetic-care-product--PD0001');
+  await shop.goto(adminShopOrigin + '/products/synthetic-care-product--PD0001');
   await expect(shop.getByRole('link', { name: 'Synthetic care product' })).toHaveCount(0);
   await page.getByRole('button', { name: 'More actions for Beauty Care', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Show in shop', exact: true }).click();
@@ -265,7 +265,7 @@ test('an administrator adds the starter categories in one go, and the offer ends
   expect((await page.request.put(adminOrigin + `/api/admin/category/${sectionId}`, { headers, data: { name: 'Hair Care' } })).status()).toBe(200);
   const shop = await context.newPage();
   await shop.addInitScript(() => localStorage.setItem('almina.delivery-skip.v1', String(Date.now())));
-  await shop.goto(adminOrigin + '/categories');
+  await shop.goto(adminShopOrigin + '/categories');
   await expect(shop.getByRole('navigation', { name: 'Main categories' })).toHaveCount(0);
 
   await page.goto(adminOrigin + '/admin/categories');

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, reset, login, adminOrigin, storage } from './fixtures';
+import { test, expect, reset, login, adminOrigin, adminShopOrigin, storage } from './fixtures';
 
 const art = 'https://cdn.alminapharmacy.com/cdn/synthetic/strip.webp';
 const artRoute = (page: Page) => page.route('**/_next/image?**', route => route.fulfill({ contentType: 'image/svg+xml',
@@ -31,15 +31,15 @@ test('staff draft, publish and withdraw homepage sections from the signed-in scr
   await openHomepage(); // the draft survives a reload
   await expect(page.getByRole('button', { name: /^Product row · Synthetic offers row/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Banner strip · Synthetic strip/ })).toBeVisible();
-  await shop.goto(adminOrigin + '/');
+  await shop.goto(adminShopOrigin + '/');
   await expect(shop.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(row('Synthetic offers row')).toHaveCount(0);
-  await shop.goto(adminOrigin + '/?preview=layout');
+  await shop.goto(adminOrigin + '/?preview=layout') /* staff preview: wherever the admin is open */;
   await expect(row('Synthetic offers row')).toBeVisible();
 
   await page.getByRole('button', { name: 'Publish homepage', exact: true }).click();
   await status(/Published\. The homepage shows this layout now/);
-  await shop.goto(adminOrigin + '/');
+  await shop.goto(adminShopOrigin + '/');
   await expect(row('Synthetic offers row')).toBeVisible();
   await expect(shop.getByRole('img', { name: 'Synthetic strip artwork' })).toBeVisible();
 
@@ -48,7 +48,7 @@ test('staff draft, publish and withdraw homepage sections from the signed-in scr
   await page.getByLabel('Title', { exact: true }).fill('Synthetic renamed row');
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await status(/The live homepage is unchanged/);
-  await shop.goto(adminOrigin + '/');
+  await shop.goto(adminShopOrigin + '/');
   await expect(row('Synthetic offers row')).toBeVisible();
   await expect(row('Synthetic renamed row')).toHaveCount(0);
 
@@ -61,7 +61,7 @@ test('staff draft, publish and withdraw homepage sections from the signed-in scr
   await page.getByRole('combobox', { name: /^Language/ }).selectOption('en');
   await page.getByRole('button', { name: /Unpublish/ }).click();
   await status(/Unpublished\./);
-  await shop.goto(adminOrigin + '/');
+  await shop.goto(adminShopOrigin + '/');
   await expect(row('Synthetic offers row')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Product row · Synthetic renamed row/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -87,7 +87,7 @@ test('staff create a custom page and a brand page from the signed-in screens', a
   await editor(); // the sections come back from the server
   await page.getByRole('button', { name: /Synthetic landing page · Published/ }).click();
   await expect(page.getByRole('button', { name: /^Product row · Synthetic page row/ })).toBeVisible();
-  await page.goto(adminOrigin + '/pages/synthetic-landing');
+  await page.goto(adminShopOrigin + '/pages/synthetic-landing');
   await expect(page.getByRole('heading', { name: 'Synthetic landing page', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Synthetic page row', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Synthetic care product', exact: true })).toBeVisible();
@@ -102,9 +102,9 @@ test('staff create a custom page and a brand page from the signed-in screens', a
   await page.getByLabel('Image description', { exact: true }).fill('Synthetic Labs logo');
   await page.getByLabel('Page content', { exact: false }).fill('A brand added by staff before any product carries its name.');
   await save();
-  await page.goto(adminOrigin + '/brands');
+  await page.goto(adminShopOrigin + '/brands');
   await expect(page.getByRole('link', { name: /Synthetic Labs/ }).first()).toBeVisible();
-  await page.goto(adminOrigin + '/brands/synthetic-labs');
+  await page.goto(adminShopOrigin + '/brands/synthetic-labs');
   await expect(page.getByRole('heading', { name: 'Synthetic Labs', exact: true })).toBeVisible();
 });
 
@@ -183,6 +183,6 @@ test('staff limit a coupon to a category and publish an opening popup', async ({
   const shop = await context.newPage(); await artRoute(shop);
   // A returning visitor: on a first visit the popup waits for the delivery-location sheet to be closed.
   await shop.addInitScript(() => localStorage.setItem('almina.delivery-skip.v1', String(Date.now())));
-  await shop.goto(adminOrigin + '/');
+  await shop.goto(adminShopOrigin + '/');
   await expect(shop.getByRole('dialog', { name: 'Synthetic welcome offer' })).toBeVisible();
 });

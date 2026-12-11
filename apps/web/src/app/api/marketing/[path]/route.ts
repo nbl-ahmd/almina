@@ -5,6 +5,7 @@ import {
   sessionHeader,
 } from "../../../../lib/server/admin/gateway";
 import { getWebEnvironment } from "../../../../lib/server/env";
+import { fromStaffOrigin } from "../../../../lib/security/admin-origin";
 import { visitorIdentity } from '@almina/config/web-identity';
 const headers = {
   "Cache-Control": "private, no-store",
@@ -53,7 +54,7 @@ async function handle(
     const env = getWebEnvironment();
     if (
       request.method === "POST" &&
-      (request.headers.get("origin") !== env.WEB_ORIGIN ||
+      (!fromStaffOrigin(request, env) ||
         request.headers.get("x-csrf-protection") !== "1" ||
         request.headers.get("sec-fetch-site") === "cross-site" ||
         request.headers.get("content-type")?.split(";")[0] !==

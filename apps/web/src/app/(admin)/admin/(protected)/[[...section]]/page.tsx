@@ -22,8 +22,9 @@ import { RecoveryImport } from "../../../../../components/admin/recovery-import"
 import { operationsSnapshotSchema } from '@almina/contracts';
 import { OperationsView } from '../../../../../components/admin/operations-view';
 import { AdminDashboard } from '../../../../../components/admin/dashboard';
-import Link from '../../../../../components/app-link';
-import { redirect, notFound } from "next/navigation";
+import Link from '../../../../../components/admin/link';
+import { notFound } from "next/navigation";
+import { adminRedirect } from "../../../../../lib/server/admin/paths";
 import {
   requireIdentity,
   adminRead,
@@ -112,7 +113,7 @@ export default async function AdminPage({
 }) {
   const user = await requireIdentity();
   const path = (await params).section ?? [];
-  if (!path.length && user.accountType === "branch") redirect("/admin/orders?status=pending");
+  if (!path.length && user.accountType === "branch") await adminRedirect("/admin/orders?status=pending");
   const section = (path[0] ?? "dashboard") as Section;
   const detail = path[1];
   const query = await searchParams;
@@ -162,7 +163,7 @@ export default async function AdminPage({
     );
   }
   // The review queue is now a set of filters on Products; old links and bookmarks keep working.
-  if (section === 'needs-action') redirect(listHref(readCatalogueContext({
+  if (section === 'needs-action') await adminRedirect(listHref(readCatalogueContext({
     view: query.status === 'published' ? 'live' : query.status === 'all' ? 'all' : 'hidden',
     filter: query.reason === 'images' ? 'missing-photo' : query.reason,
     q: query.q,
@@ -442,7 +443,7 @@ export default async function AdminPage({
     );
   }
   if(section==='branches'){const setup=await adminRead('auth/branches');return <><PageHeader title="Branches" description="Create a login for each branch, then choose how new orders are routed to them: by area, to the nearest branch, or to every branch. Administrators always see every order." /><BranchWorkspaceView initial={setup as BranchWorkspace} /></>;}
-  if(section==='delivery-zones')redirect('/admin/branches');
+  if(section==='delivery-zones')await adminRedirect('/admin/branches');
   if (section === "orders") {
     if (detail)
       { const order=record(await adminRead(`orders/${detail}`));const setup=user.role==='admin'?record(await adminRead('auth/order-routing')):null;return <OrderDetail order={order} admin={user.role==='admin'} branches={setup?.branches as Parameters<typeof OrderDetail>[0]['branches']} />; }

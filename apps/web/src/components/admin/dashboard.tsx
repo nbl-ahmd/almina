@@ -1,4 +1,4 @@
-import Link from '../app-link';
+import Link from './link';
 import { ArrowRightIcon, CheckCircleIcon, ClipboardDocumentCheckIcon, CubeIcon, ExclamationTriangleIcon, InboxIcon, MapPinIcon, RocketLaunchIcon, TruckIcon } from '@heroicons/react/24/outline';
 import { adminRead } from '../../lib/server/admin/gateway';
 import { readDashboardReport } from '../../lib/server/admin/reporting';

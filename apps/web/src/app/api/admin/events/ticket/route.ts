@@ -3,6 +3,7 @@ import { z } from "zod";
 import { currentIdentity, upstream } from "../../../../../lib/server/admin/gateway";
 import { getWebEnvironment } from "../../../../../lib/server/env";
 import { withinDeadline } from "../../../../../lib/server/deadline";
+import { fromStaffOrigin } from "../../../../../lib/security/admin-origin";
 
 export const runtime = "nodejs";
 export const maxDuration = 10;
@@ -16,7 +17,7 @@ const unavailable = () => NextResponse.json({ error: "Unavailable" }, { status: 
  *  The session cookie never leaves this origin; the ticket is random, expires in seconds and works once. */
 export async function POST(request: NextRequest) {
   const env = getWebEnvironment();
-  if (request.headers.get("origin") !== env.WEB_ORIGIN) return NextResponse.json({ error: "Invalid request" }, { status: 403, headers });
+  if (!fromStaffOrigin(request, env)) return NextResponse.json({ error: "Invalid request" }, { status: 403, headers });
   return withinDeadline(issueTicket(env.LEGACY_API_ORIGIN), answerWithinMs, unavailable);
 }
 

@@ -61,6 +61,8 @@ Each app has development/staging/production `.example` files containing only non
 | --- | --- |
 | `APP_ENV` | Defaults to development only outside production Node mode. Production build/start requires an explicit environment. |
 | `WEB_ORIGIN`, web-only `API_ORIGIN` | Loopback defaults only for development. Other environments require explicit HTTPS origins; credentials, paths, query strings and fragments rejected. |
+| `ADMIN_ORIGIN` (web) | Optional second address for the staff console; defaults to `WEB_ORIGIN`. Same HTTPS rules. See `ADMIN_SUBDOMAIN_PLAN_2026-12-10.md`. |
+| `ADMIN_HOST_MODE` (web) | `shared` (default), `short`, `moved`, `closed`: how far the admin has moved to `ADMIN_ORIGIN`. |
 | `LOG_LEVEL` | `info`, `warn`, `error`; no body/PII debug mode. |
 | `API_HOST`, `PORT` | Typed host allowlist and bounded numeric port. Dev defaults to loopback; deployment API host defaults to `0.0.0.0` behind host/network controls. |
 | `DATABASE_MODE` | Disabled by default in every example. Supplying database settings while disabled fails closed. |

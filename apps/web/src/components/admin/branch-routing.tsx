@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
+import Link from './link';
 import { toast } from 'sonner';
 import { rakDeliveryAreas, defaultBranchPriority, type BranchWorkspace, type FreeRadius, type OrderRouting, type RoutingMode } from '@almina/contracts';
 import { inputClass, selectClass } from './shadcn/styles';

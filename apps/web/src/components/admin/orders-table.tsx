@@ -1,7 +1,7 @@
 'use client';
 import { useSyncExternalStore } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
-import Link from '../app-link';
+import Link from './link';
 import { Badge, buttonVariants, orderStatusTone } from './ui';
 import { DataTable } from './shadcn/data-table';
 

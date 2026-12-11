@@ -1,6 +1,6 @@
 'use client';
 import { inputClass, selectClass, buttonVariants } from './shadcn/styles';
-import Link from '../app-link';
+import Link from './link';
 import Image from 'next/image';
 import { useState } from 'react';
 import { ComputerDesktopIcon, DevicePhoneMobileIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';

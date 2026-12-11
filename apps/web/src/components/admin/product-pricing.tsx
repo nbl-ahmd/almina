@@ -1,7 +1,7 @@
 'use client';
 import { inputClass } from './shadcn/styles';
 import { useEffect, useState } from 'react';
-import Link from '../app-link';
+import Link from './link';
 import { buttonVariants } from './ui';
 import { SwitchRow } from './kit';
 import { wholesaleRequest } from '../wholesale/request';

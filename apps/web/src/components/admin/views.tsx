@@ -18,7 +18,7 @@ import { Command } from "./controls";
 import { AdminForm, type Field } from "./forms";
 import { Badge, Card, PageHeader, buttonVariants, orderStatusTone } from "./ui";
 import { orderLinePresentation } from '../../lib/admin/order-lines';
-import Link from '../app-link';
+import Link from './link';
 import type { Taxonomy } from '@almina/contracts';
 export function record(value: unknown): AdminRecord {
   return value && typeof value === "object" && !Array.isArray(value)
