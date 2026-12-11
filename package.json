@@ -115,7 +115,20 @@
     "@types/mjml": "4.7.4",
     "@types/mjml-core": "5.1.0",
     "mjml-browser": "5.4.1",
-    "body-parser": "2.4.0"
+    "body-parser": "2.4.0",
+    "mjml-cli": {
+      "glob": "14.0.7",
+      "minimatch": "11.0.10"
+    },
+    "js-beautify": {
+      "glob": "14.0.7"
+    },
+    "editorconfig": {
+      "minimatch": "11.0.10"
+    },
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.10"
+    }
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
