@@ -61,3 +61,20 @@ test('staff screens receive the card payment summary that fulfilment depends on'
   assert.deepEqual(projectAdminResponse(`orders/${id}`, { payment: { ...expected, sessionId: 'private' } }), { payment: {} });
   assert.deepEqual(projectAdminResponse(`orders/${id}`, { state: 'private', provider: 'private', reference: 'private' }), {});
 });
+
+test('owner-only areas close to office administrators only once owners are designated', async () => {
+  const { canAccessAdminRoute, canVisit } = await import('../apps/web/src/lib/admin/policy');
+  const office = { id: 'a'.repeat(24), username: 'office', name: 'Office', role: 'admin' as const, cities: [] as string[] };
+  const ownerPaths: [string, string][] = [['GET', 'auth/branches'], ['POST', 'auth/signup'], ['DELETE', 'auth/users/' + 'b'.repeat(24)], ['PUT', 'store/status'],
+    ['GET', 'operations'], ['GET', 'tax-issuers'], ['POST', 'whatsapp/text'], ['PUT', 'auth/order-routing'], ['POST', 'auth/delivery-settings']];
+  for (const [method, path] of ownerPaths) {
+    assert.equal(canAccessAdminRoute(office, method, path), true, `${method} ${path} unchanged while no owner exists`);
+    assert.equal(canAccessAdminRoute({ ...office, owner: true }, method, path), true, `${method} ${path} for an owner`);
+    assert.equal(canAccessAdminRoute({ ...office, owner: false }, method, path), false, `${method} ${path} closed to office staff`);
+  }
+  for (const [method, path] of [['PUT', 'products/' + 'c'.repeat(24)], ['GET', 'orders'], ['POST', 'banners'], ['GET', 'category']] as [string, string][])
+    assert.equal(canAccessAdminRoute({ ...office, owner: false }, method, path), true, `${method} ${path} stays with office staff`);
+  for (const section of ['users', 'branches', 'delivery-zones', 'operations', 'settings', 'whatsapp', 'marketing', 'activity']) assert.equal(canVisit('admin', section, undefined, false), false, section);
+  for (const section of ['dashboard', 'products', 'categories', 'banners', 'orders', 'growth', 'batch']) assert.equal(canVisit('admin', section, undefined, false), true, section);
+  assert.equal(canVisit('admin', 'settings'), true);
+});

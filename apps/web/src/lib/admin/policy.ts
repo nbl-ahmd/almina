@@ -42,11 +42,14 @@ export const sections = [
   "activity",
 ] as const;
 export type Section = (typeof sections)[number];
+/** Areas that move to the owners once owners are designated: staff accounts, branches and delivery, store settings, operations, WhatsApp and marketing. */
+export const ownerOnlySections: ReadonlySet<string> = new Set(["users", "branches", "delivery-zones", "operations", "settings", "whatsapp", "marketing"]);
+const ownerOnlyPath = /^(?:auth\/(?:users|signup|branches|branch-login|branch-login-availability|branch-inventory|delivery-zones?|delivery-zone-delete|delivery-settings|delivery-place-search|order-routing)(?:\/.*)?|operations|store\/status|tax-issuers|review-requests|whatsapp(?:\/.*)?)$/;
 /** `owner` is present only once owners are designated: true for them, false for everyone else. */
 export function canVisit(role: Identity["role"], section: string, accountType?: Identity["accountType"], owner?: boolean) {
   // Activity is the owners' alone; staff accounts are theirs once owners exist. The server enforces both: this only hides the link.
   if (section === "activity") return owner === true;
-  if (section === "users" && owner === false) return false;
+  if (owner === false && ownerOnlySections.has(section)) return false;
   if (accountType === "branch") return ["orders", "notifications"].includes(section);
   return (
     role === "admin" ||
@@ -436,5 +439,6 @@ export function branchSetupConflict(path:string,body:unknown):string|null{if(!bo
 export function canAccessAdminRoute(user: Identity, method: string, path: string) {
   const policy = accessPolicy(method, path);
   if (path === "activity" && user.owner !== true) return false;
+  if (user.owner === false && ownerOnlyPath.test(path)) return false;
   return Boolean(policy && (policy !== "admin" || user.role === "admin") && (user.accountType !== "branch" || storeAccountRouteAllowed(method, path)));
 }

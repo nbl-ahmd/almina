@@ -26,7 +26,7 @@ export const checkoutInputSchema = quoteInputSchema.extend({ idempotencyKey: z.u
 export const statusInputSchema = z.object({ status: orderStatusSchema,
   billno: z.string().regex(/^\d{5,30}$/).optional(), billamount: z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER / 100).refine(value => /^\d+(\.\d{1,2})?$/.test(String(value))).optional(),
   /** The pharmacist who handled the order, typed at dispatch (store logins are shared between people and shifts). */
-  handledBy: z.string().trim().min(2).max(60).regex(/^[\p{L}][\p{L}\p{M} .'’-]*$/u).optional(),
+  handledBy: z.preprocess(value => value === '' ? undefined : value, z.string().trim().min(2).max(60).regex(/^[\p{L}][\p{L}\p{M} .'’-]*$/u).optional()),
 }).strict();
 const minor = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 export const lineSnapshotSchema = z.object({

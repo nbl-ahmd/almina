@@ -461,7 +461,7 @@ export default async function AdminPage({
   if(section==='delivery-zones')await adminRedirect('/admin/branches');
   if (section === "orders") {
     if (detail)
-      { const order=record(await adminRead(`orders/${detail}`));const setup=user.role==='admin'?record(await adminRead('auth/order-routing')):null;return <OrderDetail order={order} photos={rows(order.cartItems).map(line=>linePicture(orderLinePhoto(line)))} admin={user.role==='admin'} branches={setup?.branches as Parameters<typeof OrderDetail>[0]['branches']} />; }
+      { const order=record(await adminRead(`orders/${detail}`));const setup=user.role==='admin'?record(await adminRead('auth/order-routing')):null;return <OrderDetail costs={user.owner!==false} order={order} photos={rows(order.cartItems).map(line=>linePicture(orderLinePhoto(line)))} admin={user.role==='admin'} branches={setup?.branches as Parameters<typeof OrderDetail>[0]['branches']} />; }
     // Status is a presentation filter; city authorization is always applied by the API.
     const [orderPage, counts, branchChoices] = await Promise.all([
       adminRead("orders", lookahead(qs)).then(value => pageOf(rows(value))),

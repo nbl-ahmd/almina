@@ -523,12 +523,15 @@ export function OrderDetail({
   photos,
   admin,
   branches,
+  costs = true,
 }: {
   order: AdminRecord;
   /** One picture address for each order line, in line order. */
   photos?: (string | null)[];
   admin: boolean;
   branches?:OrderRouting['branches']|undefined;
+  /** Margins and costs are the owners' once owners are designated. */
+  costs?: boolean;
 }) {
   const customer = record(order.customer);
   const id = display(order._id);
@@ -651,7 +654,7 @@ export function OrderDetail({
           <span className="font-medium capitalize">{display(step.status)}</span>
           <span className="text-ink-2">{typeof step.by === 'string' ? `by ${step.by}${typeof step.handledBy === 'string' ? ` (${step.handledBy})` : ''}` : step.via === 'stripe' || step.via === 'stripe_test' ? 'by the card payment' : 'by the system'} · {orderTime(step.at)}</span></li>)}</ol></Card> : null}
       {order.channel==='wholesale'?<Card title="Business at time of order" description="Recorded when the order was placed. Later account edits do not change these details."><dl className="m-0 grid gap-2 [&>div]:rounded-lg [&>div]:bg-soft [&>div]:px-4 [&>div]:py-3 [&_dt]:text-xs [&_dt]:text-mute [&_dd]:m-0 [&_dd]:mt-0.5 [&_dd]:break-words [&_dd]:text-sm [&_dd]:font-medium">{[['businessName','Business'],['typeId','Business type'],['contactName','Contact'],['phone','Business phone'],['tradeLicense','Trade licence'],['taxRegistrationNumber','Tax registration number']].map(([key,label])=><div key={key}><dt>{label}</dt><dd>{display(record(order.wholesale)[key!])}</dd></div>)}</dl></Card>:null}
-      {admin && order.schemaVersion===2?<details className="mb-4 rounded-xl bg-surface p-5 border border-line [&>summary]:cursor-pointer [&>summary]:text-sm [&>summary]:font-semibold [&_h2]:mt-4 [&_h2]:text-sm [&_h2]:font-semibold [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:text-[13px] [&_p]:text-[13px]"><summary>Contribution reporting · actual costs</summary><OrderCosts key={id} orderId={id}/></details>:null}
+      {admin && costs && order.schemaVersion===2?<details className="mb-4 rounded-xl bg-surface p-5 border border-line [&>summary]:cursor-pointer [&>summary]:text-sm [&>summary]:font-semibold [&_h2]:mt-4 [&_h2]:text-sm [&_h2]:font-semibold [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:text-[13px] [&_p]:text-[13px]"><summary>Contribution reporting · actual costs</summary><OrderCosts key={id} orderId={id}/></details>:null}
         </div>
         <div className="grid min-w-0 content-start max-xl:order-first [&>section]:mb-4 xl:sticky xl:top-20">
       <Card title="Order actions" description={status === "pending" ? "Next step: check the address and payment, then confirm." : status === "confirmed" ? "Next step: pack and check every item." : status === "packed" ? "Next step: dispatch with the bill details." : undefined}>
