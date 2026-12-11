@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { isProductFamilyConflict, catalogMutationTags, readAdminBody, GatewayBodyTooLarge } from '../apps/web/src/lib/admin/gateway-policy';
 import { adminBodyLimit } from '../apps/web/src/lib/admin/upload-limits';
 import { orderLinePresentation } from '../apps/web/src/lib/admin/order-lines';
+import { projectAdminResponse } from '../apps/web/src/lib/admin/policy';
+import { legacyOrderDto } from '../apps/api/src/modules/orders/legacy-dto';
 
 test('oversized declared uploads are refused without reading and chunked bodies are cancelled at the gateway limit', async () => {
   await assert.rejects(readAdminBody(new Request('http://local.invalid', { method: 'POST', headers: { 'content-length': String(adminBodyLimit + 1) } })), GatewayBodyTooLarge);
@@ -43,4 +45,19 @@ test('family error forwarding is scoped to reviewed product writes and never acc
   assert.equal(isProductFamilyConflict('products','GET',409,body),false);
   assert.equal(isProductFamilyConflict('products','PUT',500,body),false);
   for(const value of [null,'PRODUCT_FAMILY_CONFLICT',{error:'PRODUCT_FAMILY_CONFLICT'},{code:'INTERNAL_ERROR'}]) assert.equal(isProductFamilyConflict('products','PUT',409,value),false);
+});
+
+test('staff screens receive the card payment summary that fulfilment depends on', () => {
+  const id = 'a'.repeat(24);
+  const order = legacyOrderDto({ _id: id, status: 'pending', customer: { payment: 'stripe' }, cartItems: [],
+    payment: { provider: 'stripe', testMode: false, state: 'paid', paymentIntentId: 'pi_synthetic', refundIssue: 'Review failed refund in Stripe' } });
+  const expected = { provider: 'stripe', testMode: false, state: 'paid', reference: 'pi_synthetic', refundIssue: 'Review failed refund in Stripe' };
+  for (const [path, body] of [[`orders/${id}`, order], ['orders', [order]]] as const) {
+    const projected = [projectAdminResponse(path, body)].flat()[0] as { payment: unknown; customer: { payment: unknown } };
+    assert.deepEqual(projected.payment, expected);
+    assert.equal(projected.customer.payment, 'stripe');
+  }
+  // Anything that is not exactly that summary stays filtered, so the screen cannot treat it as paid.
+  assert.deepEqual(projectAdminResponse(`orders/${id}`, { payment: { ...expected, sessionId: 'private' } }), { payment: {} });
+  assert.deepEqual(projectAdminResponse(`orders/${id}`, { state: 'private', provider: 'private', reference: 'private' }), {});
 });

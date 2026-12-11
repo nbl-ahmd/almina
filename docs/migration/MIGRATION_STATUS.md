@@ -1,3 +1,7 @@
+## 2026-12-11 — Paid card orders could not be confirmed in admin (branch `claude/stripe-payment-verify`, not deployed)
+
+The admin web app copies only listed field names from API responses, at every depth. `payment` was listed but the card summary's fields (`provider`, `testMode`, `state`, `reference`, `refundIssue`) were not, so the order page received an empty payment: it showed "Payment is not ready for fulfilment", hid Confirm, Pack and Dispatch, and hid the Stripe status line and the refund warning on Cancel. The summary is now accepted only when it matches `orderPaymentSchema`. No API, Stripe or data change; a web deploy is enough.
+
 ## 2026-12-08 — Brand pages from two products; brand filter fixed (branch `claude/brand-pages-and-filter`, not deployed)
 
 Search Console listed 328 URLs as excluded by noindex. Almost all are correct: search results, private pages, an empty category and an empty guides hub. Three categories that are indexable now were crawled while noindex; indexing was requested. Generated brand pages are now indexable, and in the sitemap, from two in-stock products instead of three. One-product brand pages stay `noindex, follow`, so their links still count. `/search?brand=X` without a search term used to list the whole catalogue; it now lists that brand. See `BRAND_INDEXING_2026-12-08.md`.
