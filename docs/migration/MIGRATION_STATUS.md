@@ -10,6 +10,16 @@ cache, repeating it. Cached pages now retry with a one-second entry of their own
 unavailable. Per-request pages retry live as before. `smoke:public-cache` covers it. A page with no stored copy can still fail
 while the API itself is unreachable.
 
+## 2026-12-11 — Coupon browser test refused by the API quota (branch `claude/e2e-api-rate-limit`, not deployed)
+
+`coupons.spec.ts` failed with "Could not load coupons" because shopper, storefront and staff requests in the browser tests share
+127.0.0.1 and passed the API's 120 requests a minute (`429`). The test server now passes a higher quota through
+`createLegacyApp`; production passes none and keeps 120. The coupon screen and API were not at fault.
+
+Open observation: the production API logged a burst of `429` answers on 2026-12-09, 15:39 UTC. Logs carry no route or caller, so
+it is unknown whether shoppers or staff saw it. Requests made by the web server share its egress address (see
+`RENDER_PROXY_TRUST_2026-10-25.md`).
+
 ## 2026-12-11 — Supplying less than ordered (branch `claude/partial-fulfilment`, not deployed)
 
 Staff (including branch logins) can lower quantities on a pending, confirmed or packed order after phoning the customer:
