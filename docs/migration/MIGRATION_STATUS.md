@@ -1,9 +1,24 @@
+## 2026-12-11 — Production API back on the pharmacy's Render account
+
+Vercel's `API_ORIGIN` and `LEGACY_API_ORIGIN`, and the deploy guard, name `https://almina-of4b.onrender.com`. Both hosts
+returned identical public data from the same database cluster before the change. The new host's `AUTH_ALLOWED_ORIGINS`
+includes the admin address, and `COMMERCE_TELEMETRY_ENABLED` and `SEARCH_ANALYTICS_ENABLED` are on.
+
+- Open: `CATALOG_PURGE_SECRET` is not set on the new host (browse lists can lag up to 5 minutes after an API-side
+  restock). `ORDER_ALERT_EMAIL` is not set there, so order e-mails use the default pharmacy address. Stripe, Resend and
+  WhatsApp webhooks and any uptime ping still need to point at the new host.
+- Not compared, because the interim account's values cannot be read: push keys and the other secrets. Test a staff phone
+  notification and a customer sign-in.
+- Capacity: the API used about 1.7 GB of outbound data in the first 11 days of December, close to the free plan's 5 GB a
+  month. The workspace has no card, so passing the limit suspends the service.
+- Keep `almina-yhxk` running: webhooks still reach it, older e-mail links use it, and it is the rollback.
+- Rollback: restore the previous Vercel deployment, or set both settings and the guard back to `almina-yhxk`.
+
 ## 2026-12-11 — Admin address live at `short` (pull request 207, commit 830ba716)
 
 Vercel production: `ADMIN_ORIGIN=https://admin.alminapharmacy.com` and `ADMIN_HOST_MODE=short`; domain added to the web
-project. Checked without signing in: sign-in page, redirects, headers and the shop. The API still refused the new origin
-(`AUTH_ALLOWED_ORIGINS` on Render not yet updated), so the live order indicator does not work there yet. Staff have not
-moved. Rollback: set `ADMIN_HOST_MODE` back to `shared` and redeploy.
+project. Checked without signing in: sign-in page, redirects, headers and the shop. The API refused the new origin until
+the host change recorded above. Staff have not moved. Rollback: set `ADMIN_HOST_MODE` back to `shared` and redeploy.
 
 ## 2026-12-10 — Admin on its own address, Stages 3 to 5 (same branch)
 Written and tested locally behind `ADMIN_HOST_MODE` (unset keeps today's behaviour); not deployed. Rollout and rollback:

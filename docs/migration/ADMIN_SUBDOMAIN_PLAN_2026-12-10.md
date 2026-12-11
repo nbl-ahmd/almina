@@ -1,8 +1,8 @@
 # Plan: admin on `admin.alminapharmacy.com` (10 December 2026)
 
 Status (11 December 2026): **Live at `short`.** `https://admin.alminapharmacy.com` serves the admin with short addresses;
-`alminapharmacy.com/admin` still works for staff. Not yet done: the API's allowed origins, signed-in checks on the new
-address, `moved` and, weeks later, `closed`. See "Going live".
+`alminapharmacy.com/admin` still works for staff. The API (back on `almina-of4b` the same day) allows the new
+origin. Not yet done: signed-in checks on the new address, `moved` (at night, pharmacy closed) and, weeks later, `closed`. See "Going live".
 
 ## Goal
 | | Today | Finished |
