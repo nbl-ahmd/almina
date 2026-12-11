@@ -41,7 +41,7 @@ const adminRoots = new Set<string>([...sections, 'login', 'receipts']);
 const adminApi = /^\/api\/(admin|growth\/admin|wholesale\/admin|marketing)(\/|$)/i;
 const previewReads = /^\/api\/(category-menu|catalog)(\/|$)/;
 const isAdminPath = (path: string) => /^\/admin(\/|$)/i.test(path);
-const shopOnlyFiles = /^\/(?:sitemap\.xml|sitemaps|feeds|og|cdn|llms\.txt)(?:\/|$)/i;
+const shopOnlyFiles = /^\/(?:sitemap\.xml|sitemaps|feeds|llms\.txt)(?:\/|$)/i;
 const isFile = (path: string) => /\.[a-z0-9]+$/i.test(path);
 // The homepage draft preview reads the staff session, which exists only on the admin address.
 const isPreview = (url: URL) => url.pathname === '/' && url.searchParams.get('preview') === 'layout';
