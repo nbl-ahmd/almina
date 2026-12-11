@@ -15,7 +15,7 @@ import { createStorefrontFixture } from './storefront-fixture.mjs';
 const root = new URL('../../', import.meta.url);
 const require = createRequire(new URL('apps/web/package.json', root));
 const { server: fixture } = createStorefrontFixture();
-const state = { stock: 4, price: 25, feeMinor: 1000, brands: ['Alpha Brand', 'Daily Care'], extraCategory: false, down: false };
+const state = { stock: 4, price: 25, feeMinor: 1000, brands: ['Alpha Brand', 'Daily Care'], extraCategory: false, down: false, coldSearches: null };
 // A throwaway value for this run only.
 const purgeSecret = 'smoke-'.padEnd(48, 'x');
 const adminId = 'a1a1a1a1a1a1a1a1a1a1a1a1';
@@ -46,6 +46,11 @@ const api = createHttpServer(async (req, res) => {
     const page = JSON.parse(body); page.data.items.push({ id: 'eeeeeeeeeeeeeeeeeeeeeeee', productId: 'PD0001', name: 'Renamed Earlier' }); body = JSON.stringify(page);
   }
   if (url.pathname === '/api/category' && state.extraCategory) body = JSON.stringify([...JSON.parse(body), { _id: 'ffffffffffffffffffffffff', name: 'Fresh Shelf', disabled: false }]);
+  // A freshly started API: the first answer to each search is "unavailable" (still a 200), the next one is real.
+  if (url.pathname === '/api/v1/search' && state.coldSearches && !state.coldSearches.has(url.search)) {
+    state.coldSearches.add(url.search);
+    const cold = JSON.parse(body); cold.data.unavailable = true; cold.data.products = []; body = JSON.stringify(cold);
+  }
   res.writeHead(upstream.status, { 'content-type': upstream.headers.get('content-type') ?? 'application/json' }); res.end(body);
 });
 let web;
@@ -138,6 +143,15 @@ try {
   assert.equal((await purge('products')).status, 200);
   assert.ok((await get('/')).html.includes('55.00'), 'a product purge refreshes the home page');
   state.price = 40;
+  assert.equal((await purge('products')).status, 200);
+
+  // 5c-2. A search that is briefly unavailable (the API has just restarted) must not take the home page down.
+  assert.equal((await purge('products')).status, 200);
+  state.coldSearches = new Set();
+  const cold = await get('/');
+  assert.ok(state.coldSearches.size > 0, 'the home page runs searches of its own');
+  assert.equal(cold.status, 200, 'a degraded search is asked again, not turned into an error page');
+  state.coldSearches = null;
   assert.equal((await purge('products')).status, 200);
 
   // 5d. The API purges by signature when it changes stock itself (a Stripe restock): products and categories only, never growth.

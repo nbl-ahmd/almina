@@ -3,17 +3,23 @@ import { cache } from 'react';
 import { searchQuerySchema,searchResponseSchema,searchSuggestionsSchema,type SearchResponse } from '@almina/contracts/search';
 import { getWebEnvironment } from './env';
 import { readProduct } from '../catalog/model';
-import { catalogContentTags, windowedReadPolicy } from '../catalog/cache-policy';
-async function requestSearch(url:string,shared:boolean){
- const {headers:cacheHeaders,...policy}={headers:{},...(shared?windowedReadPolicy(catalogContentTags.products):{cache:'no-store' as const})};
+import { catalogContentTags, retryReadPolicy, windowedReadPolicy } from '../catalog/cache-policy';
+import { isSharedRender } from './shared-render';
+async function requestSearch(url:string,read:'live'|'shared'|'retry'){
+ const {headers:cacheHeaders,...policy}={headers:{},...(read==='shared'?windowedReadPolicy(catalogContentTags.products):read==='retry'?retryReadPolicy(catalogContentTags.products):{cache:'no-store' as const})};
  const response=await fetch(url,{...policy,signal:AbortSignal.timeout(8000),redirect:'error',headers:{Accept:'application/json',...cacheHeaders}});
  if(!response.ok)throw Error('Search unavailable');const body:unknown=await response.json();return searchResponseSchema.parse((body as {data?:unknown}).data);
 }
 /** One request for each distinct search in a render; the timeout signal turns off Next's own request memoization. */
 const readSearch=cache(async(url:string,shared:boolean)=>{
- const result=await requestSearch(url,shared);
- // A degraded answer is still a 200 and would be stored, so ask again live instead of repeating it for the window.
- return shared&&result.unavailable?requestSearch(url,false):result;
+ const result=await requestSearch(url,shared?'shared':'live');
+ // A degraded answer is still a 200 and would be stored, so ask again instead of repeating it for the window.
+ if(!shared||!result.unavailable)return result;
+ if(!await isSharedRender())return requestSearch(url,'live');
+ const again=await requestSearch(url,'retry');
+ // Still degraded: fail the render so the last good copy of the page stays, never an empty shelf.
+ if(again.unavailable)throw Error('Search unavailable');
+ return again;
 });
 /** `shared` is only for terms the storefront chose itself (collections, brand rows, brand pages): those are reused for the
  *  browse cache window. What a shopper types is always searched live. */
