@@ -4,9 +4,12 @@ Vercel's `API_ORIGIN` and `LEGACY_API_ORIGIN`, and the deploy guard, name `https
 returned identical public data from the same database cluster before the change. The new host's `AUTH_ALLOWED_ORIGINS`
 includes the admin address, and `COMMERCE_TELEMETRY_ENABLED` and `SEARCH_ANALYTICS_ENABLED` are on.
 
-- Open: `CATALOG_PURGE_SECRET` is not set on the new host (browse lists can lag up to 5 minutes after an API-side
-  restock). `ORDER_ALERT_EMAIL` is not set there, so order e-mails use the default pharmacy address. Stripe, Resend and
-  WhatsApp webhooks and any uptime ping still need to point at the new host.
+- Switched on 11 December (pull request 208, commit 037f74bc). Shop, product, search and admin sign-in pages loaded
+  afterwards. One request failed with 503 while the old instance drained during the deploy.
+- The owner copied the remaining settings, including `CATALOG_PURGE_SECRET`, to the new host. `ORDER_ALERT_EMAIL` is not
+  set, so order e-mails use the default pharmacy address.
+- Stripe's webhook now points at the new host (same destination and signing secret); no delivery verified yet. The Resend
+  webhook already did and had been disabled; it is enabled again. The WhatsApp callback in Meta is still to be checked.
 - Not compared, because the interim account's values cannot be read: push keys and the other secrets. Test a staff phone
   notification and a customer sign-in.
 - Capacity: the API used about 1.7 GB of outbound data in the first 11 days of December, close to the free plan's 5 GB a
