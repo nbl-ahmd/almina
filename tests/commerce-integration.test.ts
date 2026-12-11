@@ -265,7 +265,13 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       await commerce.transition(dispatched.id, { status: 'confirmed' }, admin);
       await commerce.transition(dispatched.id, { status: 'packed' }, admin);
       await assert.rejects(commerce.transition(dispatched.id, { status: 'dispatched', billno: '12345', billamount: 1 }, admin), { code: 'INVALID_REQUEST' });
-      await commerce.transition(dispatched.id, { status: 'dispatched', billno: '12345', billamount: 10 }, admin);
+      // A shared store login must say who dispatched; the name is kept on the order and its history step.
+      const store = { ...admin, role: 'user' as const, accountType: 'branch' as const };
+      await assert.rejects(commerce.transition(dispatched.id, { status: 'dispatched', billno: '12345', billamount: 10 }, store, true), { code: 'INVALID_REQUEST' });
+      await assert.rejects(commerce.transition(dispatched.id, { status: 'dispatched', billno: '12345', billamount: 10, handledBy: '<script>' }, store, true), { code: 'INVALID_REQUEST' });
+      await commerce.transition(dispatched.id, { status: 'dispatched', billno: '12345', billamount: 10, handledBy: 'Amal K.' }, admin);
+      const handled = (await db.collection('orders').findOne({ _id: new ObjectId(dispatched.id) }))!;
+      assert.equal(handled.handledBy, 'Amal K.'); assert.equal(handled.statusHistory.at(-1).handledBy, 'Amal K.');
       // The receipt reads what the real dispatch wrote: the bill number, its time and the order's own totals.
       await saveTaxIssuers(db, { revision: 0, defaultIssuer: { legalName: 'Synthetic Default Pharmacy LLC', address: 'Unit 3, Synthetic Street, Ras Al Khaimah', trn: '100000000000003' }, branches: [] }, admin.id);
       const receipt = await vatReceipt(db, { _id: new ObjectId(dispatched.id) });

@@ -99,7 +99,7 @@ async function withHistory(db: Db, stored: Document, order: Document): Promise<D
     const people = ids.length ? await db.collection('users').find({ _id: { $in: ids.map(value => new ObjectId(value)) } }, { ...queryOptions, projection: { name: 1 } }).limit(ids.length).toArray() : [];
     const names = new Map(people.map(person => [String(person._id), typeof person.name === 'string' ? person.name.slice(0, 100) : null]));
     return { ...order, history: steps.map(step => ({ status: step.status, at: step.at.toISOString(),
-      ...(names.get(String(step.actorId)) ? { by: names.get(String(step.actorId)) } : {}), ...(typeof step.source === 'string' && /^[a-z_]{1,20}$/.test(step.source) ? { via: step.source } : {}) })) };
+      ...(names.get(String(step.actorId)) ? { by: names.get(String(step.actorId)) } : {}), ...(typeof step.handledBy === 'string' ? { handledBy: step.handledBy.slice(0, 60) } : {}), ...(typeof step.source === 'string' && /^[a-z_]{1,20}$/.test(step.source) ? { via: step.source } : {}) })) };
   } catch { return order; }
 }
 /** The stored decision is presented as `routing`; the raw stamp (with its trace) stays server-side. */

@@ -340,6 +340,7 @@ const fields = new Set([
   "cancelled",
   "billno",
   "billamount",
+  "handledBy",
   "schemaVersion",
   "lineSnapshots",
   "totalsSnapshot",

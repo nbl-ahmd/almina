@@ -136,7 +136,7 @@ Orderrouter.get('/:id', async (req, res) => {
 // Legacy URL adapters accept lifecycle/billing commands only. Commercial snapshots cannot be edited.
 Orderrouter.put('/edit/:orderId', async (req, res) => {
   if (Object.keys(req.query).length) return res.status(400).json({ error: 'Invalid request' });
-  if (!req.body || Object.keys(req.body).some(key => !['status', 'billno', 'billamount', 'dispatched', 'canceled'].includes(key))) {
+  if (!req.body || Object.keys(req.body).some(key => !['status', 'billno', 'billamount', 'handledBy', 'dispatched', 'canceled'].includes(key))) {
     return res.status(400).json({ error: 'Order commercial fields are immutable' });
   }
   if ((req.body.dispatched && req.body.canceled) || (req.body.status && (req.body.dispatched !== undefined || req.body.canceled !== undefined))) {
@@ -144,15 +144,16 @@ Orderrouter.put('/edit/:orderId', async (req, res) => {
   }
   const status = req.body.status ?? (req.body.canceled === true ? 'cancelled' : req.body.dispatched === true ? 'dispatched' : undefined);
   const input = { status, ...(req.body.billno !== undefined ? { billno: req.body.billno } : {}),
-    ...(req.body.billamount !== undefined ? { billamount: req.body.billamount } : {}) };
+    ...(req.body.billamount !== undefined ? { billamount: req.body.billamount } : {}),
+    ...(req.body.handledBy !== undefined ? { handledBy: req.body.handledBy } : {}) };
   const result = await commerceFor(req).transition(req.params.orderId, input, req.identity, !req.body.status);
   res.json(result);
 });
 Orderrouter.put('/:orderId', async (req, res) => {
   if (Object.keys(req.query).length) return res.status(400).json({ error: 'Invalid request' });
-  if (!req.body || Object.keys(req.body).some(key => !['dispatched', 'billno', 'billamount'].includes(key))
+  if (!req.body || Object.keys(req.body).some(key => !['dispatched', 'billno', 'billamount', 'handledBy'].includes(key))
     || (req.body.dispatched !== undefined && req.body.dispatched !== true)) return res.status(400).json({ error: 'Invalid request' });
-  res.json(await commerceFor(req).transition(req.params.orderId, { status: 'dispatched', billno: req.body.billno, billamount: req.body.billamount }, req.identity, true));
+  res.json(await commerceFor(req).transition(req.params.orderId, { status: 'dispatched', billno: req.body.billno, billamount: req.body.billamount, ...(req.body.handledBy !== undefined ? { handledBy: req.body.handledBy } : {}) }, req.identity, true));
 });
 Orderrouter.put('/cancel/:orderId', async (req, res) => {
   if (Object.keys(req.query).length) return res.status(400).json({ error: 'Invalid request' });

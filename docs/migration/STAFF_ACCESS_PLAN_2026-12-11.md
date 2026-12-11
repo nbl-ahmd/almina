@@ -19,7 +19,8 @@ Not claimed: tamper-proof. The database login can still alter the collection; th
 
 ## Decisions for the owner
 
-- **Individual logins.** Records name the account used. Shared store accounts show the store, not the pharmacist. Recommendation: one account per person, including each pharmacist.
+- **Pharmacists (decided).** Pharmacists move between branches and shifts, so branch logins stay. The pharmacist's name is typed at dispatch next to the bill number (required for store logins, optional for administrators) and saved on the order and its history step.
+- **Owner and office staff (decided: separate).** Today one admin login is shared by the owner and the office staff. Before naming an owner: (1) in Team & access add an administrator account for the office staff, (2) move the office staff onto it, (3) change the password of the old shared login (owner only knows it afterwards), (4) then set `OWNER_STAFF_IDS` to that old account's identifier. Setting it earlier makes everyone on the shared login an owner. The owner keeps everything they use today (products, offers, orders, insights).
 - **Sign-in strength (next stage).** Recommendation: named accounts plus authenticator-app codes for owners and office administrators; passkeys later. Google sign-in only with a business Google Workspace. Email codes are the weakest option. Not changed in the midnight window.
 - **Module split.** Candidates for owner-only: team accounts, branches/delivery fees, order costs and growth figures, store settings/operations, marketing and WhatsApp broadcasts, activity. Office staff keep catalogue, categories, banners, stock and orders. Enforced with the same owner check once the list is approved.
 - **Visibility.** Staff see who handled an order; only owners see the full log and counts. Tell staff in writing that actions are recorded.
