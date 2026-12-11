@@ -5,6 +5,7 @@ import {
   sessionHeader,
 } from "../../../../lib/server/admin/gateway";
 import { getWebEnvironment } from "../../../../lib/server/env";
+import { visitorIdentity } from '@almina/config/web-identity';
 const headers = {
   "Cache-Control": "private, no-store",
   "X-Robots-Tag": "noindex, nofollow",
@@ -81,6 +82,7 @@ async function handle(
           origin: env.WEB_ORIGIN,
           "X-CSRF-Protection": "1",
           "Content-Type": "application/json",
+          ...visitorIdentity(request.headers),
         },
         ...(body ? { body } : {}),
       },

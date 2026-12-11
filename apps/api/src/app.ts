@@ -11,6 +11,7 @@ import type { DatabaseProbe, GetDb } from './database.js';
 import { HttpError } from './errors.js';
 import { verifyBrowserMutation } from './modules/auth/cookies.js';
 import { errorHandler } from './http/errors.js';
+import { createCallerQuota } from './http/caller-quota.js';
 import { apiRoutes } from './http/routes.js';
 import { validate, noBody } from './http/validation.js';
 import type { LocationOptions } from './modules/location/reverse.js';
@@ -18,7 +19,7 @@ import { createOperationalMetrics, installOperationalMetrics, type OperationalMe
 
 export function createApp(options: {
   database: DatabaseProbe; logger: Logger; getDb?: GetDb; webOrigin?: string;
-  development?: boolean; trustProxy?: string[]; rateLimit?: number; draining?: () => boolean; requestDeadlineMs?: number;
+  development?: boolean; trustProxy?: string[]; rateLimit?: number; webApiSecret?: string | undefined; webServerRateLimit?: number; draining?: () => boolean; requestDeadlineMs?: number;
   webOrigins?: readonly string[]; metrics?: OperationalMetrics; observeRequests?: boolean;
   commerceTelemetryEnabled?: boolean;
   stripePayments?: StripePayments;
@@ -90,9 +91,10 @@ export function createApp(options: {
     }
     next();
   });
-  app.use('/api/v1', rateLimit({ windowMs: 60000, limit: options.rateLimit ?? 120,
-    standardHeaders: 'draft-8', legacyHeaders: false,
-    handler: (_req, _res, next) => next(new HttpError(429, 'RATE_LIMITED')) }));
+  const quota = createCallerQuota({ secret: options.webApiSecret, logger: options.logger, serverLimit: options.webServerRateLimit });
+  const limited = (name: 'api' | 'search', limit: number) => rateLimit({ windowMs: 60000, standardHeaders: 'draft-8', legacyHeaders: false,
+    ...quota(name, limit, (_req, _res, next) => next(new HttpError(429, 'RATE_LIMITED'))) });
+  app.use('/api/v1', limited('api', options.rateLimit ?? 120));
   app.use('/api/v1', (req, res, next) => {
     if (options.draining?.()) { next(new HttpError(503, 'SERVICE_UNAVAILABLE')); return; }
     if (req.method === 'OPTIONS') {
@@ -148,7 +150,7 @@ export function createApp(options: {
   }, metrics, order => {
     try { options.onOrderCreated?.(order); }
     catch { options.logger.log('warn', 'request_failed'); } // Committed commerce never depends on realtime.
-  }, options.location, measurement=>options.logger.log(measurement.unavailable?'warn':'info','search_query',measurement), payments));
+  }, options.location, measurement=>options.logger.log(measurement.unavailable?'warn':'info','search_query',measurement), payments, limited('search', 100)));
   app.use((_req, _res, next) => next(new HttpError(404, 'NOT_FOUND')));
   app.use(errorHandler(options.logger, metrics));
   return app;

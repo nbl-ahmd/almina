@@ -2,7 +2,7 @@ import type { AppEnvironment } from './env.js';
 
 type Level = 'info' | 'warn' | 'error';
 type Event = 'http_request' | 'request_failed' | 'api_started' | 'api_stopped'
-  | 'configuration_invalid' | 'database_unavailable' | 'shutdown_failed' | 'web_error' | 'catalog_query' | 'reminder_failed' | 'search_query';
+  | 'configuration_invalid' | 'database_unavailable' | 'shutdown_failed' | 'web_error' | 'catalog_query' | 'reminder_failed' | 'search_query' | 'rate_limited';
 type Context = {
   requestId?: string;
   method?: string;
@@ -10,6 +10,8 @@ type Context = {
   status?: number;
   durationMs?: number;
   operation?: string;
+  limiter?: string;
+  caller?: string;
   searchId?:string;locale?:'en'|'ar';queryHash?:string;lexical?:number;semantic?:number;resultCount?:number;relaxed?:boolean;corrected?:boolean;unavailable?:boolean;parseMs?:number;lexicalMs?:number;vectorMs?:number;fusionMs?:number;
 };
 
@@ -32,6 +34,8 @@ export function createLogger(options: {
       if (typeof context.status === 'number' && Number.isInteger(context.status)) safe.status = context.status;
       if (typeof context.durationMs === 'number' && Number.isFinite(context.durationMs)) safe.durationMs = context.durationMs;
       if (context.operation && ['products', 'product', 'categories', 'category', 'banners', 'store', 'sitemap'].includes(context.operation)) safe.operation = context.operation;
+      if (context.limiter && ['api', 'search', 'legacy', 'legacy-live'].includes(context.limiter)) safe.limiter = context.limiter;
+      if (context.caller && ['direct', 'web-visitor', 'web-server'].includes(context.caller)) safe.caller = context.caller;
       if(event==='search_query'){
         if(context.locale==='en'||context.locale==='ar')safe.locale=context.locale;
         if(context.searchId&&/^[a-f0-9-]{36}$/.test(context.searchId))safe.searchId=context.searchId;
