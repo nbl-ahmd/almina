@@ -67,6 +67,13 @@ test('the web server is counted by visitor, and apart from visitors for its own 
   assert.doesNotMatch(lines.join('\n'), /203\.0\.113|synthetic-web-api/);
 });
 
+test('each web server address has its own render allowance', async t => {
+  const call = await serve(t, versioned([], { webApiSecret: secret, trustProxy: ['127.0.0.1'] }));
+  const from = (address: string) => ({ ...web(), 'x-forwarded-for': address });
+  assert.equal(refused(await call('/api/v1/nothing', from('198.51.100.1'), 7)), 1);
+  assert.equal(refused(await call('/api/v1/nothing', from('198.51.100.2'), 6)), 0);
+});
+
 test('search has the same split with its own limit', async t => {
   const call = await serve(t, versioned([], { webApiSecret: secret, rateLimit: 500 }));
   const first = await call('/api/v1/search?q=ab', web('203.0.113.1'), 101);

@@ -5,7 +5,7 @@ import { ipKeyGenerator, type Options } from 'express-rate-limit';
 import type { Logger } from '@almina/config/logger';
 import { readWebApiSecret, visitorHeader, webKeyHeader } from '@almina/config/web-identity';
 
-/** The storefront server's own allowance for reads it makes for no particular visitor (page renders, sitemaps). A crawl
+/** The storefront server's allowance, for each of its addresses, for reads it makes for no particular visitor (page renders, sitemaps). A crawl
  *  of one uncached page a second costs about 300 of these a minute. */
 export const webServerLimit = 600;
 
@@ -20,7 +20,8 @@ const refusePlainly: Options['handler'] = async (req, res, _next, options) => {
 };
 
 /** Options for an express-rate-limit quota. Without a configured secret, callers are keyed by address exactly as before.
- *  With one, a request carrying it is counted against the visitor it names, or against the web server's own allowance.
+ *  With one, a request carrying it is counted against the visitor it names, or against a web server allowance of its own,
+ *  still one for each connecting address so that a crawl served from one region cannot use up another's.
  *  Sign-in limits deliberately do not use this: they stay keyed by the address that reached the API. */
 export function createCallerQuota(options: { secret?: string | undefined; logger?: Logger | undefined; serverLimit?: number | undefined } = {}) {
   const secret = readWebApiSecret(options.secret);
@@ -35,7 +36,7 @@ export function createCallerQuota(options: { secret?: string | undefined; logger
     // The same key as a direct call from that address, so going through the storefront never adds a second allowance.
     return typeof visitor === 'string' && isIP(visitor)
       ? { kind: 'web-visitor', key: ipKeyGenerator(visitor) }
-      : { kind: 'web-server', key: 'web-server' };
+      : { kind: 'web-server', key: 'web-server:' + ipKeyGenerator(req.ip ?? '') };
   };
 
   return function quota(limiter: LimiterName, limit: number, refuse: Options['handler'] = refusePlainly): Partial<Options> {
