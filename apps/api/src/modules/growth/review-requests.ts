@@ -72,7 +72,9 @@ export function dispatchedAt(order: Document): Date | null {
   return entry?.at instanceof Date ? entry.at : null;
 }
 /** Same rule as the staff order email: an online card order that is unpaid, still in test mode or being refunded is not a sale. */
-const unpaidOnline = (order: Document) => order.payment?.provider === 'stripe' && (order.payment.testMode !== false || order.payment.state !== 'paid' || Boolean(order.payment.refundRequested));
+const unpaidOnline = (order: Document) => order.payment?.provider === 'stripe' && (order.payment.testMode !== false || Boolean(order.payment.refundRequested)
+  // A refund for units that could not be supplied leaves a real, delivered sale.
+  || (order.payment.state !== 'paid' && !(order.payment.state === 'partially_refunded' && order.payment.partialRefund)));
 const retail = (order: Document) => order.schemaVersion === 2 && order.status === 'dispatched' && order.channel !== 'wholesale' && !unpaidOnline(order);
 
 /** Queues a request for each retail order dispatched since the switch was turned on (and within the expiry window). Inserting a

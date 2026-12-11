@@ -23,7 +23,8 @@ test('live-mode state machine with simulated provider and real isolated replica 
   const customer={name:'Synthetic',email:'synthetic@example.invalid',mobile:'0500000000',emirate:'Ras al-Khaimah',city:'Synthetic City',address:'Synthetic address',payment:'stripe'};
   const sessions=new Map<string,Document>(),providerKeys=new Map<string,string>(),refundSnapshots=new Map<string,RefundSnapshot>(),refundKeys=new Set<string>();
   const secret='whsec_'+randomBytes(32).toString('hex'),sdk=new Stripe('sk_test_'+randomBytes(32).toString('hex'));
-  let accountReady=true,refundBehavior:'succeeded'|'pending'|'failed'|'timeout'='succeeded',refundCalls=0,modeMismatch=false;
+  let accountReady=true,refundBehavior:'succeeded'|'pending'|'failed'|'timeout'='succeeded',refundCalls=0,modeMismatch=false,partialOutage=false;
+  const partialCalls:{intent:string;amount:number;key:string}[]=[];
   const transport:StripeTransport={
     account:async()=>({id:'acct_synthetic',chargesEnabled:accountReady,payoutsEnabled:true}),
     create:async(params,key)=>{
@@ -31,6 +32,12 @@ test('live-mode state machine with simulated provider and real isolated replica 
     },
     retrieve:async id=>sessions.get(id),expire:async id=>{sessions.get(id)!.status='expired';return sessions.get(id);},verify:(body,signature)=>sdk.webhooks.constructEvent(body,signature,secret,300),
     refunds:async intent=>refundSnapshots.get(intent)??{succeededMinor:0,pendingMinor:0,failed:false},
+    refundPartial:async(intent,amount,key)=>{
+      partialCalls.push({intent,amount,key});if(partialOutage)throw new Error('Synthetic provider outage');
+      if(refundKeys.has(key))return;refundKeys.add(key);
+      sessions.forEach(s=>{if(s.payment_intent?.id===intent)s.payment_intent.latest_charge.amount_refunded=amount;});
+      refundSnapshots.set(intent,{succeededMinor:amount,pendingMinor:0,failed:false});
+    },
     refund:async(intent,key)=>{
       refundCalls++;if(refundKeys.has(key))return;refundKeys.add(key);
       const remote=[...sessions.values()].find(s=>s.payment_intent?.id===intent)!;assert.ok(remote);
@@ -180,6 +187,41 @@ test('live-mode state machine with simulated provider and real isolated replica 
       for(let attempt=0;attempt<3;attempt++)await commerce.transition(String(doc._id),{status:'cancelled'},admin);
       await payments.reconcile();await payments.reconcile();await commerce.transition(String(doc._id),{status:'cancelled'},admin);
       assert.equal((await order(started.orderId)).status,'cancelled');assert.deepEqual(await uses(),{total:1,customer:1});
+    });
+    await t.test('a short supply refunds only the difference, after dispatch, once, and survives a provider outage',async()=>{
+      async function paidOrder(){
+        const base=await intent(),input={...base,items:[{productId:base.items[0]!.productId,quantity:2}]};
+        const {acceptedQuoteHash:_ignored,...plain}=input;void _ignored;
+        const started=await payments.start({...plain,acceptedQuoteHash:quoteHash((await commerce.quote({customer,items:input.items})))});
+        const remote=await remoteFor(started.orderId);pay(remote);await payments.status({idempotencyKey:input.idempotencyKey});
+        const doc=await order(started.orderId);
+        return{id:String(doc._id),doc,input,remote,orderId:started.orderId,productId:input.items[0]!.productId};
+      }
+      const one=(productId:string)=>({revision:0,items:[{productId,quantity:1}],reason:'Only one in stock',customerAgreed:true});
+      const first=await paidOrder();assert.equal(first.doc.totals.totalMinor,4000);
+      partialCalls.length=0;const fullCalls=refundCalls;
+      await commerce.adjust(first.id,one(first.productId),admin);
+      await payments.reconcile();
+      // Nothing moves before dispatch, so the order stays fulfillable.
+      assert.equal(partialCalls.length,0);assert.equal((await order(first.orderId)).payment.state,'paid');
+      await commerce.transition(first.id,{status:'confirmed'},admin);await commerce.transition(first.id,{status:'packed'},admin);
+      partialOutage=true;
+      assert.equal((await commerce.transition(first.id,{status:'dispatched',billno:'55555',billamount:20},admin)).status,'dispatched');
+      assert.equal((await order(first.orderId)).payment.partialRefund.state,'requested');
+      partialOutage=false;await payments.reconcile();await payments.reconcile();
+      const settled=await order(first.orderId);
+      assert.equal(settled.payment.partialRefund.state,'sent');assert.equal(settled.payment.state,'partially_refunded');assert.equal(settled.status,'dispatched');
+      assert.deepEqual([...new Set(partialCalls.map(call=>`${call.amount} ${call.key}`))],[`2000 almina-live-partial-${settled.payment.attemptId}-1`]);
+      assert.equal(partialCalls.length,2);assert.equal(refundCalls,fullCalls);assert.equal(await stock(first.input),3);
+      assert.equal((await db.collection('order_outbox').findOne({orderId:settled._id,type:'dispatch'}))!.state,'pending');
+
+      // Cancelling an adjusted order still returns the whole payment and only the unit that was held.
+      const second=await paidOrder();
+      await commerce.adjust(second.id,one(second.productId),admin);
+      await commerce.transition(second.id,{status:'cancelled'},admin);
+      await payments.reconcile();await payments.reconcile();
+      assert.equal((await order(second.orderId)).status,'cancelled');assert.equal((await order(second.orderId)).payment.state,'refunded');
+      assert.equal(partialCalls.length,2);assert.equal(await stock(second.input),4);
     });
   }finally{assert.match(db.databaseName,/^almina_live_test_[a-f0-9]{32}$/);await db.dropDatabase();await client.close();}
 });

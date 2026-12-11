@@ -430,6 +430,50 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       }
     });
 
+    await t.test('supplying less than ordered keeps the original order, never restocks missing units and bills what is sent', async () => {
+      const productId = await product(5), second = await product(5);
+      const stockOf = async (id: string) => (await db.collection('products').findOne({ _id: new ObjectId(id) }))!.stock;
+      const input = { ...intent(productId, 2), items: [{ productId, quantity: 2 }, { productId: second, quantity: 1 }] };
+      const created = (await commerce.checkout(input))!, _id = new ObjectId(created.id);
+      const original = (await db.collection('orders').findOne({ _id }))!;
+      const change = (quantity: number, revision = 0, extra: Document = {}) => ({ revision, items: [{ productId, quantity }], reason: 'Only one on the shelf', customerAgreed: true, ...extra });
+
+      for (const body of [change(3), change(2), change(1, 0, { customerAgreed: false }), change(1, 0, { totalMinor: 1 }),
+        { ...change(0), items: [{ productId, quantity: 0 }, { productId: second, quantity: 0 }] },
+        { ...change(1), items: [{ productId: String(new ObjectId()), quantity: 0 }] }]) await assert.rejects(commerce.adjust(created.id, body, admin), { code: 'INVALID_REQUEST' });
+      const elsewhere = { ...admin, id: String(new ObjectId()), role: 'user' as const, accountType: 'branch' as const, branchId: randomUUID() };
+      await assert.rejects(commerce.adjust(created.id, change(1), elsewhere), { code: 'NOT_FOUND' });
+      assert.deepEqual(await db.collection('orders').findOne({ _id }), original);
+
+      const saved = await commerce.adjust(created.id, change(1), admin);
+      assert.deepEqual(saved, { revision: 1, totalMinor: 2000, refundMinor: 1000 });
+      // A double submission answers the same way; a different change from a stale screen is refused.
+      assert.deepEqual(await commerce.adjust(created.id, change(1), admin), saved);
+      await assert.rejects(commerce.adjust(created.id, change(0), admin), { code: 'IDEMPOTENCY_CONFLICT' });
+      const adjusted = (await db.collection('orders').findOne({ _id }))!;
+      assert.deepEqual([adjusted.lines, adjusted.totals, adjusted.customer], [original.lines, original.totals, original.customer]);
+      assert.equal(await stockOf(productId), 3);
+      const job = (await db.collection('order_outbox').findOne({ orderId: _id, type: 'adjustment' }))!;
+      assert.deepEqual([job.state, job.pushState, job.inAppState, job.staffEmailState], ['pending', 'done', 'done', 'skipped']);
+
+      await commerce.transition(created.id, { status: 'confirmed' }, admin); await commerce.transition(created.id, { status: 'packed' }, admin);
+      await assert.rejects(commerce.transition(created.id, { status: 'dispatched', billno: '24680', billamount: 30 }, admin), { code: 'INVALID_REQUEST' });
+      await commerce.transition(created.id, { status: 'dispatched', billno: '24680', billamount: 20 }, admin);
+      assert.equal(await db.collection('order_outbox').countDocuments({ orderId: _id, type: 'dispatch' }), 1);
+      const issuers = await db.collection<Document & { _id: string }>('growth_settings').findOne({ _id: 'tax-issuers' });
+      await saveTaxIssuers(db, { revision: issuers?.revision ?? 0, defaultIssuer: { legalName: 'Synthetic Default Pharmacy LLC', address: 'Unit 3, Synthetic Street, Ras Al Khaimah', trn: '100000000000003' }, branches: [] }, admin.id);
+      const receipt = await vatReceipt(db, { _id });
+      assert.equal(receipt.totalMinor, 2000);
+      await assert.rejects(commerce.adjust(created.id, change(0, 1), admin), { code: 'INVALID_TRANSITION' });
+
+      const cancelled = (await commerce.checkout(intent(await product(5), 2)))!;
+      const only = String((await db.collection('orders').findOne({ _id: new ObjectId(cancelled.id) }))!.lines[0].productId);
+      await commerce.adjust(cancelled.id, { revision: 0, items: [{ productId: only, quantity: 1 }], reason: 'Damaged pack', customerAgreed: true }, admin);
+      await commerce.transition(cancelled.id, { status: 'cancelled' }, admin);
+      // Two were taken at checkout; only the one actually held comes back.
+      assert.equal(await stockOf(only), 4);
+    });
+
     await t.test('notification failure retries durable jobs independently of order persistence', async () => {
       const { startOrderOutbox } = require('../backend/commerce/outbox.cjs');
       let calls = 0;

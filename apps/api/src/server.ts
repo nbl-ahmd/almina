@@ -27,7 +27,7 @@ async function main() {
   const wake = createOutboxWake(() => database.getDb(), { log: () => logger.log('warn', 'request_failed') });
   const orderEmails = process.env.EMAIL_PROVIDER === 'resend' ? orderOutbox(() => database.getDb(), {
     wake,
-    send: async (order, signal) => sendOrderEmail(await database.getDb(), order, signal),
+    send: async (order, signal, job) => sendOrderEmail(await database.getDb(), order, signal, job),
     onFailure: () => logger.log('error', 'request_failed'),
   }) : undefined;
   const campaigns=process.env.MARKETING_EMAIL_ENABLED==='true'?marketingWorker(()=>database.getDb()):undefined;

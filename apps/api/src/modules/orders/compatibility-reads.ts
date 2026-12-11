@@ -6,6 +6,7 @@ import { HttpError } from '../../errors.js';
 import { queryOptions } from '../../database.js';
 import { orderFilter } from './repository.js';
 import { orderDetailProjection } from './dto.js';
+import { orderFulfilment } from './adjustment.js';
 import { legacyOrderDto } from './legacy-dto.js';
 import { placedOnly, placedOrderFilter } from './visibility.js';
 const integer = z.string().regex(/^\d{1,5}$/).transform(Number);
@@ -91,5 +92,7 @@ export async function retainedOrderList(db: Db, raw: unknown, staff: Staff): Pro
 export async function retainedOrderDetail(db: Db, value: unknown, raw: unknown, staff: Staff): Promise<Document> {
   if (!z.object({}).strict().safeParse(raw).success || !z.string().regex(/^[a-f0-9]{24}$/i).safeParse(value).success) throw new HttpError(400, 'INVALID_REQUEST');
   const doc = await db.collection('orders').findOne(placedOnly({ ...await branchOrderFilter(db, staff, orderFilter({ limit: 1 }, staff)), _id: new ObjectId(String(value)) }), { ...queryOptions, projection: orderDetailProjection });
-  if (!doc) throw new HttpError(404, 'NOT_FOUND'); return withRouting((await compatibilityViews(db, [doc]))[0]!, await readOrderRouting(db));
+  if (!doc) throw new HttpError(404, 'NOT_FOUND');
+  const fulfilment = orderFulfilment(doc);
+  return { ...withRouting((await compatibilityViews(db, [doc]))[0]!, await readOrderRouting(db)), ...(fulfilment ? { fulfilment } : {}) };
 }

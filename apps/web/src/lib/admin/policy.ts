@@ -3,7 +3,7 @@ import { staffAlertQuerySchema,staffAlertFeedSchema,staffAlertPreferencesSchema,
 import {searchQuerySchema,searchAdminSchema,searchTestSchema} from '@almina/contracts/search';
 import { catalogueListQuerySchema, catalogueQueueQuerySchema, catalogueListSchema, catalogueQueueSchema, catalogueVisibilityResultSchema, productContentNames, subcategoryAssignResultSchema, productMoveResultSchema, starterPreviewSchema, starterStepSchema, isTaxonomyConflict } from '@almina/contracts';
 import { z } from "zod";
-import { orderPaymentSchema, reviewRequestSettingsSchema, taxIssuersSchema } from '@almina/contracts';
+import { orderFulfilmentSchema, orderPaymentSchema, reviewRequestSettingsSchema, taxIssuersSchema } from '@almina/contracts';
 import { branchLoginAvailabilitySchema,branchLoginAvailabilityQuerySchema,storeAccountRouteAllowed, operationsSnapshotSchema,branchWorkspaceSchema } from '@almina/contracts';
 export const identitySchema = z.object({
   id: z.string().regex(/^[a-f0-9]{24}$/i),
@@ -55,7 +55,7 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ...['delivery-zone','delivery-zone-delete','delivery-settings','branch-inventory'].map(path=>['POST','auth/'+path,'admin'] as [string,string,'admin']),
   ['PUT',`orders/${id}/branch`,'admin'],
   ['GET', 'auth/order-routing', 'admin'], ['PUT', 'auth/order-routing', 'admin'], ['POST', 'auth/order-routing/preview', 'admin'], ['PUT', `auth/users/${id}/assignment`, 'admin'],
-  ['POST', `orders/${id}/confirm`, 'staff'], ['POST', `orders/${id}/pack`, 'staff'],
+  ['POST', `orders/${id}/confirm`, 'staff'], ['POST', `orders/${id}/pack`, 'staff'], ['POST', `orders/${id}/adjust`, 'staff'],
   ['GET', 'orders/notification-settings', 'staff'], ['GET', 'orders/receiving', 'staff'], ['GET', 'orders/counts', 'staff'], ['PUT', `orders/${id}/routing`, 'admin'],
   ['GET','tax-issuers','admin'],['PUT','tax-issuers','admin'],['GET','review-requests','admin'],['PUT','review-requests','admin'],
   ['GET','search','admin'],['GET','search/test','admin'],...['synonyms','rules','enrichment','query'].map(kind=>['POST','search/'+kind,'admin'] as [string,string,'admin']),
@@ -305,7 +305,7 @@ const fields = new Set([
   "buildingname",
   "flatno",
   "note",
-  "payment",
+  "payment", "fulfilment",
   "maplink",
   "deliveryFee",
   "totalSalePrice",
@@ -366,6 +366,11 @@ function projectEntry(key: string, entry: unknown): unknown {
   if (key === "payment") {
     const summary = orderPaymentSchema.safeParse(entry);
     if (summary.success) return summary.data;
+  }
+  // Likewise the ordered and supplied amounts of an order, accepted only in their exact shape.
+  if (key === "fulfilment") {
+    const view = orderFulfilmentSchema.safeParse(entry);
+    return view.success ? view.data : undefined;
   }
   return project(entry);
 }

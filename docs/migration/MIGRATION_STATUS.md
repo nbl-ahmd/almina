@@ -2,6 +2,25 @@
 
 The admin web app copies only listed field names from API responses, at every depth. `payment` was listed but the card summary's fields (`provider`, `testMode`, `state`, `reference`, `refundIssue`) were not, so the order page received an empty payment: it showed "Payment is not ready for fulfilment", hid Confirm, Pack and Dispatch, and hid the Stripe status line and the refund warning on Cancel. The summary is now accepted only when it matches `orderPaymentSchema`. No API, Stripe or data change; a web deploy is enough.
 
+## 2026-12-11 — Supplying less than ordered (branch `claude/partial-fulfilment`, not deployed)
+
+Staff (including branch logins) can lower quantities on a pending, confirmed or packed order after phoning the customer:
+`POST /api/orders/:id/adjust` with the revision seen, the new quantities, a reason and the customer's agreement. At least one
+unit must remain; supplying nothing is still a cancellation.
+
+- **Additive data.** `lines`, `totals`, `cartItems` and `customer` stay as ordered. The new `adjustment` field holds the supplied
+  totals, the difference, and a history with actor and time. Everything about money, stock held and goods delivered reads through
+  `effectiveOrder`: dispatch bill check, VAT receipt, restocking, rewards, reports, staff and customer views.
+- **Amounts** are recalculated from the original order: same unit prices, VAT rates and delivery fee; coupons kept in proportion and reward vouchers kept whole,
+  rounded in the customer's favour.
+- **Stock** is not changed: the missing units are not on the shelf. Staff correct wrong stock in Products.
+- **Card refunds** are requested in the dispatch transaction (`payment.partialRefund`) and sent right after, with the reconciler
+  retrying for 20 hours; after that, or on a failed refund or dispute, `payment.refundIssue` asks for a manual check. Nothing is
+  refunded before dispatch, so cancelling an adjusted order still refunds in full. A refunded order then reads `partially_refunded`.
+- **Emails:** "order updated" on each adjustment, and a new "on its way" email for every dispatched order.
+- **Rollback:** do not roll the API back while an adjusted order is still open; the older code would expect and restock the
+  originally ordered quantities. New index `stripe_partial_refund` (partial, additive).
+
 ## 2026-12-08 — Brand pages from two products; brand filter fixed (branch `claude/brand-pages-and-filter`, not deployed)
 
 Search Console listed 328 URLs as excluded by noindex. Almost all are correct: search results, private pages, an empty category and an empty guides hub. Three categories that are indexable now were crawled while noindex; indexing was requested. Generated brand pages are now indexable, and in the sitemap, from two in-stock products instead of three. One-product brand pages stay `noindex, follow`, so their links still count. `/search?brand=X` without a search term used to list the whole catalogue; it now lists that brand. See `BRAND_INDEXING_2026-12-08.md`.
