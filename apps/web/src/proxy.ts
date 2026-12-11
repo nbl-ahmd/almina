@@ -77,7 +77,8 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
       if (request.nextUrl.pathname !== '/api/category-menu') response.headers.set('Cache-Control', 'private, no-store');
       response.headers.set('X-Robots-Tag', 'noindex, nofollow');
     }
-    if (process.env.APP_ENV !== 'production') response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    // On the admin address even robots.txt and plain files say "do not list": nothing there is for a search engine.
+    if (process.env.APP_ENV !== 'production' || isAdminHost(request.headers.get('host'), environment)) response.headers.set('X-Robots-Tag', 'noindex, nofollow');
     // XML handlers decide successful caching; errors remain uncached.
     return response;
   }

@@ -80,6 +80,7 @@ test('the admin host drops /admin once short addresses are on', () => {
     assert.equal(route(stage, admin + '/cart?x=1', document), shop + '/cart?x=1', stage);
     for (const file of ['/admin/worker.js', '/logo.png', '/robots.txt', '/_next/static/a.js']) assert.equal(route(stage, admin + file), 'pass', file);
     assert.equal(route(stage, admin + '/api/admin/orders'), 'pass', stage);
+    for (const file of ['/sitemap.xml', '/sitemaps/products/first.xml', '/feeds/google.xml', '/og/product/1', '/llms.txt']) assert.equal(route(stage, admin + file), 'notFound', file);
   }
   const env = { WEB_ORIGIN: shop, ADMIN_ORIGIN: admin };
   assert.equal(usesShortPaths('admin.shop.example.invalid', { ...env, ADMIN_HOST_MODE: 'short' }), true);

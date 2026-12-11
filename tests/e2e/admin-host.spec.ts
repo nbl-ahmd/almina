@@ -48,6 +48,12 @@ test('shop requests never accept the admin address, and its pages stay out of se
     expect(response.status(), path).toBe(403);
   }
   expect((await page.request.get(adminHost + '/')).headers()['x-robots-tag']).toBe('noindex, nofollow');
+  // Plain files say it too, and the shop's sitemap and feeds are not served here at all.
+  expect((await page.request.get(adminHost + '/robots.txt')).headers()['x-robots-tag']).toBe('noindex, nofollow');
+  for (const file of ['/sitemap.xml', '/sitemaps/products/first.xml', '/feeds/google.xml']) {
+    const answer = await page.request.get(adminHost + file);
+    expect(answer.status(), file).toBe(404); expect(answer.headers()['x-robots-tag'], file).toBe('noindex, nofollow');
+  }
 });
 
 // The admin already moved (ADMIN_HOST_MODE=moved), on two real host names.
