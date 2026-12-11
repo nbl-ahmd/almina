@@ -1,4 +1,4 @@
-import type { Db, Document } from 'mongodb';
+import { ObjectId, type Db, type Document } from 'mongodb';
 import { effectiveOrder } from '../orders/effective.js';
 
 /** Table-based, inline-styled HTML for the two order e-mails. Mail clients ignore most modern CSS, so layout uses nested
@@ -22,25 +22,26 @@ export type EmailOrder = {
   customerName: string; area: string; address: string; note: string; mapLink?: string;
 };
 
-/** Photo URL sized for a 72px e-mail thumbnail. Cloudinary serves JPEG on request, which every mail client displays. */
+/** Photo URL sized for an 80px e-mail thumbnail, doubled for sharp phone screens. Cloudinary serves JPEG on request, which every mail client displays. */
 export function emailImage(raw: unknown): string | undefined {
   const url = safeUrl(raw);
   if (!url) return undefined;
   const parsed = new URL(url);
   if (parsed.hostname === 'res.cloudinary.com' && parsed.pathname.includes('/image/upload/') && !parsed.pathname.includes('/upload/w_')) {
-    parsed.pathname = parsed.pathname.replace('/image/upload/', '/image/upload/w_160,h_160,c_pad,b_white,f_jpg,q_auto/');
+    parsed.pathname = parsed.pathname.replace('/image/upload/', '/image/upload/w_240,h_240,c_pad,b_white,f_jpg,q_auto/');
   }
   return parsed.href;
 }
 
 /** Product photos for the order lines, read at send time (order lines are price snapshots and carry no images). */
 export async function productImages(db: Db, order: Document): Promise<Map<string, string>> {
-  const ids = [...new Set((Array.isArray(order.lines) ? order.lines as Document[] : []).slice(0, 30).map((line) => line.productId).filter(Boolean))];
+  // Order lines record the product id as text while the catalogue keys products by ObjectId, so match on the converted id.
+  const ids = [...new Set((Array.isArray(order.lines) ? order.lines as Document[] : []).slice(0, 30).map((line) => String(line.productId ?? '')).filter((id) => /^[a-f0-9]{24}$/i.test(id)))];
   const result = new Map<string, string>();
   if (!ids.length) return result;
-  const products = await db.collection('products').find({ _id: { $in: ids as never[] } }, { projection: { cloudinaryImages: 1, images: 1 }, maxTimeMS: 3000 }).toArray();
+  const products = await db.collection('products').find({ _id: { $in: ids.map((id) => new ObjectId(id)) } }, { projection: { cloudinaryImages: 1, image: 1, images: 1 }, maxTimeMS: 3000 }).toArray();
   for (const product of products) {
-    const candidate = [...(Array.isArray(product.cloudinaryImages) ? product.cloudinaryImages : []), ...(Array.isArray(product.images) ? product.images : [])]
+    const candidate = [...(Array.isArray(product.cloudinaryImages) ? product.cloudinaryImages : []), ...(typeof product.image === 'string' ? [product.image] : []), ...(Array.isArray(product.images) ? product.images : [])]
       .map(emailImage).find(Boolean);
     if (candidate) result.set(String(product._id), candidate);
   }
@@ -75,9 +76,9 @@ export function emailOrder(stored: Document, images: Map<string, string> = new M
 const when = (date: Date | undefined) => date ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(date) + ' (UAE)' : '';
 const firstName = (name: string) => name.split(' ')[0] ?? '';
 
-function shell(options: { preheader: string; origin?: string; header: string; body: string; footer: string }) {
+function shell(options: { preheader: string; origin?: string; header: string; body: string; footer: string; markup?: string }) {
   const logo = isOrigin(options.origin) ? `<img src="${escapeHtml(options.origin)}/logo.png" width="132" alt="Al Mina Pharmacy" style="display:block;border:0;height:auto;width:132px;max-width:132px">` : `<span style="font:700 18px ${FONT};color:${FOREST}">Al Mina Pharmacy</span>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>Al Mina Pharmacy</title></head>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>Al Mina Pharmacy</title>${options.markup ?? ''}</head>`
     + `<body style="margin:0;padding:0;background:${SURFACE};-webkit-text-size-adjust:100%">`
     + `<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent">${escapeHtml(options.preheader)}</div>`
     + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${SURFACE}"><tr><td align="center" style="padding:24px 12px">`
@@ -92,15 +93,43 @@ const pill = (text: string, background: string, color: string) => `<span style="
 
 function itemsTable(order: EmailOrder) {
   const rows = order.lines.map((line) => {
-    const photo = line.image ? `<img src="${escapeHtml(line.image)}" width="64" height="64" alt="" style="display:block;border:0;border-radius:10px;background:${SURFACE};width:64px;height:64px;object-fit:contain">`
-      : `<div style="width:64px;height:64px;border-radius:10px;background:${SURFACE}"></div>`;
-    const each = line.unitMinor !== undefined ? ` &middot; ${escapeHtml(aed(line.unitMinor))} each` : '';
-    return `<tr><td width="76" valign="top" style="padding:12px 12px 12px 0;border-bottom:1px solid ${LINE}">${photo}</td>`
-      + `<td valign="top" style="padding:12px 0;border-bottom:1px solid ${LINE};font:600 14px/20px ${FONT};color:${INK}">${escapeHtml(line.name)}<br><span style="font:400 13px/20px ${FONT};color:${MUTED}">Qty ${line.quantity}${each}</span></td>`
-      + `<td valign="top" align="right" style="padding:12px 0 12px 12px;border-bottom:1px solid ${LINE};font:700 14px/20px ${FONT};color:${INK};white-space:nowrap">${line.lineMinor !== undefined ? escapeHtml(aed(line.lineMinor)) : ''}</td></tr>`;
+    const photo = line.image ? `<img src="${escapeHtml(line.image)}" width="80" height="80" alt="${escapeHtml(line.name)}" style="display:block;border:1px solid ${LINE};border-radius:12px;background:#ffffff;width:80px;height:80px;object-fit:contain">`
+      : `<div style="width:80px;height:80px;border:1px solid ${LINE};border-radius:12px;background:${SURFACE}">&nbsp;</div>`;
+    const each = line.unitMinor !== undefined ? ` &times; ${escapeHtml(aed(line.unitMinor))}` : '';
+    return `<tr><td width="92" valign="top" style="padding:14px 12px 14px 0;border-bottom:1px solid ${LINE}">${photo}</td>`
+      + `<td valign="top" style="padding:14px 0;border-bottom:1px solid ${LINE};font:600 14px/20px ${FONT};color:${INK}">${escapeHtml(line.name)}<br><span style="font:400 13px/20px ${FONT};color:${MUTED}">Qty ${line.quantity}${each}</span></td>`
+      + `<td valign="top" align="right" style="padding:14px 0 14px 12px;border-bottom:1px solid ${LINE};font:700 14px/20px ${FONT};color:${INK};white-space:nowrap">${line.lineMinor !== undefined ? escapeHtml(aed(line.lineMinor)) : ''}</td></tr>`;
   }).join('');
-  const more = order.hiddenLines ? `<tr><td colspan="3" style="padding:10px 0;font:13px/18px ${FONT};color:${MUTED}">and ${order.hiddenLines} more item${order.hiddenLines === 1 ? '' : 's'}</td></tr>` : '';
+  const more = order.hiddenLines ? `<tr><td colspan="3" style="padding:12px 0;font:13px/18px ${FONT};color:${MUTED}">and ${order.hiddenLines} more item${order.hiddenLines === 1 ? '' : 's'}</td></tr>` : '';
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}${more}</table>`;
+}
+
+/** Three-step progress bar: how far the order has come. Colour is never the only signal, each step is named. */
+function tracker(step: 1 | 2 | 3) {
+  const cell = (label: string, index: number) => {
+    const done = index + 1 <= step;
+    return `<td width="33%" valign="top" style="padding-right:${index < 2 ? 6 : 0}px"><div style="height:6px;border-radius:3px;background:${done ? ACTION : LINE};font-size:0;line-height:0">&nbsp;</div>`
+      + `<div style="padding-top:6px;font:${done ? 700 : 400} 12px/16px ${FONT};color:${done ? INK : MUTED}">${done && index + 1 === step ? '&#9679; ' : ''}${escapeHtml(label)}</div></td>`;
+  };
+  return `<tr><td style="padding:18px 28px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${['Received', 'Confirmed', 'On its way'].map(cell).join('')}</tr></table></td></tr>`;
+}
+
+/** schema.org order markup (JSON-LD). Mail apps that read it can show the order, its status and its items in their own summary
+ *  card. It carries the order number, status, items and total, and for a dispatch the delivery area. No phone, e-mail or street. */
+function orderMarkup(order: EmailOrder, options: { origin?: string; status: 'OrderProcessing' | 'OrderInTransit' }) {
+  const merchant = { '@type': 'Organization', name: 'Al Mina Pharmacy', ...(isOrigin(options.origin) ? { url: options.origin } : {}) };
+  const offers = order.lines.map((line) => ({ '@type': 'Offer', itemOffered: { '@type': 'Product', name: line.name, ...(line.image ? { image: line.image } : {}) },
+    ...(line.unitMinor !== undefined ? { price: (line.unitMinor / 100).toFixed(2) } : {}), priceCurrency: 'AED', eligibleQuantity: { '@type': 'QuantitativeValue', value: line.quantity } }));
+  const url = isOrigin(options.origin) ? `${options.origin}/account/orders` : undefined;
+  const entry: Record<string, unknown> = { '@context': 'http://schema.org', '@type': 'Order', merchant, orderNumber: order.orderId, orderStatus: `http://schema.org/${options.status}`,
+    priceCurrency: 'AED', ...(order.totalMinor !== undefined ? { price: (order.totalMinor / 100).toFixed(2) } : {}), ...(order.placedAt ? { orderDate: order.placedAt.toISOString() } : {}),
+    acceptedOffer: offers, ...(url ? { url } : {}) };
+  const data: unknown[] = [entry];
+  if (options.status === 'OrderInTransit') data.push({ '@context': 'http://schema.org', '@type': 'ParcelDelivery', deliveryAddress: { '@type': 'PostalAddress', ...(order.customerName ? { name: order.customerName } : {}),
+    ...(order.area ? { addressLocality: order.area } : {}), addressCountry: 'AE' }, partOfOrder: { '@type': 'Order', orderNumber: order.orderId, merchant },
+    itemShipped: order.lines.map((line) => ({ '@type': 'Product', name: line.name, ...(line.image ? { image: line.image } : {}) })), ...(url ? { trackingUrl: url } : {}) });
+  // "<" is written as \u003c so nothing in a product name can close the script element.
+  return `<script type="application/ld+json">${JSON.stringify(data.length === 1 ? data[0] : data).replace(/</g, '\\u003c')}</script>`;
 }
 
 function summaryTable(order: EmailOrder, vatNote = true) {
@@ -125,7 +154,7 @@ export function customerOrderEmail(order: EmailOrder, options: { origin?: string
   const name = firstName(order.customerName);
   const header = `<tr><td style="padding:14px 28px 4px">${pill('Order received', TINT, ACTION)}`
     + `<h1 style="margin:12px 0 8px;font:800 26px/32px ${FONT};color:${INK}">Thank you${name ? `, ${escapeHtml(name)}` : ''}!</h1>`
-    + `<p style="margin:0;font:15px/24px ${FONT};color:${MUTED}">We have received your order and our team is getting it ready. We will contact you if we need anything to complete it.</p></td></tr>`;
+    + `<p style="margin:0;font:15px/24px ${FONT};color:${MUTED}">We have received your order and our team is getting it ready. We will contact you if we need anything to complete it.</p></td></tr>` + tracker(1);
   const meta = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>`
     + `<td valign="top" style="padding-right:8px"><div style="font:12px/16px ${FONT};color:${MUTED}">Order number</div><div style="font:700 15px/22px ${FONT};color:${INK}">${escapeHtml(order.orderId)}</div></td>`
     + `<td valign="top" style="padding-right:8px"><div style="font:12px/16px ${FONT};color:${MUTED}">Placed</div><div style="font:600 14px/22px ${FONT};color:${INK}">${escapeHtml(when(order.placedAt) || 'Just now')}</div></td>`
@@ -137,7 +166,7 @@ export function customerOrderEmail(order: EmailOrder, options: { origin?: string
     + (delivery ? section('Delivering to', panel(delivery)) : '')
     + `<tr><td style="padding:18px 28px 0;font:14px/22px ${FONT};color:${MUTED}">${escapeHtml(payment)}</td></tr>`
     + (safeUrl(options.receiptUrl) ? `<tr><td style="padding:12px 28px 0;font:14px/22px ${FONT};color:${MUTED}">Need a VAT receipt? <a href="${escapeHtml(safeUrl(options.receiptUrl)!)}" style="color:${ACTION};font-weight:600">View your VAT receipt</a>. It is ready once your order is on its way.</td></tr>` : '')
-    + (isOrigin(options.origin) ? `<tr><td style="padding:20px 28px 0">${button(options.origin, 'Continue shopping')}</td></tr>` : '');
+    + (isOrigin(options.origin) ? `<tr><td style="padding:22px 28px 0">${button(`${options.origin}/account/orders`, 'View your order')}</td></tr><tr><td style="padding:12px 28px 22px;font:13px/20px ${FONT};color:${MUTED}">Sign in with this e-mail address to see it. <a href="${escapeHtml(options.origin)}/products" style="color:${ACTION};font-weight:600">Continue shopping</a></td></tr>` : '');
   const help = options.supportEmail ? `Questions about your order? Reply to this email or write to ${escapeHtml(options.supportEmail)} and quote ${escapeHtml(order.orderId)}.` : `Questions about your order? Reply to this email and quote ${escapeHtml(order.orderId)}.`;
   const footer = `<div style="padding-bottom:8px;color:${INK};font-weight:600">${help}</div>Al Mina Pharmacy &middot; Ras Al Khaimah, United Arab Emirates<br>You are receiving this because an order was placed with this e-mail address at Al Mina Pharmacy.`;
   const text = [`Thank you${name ? `, ${name}` : ''}! Al Mina Pharmacy has received your order ${order.orderId}.`, '',
@@ -147,7 +176,7 @@ export function customerOrderEmail(order: EmailOrder, options: { origin?: string
     `Total: ${aed(order.totalMinor) || 'see your order'}`, `Payment: ${order.paymentLabel}`, ...(order.address ? ['', `Delivering to: ${order.address}`] : []), '', payment,
     ...(safeUrl(options.receiptUrl) ? ['', `VAT receipt (ready once your order is on its way): ${safeUrl(options.receiptUrl)}`] : []),
     '', `Questions? Reply to this email and quote ${order.orderId}.`].join('\n');
-  return { subject: `We received your Al Mina order ${order.orderId}`, html: shell({ preheader: `Order ${order.orderId} received — ${aed(order.totalMinor)}`, ...(options.origin ? { origin: options.origin } : {}), header, body, footer }), text };
+  return { subject: `We received your Al Mina order ${order.orderId}`, html: shell({ preheader: `Order ${order.orderId} received — ${aed(order.totalMinor)}`, ...(options.origin ? { origin: options.origin } : {}), header, body, footer, markup: orderMarkup(order, { ...(options.origin ? { origin: options.origin } : {}), status: 'OrderProcessing' }) }), text };
 }
 
 export type SupplyChange = { name: string; ordered: number; supplied: number };
@@ -165,16 +194,17 @@ export function customerUpdateEmail(order: EmailOrder, options: { kind: 'adjustm
   const changed = options.changes.map(line => `${line.name}: ${line.ordered} ordered, ${line.supplied ? `${line.supplied} ${dispatched ? 'sent' : 'to be sent'}` : 'not available'}`);
   const receipt = dispatched ? safeUrl(options.receiptUrl) : undefined;
   const header = `<tr><td style="padding:14px 28px 4px">${pill(dispatched ? 'On its way' : 'Order updated', TINT, ACTION)}`
-    + `<h1 style="margin:12px 0 8px;font:800 26px/32px ${FONT};color:${INK}">${escapeHtml(title)}</h1><p style="margin:0;font:15px/24px ${FONT};color:${MUTED}">${escapeHtml(intro)}</p></td></tr>`;
+    + `<h1 style="margin:12px 0 8px;font:800 26px/32px ${FONT};color:${INK}">${escapeHtml(title)}</h1><p style="margin:0;font:15px/24px ${FONT};color:${MUTED}">${escapeHtml(intro)}</p></td></tr>` + tracker(dispatched ? 3 : 2);
   const body = (changed.length ? section('What changed', panel(changed.map(escapeHtml).join('<br>'))) : '')
     + section(dispatched ? 'In this delivery' : 'You will receive', itemsTable(order) + summaryTable(order))
     + [money, pay].filter(Boolean).map(line => `<tr><td style="padding:14px 28px 0;font:14px/22px ${FONT};color:${MUTED}">${escapeHtml(line)}</td></tr>`).join('')
-    + (receipt ? `<tr><td style="padding:14px 28px 0;font:14px/22px ${FONT};color:${MUTED}"><a href="${escapeHtml(receipt)}" style="color:${ACTION};font-weight:600">View your VAT receipt</a></td></tr>` : '');
+    + (isOrigin(options.origin) ? `<tr><td style="padding:22px 28px 0">${button(`${options.origin}/account/orders`, 'View your order')}</td></tr>` : '')
+    + (receipt ? `<tr><td style="padding:14px 28px 0;font:14px/22px ${FONT};color:${MUTED}">Need a VAT receipt? <a href="${escapeHtml(receipt)}" style="color:${ACTION};font-weight:600">View your VAT receipt</a></td></tr>` : '');
   const help = `Questions about your order? Reply to this email${options.supportEmail ? ` or write to ${escapeHtml(options.supportEmail)}` : ''} and quote ${escapeHtml(order.orderId)}.`;
   const footer = `<div style="padding-bottom:8px;color:${INK};font-weight:600">${help}</div>Al Mina Pharmacy &middot; Ras Al Khaimah, United Arab Emirates<br>You are receiving this because an order was placed with this e-mail address at Al Mina Pharmacy.`;
   const text = [intro, ...(changed.length ? ['', ...changed] : []), '', ...order.lines.map(line => `${line.quantity} x ${line.name}`), '', `Total: ${aed(order.totalMinor)}`,
     ...[money, pay].filter(Boolean), ...(receipt ? ['', `VAT receipt: ${receipt}`] : [])].join('\n');
-  return { subject: `${title} (${order.orderId})`, html: shell({ preheader: intro, ...(options.origin ? { origin: options.origin } : {}), header, body, footer }), text };
+  return { subject: `${title} (${order.orderId})`, html: shell({ preheader: intro, ...(options.origin ? { origin: options.origin } : {}), header, body, footer, markup: orderMarkup(order, { ...(options.origin ? { origin: options.origin } : {}), status: dispatched ? 'OrderInTransit' : 'OrderProcessing' }) }), text };
 }
 
 /** Alert for the shop team. Phone number and e-mail are left out on purpose: staff open the order for contact details. */
