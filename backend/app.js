@@ -33,6 +33,8 @@ function createLegacyApp(options) {
       commitSha: /^[a-f0-9]{40}$/.test(sha ?? '') ? sha : null });
   }));
   const logger = options.logger ?? domain.createLogger({ service: 'api', environment: options.development ? 'development' : 'production', level: 'warn' });
+  // Who did what: every staff change, on both the retained and the versioned routes, is written down after the answer has gone out.
+  app.use(domain.staffActivity({ auth, getDb, logger, development: options.development === true }));
   // Additive API ownership: one persistent listener, pool, outbox lifecycle and metrics window.
   const versioned = domain.createVersionedApp({ getDb,
     database: { mode: 'enabled', checkReadiness: () => domain.retainedReadiness(getDb, app.locals.draining) },

@@ -43,6 +43,7 @@ export { productBusinessIdSchema, productBusinessIdPattern } from './identifiers
 export const mongoIdSchema = z.string().regex(/^[a-fA-F0-9]{24}$/);
 
 export * from './api';
+export * from './activity';
 
 export * from './commerce';
 export * from './customer-orders';

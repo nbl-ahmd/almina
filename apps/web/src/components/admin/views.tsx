@@ -646,6 +646,10 @@ export function OrderDetail({
           {status === 'dispatched' && order.schemaVersion === 2 ? <p className="mt-3 mb-0 text-sm"><Link href={`/admin/receipts/${id}`} prefetch={false} className="font-semibold underline">View VAT receipt</Link></p> : null}
         </Card>
       </div>
+      {rows(order.history).length ? <Card title="Order history" description="Each step of this order and who took it.">
+        <ol className="m-0 grid list-none gap-2 p-0 text-[13px]">{rows(order.history).map((step, index) => <li key={index} className="flex flex-wrap items-baseline justify-between gap-x-4 rounded-lg bg-soft px-4 py-2.5">
+          <span className="font-medium capitalize">{display(step.status)}</span>
+          <span className="text-ink-2">{typeof step.by === 'string' ? `by ${step.by}` : step.via === 'stripe' || step.via === 'stripe_test' ? 'by the card payment' : 'by the system'} · {orderTime(step.at)}</span></li>)}</ol></Card> : null}
       {order.channel==='wholesale'?<Card title="Business at time of order" description="Recorded when the order was placed. Later account edits do not change these details."><dl className="m-0 grid gap-2 [&>div]:rounded-lg [&>div]:bg-soft [&>div]:px-4 [&>div]:py-3 [&_dt]:text-xs [&_dt]:text-mute [&_dd]:m-0 [&_dd]:mt-0.5 [&_dd]:break-words [&_dd]:text-sm [&_dd]:font-medium">{[['businessName','Business'],['typeId','Business type'],['contactName','Contact'],['phone','Business phone'],['tradeLicense','Trade licence'],['taxRegistrationNumber','Tax registration number']].map(([key,label])=><div key={key}><dt>{label}</dt><dd>{display(record(order.wholesale)[key!])}</dd></div>)}</dl></Card>:null}
       {admin && order.schemaVersion===2?<details className="mb-4 rounded-xl bg-surface p-5 border border-line [&>summary]:cursor-pointer [&>summary]:text-sm [&>summary]:font-semibold [&_h2]:mt-4 [&_h2]:text-sm [&_h2]:font-semibold [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:text-[13px] [&_p]:text-[13px]"><summary>Contribution reporting · actual costs</summary><OrderCosts key={id} orderId={id}/></details>:null}
         </div>

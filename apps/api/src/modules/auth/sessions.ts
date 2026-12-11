@@ -6,6 +6,7 @@ import type { GetDb } from '../../database.js';
 import { HttpError } from '../../errors.js';
 import { id } from '../dto-values.js';
 import { sessionLifetimeMs } from './cookies.js';
+import { ownersConfigured, isOwner } from './owners.js';
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
 const dummyHash = '$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW';
 const queryOptions = { maxTimeMS: 3000, timeoutMS: 4000 };
@@ -20,7 +21,8 @@ export function createSessionService(getDb: GetDb, error: ErrorFactory = (status
   const forgetUser = (userId: string) => { for (const [key, entry] of cache) if (entry.userId === userId) cache.delete(key); };
   function identity(doc: Document): Staff {
     const result = staffDtoSchema.safeParse({ id: id(doc._id), username: doc.username, name: doc.name, role: doc.role, ...(doc.accountType === 'branch' ? { accountType: 'branch' } : {}), ...(typeof doc.branchId === 'string' ? { branchId: doc.branchId } : {}),
-      cities: Array.isArray(doc.cities) ? doc.cities.filter((city: unknown) => typeof city === 'string') : [] });
+      cities: Array.isArray(doc.cities) ? doc.cities.filter((city: unknown) => typeof city === 'string') : [],
+      ...(ownersConfigured() ? { owner: isOwner(String(doc._id)) } : {}) });
     if (!result.success || (doc.accountType === 'branch' && (!result.data.branchId || result.data.role !== 'user'))) throw unauthorized(); return result.data;
   }
   return {

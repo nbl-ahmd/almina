@@ -11,7 +11,7 @@ export default async function ProtectedLayout({
   return (
     <AdminShell
       user={{ id:user.id, name: user.name, role: user.role, branchId:user.branchId??null, accountType:user.accountType }}
-      allowed={sections.filter((section) => canVisit(user.role, section, user.accountType))}
+      allowed={sections.filter((section) => canVisit(user.role, section, user.accountType, user.owner))}
     >
       {children}
     </AdminShell>

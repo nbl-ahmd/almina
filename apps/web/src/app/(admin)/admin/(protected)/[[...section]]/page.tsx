@@ -68,6 +68,8 @@ import { CategoryManager } from '../../../../../components/admin/category-manage
 import type { Taxonomy } from '@almina/contracts';
 import { OrdersToolbar } from '../../../../../components/admin/orders-toolbar';
 import { OrdersTable } from '../../../../../components/admin/orders-table';
+import { ActivityView, ActivitySetup } from '../../../../../components/admin/activity-view';
+import type { StaffActivityPage } from '@almina/contracts';
 type Query = Record<string, string | string[] | undefined>;
 /** Thumbnail URL for the product list: catalogue CDN first, legacy media origin as the fallback. */
 function thumbnail(image: string | null): string | null {
@@ -123,7 +125,9 @@ export default async function AdminPage({
   const detail = path[1];
   const query = await searchParams;
   if (!sections.includes(section) || path.length > 2) notFound();
-  if (!canVisit(user.role, section, user.accountType))
+  // Until an owner is designated an administrator is shown how to name one, not the log itself.
+  if (section === 'activity' && user.role === 'admin' && user.owner === undefined) return <><PageHeader title="Staff activity" description="Who changed what, and when." /><ActivitySetup staffId={user.id} /></>;
+  if (!canVisit(user.role, section, user.accountType, user.owner))
     return (
       <>
         <PageHeader
@@ -155,6 +159,12 @@ export default async function AdminPage({
   )
     notFound();
   if(section==='marketing')return <MarketingManager admin={user.role==='admin'} nonce={(await headers()).get('x-nonce')??''}/>;
+  if (section === 'activity') {
+    const params = new URLSearchParams(Object.entries(query).flatMap(([key, value]) => typeof value === 'string' && value ? [[key, value]] : []));
+    const page = await adminRead('activity', params) as StaffActivityPage;
+    return <><PageHeader title="Staff activity" description="Every change made by staff accounts, with who made it. Only owners can see this page. Recording keeps two years." />
+      <ActivityView page={page} query={{ actor: params.get('actor') ?? undefined, area: params.get('area') ?? undefined, days: String(page.days) }} /></>;
+  }
   if (section === 'operations') {
     const snapshot = operationsSnapshotSchema.parse(await adminRead('operations'));
     return (

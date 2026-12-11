@@ -89,6 +89,19 @@ async function withLinePhotos(db: Db, order: Document): Promise<Document> {
   const photos = new Map(products.map(({ _id, ...pictures }) => [String(_id), pictures]));
   return { ...order, cartItems: order.cartItems.map((item: Document) => ({ ...item, _id: { ...item._id, ...photos.get(String(item._id._id)) } })) };
 }
+/** Each step an order went through and who took it, by the name on their account (a store account names the store). Unknown or
+ *  unreadable names simply stay blank: the order still opens. */
+async function withHistory(db: Db, stored: Document, order: Document): Promise<Document> {
+  try {
+    const steps = (Array.isArray(stored.statusHistory) ? stored.statusHistory as Document[] : []).filter(step => typeof step?.status === 'string' && step.at instanceof Date).slice(-20);
+    if (!steps.length) return order;
+    const ids = [...new Set(steps.map(step => String(step.actorId ?? '')))].filter(value => /^[a-f0-9]{24}$/i.test(value));
+    const people = ids.length ? await db.collection('users').find({ _id: { $in: ids.map(value => new ObjectId(value)) } }, { ...queryOptions, projection: { name: 1 } }).limit(ids.length).toArray() : [];
+    const names = new Map(people.map(person => [String(person._id), typeof person.name === 'string' ? person.name.slice(0, 100) : null]));
+    return { ...order, history: steps.map(step => ({ status: step.status, at: step.at.toISOString(),
+      ...(names.get(String(step.actorId)) ? { by: names.get(String(step.actorId)) } : {}), ...(typeof step.source === 'string' && /^[a-z_]{1,20}$/.test(step.source) ? { via: step.source } : {}) })) };
+  } catch { return order; }
+}
 /** The stored decision is presented as `routing`; the raw stamp (with its trace) stays server-side. */
 function withRouting(order: Document, policy: Awaited<ReturnType<typeof readOrderRouting>>): Document {
   const { branchRouting: _stamp, ...rest } = order; void _stamp;
@@ -106,8 +119,8 @@ export async function retainedOrderList(db: Db, raw: unknown, staff: Staff): Pro
 }
 export async function retainedOrderDetail(db: Db, value: unknown, raw: unknown, staff: Staff): Promise<Document> {
   if (!z.object({}).strict().safeParse(raw).success || !z.string().regex(/^[a-f0-9]{24}$/i).safeParse(value).success) throw new HttpError(400, 'INVALID_REQUEST');
-  const doc = await db.collection('orders').findOne(placedOnly({ ...await branchOrderFilter(db, staff, orderFilter({ limit: 1 }, staff)), _id: new ObjectId(String(value)) }), { ...queryOptions, projection: orderDetailProjection });
+  const doc = await db.collection('orders').findOne(placedOnly({ ...await branchOrderFilter(db, staff, orderFilter({ limit: 1 }, staff)), _id: new ObjectId(String(value)) }), { ...queryOptions, projection: { ...orderDetailProjection, statusHistory: 1 } });
   if (!doc) throw new HttpError(404, 'NOT_FOUND');
   const fulfilment = orderFulfilment(doc);
-  return { ...withRouting(await withLinePhotos(db, (await compatibilityViews(db, [doc]))[0]!), await readOrderRouting(db)), ...(fulfilment ? { fulfilment } : {}) };
+  return { ...withRouting(await withHistory(db, doc, await withLinePhotos(db, (await compatibilityViews(db, [doc]))[0]!)), await readOrderRouting(db)), ...(fulfilment ? { fulfilment } : {}) };
 }

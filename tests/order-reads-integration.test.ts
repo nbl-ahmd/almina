@@ -20,7 +20,8 @@ test('maintained retained order reads preserve snapshots, historical totals/miss
     await db.collection('orders').insertOne(historical);
     const fresh = { orderId: 'FRESH', schemaVersion: 2, status: 'pending', createdAt: new Date(2), customer: { city: 'City A', totalAmount: 20 }, cartItems: [{ _id: productId, quantity: 1 }],
       lines: [{ productId: String(productId), sku: 'PD0001', name: 'Immutable purchased name', barcode: '001', quantity: 1, unitPriceMinor: 2000, salePriceMinor: null, taxMinor: 95, lineTotalMinor: 2000 }], totals: { totalMinor: 2000 } };
-    const freshId = (await db.collection('orders').insertOne(fresh)).insertedId;
+    const packer = (await db.collection('users').insertOne({ name: 'Amal', username: 'amal', password: 'x' })).insertedId;
+    const freshId = (await db.collection('orders').insertOne({ ...fresh, statusHistory: [{ status: 'packed', at: new Date(5), actorId: String(packer) }, { status: 'confirmed', at: new Date(4), actorId: 'f'.repeat(24) }] })).insertedId;
     const old = await retainedOrderDetail(db, String(historicalId), {}, staff);
     assert.equal(old.customer.totalAmount, 12.34); assert.equal(old.snapshotAvailable, false);
     assert.equal(old.cartItems[0]._id.name, 'Changed catalog name'); assert.equal(old.cartItems[0]._id.category.name, 'Archived category');
@@ -30,6 +31,9 @@ test('maintained retained order reads preserve snapshots, historical totals/miss
     assert.equal(maintained.customer.totalAmount, 20); assert.equal(maintained.cartItems[0]._id.name, 'Immutable purchased name'); assert.equal(maintained.cartItems[0]._id.price, 20);
     // Staff see the current picture beside the recorded line, through the web's field allowlist; nothing else is read from the catalogue.
     await db.collection('products').updateOne({ _id: productId }, { $set: { image: 'single.png', cloudinaryImages: ['https://res.cloudinary.com/synthetic/image/upload/pack.png'] } });
+    const handled = (await retainedOrderDetail(db, String(freshId), {}, staff)).history;
+    assert.deepEqual(handled.map((step: { status: string; by?: string }) => [step.status, step.by]), [['packed', 'Amal'], ['confirmed', undefined]]);
+    assert.ok(!JSON.stringify(handled).includes('password'));
     const pictured = (await retainedOrderDetail(db, String(freshId), {}, staff)).cartItems[0];
     assert.equal(pictured._id.name, 'Immutable purchased name'); assert.equal(pictured._id.price, 20); assert.equal(pictured.lineTotalMinor, 2000);
     assert.ok(!JSON.stringify(pictured).includes('private'));
