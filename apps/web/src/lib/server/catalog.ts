@@ -11,6 +11,7 @@ import { CatalogUnavailable, catalogArray, readCatalogResponse } from './catalog
 import { buildCategoryTree, emptyTaxonomy, findInTree, readTaxonomyData, type CategoryPlace } from '../catalog/taxonomy';
 import { fetchRead } from './api-read';
 import { isSharedRender } from './shared-render';
+import { serverIdentity } from '@almina/config/web-identity';
 
 export async function legacyRead(path: string, content = false, allowMissing = false, browse = false, view?: 'card'): Promise<unknown> {
   const env = getWebEnvironment();
@@ -19,7 +20,7 @@ export async function legacyRead(path: string, content = false, allowMissing = f
   try {
     const { headers: cacheHeaders, ...policy } = { headers: {}, ...(browse ? windowedReadPolicy(catalogContentTags.products) : catalogReadPolicy(path, content)) };
     response = await fetchRead(new URL(path, env.LEGACY_API_ORIGIN), {
-      ...policy, headers: { Accept: 'application/json', ...(view ? { 'x-catalog-view': view } : {}), ...cacheHeaders },
+      ...policy, headers: { Accept: 'application/json', ...(view ? { 'x-catalog-view': view } : {}), ...cacheHeaders, ...serverIdentity() },
       redirect: 'error',
     }, 8000);
   } catch { throw new CatalogUnavailable('connection', development); }
@@ -194,7 +195,7 @@ export function productImages(product: Product) {
 export const getCategoryArtwork = cache(async (strict = false) => {
  const env=getWebEnvironment();
  const {headers,...policy}=windowedReadPolicy(catalogContentTags.products);
- const response=await fetch(new URL('/api/v1/catalog/category-artwork',env.API_ORIGIN),{...policy,headers:{Accept:'application/json',...headers},redirect:'error',signal:AbortSignal.timeout(8000)});
+ const response=await fetch(new URL('/api/v1/catalog/category-artwork',env.API_ORIGIN),{...policy,headers:{Accept:'application/json',...headers,...serverIdentity()},redirect:'error',signal:AbortSignal.timeout(8000)});
  if(!response.ok){if(strict)throw new Error('Category artwork unavailable');return new Map<string,string>();}
  const raw:unknown=await response.json();
  if(!raw||typeof raw!=='object'||!('data' in raw)||!Array.isArray(raw.data)){if(strict)throw new Error('Category artwork unreadable');return new Map<string,string>();}

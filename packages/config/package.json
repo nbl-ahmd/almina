@@ -14,6 +14,7 @@
     "./logger": "./src/logger.ts",
     "./eslint": "./eslint.mjs",
     "./tsconfig.json": "./tsconfig.json",
-    "./proxy": "./src/proxy.ts"
+    "./proxy": "./src/proxy.ts",
+    "./web-identity": "./src/web-identity.ts"
   }
 }

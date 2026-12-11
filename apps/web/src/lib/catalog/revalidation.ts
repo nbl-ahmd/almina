@@ -1,3 +1,4 @@
+import { visitorIdentity } from '@almina/config/web-identity';
 import { staffDtoSchema, successSchema } from '@almina/contracts';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
@@ -47,7 +48,7 @@ export async function authorizeCatalogRevalidation(request: Request, environment
   let response: Response;
   try {
     response = await fetcher(new URL('/api/v1/auth/me', environment.API_ORIGIN), {
-      headers: { Cookie: cookie, Accept: 'application/json' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000),
+      headers: { Cookie: cookie, Accept: 'application/json', ...visitorIdentity(request.headers) }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(5000),
     });
   } catch { throw new RevalidationRejected(503); }
   if (!response.ok) throw new RevalidationRejected(response.status === 401 ? 401 : 503);

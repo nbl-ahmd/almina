@@ -1,3 +1,10 @@
+## 2026-12-11 — API quota shared by the storefront server (branch `claude/upbeat-dewdney-aed8bc`, not deployed)
+
+Brand-page crawls used up the 120-a-minute quota of the storefront's addresses and those pages answered 500; no shopper or
+staff refusal was found. The storefront can now name the visitor, or count its own renders apart, once
+`WEB_API_SHARED_SECRET` is set on Render and Vercel (not set; needs approval). Sign-in limits are unchanged, and refusals are
+now logged. See [API request quota](API_QUOTA_2026-12-11.md).
+
 ## 2026-12-11 — Paid card orders could not be confirmed in admin (branch `claude/stripe-payment-verify`, not deployed)
 
 The admin web app copies only listed field names from API responses, at every depth. `payment` was listed but the card summary's fields (`provider`, `testMode`, `state`, `reference`, `refundIssue`) were not, so the order page received an empty payment: it showed "Payment is not ready for fulfilment", hid Confirm, Pack and Dispatch, and hid the Stripe status line and the refund warning on Cancel. The summary is now accepted only when it matches `orderPaymentSchema`. No API, Stripe or data change; a web deploy is enough.

@@ -1,4 +1,5 @@
 import { commerceEventSchema } from '@almina/contracts';
+import { visitorIdentity } from '@almina/config/web-identity';
 const headers = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' };
 const failure = (status: number) => new Response(null, { status, headers });
 export async function commerceEventRequest(request: Request, options: {
@@ -25,7 +26,7 @@ export async function commerceEventRequest(request: Request, options: {
     if (timer) clearTimeout(timer);
     const response = await (options.fetch ?? fetch)(new URL('/api/v1/commerce-events', options.apiOrigin), {
       method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
-      headers: { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1', Origin: options.webOrigin },
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1', Origin: options.webOrigin, ...visitorIdentity(request.headers) },
       body: JSON.stringify(value.data), signal: AbortSignal.timeout(2000),
     });
     void response.body?.cancel().catch(() => undefined);
