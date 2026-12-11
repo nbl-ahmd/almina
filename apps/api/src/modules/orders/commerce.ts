@@ -21,6 +21,9 @@ import { historicalStatus } from './status.js';
 export { historicalStatus } from './status.js';
 import { orderFilter } from './repository.js';
 import { applyCheckoutConsent } from '../growth/consent.js';
+import { adjustOrder } from './adjustment.js';
+import { effectiveOrder } from './effective.js';
+import { queueCustomerUpdate } from './customer-updates.js';
 
 const options = { maxTimeMS: 3000 };
 export function quoteHash(quote: Quote) {
@@ -156,7 +159,7 @@ function checkoutResult(doc: Document, replayed: boolean) {
 function requestHash(input: CheckoutInput,customerId?:string,wholesale?:WholesaleCustomer) {
   return createHash('sha256').update(JSON.stringify({ customer: input.customer, items: normalizeItems(input.items), ...(wholesale?{channel:'wholesale',owner:wholesale.id}:{}), ...(input.voucherCode?{voucherCode:input.voucherCode,customerId}:{} ), ...(input.couponCode ? { couponCode: input.couponCode } : {}) })).digest('hex');
 }
-export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{beforeTransition:(id:string,input:{status:OrderStatus},staff:Staff)=>Promise<void>}) {
+export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{beforeTransition:(id:string,input:{status:OrderStatus},staff:Staff)=>Promise<void>;afterDispatch?:(id:string)=>Promise<void>}) {
   return {
     async previewCoupon(raw: unknown, customerId?: string) {
       const { items, couponCode } = parse(couponPreviewInputSchema, raw);
@@ -280,6 +283,12 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
         throw error;
       } finally { await session.endSession(); }
     },
+    async adjust(id: string, raw: unknown, staff: Staff) {
+      if (!/^[a-f0-9]{24}$/i.test(id)) throw new HttpError(400, 'INVALID_REQUEST');
+      // Re-reads a card payment from Stripe first, exactly as packing would.
+      await paymentGuard?.beforeTransition(id, { status: 'packed' }, staff);
+      return adjustOrder(await getDb(), id, raw, staff, !!paymentGuard);
+    },
     async transition(id: string, raw: unknown, staff: Staff, legacyDispatch = false) {
       if (!/^[a-f0-9]{24}$/i.test(id)) throw new HttpError(400, 'INVALID_REQUEST');
       const input = parse(statusInputSchema, raw);
@@ -289,10 +298,11 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
       const db = await getDb();
       const session = db.client.startSession();
       let outcome: { status: OrderStatus } | undefined;
+      let refundDue = false;
       try {
         // Driver 5 (legacy) returns commit metadata; driver 7 returns the callback value. Capture only after commit.
         await session.withTransaction(async () => {
-          outcome = undefined;
+          outcome = undefined; refundDue = false;
           const order = await db.collection('orders').findOne({ ...await branchOrderFilter(db, staff, orderFilter({ limit: 1 }, staff), session), _id: new ObjectId(id) }, { ...options, session });
           if (!order) throw new HttpError(404, 'NOT_FOUND');
           const current = historicalStatus(order);
@@ -318,18 +328,24 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
           const fields: Document = { status: input.status, dispatched: ['dispatched', 'refunded'].includes(input.status), canceled: input.status === 'cancelled' };
           if (input.status === 'dispatched') {
             if (!input.billno || input.billamount === undefined) throw new HttpError(400, 'INVALID_REQUEST');
-            const recorded = order.totals?.totalMinor ?? moneyMinor(order.customer?.totalAmount);
+            const recorded = effectiveOrder(order).totals?.totalMinor ?? moneyMinor(order.customer?.totalAmount);
             if (moneyMinor(input.billamount) !== recorded) throw new HttpError(400, 'INVALID_REQUEST');
             fields.billno = input.billno; fields.billamount = recorded / 100;
+            // The money for units not supplied goes back once the rest has left; recorded here so it survives a restart.
+            const owed = Number(order.adjustment?.refundMinor ?? 0);
+            if (order.payment?.provider === 'stripe' && owed > 0) {
+              fields['payment.partialRefund'] = { state: 'requested', amountMinor: owed, revision: order.adjustment.revision, requestedAt: new Date() };
+              refundDue = true;
+            }
           } else if (input.billno !== undefined || input.billamount !== undefined) throw new HttpError(400, 'INVALID_REQUEST');
           if (input.status === 'cancelled' && order.schemaVersion === 2 && order.cancellationRestocks === true && order.inventory?.deducted === true && order.inventory?.restored !== true) {
-            for (const item of order.lines) {
+            for (const item of effectiveOrder(order).lines) {
               if (!Number.isSafeInteger(item.quantity) || item.quantity < 1) throw new HttpError(503, 'COMMERCE_UNAVAILABLE');
               const restored = await db.collection('products').updateOne({ _id: new ObjectId(item.productId),
                 stock: { $gte: 0, $lte: Number.MAX_SAFE_INTEGER - item.quantity, $mod: [1, 0] } }, { $inc: { stock: item.quantity } }, { ...options, session });
               if (restored.modifiedCount !== 1) throw new HttpError(409, 'INSUFFICIENT_STOCK');
             }
-            await restoreBranch(db,session,order);
+            await restoreBranch(db,session,effectiveOrder(order));
             fields['inventory.restored'] = true;
           }
           if (input.status === 'cancelled') await releaseCoupon(db, session, order);
@@ -339,9 +355,12 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
           const predicate = order.status !== undefined ? { status: order.status } : { status: { $exists: false }, dispatched: order.dispatched ?? { $exists: false }, canceled: order.canceled ?? { $exists: false } };
           const updated = await db.collection<Document & { statusHistory?: Document[] }>('orders').updateOne({ _id: order._id, ...predicate }, { $set: fields }, { ...options, session });
           if (updated.modifiedCount !== 1) throw new HttpError(409, 'INVALID_TRANSITION');
+          if (input.status === 'dispatched' && order.schemaVersion === 2) await queueCustomerUpdate(db, session, order._id, 'dispatch');
           outcome = { status: input.status };
         }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' }, readPreference: 'primary', maxCommitTimeMS: 5000 });
         if (!outcome) throw new HttpError(503, 'COMMERCE_UNAVAILABLE');
+        // Best effort now; the payment reconciler retries the recorded request.
+        if (refundDue) await paymentGuard?.afterDispatch?.(id).catch(() => undefined);
         return outcome;
       } finally { await session.endSession(); }
     },

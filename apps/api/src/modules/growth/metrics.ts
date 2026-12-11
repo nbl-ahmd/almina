@@ -1,3 +1,4 @@
+import { effectiveStage } from '../orders/effective.js';
 import { activityReport } from './activity.js';
 import { orderSources } from './order-sources.js';
 import type { Db,Document } from 'mongodb';
@@ -15,13 +16,13 @@ export async function growthMetrics(db:Db,raw:unknown,now=new Date()){
  const base={...placedOrderFilter,schemaVersion:2,createdAt:{$gte:start,$lt:end}};
  const previous={...placedOrderFilter,schemaVersion:2,createdAt:{$gte:previousStart,$lt:start}};
  const aggregate=(filter:Record<string,unknown>)=>db.collection('orders').aggregate<Document>([
-  {$match:filter},{$group:{_id:null,orders:{$sum:1},revenueMinor:{$sum:{$ifNull:['$totals.totalMinor',0]}},completed:{$sum:{$cond:[{$eq:['$status','dispatched']},1,0]}},cancelled:{$sum:{$cond:[{$eq:['$status','cancelled']},1,0]}}}},
+  {$match:filter},effectiveStage,{$group:{_id:null,orders:{$sum:1},revenueMinor:{$sum:{$ifNull:['$totals.totalMinor',0]}},completed:{$sum:{$cond:[{$eq:['$status','dispatched']},1,0]}},cancelled:{$sum:{$cond:[{$eq:['$status','cancelled']},1,0]}}}},
  ],{maxTimeMS:5000}).toArray();
  const cohortStart=new Date(end.getTime()-90*86400000);
  const [currentRows,previousRows,dailyRows,topRows,cohortRows,economicsRows,activity,sources]=await Promise.all([
   aggregate(base),aggregate(previous),
-  db.collection('orders').aggregate<Document>([{$match:base},{$group:{_id:{$dateToString:{format:'%Y-%m-%d',date:'$createdAt',timezone:'UTC'}},orders:{$sum:1},revenueMinor:{$sum:{$ifNull:['$totals.totalMinor',0]}}}},{$sort:{_id:1}}],{maxTimeMS:5000}).toArray(),
-  db.collection('orders').aggregate<Document>([{$match:base},{$set:{_reportLines:{$ifNull:['$lines','$totals.lines']}}},{$unwind:'$_reportLines'},{$group:{_id:{productId:'$_reportLines.productId',name:'$_reportLines.name'},quantity:{$sum:{$ifNull:['$_reportLines.quantity',0]}},revenueMinor:{$sum:{$ifNull:['$_reportLines.lineTotalMinor',0]}}}},{$sort:{quantity:-1,revenueMinor:-1}},{$limit:8}],{maxTimeMS:5000}).toArray(),
+  db.collection('orders').aggregate<Document>([{$match:base},effectiveStage,{$group:{_id:{$dateToString:{format:'%Y-%m-%d',date:'$createdAt',timezone:'UTC'}},orders:{$sum:1},revenueMinor:{$sum:{$ifNull:['$totals.totalMinor',0]}}}},{$sort:{_id:1}}],{maxTimeMS:5000}).toArray(),
+  db.collection('orders').aggregate<Document>([{$match:base},effectiveStage,{$set:{_reportLines:{$ifNull:['$lines','$totals.lines']}}},{$unwind:'$_reportLines'},{$group:{_id:{productId:'$_reportLines.productId',name:'$_reportLines.name'},quantity:{$sum:{$ifNull:['$_reportLines.quantity',0]}},revenueMinor:{$sum:{$ifNull:['$_reportLines.lineTotalMinor',0]}}}},{$sort:{quantity:-1,revenueMinor:-1}},{$limit:8}],{maxTimeMS:5000}).toArray(),
   db.collection('orders').aggregate<Document>([
    {$match:{schemaVersion:2,status:'dispatched',createdAt:{$gte:cohortStart,$lt:end}}},
    {$set:{_customerKey:{$ifNull:['$customerEmailKey',{$cond:[{$eq:[{$type:'$customer.email'},'string']},{$toLower:'$customer.email'},null]}]}}},
@@ -31,7 +32,7 @@ export async function growthMetrics(db:Db,raw:unknown,now=new Date()){
    {$sort:{_id:1}},{$project:{_id:0,month:'$_id',customers:1,repeatCustomers:1,repeatOrders:1}},
   ],{maxTimeMS:5000}).toArray(),
   db.collection('orders').aggregate<Document>([
-   {$match:{...base,status:'dispatched'}},
+   {$match:{...base,status:'dispatched'}},effectiveStage,
    {$lookup:{from:'order_costs',localField:'_id',foreignField:'_id',as:'_cost'}},
    {$set:{_cost:{$first:'$_cost'},_taxKnown:{$isNumber:'$totals.taxMinor'}}},
    {$group:{_id:null,dispatchedOrders:{$sum:1},taxUnknownOrders:{$sum:{$cond:['$_taxKnown',0,1]}},

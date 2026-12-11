@@ -3,6 +3,7 @@ import { ObjectId, type Db, type Document, type Filter } from 'mongodb';
 import { taxIssuersSchema, vatReceiptSchema, type TaxIssuer, type TaxIssuers, type VatReceipt } from '@almina/contracts';
 import { HttpError } from '../../errors.js';
 import { readOrderRouting } from './routing.js';
+import { effectiveOrder } from './effective.js';
 
 /** VAT receipts for online orders.
  *  The branch till prints the legal tax invoice; staff enter its number at dispatch. This receipt restates the order with the
@@ -60,7 +61,8 @@ export async function vatReceipt(db: Db, filter: Filter<Document>): Promise<VatR
   if (!order) throw new HttpError(404, 'NOT_FOUND');
   // Only a dispatched order has a till bill to cite. Cancelled and refunded orders never get a receipt.
   if (order.status !== 'dispatched' || typeof order.billno !== 'string' || !order.billno) throw new HttpError(409, 'RECEIPT_NOT_READY');
-  const totals = order.totals as Document | undefined;
+  // What was supplied: the till bill cited here lists no more than that.
+  const totals = effectiveOrder(order).totals as Document | undefined;
   if (!totals || !Array.isArray(totals.lines) || !['inclusive', 'exclusive'].includes(totals.vatMode)) throw new HttpError(503, 'SERVICE_UNAVAILABLE');
 
   const receipts = db.collection<Document & { _id: ObjectId }>('vat_receipts');

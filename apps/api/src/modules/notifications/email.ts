@@ -1,6 +1,6 @@
-import type { Db } from 'mongodb';
+import type { Db, Document } from 'mongodb';
 import { usesResend, sendApplicationEmail } from './provider.js';
-import { customerOrderEmail, emailOrder, productImages } from './order-email-html.js';
+import { customerOrderEmail, customerUpdateEmail, emailOrder, productImages, type SupplyChange } from './order-email-html.js';
 import { z } from 'zod';
 import { HttpError } from '../../errors.js';
 import { receiptToken } from '../orders/vat-receipts.js';
@@ -19,6 +19,24 @@ export function confirmationMessage(raw: unknown, from?: string): MailMessage {
   return { messageId: `<almina-order-${value.data.orderId}@alminapharmacy.com>`, from,
     to: value.data.customer.email, subject: 'Your order has been received',
     text: `Al Mina Pharmacy has received order ${value.data.orderId}. Our team will contact you about fulfillment.` };
+}
+export function updateType(job?: Document): 'adjustment' | 'dispatch' | null {
+  return job?.type === 'adjustment' || job?.type === 'dispatch' ? job.type : null;
+}
+/** Plain-text form for the retained SMTP path, with its own subject and Message-ID. */
+export function orderUpdateMessage(raw: unknown, job: Document, from?: string): MailMessage {
+  const base = confirmationMessage(raw, from), order = raw as Document, dispatched = updateType(job) === 'dispatch';
+  return { ...base, messageId: `<almina-order-${order.orderId}-${dispatched ? 'dispatched' : `adjusted-${job.revision}`}@alminapharmacy.com>`,
+    subject: dispatched ? 'Your order is on its way' : 'We have updated your order',
+    text: dispatched ? `Al Mina Pharmacy has sent order ${order.orderId}.` : `Al Mina Pharmacy has updated order ${order.orderId}, as agreed with you by our pharmacist.` };
+}
+function supplyChanges(order: Document): SupplyChange[] {
+  const now = new Map((order.adjustment?.totals?.lines ?? []).map((line: Document) => [String(line.productId), Number(line.quantity)]));
+  if (!order.adjustment) return [];
+  return (order.totals?.lines ?? []).flatMap((line: Document) => {
+    const supplied = Number(now.get(String(line.productId)) ?? 0);
+    return supplied < line.quantity ? [{ name: String(line.name), ordered: Number(line.quantity), supplied }] : [];
+  });
 }
 export function administrativeEmail(raw: unknown): MailMessage {
   const value = z.object({ recipient: address, htmlContent: z.string().min(1).max(65536)
@@ -67,7 +85,7 @@ export async function deliverEmail(message: MailMessage, credentials: SmtpCreden
 }
 
 /** Both retained and modular adapters use the persisted order, never a caller-supplied recipient. */
-export async function sendOrderEmail(db: Db, order: unknown, signal?: AbortSignal) {
+export async function sendOrderEmail(db: Db, order: unknown, signal?: AbortSignal, job?: Document) {
   if (!usesResend()) throw new HttpError(503, 'SERVICE_UNAVAILABLE');
   const message = confirmationMessage(order);
   const persisted = z.object({ orderId: z.string().regex(/^OD[0-9]+$/), totals: z.object({ totalMinor: z.number().int().nonnegative().safe() }).passthrough().optional() }).passthrough().parse(order);
@@ -79,6 +97,12 @@ export async function sendOrderEmail(db: Db, order: unknown, signal?: AbortSigna
   // Guests have no account page, so the email carries a keyed link to the VAT receipt. It works once the order is dispatched.
   const record = order as Record<string, unknown>, token = record.schemaVersion === 2 && record._id ? receiptToken(String(record._id)) : null;
   const receiptUrl = origin && token ? `${origin.replace(/\/$/, '')}/receipt/${token}` : undefined;
-  const content = customerOrderEmail(emailOrder(record, images), { ...(origin ? { origin } : {}), ...(support ? { supportEmail: support } : {}), ...(receiptUrl ? { receiptUrl } : {}) });
-  await sendApplicationEmail(db, { kind: 'order', to: message.to, eventId: orderId, variables: { ORDER_ID: orderId, TOTAL: total }, content }, signal);
+  const shared = { ...(origin ? { origin } : {}), ...(support ? { supportEmail: support } : {}), ...(receiptUrl ? { receiptUrl } : {}) };
+  const update = updateType(job);
+  const content = update
+    ? customerUpdateEmail(emailOrder(record, images), { ...shared, kind: update, changes: supplyChanges(record as Document), differenceMinor: Number((record as Document).adjustment?.refundMinor ?? 0) })
+    : customerOrderEmail(emailOrder(record, images), shared);
+  // The provider drops a repeated event id for a day, so each kind of news needs its own.
+  const eventId = !update ? orderId : update === 'dispatch' ? `${orderId}:dispatched` : `${orderId}:adjusted:${job!.revision}`;
+  await sendApplicationEmail(db, { kind: 'order', to: message.to, eventId, variables: { ORDER_ID: orderId, TOTAL: total }, content }, signal);
 }

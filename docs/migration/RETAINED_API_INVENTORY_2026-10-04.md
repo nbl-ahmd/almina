@@ -186,6 +186,7 @@ Marketing artwork (2026-10-23): staff may upload a bounded, decoded raster throu
 | PUT | /api/orders/:id/routing | admin | Audited delivery-area correction |
 | POST | /api/orders/:id/confirm | orders | Scoped pending-to-confirmed transition |
 | POST | /api/orders/:id/pack | orders | Scoped confirmed-to-packed transition |
+| POST | /api/orders/:id/adjust | orders | Scoped confirmed-to-packed transition |
 
 ## Polygon delivery (2026-11-06)
 

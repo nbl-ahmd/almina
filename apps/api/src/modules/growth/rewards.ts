@@ -1,3 +1,4 @@
+import { effectiveOrder } from '../orders/effective.js';
 import { customerOrderFilter,normalizedEmail } from './ownership.js';
 import { createHash,randomBytes } from 'node:crypto';
 import { ObjectId,type Db,type Document,type ClientSession } from 'mongodb';
@@ -60,10 +61,11 @@ export async function confirmRewardDelivery(db:Db,raw:unknown,actor:string){
   const policy=await rewardsPolicy(db,session);if(!policy.enabled)throw new HttpError(409,'INVALID_TRANSITION');
   const customer=await db.collection('customers').findOne({email:normalizedEmail(order.customer?.email??''),disabled:{$ne:true},verifiedAt:{$exists:true}},{session,...opts});
   if(!customer)throw new HttpError(409,'INVALID_TRANSITION');
-  const ids=order.lines.map((line:Document)=>new ObjectId(line.productId));
+  const supplied=effectiveOrder(order).lines;
+  const ids=supplied.map((line:Document)=>new ObjectId(line.productId));
   const products=await db.collection('products').find({_id:{$in:ids}},{session,...opts,projection:{productType:1,contentReviewed:1,category:1}}).toArray();
   const eligible=new Set(products.filter(product=>rewardEligible(product,policy)).map(product=>String(product._id)));
-  const spend=order.lines.reduce((sum:number,line:Document)=>sum+(eligible.has(line.productId)?line.lineTotalMinor:0),0);
+  const spend=supplied.reduce((sum:number,line:Document)=>sum+(eligible.has(line.productId)?line.lineTotalMinor:0),0);
   if(!Number.isSafeInteger(spend)||spend<0)throw new HttpError(503,'COMMERCE_UNAVAILABLE');
   const points=Math.floor(spend/100)*policy.pointsPerAed;
   if(!Number.isSafeInteger(points)||points>1000000)throw new HttpError(503,'COMMERCE_UNAVAILABLE');
