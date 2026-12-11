@@ -112,3 +112,17 @@ test('pharmacists, including branch logins, may adjust; signed-out visitors may 
   assert.equal(canAccessAdminRoute({ role: 'user' } as never, 'POST', `orders/${id}/adjust`), true);
   assert.equal(canAccessAdminRoute({ role: 'user' } as never, 'PUT', `orders/${id}/adjust`), false);
 });
+
+test('a card refund must be typed out before quantities are lowered, and dispatch names the refund', async () => {
+  const { reductionConfirmation, dispatchConfirmation } = await import('../apps/web/src/lib/admin/supply-copy');
+  const change = { changes: [{ name: 'Synthetic cream', from: 2, to: 1 }], totalMinor: 2000, offMinor: 1050 };
+  const card = reductionConfirmation({ ...change, card: true });
+  assert.ok(card.typed && card.typed.matches(' 10.50 ') && !card.typed.matches('') && !card.typed.matches('10') && !card.typed.matches('20.00'));
+  assert.match(card.message, /2 → 1[\s\S]*AED 10\.50 will be refunded[\s\S]*cannot be undone/);
+  // Cash on delivery sends nothing back, so it is a plain confirmation.
+  const cash = reductionConfirmation({ ...change, card: false });
+  assert.equal(cash.typed, undefined); assert.match(cash.message, /Collect AED 20\.00 on delivery/);
+  assert.equal(dispatchConfirmation({ amountMinor: 1050, state: 'on_dispatch' }).label, 'Dispatch and refund AED 10.50');
+  assert.equal(dispatchConfirmation(undefined).label, 'Dispatch order');
+  assert.equal(dispatchConfirmation({ amountMinor: 1050, state: 'sent' }).label, 'Dispatch order');
+});
