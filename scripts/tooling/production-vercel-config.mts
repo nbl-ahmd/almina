@@ -1,5 +1,5 @@
-// The production API moved to a separate Render account on 26 November 2026; the previous service (almina-5tse) is suspended.
-export const productionApiOrigin = 'https://almina-yhxk.onrender.com';
+// The production API returned to the pharmacy's own Render account on 11 December 2026.
+export const productionApiOrigin = 'https://almina-of4b.onrender.com';
 
 export function requireProductionVercelEnvironment(env: Readonly<Record<string, string | undefined>>) {
   const expected = {
