@@ -2,6 +2,14 @@
 
 The admin web app copies only listed field names from API responses, at every depth. `payment` was listed but the card summary's fields (`provider`, `testMode`, `state`, `reference`, `refundIssue`) were not, so the order page received an empty payment: it showed "Payment is not ready for fulfilment", hid Confirm, Pack and Dispatch, and hid the Stripe status line and the refund warning on Cancel. The summary is now accepted only when it matches `orderPaymentSchema`. No API, Stripe or data change; a web deploy is enough.
 
+## 2026-12-11 — Home page 500 when search is briefly unavailable (branch `claude/home-degraded-search`, not deployed)
+
+The post-deploy check saw `/` answer 500 while the API restarted. A search answering 200 with `unavailable` was retried with
+`no-store`, which a cached page (`dynamic = 'error'`) may not use, so the render failed; the degraded answer stayed in the data
+cache, repeating it. Cached pages now retry with a one-second entry of their own, and fail the render only if the retry is still
+unavailable. Per-request pages retry live as before. `smoke:public-cache` covers it. A page with no stored copy can still fail
+while the API itself is unreachable.
+
 ## 2026-12-11 — Supplying less than ordered (branch `claude/partial-fulfilment`, not deployed)
 
 Staff (including branch logins) can lower quantities on a pending, confirmed or packed order after phoning the customer:
