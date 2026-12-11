@@ -1,3 +1,4 @@
+import { effectiveStage } from '../orders/effective.js';
 import type { Db, Document } from 'mongodb';
 import { marketingAttribution, type OrderSources } from '@almina/contracts';
 
@@ -18,6 +19,7 @@ export async function orderSources(db: Db, start: Date, end: Date): Promise<Orde
   const groups = await db.collection('orders').aggregate<Document>([
     { $match: { schemaVersion: 2, createdAt: { $gte: start, $lt: end }, channel: { $ne: 'wholesale' },
       'payment.testMode': { $ne: true }, 'payment.state': { $nin: ['awaiting_payment', 'expired'] } } },
+    effectiveStage,
     { $group: { _id: { source: '$marketingAttribution.source', medium: '$marketingAttribution.medium',
       campaign: '$marketingAttribution.campaign', referrerDomain: '$marketingAttribution.referrerDomain' },
     orders: when(sold, 1), revenueMinor: when(sold, value), dispatchedOrders: when(dispatched, 1),

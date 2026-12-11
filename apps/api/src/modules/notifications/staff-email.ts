@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { effectiveOrder } from '../orders/effective.js';
 import { z } from 'zod';
 import type { Db, Document } from 'mongodb';
 import { bounded } from '../operations/lifecycle.js';
@@ -41,7 +42,7 @@ export function staffOrderMessage(order: Document, to: string, adminOrigin?: str
   extras: { images?: Map<string, string>; storefrontOrigin?: string } = {}): MailMessage & { text: string; html: string } {
   const orderId = z.string().regex(/^OD[0-9]+$/).parse(order.orderId);
   const view = emailOrder(order, extras.images);
-  const total = aed(order.totals?.totalMinor) || 'total unavailable';
+  const total = aed(effectiveOrder(order).totals?.totalMinor) || 'total unavailable';
   const rendered = staffOrderEmail(view, { ...(adminOrigin ? { adminOrigin } : {}), ...(extras.storefrontOrigin ? { storefrontOrigin: extras.storefrontOrigin } : {}), ...(reminder ? { reminder } : {}) });
   return { to, subject: reminder ? `REMINDER (${reminder.waitingMinutes} min): order ${orderId} is still unconfirmed` : `New order ${orderId} · ${total} · ${rendered.area}`,
     text: rendered.text, html: rendered.html, messageId: `<almina-staff-order-${orderId}${reminder ? `-r${reminder.stage}` : ''}@alminapharmacy.com>` };

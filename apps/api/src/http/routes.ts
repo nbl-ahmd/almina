@@ -68,7 +68,7 @@ import { coverageAt } from '../modules/delivery/service.js';
 import { createReverseLocationService, type LocationOptions } from '../modules/location/reverse.js';
 
 export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], development = false, observeCatalogQuery?: CatalogQueryObserver, metrics?: OperationalMetrics,
-  onOrderCreated?: (order: { id: string; orderId: string }) => void, locationOptions?: LocationOptions, observeSearch?:((measurement:SearchDiagnostic)=>void), payments?:StripePayments) {
+  onOrderCreated?: (order: { id: string; orderId: string }) => void, locationOptions?: LocationOptions, observeSearch?:((measurement:SearchDiagnostic)=>void), payments?:StripePayments, searchLimit?: RequestHandler) {
   const router = Router();
   const origins = typeof webOrigin === 'string' ? [webOrigin] : [...webOrigin];
   const catalog = createCatalogRepository(getDb, observeCatalogQuery);
@@ -101,7 +101,7 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
     if (admin && user.role !== 'admin') throw new HttpError(403, 'FORBIDDEN');
     return user;
   }
-  installSearchRoutes(router,getDb,origins,identity,observeSearch);
+  installSearchRoutes(router,getDb,origins,identity,observeSearch,searchLimit);
   function read(route: string, handler: RequestHandler) {
     router.get(route, (req, _res, next) => { noBody(req); next(); }, handler);
     router.all(route, (_req, res, next) => { res.set('Allow', 'GET, HEAD'); next(new HttpError(405, 'METHOD_NOT_ALLOWED')); });

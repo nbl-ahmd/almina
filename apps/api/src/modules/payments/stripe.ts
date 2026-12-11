@@ -13,6 +13,7 @@ import { HttpError } from '../../errors.js';
 import { createCommerceService, normalizeItems, quoteHash } from '../orders/commerce.js';
 import { orderFilter } from '../orders/repository.js';
 import { reverseOrderRewards } from '../growth/rewards.js';
+import { effectiveOrder } from '../orders/effective.js';
 
 const sessionSchema = z.object({
   id:z.string().regex(/^cs_(test|live)_[A-Za-z0-9]+$/), livemode:z.boolean(), mode:z.literal('payment'),
@@ -31,6 +32,7 @@ export interface StripeTransport {
   refunds?(intentId:string):Promise<RefundSnapshot>;
   disputeBlocksFulfillment?(intentId:string):Promise<boolean>;
   refund?(intentId:string,key:string):Promise<unknown>;
+  refundPartial?(intentId:string,amountMinor:number,key:string):Promise<unknown>;
   account?():Promise<{id:string;chargesEnabled:boolean;payoutsEnabled:boolean}>;
 }
 export type StripeOptions={origin:string;transport:StripeTransport;testMode?:boolean;accountId?:string;acceptingPayments?:boolean};
@@ -63,6 +65,7 @@ export function stripeOptions(env:Readonly<Record<string,string|undefined>>):Str
       return list.data.some(dispute=>!['won','warning_closed'].includes(dispute.status));
     },
     refund:(intentId,key)=>stripe.refunds.create({payment_intent:intentId,metadata:{almina_request:key}},{idempotencyKey:key}),
+    refundPartial:(intentId,amount,key)=>stripe.refunds.create({payment_intent:intentId,amount,metadata:{almina_request:key}},{idempotencyKey:key}),
   }};
 }
 // Retained alias for existing sandbox tooling; credentials remain strictly mode-bound.
@@ -93,9 +96,11 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
     return parsed.data;
   }
   const unsettledStates=['awaiting_payment','refund_pending','partially_refunded','disputed'];
-  const unsettled=async()=>(await getDb()).collection('orders').find({...selector,'payment.state':{$in:unsettledStates}},{projection:{createdAt:1,'payment.attemptId':1,'payment.checkedAt':1},maxTimeMS:3000}).sort({'payment.checkedAt':1}).limit(50).toArray();
+  // A partial refund asked for at dispatch is unsettled even though the payment still reads "paid".
+  const unsettledFilter={...selector,$or:[{'payment.state':{$in:unsettledStates}},{'payment.partialRefund.state':'requested'}]};
+  const unsettled=async()=>(await getDb()).collection('orders').find(unsettledFilter,{projection:{createdAt:1,'payment.attemptId':1,'payment.checkedAt':1,'payment.partialRefund.state':1},maxTimeMS:3000}).sort({'payment.checkedAt':1}).limit(50).toArray();
   /** Newly created payments are checked after a minute, then less and less often: the webhook is the normal path and this only covers a missed one. */
-  const dueAfter=(order:Document)=>{const checked=order.payment?.checkedAt instanceof Date?order.payment.checkedAt.getTime():0,created=order.createdAt instanceof Date?order.createdAt.getTime():checked,age=Date.now()-created;const wait=age<600000?60000:age<7200000?600000:age<86400000?3600000:86400000;return Math.max(checked+wait,created+60000);};
+  const dueAfter=(order:Document)=>{const checked=order.payment?.checkedAt instanceof Date?order.payment.checkedAt.getTime():0,created=order.createdAt instanceof Date?order.createdAt.getTime():checked,age=Date.now()-created;if(order.payment?.partialRefund?.state==='requested')return checked+300000;const wait=age<600000?60000:age<7200000?600000:age<86400000?3600000:86400000;return Math.max(checked+wait,created+60000);};
   async function synchronize(key:string){
     const attempt=await attemptFor(key);if(!attempt.sessionId)return;
     const remote=await verifiedSession(attempt),pi=typeof remote.payment_intent==='object'?remote.payment_intent:null;
@@ -125,15 +130,15 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
       const now=new Date(),fields:Document={'payment.state':next,'payment.checkedAt':now,...(intentId?{'payment.paymentIntentId':intentId}:{})};
       if(paid&&!order.payment.paidAt)fields['payment.paidAt']=now;
       fields['payment.refundedMinor']=refunds.succeededMinor;fields['payment.refundPendingMinor']=refunds.pendingMinor;
-      if((order.payment.refundRequested||refundReversed)&&refunds.failed)fields['payment.refundIssue']='Review failed refund in Stripe';
+      if((order.payment.refundRequested||refundReversed||order.payment.partialRefund)&&refunds.failed)fields['payment.refundIssue']='Review failed refund in Stripe';
       if(next!==current){
         const expired=next==='expired',refunded=next==='refunded';
         // A monetary refund never proves that dispatched goods have returned.
         const restore=expired||(refunded&&(testMode||order.payment.restoreOnRefund===true));
-        if(restore&&!order.inventory.restored){for(const line of order.lines){
+        if(restore&&!order.inventory.restored){for(const line of effectiveOrder(order).lines){
           const result=await db.collection('products').updateOne({_id:new ObjectId(line.productId),stock:{$gte:0,$lte:Number.MAX_SAFE_INTEGER-line.quantity,$mod:[1,0]}},{$inc:{stock:line.quantity}},{session});
           if(result.modifiedCount!==1)throw new HttpError(409,'INSUFFICIENT_STOCK');
-        }await restoreBranch(db,session,order);fields['inventory.restored']=true;restocked=true;}
+        }await restoreBranch(db,session,effectiveOrder(order));fields['inventory.restored']=true;restocked=true;}
         if(expired||refunded){
           const status=expired||order.payment.cancellationRequested?'cancelled':'refunded';
           Object.assign(fields,{status,canceled:status==='cancelled',statusHistory:[...(order.statusHistory??[]),{status,at:now,source:testMode?'stripe_test':'stripe'}]});
@@ -149,7 +154,7 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
         if(queued.upsertedCount||resumed.modifiedCount)notification={id:String(order._id),orderId:order.orderId};
       }
       if(!testMode&&['refunded','expired','refund_pending','partially_refunded','disputed'].includes(next)){
-        await db.collection('order_outbox').updateOne({orderId:order._id,state:'pending'},{$set:{state:'cancelled',pushState:'done'}},{session});
+        await db.collection('order_outbox').updateOne({orderId:order._id,type:'confirmation',state:'pending'},{$set:{state:'cancelled',pushState:'done'}},{session});
       }
     },transaction);}finally{await session.endSession();}
     if(notification){try{onPaid?.(notification);}catch{/* Durable confirmation/push jobs do not depend on realtime delivery. */}}
@@ -176,6 +181,30 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
       await db.collection('orders').updateOne({_id:order._id},{$set:{'payment.refundIssue':'Manual refund reconciliation required'}});return;
     }
     await configured().transport.refund!(intentId,'almina-live-refund-'+key);
+  }
+  /** Sends back the money for units that were not supplied. Safe to repeat: Stripe's own refunds are counted first, and the
+   *  request key is fixed per adjustment. */
+  async function finishPartialRefund(key:string){
+    if(testMode)return;
+    const orders=(await getDb()).collection('orders'),order=await orders.findOne({...selector,'payment.attemptId':key,'payment.partialRefund.state':'requested'});
+    if(!order)return;
+    const request=order.payment.partialRefund;
+    const close=(state:'sent'|'attention'|'superseded',issue?:string)=>orders.updateOne({_id:order._id,'payment.partialRefund.state':'requested'},{$set:{'payment.partialRefund.state':state,...(issue?{'payment.refundIssue':issue}:{})}});
+    // A full refund covers it.
+    if(order.payment.refundRequested||order.payment.state==='refunded'){await close('superseded');return;}
+    if(order.payment.refundIssue){await close('attention');return;}
+    if(!(request.requestedAt instanceof Date)||Date.now()-request.requestedAt.getTime()>20*3600000){await close('attention','Manual refund reconciliation required');return;}
+    const remote=await verifiedSession(await attemptFor(key));
+    const pi=typeof remote.payment_intent==='object'?remote.payment_intent:null,intentId=pi?.id??(typeof remote.payment_intent==='string'?remote.payment_intent:null);
+    const transport=configured().transport;
+    if(!intentId||remote.payment_status!=='paid'||!transport.refundPartial||!transport.refunds||!Number.isSafeInteger(request.amountMinor)||request.amountMinor<1||request.amountMinor>remote.amount_total)throw new HttpError(503,'SERVICE_UNAVAILABLE');
+    const charge=pi&&typeof pi.latest_charge==='object'?pi.latest_charge:null;
+    if(charge?.disputed&&(!transport.disputeBlocksFulfillment||await transport.disputeBlocksFulfillment(intentId))){await close('attention','Dispute requires review before refund');return;}
+    const refunds=await transport.refunds(intentId),due=request.amountMinor-refunds.succeededMinor-refunds.pendingMinor;
+    if(due<=0){await close('sent');return;}
+    if(refunds.failed){await close('attention','Review failed refund in Stripe');return;}
+    await transport.refundPartial(intentId,due,`almina-live-partial-${key}-${request.revision}`);
+    await close('sent');
   }
   async function response(key:string){
     const attempt=await attemptFor(key),order=await(await getDb()).collection('orders').findOne({...selector,'payment.attemptId':key});
@@ -261,6 +290,12 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
       if(!claimed.modifiedCount&&!refreshed.payment.refundRequested)throw new HttpError(409,'INVALID_TRANSITION');
       // The bounded reconciler executes the durable refund request outside HTTP/Mongo transactions.
     },
+    async afterDispatch(id:string){
+      if(!options||testMode)return;
+      const order=await(await getDb()).collection('orders').findOne({_id:new ObjectId(id),...selector},{projection:{'payment.attemptId':1}});
+      if(!order)return;
+      await finishPartialRefund(order.payment.attemptId);await synchronize(order.payment.attemptId);
+    },
     async webhook(body:Buffer,signature:string){
       const config=configured();let raw:unknown;try{raw=config.transport.verify(body,signature);}catch{throw new HttpError(400,'INVALID_REQUEST');}
       const event=z.object({id:z.string(),livemode:z.boolean(),type:z.string(),data:z.object({object:z.unknown()})}).safeParse(raw);
@@ -285,11 +320,11 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
       let batch:Document[];
       if(scope==='due'){const now=Date.now();batch=(await unsettled()).filter(order=>dueAfter(order)<=now).slice(0,10);}
       else{
-        const urgent=await db.collection('orders').find({...selector,'payment.state':{$in:unsettledStates}}).sort({'payment.checkedAt':1}).limit(10).toArray();
+        const urgent=await db.collection('orders').find(unsettledFilter).sort({'payment.checkedAt':1}).limit(10).toArray();
         const paid=await db.collection('orders').find({...selector,'payment.state':'paid'}).sort({'payment.checkedAt':1}).limit(10).toArray();
         batch=[...urgent,...paid];
       }
-      for(const order of batch){try{await finishRequestedRefund(order.payment.attemptId);await synchronize(order.payment.attemptId);}catch{failed=true;await db.collection('orders').updateOne({_id:order._id},{$set:{'payment.checkedAt':new Date()}});}}
+      for(const order of batch){try{await finishRequestedRefund(order.payment.attemptId);await finishPartialRefund(order.payment.attemptId);await synchronize(order.payment.attemptId);}catch{failed=true;await db.collection('orders').updateOne({_id:order._id},{$set:{'payment.checkedAt':new Date()}});}}
       if(failed)throw new HttpError(503,'SERVICE_UNAVAILABLE');
     },
     /** When the earliest unsettled payment is next due for a check, or null when every payment is settled. */
@@ -312,4 +347,5 @@ export async function prepareStripeStorage(db:Db,enabled:boolean){
   await db.collection('orders').createIndex({'payment.attemptId':1},{name:'stripe_live_attempt_unique',unique:true,partialFilterExpression:{'payment.provider':'stripe','payment.testMode':false}});
   await db.collection('orders').createIndex({'payment.provider':1,'payment.testMode':1,'payment.state':1,'payment.checkedAt':1},{name:'stripe_test_reconcile'});
   await db.collection('orders').createIndex({'payment.provider':1,'payment.testMode':1,'payment.paymentIntentId':1},{name:'stripe_payment_intent_lookup'});
+  await db.collection('orders').createIndex({'payment.provider':1,'payment.testMode':1,'payment.partialRefund.state':1},{name:'stripe_partial_refund',partialFilterExpression:{'payment.partialRefund.state':'requested'}});
 }

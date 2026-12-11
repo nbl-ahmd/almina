@@ -163,6 +163,62 @@ test('admin order update reaches the real writer and prevents cancellation after
   expect((await page.request.get(adminOrigin + '/api/admin/orders/' + order.id)).status()).toBe(404);
 });
 
+test('a pharmacist supplies fewer units after agreeing it with the customer, then dispatches the new amount', async ({ page, request }) => {
+  const created = await request.post(commerceOrigin + '/api/orders', { headers: { origin: commerceOrigin, 'x-csrf-protection': '1' },
+    data: { customer, items: [{ productId, quantity: 2 }], idempotencyKey: randomUUID() } });
+  expect(created.status()).toBe(201);
+  const order = await created.json() as { id: string };
+  await login(page);
+  await page.goto(adminOrigin + '/admin/orders/' + order.id);
+  await streamSettled(page);
+  await page.getByRole('button', { name: 'Some items unavailable?', exact: true }).click();
+  const quantity = page.getByRole('combobox', { name: /^Quantity to send:/ });
+  await quantity.selectOption('0');
+  await expect(page.getByText('Nothing would be sent. Cancel the order instead.')).toBeVisible();
+  await quantity.selectOption('1');
+  // The product name keeps its room beside the quantity.
+  expect((await quantity.boundingBox())!.width).toBeLessThan(120);
+  await expect(page.getByText('New total AED 20.00. Collect AED 20.00 on delivery.')).toBeVisible();
+  await page.getByRole('textbox', { name: 'Why?' }).fill('Only one on the shelf');
+  await page.getByRole('checkbox', { name: 'I called the customer and they agreed to this change.' }).check();
+  await page.screenshot({ path: '.verification-results/admin-order-adjust.jpg', type: 'jpeg', fullPage: true });
+  // Nothing is saved until the effect has been read and confirmed.
+  await page.getByRole('button', { name: 'Review change', exact: true }).click();
+  const prompt = page.getByRole('alertdialog');
+  await expect(prompt).toContainText('2 → 1');
+  await expect(prompt).toContainText('This cannot be undone');
+  await expect(prompt.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.screenshot({ path: `.verification-results/admin-order-adjust-confirm-${width}.jpg`, type: 'jpeg' });
+  }
+  await prompt.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(prompt).toBeHidden();
+  await page.reload(); await streamSettled(page);
+  await expect(page.getByText('Supplying less than ordered', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Some items unavailable?', exact: true }).click();
+  await quantity.selectOption('1');
+  await page.getByRole('textbox', { name: 'Why?' }).fill('Only one on the shelf');
+  await page.getByRole('checkbox', { name: 'I called the customer and they agreed to this change.' }).check();
+  await confirmClick(page, page.getByRole('button', { name: 'Review change', exact: true }));
+  await expect(page.getByText('Supplying less than ordered', { exact: true })).toBeVisible();
+  await page.reload(); await streamSettled(page);
+  await expect(page.getByText(': 1 of 2')).toBeVisible();
+  for (const width of [360, 390, 820]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    if (width === 360) await page.screenshot({ path: '.verification-results/admin-order-adjusted-mobile.jpg', type: 'jpeg', fullPage: true });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: '.verification-results/admin-order-adjusted.jpg', type: 'jpeg', fullPage: true });
+  await page.getByRole('textbox', { name: 'Bill number', exact: true }).fill('12345');
+  await page.getByRole('spinbutton', { name: /^Bill amount \(AED\)/ }).fill('20');
+  await confirmClick(page, page.getByRole('button', { name: 'Dispatch order', exact: true }));
+  await expect(savedToast(page)).toBeVisible();
+  expect((await state(request)).orders[0]!.status).toBe('dispatched');
+  await expect(page.getByRole('button', { name: 'Some items unavailable?', exact: true })).toHaveCount(0);
+});
+
 test('admin stock adjustment requires a reason, preserves the retry receipt and rejects stale stock', async ({ page, request }) => {
   await login(page);
   await page.goto(adminOrigin + '/admin/products/' + productId);

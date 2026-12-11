@@ -15,6 +15,8 @@ export const customerOrderDtoSchema = z.object({
   timeline: z.array(z.object({ status: orderStatusSchema, at: z.coerce.date() })).optional(),
   paymentMethod: z.enum(['cash', 'card', 'stripe']).optional(),
   paymentState: stripePaymentStateSchema.optional(),
+  /** Present when staff supplied less than was ordered; `totals` then describes what was supplied. */
+  changes: extra(z.object({ differenceMinor: minor, lines: z.array(z.object({ name: z.string(), ordered: z.number().int(), supplied: z.number().int().nonnegative() })) })),
   reviews: z.array(z.object({ productId: z.string(), rating: z.number().int().min(1).max(5), moderation: z.enum(['pending', 'approved', 'rejected']) })).optional(),
 });
 export type CustomerOrderDto = z.infer<typeof customerOrderDtoSchema>;

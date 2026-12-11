@@ -1,4 +1,4 @@
-import type { Router,Request } from 'express';
+import type { Router,Request,RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { searchQuerySchema,searchResponseSchema,searchSuggestionsSchema,searchEventSchema,synonymSchema,searchRuleSchema,searchEnrichmentSchema } from '@almina/contracts/search';
@@ -18,8 +18,8 @@ import { searchDocument } from './enrichment.js';
 import { ObjectId,type Document } from 'mongodb';
 import type { SearchDiagnostic } from './search-types.js';
 import { withSections } from './policy.js';
-export function installSearchRoutes(router:Router,getDb:GetDb,origins:string[],identity:(req:Request,admin?:boolean)=>Promise<Staff>,observe?:(measurement:SearchDiagnostic)=>void){
- const limit=rateLimit({windowMs:60000,limit:100,standardHeaders:'draft-8',legacyHeaders:false,handler:(_req,_res,next)=>next(new HttpError(429,'RATE_LIMITED'))});
+export function installSearchRoutes(router:Router,getDb:GetDb,origins:string[],identity:(req:Request,admin?:boolean)=>Promise<Staff>,observe?:(measurement:SearchDiagnostic)=>void,shared?:RequestHandler){
+ const limit=shared??rateLimit({windowMs:60000,limit:100,standardHeaders:'draft-8',legacyHeaders:false,handler:(_req,_res,next)=>next(new HttpError(429,'RATE_LIMITED'))});
  router.get('/search',limit,async(req,res)=>{noBody(req);const parsed=validate(searchQuerySchema,req.query),db=await getDb();const input=await withSections(db,parsed);const result=await searchService(db,measurement=>observe?.({...measurement,requestId:res.locals.requestId})).search(input);
  await saveSearchContext(db,result.response,input.locale).catch(()=>{});res.json({data:searchResponseSchema.parse(result.response),requestId:res.locals.requestId});});
  router.get('/search/suggest',limit,async(req,res)=>{noBody(req);const input=validate(searchQuerySchema,req.query);if(input.q.length<2)throw new HttpError(400,'INVALID_REQUEST');const db=await getDb();const result=await searchService(db,measurement=>observe?.({...measurement,requestId:res.locals.requestId})).suggest(input);

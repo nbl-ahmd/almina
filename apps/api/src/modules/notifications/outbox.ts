@@ -4,7 +4,7 @@ import { bounded } from '../operations/lifecycle.js';
 import { earliestDue, wakeLoop, type Wake } from './wake.js';
 // SMTP provides at-least-once delivery, even with a deterministic Message-ID.
 export function orderOutbox(getDb: () => Promise<Db> | Db, options: {
-  send: (order: Document, signal: AbortSignal) => Promise<void>; onFailure: () => void;
+  send: (order: Document, signal: AbortSignal, job: Document) => Promise<void>; onFailure: () => void;
   sendTimeoutMs?: number; intervalMs?: number; maxAttempts?: number;
   /** When healthy, the worker ticks on order changes and only keeps a slow safety interval. */
   wake?: Wake;
@@ -30,10 +30,15 @@ export function orderOutbox(getDb: () => Promise<Db> | Db, options: {
       if (result.modifiedCount !== 1) { leaseToken = undefined; return; }
       const order = await db.collection('orders').findOne({ _id: job.orderId }, { maxTimeMS: 3000 });
       if (!order) throw new Error('Missing committed order');
-      if(order.payment?.provider==='stripe'&&(order.payment.testMode!==false||order.payment.state!=='paid'||order.payment.refundRequested||['cancelled','refunded'].includes(order.status))){
+      // News about an accepted order stays true after the refund for missing units; it is dropped only when the order is
+      // cancelled, or a later change replaces it.
+      const update=job.type==='adjustment'||job.type==='dispatch';
+      const dead=['cancelled','refunded'].includes(order.status);
+      const stale=update&&(dead||Boolean(order.payment?.refundRequested)||(job.type==='adjustment'&&job.revision!==order.adjustment?.revision));
+      if(stale||(order.payment?.provider==='stripe'&&(order.payment.testMode!==false||(!update&&(order.payment.state!=='paid'||order.payment.refundRequested||dead))))){
         await db.collection('order_outbox').updateOne({_id:job._id,leaseToken},{$set:{state:'cancelled',pushState:'done'},$unset:{leaseToken:'',leaseUntil:''}});return;
       }
-      await bounded(options.send(order, cancellation.signal), sendTimeoutMs);
+      await bounded(options.send(order, cancellation.signal, job), sendTimeoutMs);
       await db.collection('order_outbox').updateOne({ _id: job._id, leaseToken },
         { $set: { state: 'sent', sentAt: new Date() }, $unset: { leaseToken: '', leaseUntil: '' } });
     } catch {

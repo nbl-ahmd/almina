@@ -38,3 +38,5 @@ No public IP-debug endpoint or new IP logging is introduced. Actual production l
 - Express proxy trust: https://expressjs.com/en/guide/behind-proxies/
 - Provider ranges: https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6
 - Original validation: https://express-rate-limit.github.io/ERR_ERL_UNEXPECTED_X_FORWARDED_FOR/
+
+That handoff was designed on 2026-12-11 and is off until configured: see [API request quota](API_QUOTA_2026-12-11.md).

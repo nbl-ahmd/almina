@@ -1,11 +1,13 @@
 import { OrderOverview } from './order-overview';
+import { OrderSupply } from './order-supply';
+import { dispatchConfirmation } from '../../lib/admin/supply-copy';
 import { ZoneOrderReassignment } from './delivery-management';
 import type { OrderRouting } from '@almina/contracts';
 import { OrderCosts } from './order-costs';
 import { feedIssues } from '../../lib/catalog/feed';
 import { readProduct } from '../../lib/catalog/model';
 import { productImages } from '../../lib/server/catalog';
-import { storePublicationIssues, cloudinaryImage, productPlacementSchema, type CatalogueContext, type VatPolicy } from "@almina/contracts";
+import { orderFulfilmentSchema, storePublicationIssues, cloudinaryImage, productPlacementSchema, type CatalogueContext, type VatPolicy } from "@almina/contracts";
 import { getWebEnvironment } from "../../lib/server/env";
 import { randomUUID } from "node:crypto";
 import { ProductPhotos } from "./product-photos";
@@ -520,6 +522,8 @@ export function OrderDetail({
   const status = display(order.status);
   const stripePayment=order.payment as {provider?:string;state?:string;testMode?:boolean;reference?:string;refundIssue?:string}|undefined;
   const readyForFulfilment = !stripePayment || (stripePayment.testMode === false && stripePayment.state === 'paid');
+  const fulfilment = orderFulfilmentSchema.safeParse(order.fulfilment).data;
+  const open = ['pending', 'confirmed', 'packed'].includes(status);
   return (
     <>
       <PageHeader
@@ -633,9 +637,10 @@ export function OrderDetail({
         </div>
         <div className="grid min-w-0 content-start max-xl:order-first [&>section]:mb-4 xl:sticky xl:top-20">
       <Card title="Order actions" description={status === "pending" ? "Next step: check the address and payment, then confirm." : status === "confirmed" ? "Next step: pack and check every item." : status === "packed" ? "Next step: dispatch with the bill details." : undefined}>
-        {!readyForFulfilment ? <p className="mb-3 grid gap-2 rounded-lg bg-fill px-4 py-3 text-[13px] [&_p]:m-0">Payment is not ready for fulfilment. Await a verified live payment before confirming, packing or dispatching.</p> : null}
+        {!readyForFulfilment && open ? <p className="mb-3 grid gap-2 rounded-lg bg-fill px-4 py-3 text-[13px] [&_p]:m-0">Payment is not ready for fulfilment. Await a verified live payment before confirming, packing or dispatching.</p> : null}
         {status === 'pending' && readyForFulfilment ? <div className="mb-3 grid gap-2 rounded-lg bg-fill px-4 py-3 text-[13px] [&_p]:m-0"><p>Verify the delivery address and payment status, then accept this order for your pharmacy.</p><Command path={`orders/${id}/confirm`} method="POST" variant="primary">Confirm order</Command></div> : null}
         {status === 'confirmed' && readyForFulfilment ? <div className="mb-3 grid gap-2 rounded-lg bg-fill px-4 py-3 text-[13px] [&_p]:m-0"><p>Prepare and check every item before marking the order ready for dispatch.</p><Command path={`orders/${id}/pack`} method="POST" variant="primary">Mark as packed</Command></div> : null}
+        {fulfilment ? <div className="mb-3"><OrderSupply key={`${id}-${fulfilment.revision}`} orderId={id} fulfilment={fulfilment} online={stripePayment?.provider === 'stripe'} /></div> : null}
         {readyForFulfilment ? <AdminForm
           path={`orders/${id}`}
           method="PUT"
@@ -649,10 +654,10 @@ export function OrderDetail({
               step: "0.01",
               required: true,
               prefix: "AED",
+              ...(fulfilment ? { hint: `Must match AED ${(fulfilment.supplied.totalMinor / 100).toFixed(2)}.` } : {}),
             },
           ]}
-          label="Dispatch order"
-          confirm="Dispatch this order with the entered billing details?"
+          {...dispatchConfirmation(fulfilment?.refund)}
         /> : null}
         <hr className="my-5 border-0 border-t border-line" />
         <div className="flex flex-wrap items-center gap-2">

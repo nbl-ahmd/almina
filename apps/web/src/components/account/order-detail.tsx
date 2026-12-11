@@ -38,6 +38,15 @@ function Detail({ orderId, orders, ordersFailed, setOrders, user, cloudName }: A
       </li>)}</ol> : null}
     </section>
 
+    {order.changes?.lines.length ? <section className="account-card" aria-labelledby="order-changes">
+      <h2 id="order-changes" className="account-heading">{locale === 'ar' ? 'تم تعديل طلبك' : 'Your order was updated'}</h2>
+      <p className="m-0 text-sm">{locale === 'ar' ? 'لم نتمكن من توفير كل المنتجات:' : 'We could not supply everything you ordered:'}</p>
+      <ul className="mt-2 mb-0 text-sm">{order.changes.lines.map(line => <li key={line.name}><bdi>{line.name}</bdi>: {locale === 'ar' ? `${line.supplied} من ${line.ordered}` : `${line.supplied} of ${line.ordered}`}</li>)}</ul>
+      {order.changes.differenceMinor ? <p className="mt-2 mb-0 text-sm">{order.paymentMethod === 'stripe'
+        ? (locale === 'ar' ? 'يُعاد الفرق إلى بطاقتك بعد إرسال الطلب: ' : 'Refunded to your card once the order is sent: ')
+        : (locale === 'ar' ? 'انخفض إجمالي طلبك بمقدار: ' : 'Your total is lower by: ')}<CurrencyAmount value={order.changes.differenceMinor / 100} locale={locale} /></p> : null}
+    </section> : null}
+
     <section id="items" className="account-card scroll-mt-24" aria-labelledby="order-items">
       <h2 id="order-items" tabIndex={-1} className="account-heading">{locale === 'ar' ? `المنتجات (${itemCount(order)})` : `Items (${itemCount(order)})`}</h2>
       {sent ? <p role="status" className="order-review-sent">{a('Thank you. Your review is awaiting moderation before it appears on the product page.')}</p> : null}
@@ -69,7 +78,7 @@ function Detail({ orderId, orders, ordersFailed, setOrders, user, cloudName }: A
           <div><dt>{a('Items')}</dt><dd><CurrencyAmount value={items / 100} locale={locale} /></dd></div>
           <div><dt>{a('Delivery')}</dt><dd><CurrencyAmount value={order.totals.deliveryFeeMinor / 100} locale={locale} /></dd></div>
         </> : null}
-        <div className="order-bill-total"><dt>{a('Original order total')}</dt><dd><CurrencyAmount value={order.totals.totalMinor / 100} locale={locale} /></dd></div>
+        <div className="order-bill-total"><dt>{order.changes ? (locale === 'ar' ? 'الإجمالي الجديد' : 'New total') : a('Original order total')}</dt><dd><CurrencyAmount value={order.totals.totalMinor / 100} locale={locale} /></dd></div>
         {order.totals.discountMinor ? <div className="order-bill-saving"><dt>{a('You saved')}</dt><dd><CurrencyAmount value={order.totals.discountMinor / 100} locale={locale} /></dd></div> : null}
         {order.paymentMethod ? <div><dt>{a('Payment')}</dt><dd>{a(paymentLabels[order.paymentMethod])}</dd></div> : null}
       </dl>

@@ -1,5 +1,5 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import { cache } from "react";
 import { getWebEnvironment } from "../env";
@@ -11,6 +11,7 @@ import {
   upstreamQuery,
   type Identity,
 } from "../../admin/policy";
+import { visitorIdentity } from "@almina/config/web-identity";
 export class AdminError extends Error {
   constructor(readonly status: number) {
     super(
@@ -48,6 +49,7 @@ export async function upstream(path: string, init: RequestInit = {}) {
         cookie: await sessionHeader(),
         origin: env.WEB_ORIGIN,
         "x-csrf-protection": "1",
+        ...visitorIdentity(await headers()),
         // Asks the product list for each row's VAT details; an API that predates them ignores the header.
         ...(path.startsWith("products/catalogue") ? { "x-catalog-vat": "1", "x-catalog-places": "1" } : {}),
         ...init.headers,

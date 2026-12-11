@@ -10,6 +10,61 @@ Not deployed. Admin browser specs can run on the second address; the homepage dr
 Staff requests are accepted from `ADMIN_ORIGIN` as well as the shop address; not deployed and no production setting changed.
 Plan, deploy order and rollback: `ADMIN_SUBDOMAIN_PLAN_2026-12-10.md`.
 
+## 2026-12-11 — API quota shared by the storefront server (branch `claude/upbeat-dewdney-aed8bc`, not deployed)
+
+Brand-page crawls used up the 120-a-minute quota of the storefront's addresses and those pages answered 500; no shopper or
+staff refusal was found. The storefront can now name the visitor, or count its own renders apart, once
+`WEB_API_SHARED_SECRET` is set on Render and Vercel (not set; needs approval). Sign-in limits are unchanged, and refusals are
+now logged. See [API request quota](API_QUOTA_2026-12-11.md).
+
+## 2026-12-11 — Paid card orders could not be confirmed in admin (branch `claude/stripe-payment-verify`, not deployed)
+
+The admin web app copies only listed field names from API responses, at every depth. `payment` was listed but the card summary's fields (`provider`, `testMode`, `state`, `reference`, `refundIssue`) were not, so the order page received an empty payment: it showed "Payment is not ready for fulfilment", hid Confirm, Pack and Dispatch, and hid the Stripe status line and the refund warning on Cancel. The summary is now accepted only when it matches `orderPaymentSchema`. No API, Stripe or data change; a web deploy is enough.
+
+## 2026-12-11 — Home page 500 when search is briefly unavailable (branch `claude/home-degraded-search`, not deployed)
+
+The post-deploy check saw `/` answer 500 while the API restarted. A search answering 200 with `unavailable` was retried with
+`no-store`, which a cached page (`dynamic = 'error'`) may not use, so the render failed; the degraded answer stayed in the data
+cache, repeating it. Cached pages now retry with a one-second entry of their own, and fail the render only if the retry is still
+unavailable. Per-request pages retry live as before. `smoke:public-cache` covers it. A page with no stored copy can still fail
+while the API itself is unreachable.
+
+## 2026-12-11 — Coupon browser test refused by the API quota (branch `claude/e2e-api-rate-limit`, not deployed)
+
+`coupons.spec.ts` failed with "Could not load coupons" because shopper, storefront and staff requests in the browser tests share
+127.0.0.1 and passed the API's 120 requests a minute (`429`). The test server now passes a higher quota through
+`createLegacyApp`; production passes none and keeps 120. The coupon screen and API were not at fault.
+
+Open observation: the production API logged a burst of `429` answers on 2026-12-09, 15:39 UTC. Logs carry no route or caller, so
+it is unknown whether shoppers or staff saw it. Requests made by the web server share its egress address (see
+`RENDER_PROXY_TRUST_2026-10-25.md`).
+
+## 2026-12-11 — Deliberate confirmation before a partial-supply refund (branch `claude/refund-confirmation`, not deployed)
+
+Staff now press "Review change" and confirm a summary of each lowered quantity, with a warning that it cannot be undone. For a
+card refund the action stays disabled until the refund amount is typed. At dispatch, an order with a pending refund shows
+"Dispatch and refund AED …" on the button and in the confirmation. Web only: no API, contract or data change. This guards
+against mistakes in the admin screen; it is not a second-person approval.
+
+## 2026-12-11 — Supplying less than ordered (branch `claude/partial-fulfilment`, not deployed)
+
+Staff (including branch logins) can lower quantities on a pending, confirmed or packed order after phoning the customer:
+`POST /api/orders/:id/adjust` with the revision seen, the new quantities, a reason and the customer's agreement. At least one
+unit must remain; supplying nothing is still a cancellation.
+
+- **Additive data.** `lines`, `totals`, `cartItems` and `customer` stay as ordered. The new `adjustment` field holds the supplied
+  totals, the difference, and a history with actor and time. Everything about money, stock held and goods delivered reads through
+  `effectiveOrder`: dispatch bill check, VAT receipt, restocking, rewards, reports, staff and customer views.
+- **Amounts** are recalculated from the original order: same unit prices, VAT rates and delivery fee; coupons kept in proportion and reward vouchers kept whole,
+  rounded in the customer's favour.
+- **Stock** is not changed: the missing units are not on the shelf. Staff correct wrong stock in Products.
+- **Card refunds** are requested in the dispatch transaction (`payment.partialRefund`) and sent right after, with the reconciler
+  retrying for 20 hours; after that, or on a failed refund or dispute, `payment.refundIssue` asks for a manual check. Nothing is
+  refunded before dispatch, so cancelling an adjusted order still refunds in full. A refunded order then reads `partially_refunded`.
+- **Emails:** "order updated" on each adjustment, and a new "on its way" email for every dispatched order.
+- **Rollback:** do not roll the API back while an adjusted order is still open; the older code would expect and restock the
+  originally ordered quantities. New index `stripe_partial_refund` (partial, additive).
+
 ## 2026-12-08 — Brand pages from two products; brand filter fixed (branch `claude/brand-pages-and-filter`, not deployed)
 
 Search Console listed 328 URLs as excluded by noindex. Almost all are correct: search results, private pages, an empty category and an empty guides hub. Three categories that are indexable now were crawled while noindex; indexing was requested. Generated brand pages are now indexable, and in the sitemap, from two in-stock products instead of three. One-product brand pages stay `noindex, follow`, so their links still count. `/search?brand=X` without a search term used to list the whole catalogue; it now lists that brand. See `BRAND_INDEXING_2026-12-08.md`.

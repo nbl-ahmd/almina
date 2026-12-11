@@ -1,4 +1,5 @@
 import type { Db, Document } from 'mongodb';
+import { effectiveOrder } from '../orders/effective.js';
 
 /** Table-based, inline-styled HTML for the two order e-mails. Mail clients ignore most modern CSS, so layout uses nested
  *  tables, a 600px column that shrinks on phones, system fonts and light colours only. Every dynamic value is escaped and every
@@ -47,7 +48,8 @@ export async function productImages(db: Db, order: Document): Promise<Map<string
 }
 
 /** One normalised view of a committed order for both e-mails. Phone and e-mail are never part of it. */
-export function emailOrder(order: Document, images: Map<string, string> = new Map()): EmailOrder {
+export function emailOrder(stored: Document, images: Map<string, string> = new Map()): EmailOrder {
+  const order = effectiveOrder(stored);
   const all = Array.isArray(order.lines) ? order.lines as Document[] : [];
   const priced = new Map((Array.isArray(order.totals?.lines) ? order.totals.lines as Document[] : []).map((line) => [String(line.productId), line]));
   const lines = all.slice(0, 30).map((line) => {
@@ -146,6 +148,33 @@ export function customerOrderEmail(order: EmailOrder, options: { origin?: string
     ...(safeUrl(options.receiptUrl) ? ['', `VAT receipt (ready once your order is on its way): ${safeUrl(options.receiptUrl)}`] : []),
     '', `Questions? Reply to this email and quote ${order.orderId}.`].join('\n');
   return { subject: `We received your Al Mina order ${order.orderId}`, html: shell({ preheader: `Order ${order.orderId} received — ${aed(order.totalMinor)}`, ...(options.origin ? { origin: options.origin } : {}), header, body, footer }), text };
+}
+
+export type SupplyChange = { name: string; ordered: number; supplied: number };
+/** "Order updated" (some items could not be supplied) and "on its way", sent after the confirmation. */
+export function customerUpdateEmail(order: EmailOrder, options: { kind: 'adjustment' | 'dispatch'; changes: SupplyChange[]; differenceMinor: number; origin?: string; supportEmail?: string; receiptUrl?: string }) {
+  const name = firstName(order.customerName), dispatched = options.kind === 'dispatch';
+  const title = dispatched ? 'Your order is on its way' : 'We have updated your order';
+  const intro = dispatched ? `${name ? `${name}, your` : 'Your'} order ${order.orderId} has left the pharmacy.`
+    : `${name ? `${name}, we` : 'We'} could not supply everything in order ${order.orderId}. This is the change our pharmacist agreed with you.`;
+  const money = options.differenceMinor > 0
+    ? order.online ? `${aed(options.differenceMinor)} for the items we could not supply ${dispatched ? 'is being refunded' : 'will be refunded'} to your card${dispatched ? '' : ' when your order is sent'}. Banks usually take 5 to 10 working days to show it.`
+      : `Your total is now ${aed(order.totalMinor)}, ${aed(options.differenceMinor)} less than before.`
+    : '';
+  const pay = order.online ? '' : `Please have ${aed(order.totalMinor)} ready. You pay when your order arrives.`;
+  const changed = options.changes.map(line => `${line.name}: ${line.ordered} ordered, ${line.supplied ? `${line.supplied} ${dispatched ? 'sent' : 'to be sent'}` : 'not available'}`);
+  const receipt = dispatched ? safeUrl(options.receiptUrl) : undefined;
+  const header = `<tr><td style="padding:14px 28px 4px">${pill(dispatched ? 'On its way' : 'Order updated', TINT, ACTION)}`
+    + `<h1 style="margin:12px 0 8px;font:800 26px/32px ${FONT};color:${INK}">${escapeHtml(title)}</h1><p style="margin:0;font:15px/24px ${FONT};color:${MUTED}">${escapeHtml(intro)}</p></td></tr>`;
+  const body = (changed.length ? section('What changed', panel(changed.map(escapeHtml).join('<br>'))) : '')
+    + section(dispatched ? 'In this delivery' : 'You will receive', itemsTable(order) + summaryTable(order))
+    + [money, pay].filter(Boolean).map(line => `<tr><td style="padding:14px 28px 0;font:14px/22px ${FONT};color:${MUTED}">${escapeHtml(line)}</td></tr>`).join('')
+    + (receipt ? `<tr><td style="padding:14px 28px 0;font:14px/22px ${FONT};color:${MUTED}"><a href="${escapeHtml(receipt)}" style="color:${ACTION};font-weight:600">View your VAT receipt</a></td></tr>` : '');
+  const help = `Questions about your order? Reply to this email${options.supportEmail ? ` or write to ${escapeHtml(options.supportEmail)}` : ''} and quote ${escapeHtml(order.orderId)}.`;
+  const footer = `<div style="padding-bottom:8px;color:${INK};font-weight:600">${help}</div>Al Mina Pharmacy &middot; Ras Al Khaimah, United Arab Emirates<br>You are receiving this because an order was placed with this e-mail address at Al Mina Pharmacy.`;
+  const text = [intro, ...(changed.length ? ['', ...changed] : []), '', ...order.lines.map(line => `${line.quantity} x ${line.name}`), '', `Total: ${aed(order.totalMinor)}`,
+    ...[money, pay].filter(Boolean), ...(receipt ? ['', `VAT receipt: ${receipt}`] : [])].join('\n');
+  return { subject: `${title} (${order.orderId})`, html: shell({ preheader: intro, ...(options.origin ? { origin: options.origin } : {}), header, body, footer }), text };
 }
 
 /** Alert for the shop team. Phone number and e-mail are left out on purpose: staff open the order for contact details. */

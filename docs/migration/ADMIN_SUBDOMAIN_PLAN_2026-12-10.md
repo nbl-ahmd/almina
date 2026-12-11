@@ -100,8 +100,7 @@ account use the new host; staff stay on the old address. Nothing is removed yet.
   live page. `/?preview=layout` is now served on the admin host.
 - Staff email and push-notification links still open the old address until Stage 4.
 - The admin manifest and notification worker use relative paths, so they need no change before Stage 3.
-- One browser test (coupons) fails on this branch because of the API's shared request limit, fixed separately on
-  `claude/pensive-borg-c546c0`. `check:ship` cannot be fully green until that is merged here.
+- The coupons browser test failure was fixed on `master` (pull request 203) and merged here on 11 December.
 
 ### Stage 3. Remove `/admin` from the new host
 Staff have not moved yet, so the old shop-domain addresses (`/admin/...`) must keep working at the same time.
@@ -167,7 +166,10 @@ One web setting, `ADMIN_HOST_MODE`, applies on top of `ADMIN_ORIGIN`. A value ot
 - A device that keeps the old installed app may still get a plain "new activity" notification; remove that app.
 
 ## Going live (each step needs the owner's go-ahead)
-0. Merge the request-limit fix into this branch and run `npm run check:ship` on the final commit.
+0. Done 11 December: `master` merged in and the checks run on the result. Merging the pull request deploys the web app
+   (`deploy-vercel-web.yml`) and the API. After a Vercel setting changes, redeploy with
+   `gh workflow run deploy-vercel-web.yml -f commit=<master commit>`.
+   `WEB_API_SHARED_SECRET` (pull request 204) is separate from this plan and does not limit staff sign-in per visitor.
 1. Stage 1 deploy steps 1 to 5 above (`ADMIN_HOST_MODE` unset), then the Stage 2 live checks.
 2. Vercel: `ADMIN_HOST_MODE=short`, redeploy. **Open `https://admin.alminapharmacy.com/` at once** and confirm it reaches
    sign-in without a redirect loop (a local server looped when it listened on a different name than it was visited by,
