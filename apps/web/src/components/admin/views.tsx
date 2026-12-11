@@ -1,5 +1,6 @@
 import { OrderOverview } from './order-overview';
 import { OrderSupply } from './order-supply';
+import { dispatchConfirmation } from '../../lib/admin/supply-copy';
 import { ZoneOrderReassignment } from './delivery-management';
 import type { OrderRouting } from '@almina/contracts';
 import { OrderCosts } from './order-costs';
@@ -656,8 +657,7 @@ export function OrderDetail({
               ...(fulfilment ? { hint: `Must match AED ${(fulfilment.supplied.totalMinor / 100).toFixed(2)}.` } : {}),
             },
           ]}
-          label="Dispatch order"
-          confirm="Dispatch this order with the entered billing details?"
+          {...dispatchConfirmation(fulfilment?.refund)}
         /> : null}
         <hr className="my-5 border-0 border-t border-line" />
         <div className="flex flex-wrap items-center gap-2">

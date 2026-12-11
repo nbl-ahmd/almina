@@ -20,6 +20,13 @@ Open observation: the production API logged a burst of `429` answers on 2026-12-
 it is unknown whether shoppers or staff saw it. Requests made by the web server share its egress address (see
 `RENDER_PROXY_TRUST_2026-10-25.md`).
 
+## 2026-12-11 — Deliberate confirmation before a partial-supply refund (branch `claude/refund-confirmation`, not deployed)
+
+Staff now press "Review change" and confirm a summary of each lowered quantity, with a warning that it cannot be undone. For a
+card refund the action stays disabled until the refund amount is typed. At dispatch, an order with a pending refund shows
+"Dispatch and refund AED …" on the button and in the confirmation. Web only: no API, contract or data change. This guards
+against mistakes in the admin screen; it is not a second-person approval.
+
 ## 2026-12-11 — Supplying less than ordered (branch `claude/partial-fulfilment`, not deployed)
 
 Staff (including branch logins) can lower quantities on a pending, confirmed or packed order after phoning the customer:
