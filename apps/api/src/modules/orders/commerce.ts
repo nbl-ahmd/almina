@@ -292,7 +292,9 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
     async transition(id: string, raw: unknown, staff: Staff, legacyDispatch = false) {
       if (!/^[a-f0-9]{24}$/i.test(id)) throw new HttpError(400, 'INVALID_REQUEST');
       const input = parse(statusInputSchema, raw);
-      if(input.status!=='dispatched'&&(input.billno!==undefined||input.billamount!==undefined))throw new HttpError(400,'INVALID_REQUEST');
+      if(input.status!=='dispatched'&&(input.billno!==undefined||input.billamount!==undefined||input.handledBy!==undefined))throw new HttpError(400,'INVALID_REQUEST');
+      // A store login is used by several people over several shifts, so it must say who dispatched.
+      if (input.status === 'dispatched' && staff.accountType === 'branch' && !input.handledBy) throw new HttpError(400, 'INVALID_REQUEST');
       if (input.status === 'refunded' && staff.role !== 'admin') throw new HttpError(403, 'FORBIDDEN');
       await paymentGuard?.beforeTransition(id,input,staff);
       const db = await getDb();
@@ -331,6 +333,7 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
             const recorded = effectiveOrder(order).totals?.totalMinor ?? moneyMinor(order.customer?.totalAmount);
             if (moneyMinor(input.billamount) !== recorded) throw new HttpError(400, 'INVALID_REQUEST');
             fields.billno = input.billno; fields.billamount = recorded / 100;
+            if (input.handledBy) fields.handledBy = input.handledBy;
             // The money for units not supplied goes back once the rest has left; recorded here so it survives a restart.
             const owed = Number(order.adjustment?.refundMinor ?? 0);
             if (order.payment?.provider === 'stripe' && owed > 0) {
@@ -351,7 +354,7 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
           if (input.status === 'cancelled') await releaseCoupon(db, session, order);
           if(['cancelled','refunded'].includes(input.status))await reverseOrderRewards(db,session,order);
           fields.statusHistory = [...(Array.isArray(order.statusHistory) ? order.statusHistory : []),
-            ...path.map(status => ({ status, at: new Date(), actorId: new ObjectId(staff.id) }))];
+            ...path.map(status => ({ status, at: new Date(), actorId: new ObjectId(staff.id), ...(status === 'dispatched' && input.handledBy ? { handledBy: input.handledBy } : {}) }))];
           const predicate = order.status !== undefined ? { status: order.status } : { status: { $exists: false }, dispatched: order.dispatched ?? { $exists: false }, canceled: order.canceled ?? { $exists: false } };
           const updated = await db.collection<Document & { statusHistory?: Document[] }>('orders').updateOne({ _id: order._id, ...predicate }, { $set: fields }, { ...options, session });
           if (updated.modifiedCount !== 1) throw new HttpError(409, 'INVALID_TRANSITION');

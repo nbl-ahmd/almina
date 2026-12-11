@@ -54,6 +54,7 @@ export function VatReceiptView({ receipt }: { receipt: VatReceipt }) {
 
 const messages: Record<Exclude<ReceiptResult['kind'], 'ok'>, { title: string; text: string }> = {
   'not-ready': { title: 'Your VAT receipt is not ready yet', text: 'It becomes available once your order is dispatched. Please check again later, or contact the pharmacy and quote your order number.' },
+  'details-missing': { title: 'Your VAT receipt is being prepared', text: 'The pharmacy is finishing its VAT details. Please check again later, or contact the pharmacy and quote your order number.' },
   'sign-in': { title: 'Sign in to see this receipt', text: 'Sign in with the email address you used for this order.' },
   'not-found': { title: 'Receipt not found', text: 'This link is not valid, or the order belongs to a different account.' },
   unavailable: { title: 'Receipt temporarily unavailable', text: 'Please try again in a few minutes.' },

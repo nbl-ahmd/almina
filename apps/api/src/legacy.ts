@@ -43,6 +43,7 @@ export * from './modules/orders/compatibility-reads.js';
 export * from './modules/media/compatibility-reads.js';
 export * from './modules/operations/persistent-database.js';
 export * from './modules/auth/sessions.js';
+export { staffActivity, readStaffActivity } from './modules/audit/activity.js';
 export * from './modules/auth/cookies.js';
 export { retainedRoutePolicies, lookupPolicy } from './modules/auth/retained-policy.js';
 export * from './modules/auth/realtime.js';

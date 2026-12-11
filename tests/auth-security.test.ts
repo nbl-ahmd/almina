@@ -128,7 +128,7 @@ test('Express 5 catches returned promise failures without private-stack wrapping
 });
 
 test('cookie attributes, duplicate-cookie rejection and raw bearer rejection fail closed', () => {
-  assert.deepEqual(cookieOptions(), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 28800000 });
+  assert.deepEqual(cookieOptions(), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 86400000 });
   assert.equal(cookieName(), '__Host-almina_session');
   const token = randomBytes(32).toString('base64url');
   assert.equal(readSessionCookie({ cookie: `__Host-almina_session=${token}` }), token);

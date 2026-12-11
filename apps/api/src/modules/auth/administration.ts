@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { hash } from 'bcryptjs';
 import { ObjectId, type Db, type Document, type ClientSession } from 'mongodb';
 import { HttpError } from '../../errors.js';
+import { assertOwnerWhenConfigured } from './owners.js';
 
 const id = z.string().regex(/^[a-f0-9]{24}$/i);
 const input = z.object({ username: z.string().regex(/^[A-Za-z0-9_.@-]{1,100}$/),
@@ -35,6 +36,7 @@ export async function serializeStaffWrites(db: Db, action: (session: ClientSessi
 }
 export async function provisionStaff(db: Db, raw: unknown, actor: string) {
   const value = staffProvisioningInput(raw);
+  assertOwnerWhenConfigured(actor);
   await administrator(db, actor); // Reject a stale/revoked actor before expensive password work.
   const password = await hash(value.password, 12);
   await serializeStaffWrites(db, async session => {
@@ -53,6 +55,7 @@ export async function provisionStaff(db: Db, raw: unknown, actor: string) {
 export async function deactivateStaff(db: Db, userId: string, actor: string) {
   const targetId = new ObjectId(validate(id, userId));
   if (targetId.equals(new ObjectId(validate(id, actor)))) throw new HttpError(403, 'FORBIDDEN');
+  assertOwnerWhenConfigured(actor);
   await administrator(db, actor);
   await serializeStaffWrites(db, async session => {
     const actorId = await administrator(db, actor, session);
@@ -74,6 +77,7 @@ export async function deactivateStaff(db: Db, userId: string, actor: string) {
 export async function retainedStaffList(db: Db, query: unknown, actor: string) {
   const value = validate(z.object({ limit: z.string().regex(/^\d{1,3}$/).transform(Number).pipe(z.number().int().min(1).max(100)).default(100),
     before: id.optional() }).strict(), query);
+  assertOwnerWhenConfigured(actor);
   await administrator(db, actor);
   const docs = await db.collection('users').find({ accountType:{$ne:'branch'},disabled: { $ne: true }, ...(value.before ? { _id: { $lt: new ObjectId(value.before) } } : {}) },
     { projection: { username: 1, name: 1, role: 1, cities: 1, branchId: 1 }, maxTimeMS: 3000 }).sort({ _id: -1 }).limit(value.limit).toArray();
@@ -84,6 +88,7 @@ export async function retainedStaffList(db: Db, query: unknown, actor: string) {
 export async function assignStaffBranch(db: Db, userId: string, raw: unknown, actor: string) {
   const value = validate(z.object({ branchId: z.uuid().nullable(), expectedBranchId: z.uuid().nullable(), reason: z.string().trim().min(5).max(500) }).strict(), raw);
   const targetId = new ObjectId(validate(id, userId));
+  assertOwnerWhenConfigured(actor);
   await administrator(db, actor);
   await serializeStaffWrites(db, async session => {
     await administrator(db, actor, session);

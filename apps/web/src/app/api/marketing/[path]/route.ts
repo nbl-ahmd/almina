@@ -41,6 +41,8 @@ async function handle(
         { error: "Sign in required" },
         { status: 401, headers },
       );
+    if (user.owner === false)
+      return NextResponse.json({ error: "Owner approval required" }, { status: 403, headers });
     if (
       (path === "contacts" ||
         path === "whatsapp-audience" ||

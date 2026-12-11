@@ -57,6 +57,8 @@ export const bannerDtoSchema = z.object({
 export const storeDtoSchema = z.object({ status: z.enum(['open', 'closed']) }).strict();
 export const staffDtoSchema = z.object({
   id, username: z.string(), name: z.string(), role: z.enum(['admin', 'user']), accountType: z.literal('branch').optional(), cities: z.array(z.string()), branchId: z.uuid().nullable().optional(),
+  /** Present only once owners are designated: true for an owner, false for everyone else. */
+  owner: z.boolean().optional(),
 }).strict();
 export const loginDtoSchema = z.object({ expiresAt: z.iso.datetime(), user: staffDtoSchema }).strict();
 export const orderPaymentSchema=z.object({provider:z.literal('stripe'),testMode:z.boolean(),state:stripePaymentStateSchema,reference:z.string().max(255).optional(),refundIssue:z.string().optional()}).strict();

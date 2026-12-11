@@ -131,6 +131,8 @@ test('admin order update reaches the real writer and prevents cancellation after
   await page.locator('summary').filter({hasText:'Contribution reporting'}).click();
   await expect(page.getByRole('textbox',{name:'Product cost (AED)',exact:true})).toHaveValue('12.30');
   const lines = page.getByRole('table', { name: 'Recorded order lines' });
+  // The synthetic product has no photo, so its line shows the placeholder rather than a broken picture.
+  await expect(lines.getByTitle('No picture')).toBeVisible();
   await expect(lines.getByRole('columnheader', { name: 'Charged unit price (AED)' })).toBeVisible();
   await expect(lines.getByRole('cell', { name: '20.00', exact: true })).toBeVisible();
   await expect(lines.getByRole('cell', { name: '40.00', exact: true })).toBeVisible();
@@ -212,6 +214,7 @@ test('a pharmacist supplies fewer units after agreeing it with the customer, the
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: '.verification-results/admin-order-adjusted.jpg', type: 'jpeg', fullPage: true });
   await page.getByRole('textbox', { name: 'Bill number', exact: true }).fill('12345');
+  await page.getByRole('textbox', { name: /Pharmacist name|Dispatched by/ }).fill('Amal K.');
   await page.getByRole('spinbutton', { name: /^Bill amount \(AED\)/ }).fill('20');
   await confirmClick(page, page.getByRole('button', { name: 'Dispatch order', exact: true }));
   await expect(savedToast(page)).toBeVisible();

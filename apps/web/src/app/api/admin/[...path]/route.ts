@@ -21,6 +21,11 @@ const headers = {
   "Cache-Control": "private, no-store",
   "X-Robots-Tag": "noindex, nofollow",
 };
+/** How long the API says the browser should keep the session cookie (its Max-Age), within one minute and seven days. */
+function upstreamMaxAge(cookie: string | undefined) {
+  const seconds = Number(/;\s*Max-Age=(\d+)/i.exec(cookie ?? "")?.[1]);
+  return Number.isSafeInteger(seconds) ? Math.min(Math.max(seconds, 60), 7 * 24 * 3600) : 8 * 3600;
+}
 async function handle(
   request: NextRequest,
   context: { params: Promise<{ path: string[] }> },
@@ -111,7 +116,7 @@ async function handle(
         secure: getWebEnvironment().APP_ENV !== "development",
         sameSite: "lax",
         path: "/",
-        maxAge: path === "auth/login" ? 8 * 3600 : 0,
+        maxAge: path === "auth/login" ? upstreamMaxAge(cookie) : 0,
       });
     }
     // Only invalidate after an authorized upstream mutation has succeeded.

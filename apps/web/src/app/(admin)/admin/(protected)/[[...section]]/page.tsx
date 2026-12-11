@@ -1,3 +1,4 @@
+import { orderLinePhoto } from '../../../../../lib/admin/order-lines';
 import { NotificationCenter } from '../../../../../components/admin/notification-center';
 import { heroArtwork, sizeLabel } from '../../../../../lib/storefront/artwork';
 import { BranchWorkspaceView } from '../../../../../components/admin/branch-workspace';
@@ -67,6 +68,8 @@ import { CategoryManager } from '../../../../../components/admin/category-manage
 import type { Taxonomy } from '@almina/contracts';
 import { OrdersToolbar } from '../../../../../components/admin/orders-toolbar';
 import { OrdersTable } from '../../../../../components/admin/orders-table';
+import { ActivityView, ActivitySetup } from '../../../../../components/admin/activity-view';
+import type { StaffActivityPage } from '@almina/contracts';
 type Query = Record<string, string | string[] | undefined>;
 /** Thumbnail URL for the product list: catalogue CDN first, legacy media origin as the fallback. */
 function thumbnail(image: string | null): string | null {
@@ -74,6 +77,10 @@ function thumbnail(image: string | null): string | null {
   const cdn = cloudinaryImage(image, getWebEnvironment().CLOUDINARY_CLOUD_NAME);
   if (cdn) return cdn;
   return /^[A-Za-z0-9_.-]+$/.test(image) ? `${getWebEnvironment().LEGACY_API_ORIGIN}/api/products/images/${image}` : null;
+}
+/** A small copy of a stored picture, so an order does not download full-size photos. */
+function linePicture(image: string | null): string | null {
+  return thumbnail(image)?.replace('/image/upload/', '/image/upload/c_limit,w_480,h_480,f_auto,q_auto/') ?? null;
 }
 const PAGE_SIZE = 25;
 /** Small pictures for the category manager: storage addresses with a size transformation, or the legacy media origin. */
@@ -118,7 +125,9 @@ export default async function AdminPage({
   const detail = path[1];
   const query = await searchParams;
   if (!sections.includes(section) || path.length > 2) notFound();
-  if (!canVisit(user.role, section, user.accountType))
+  // Until an owner is designated an administrator is shown how to name one, not the log itself.
+  if (section === 'activity' && user.role === 'admin' && user.owner === undefined) return <><PageHeader title="Staff activity" description="Who changed what, and when." /><ActivitySetup staffId={user.id} /></>;
+  if (!canVisit(user.role, section, user.accountType, user.owner))
     return (
       <>
         <PageHeader
@@ -150,6 +159,12 @@ export default async function AdminPage({
   )
     notFound();
   if(section==='marketing')return <MarketingManager admin={user.role==='admin'} nonce={(await headers()).get('x-nonce')??''}/>;
+  if (section === 'activity') {
+    const params = new URLSearchParams(Object.entries(query).flatMap(([key, value]) => typeof value === 'string' && value ? [[key, value]] : []));
+    const page = await adminRead('activity', params) as StaffActivityPage;
+    return <><PageHeader title="Staff activity" description="Every change made by staff accounts, with who made it. Only owners can see this page. Recording keeps two years." />
+      <ActivityView page={page} query={{ actor: params.get('actor') ?? undefined, area: params.get('area') ?? undefined, days: String(page.days) }} /></>;
+  }
   if (section === 'operations') {
     const snapshot = operationsSnapshotSchema.parse(await adminRead('operations'));
     return (
@@ -446,7 +461,7 @@ export default async function AdminPage({
   if(section==='delivery-zones')await adminRedirect('/admin/branches');
   if (section === "orders") {
     if (detail)
-      { const order=record(await adminRead(`orders/${detail}`));const setup=user.role==='admin'?record(await adminRead('auth/order-routing')):null;return <OrderDetail order={order} admin={user.role==='admin'} branches={setup?.branches as Parameters<typeof OrderDetail>[0]['branches']} />; }
+      { const order=record(await adminRead(`orders/${detail}`));const setup=user.role==='admin'?record(await adminRead('auth/order-routing')):null;return <OrderDetail costs={user.owner!==false} order={order} photos={rows(order.cartItems).map(line=>linePicture(orderLinePhoto(line)))} admin={user.role==='admin'} branches={setup?.branches as Parameters<typeof OrderDetail>[0]['branches']} />; }
     // Status is a presentation filter; city authorization is always applied by the API.
     const [orderPage, counts, branchChoices] = await Promise.all([
       adminRead("orders", lookahead(qs)).then(value => pageOf(rows(value))),

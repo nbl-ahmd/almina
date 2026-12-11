@@ -19,6 +19,7 @@ import { AdminForm, type Field } from "./forms";
 import { Badge, Card, PageHeader, buttonVariants, orderStatusTone } from "./ui";
 import { orderLinePresentation } from '../../lib/admin/order-lines';
 import Link from './link';
+import { PhotoIcon } from '@heroicons/react/24/outline';
 import type { Taxonomy } from '@almina/contracts';
 export function record(value: unknown): AdminRecord {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -508,14 +509,29 @@ function orderTime(value: unknown): string {
   const time = typeof value === "string" ? Date.parse(value) : NaN;
   return Number.isFinite(time) ? new Date(time).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }) : display(value);
 }
+/** The picture staff compare with the pack on the shelf. It opens larger in a new tab. */
+function OrderLineProduct({ name, photo }: { name: string; photo: string | null }) {
+  const frame = "grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-white text-faint";
+  return <span className="inline-flex items-center gap-3 text-left">
+    {photo ? <a href={photo} target="_blank" rel="noreferrer" className={frame} aria-label={`Open picture of ${name}`}><img src={photo} alt="" width={64} height={64} loading="lazy" className="size-full object-contain" /></a>
+      : <span className={frame} title="No picture"><PhotoIcon className="size-6" aria-hidden="true" /></span>}
+    <span className="min-w-0">{name}</span>
+  </span>;
+}
 export function OrderDetail({
   order,
+  photos,
   admin,
   branches,
+  costs = true,
 }: {
   order: AdminRecord;
+  /** One picture address for each order line, in line order. */
+  photos?: (string | null)[];
   admin: boolean;
   branches?:OrderRouting['branches']|undefined;
+  /** Margins and costs are the owners' once owners are designated. */
+  costs?: boolean;
 }) {
   const customer = record(order.customer);
   const id = display(order._id);
@@ -547,11 +563,12 @@ export function OrderDetail({
             ? "Recorded order lines"
             : "Historical lines (current product labels; original snapshots unavailable)"
         }
-        data={rows(order.cartItems).map((line) =>
-          orderLinePresentation(line, order.snapshotAvailable === true),
-        )}
+        data={rows(order.cartItems).map((line, index) => ({
+          ...orderLinePresentation(line, order.snapshotAvailable === true),
+          photo: photos?.[index] ?? null,
+        }))}
         columns={[
-          { key: "_id.name", label: "Product" },
+          { key: "_id.name", label: "Product", render: (line) => <OrderLineProduct name={display(record(line._id).name)} photo={typeof line.photo === "string" ? line.photo : null} /> },
           { key: "variantLabel", label: "Selected option" },
           { key: "quantity", label: "Quantity", align: "end" },
           {
@@ -632,8 +649,12 @@ export function OrderDetail({
           {status === 'dispatched' && order.schemaVersion === 2 ? <p className="mt-3 mb-0 text-sm"><Link href={`/admin/receipts/${id}`} prefetch={false} className="font-semibold underline">View VAT receipt</Link></p> : null}
         </Card>
       </div>
+      {rows(order.history).length ? <Card title="Order history" description="Each step of this order and who took it.">
+        <ol className="m-0 grid list-none gap-2 p-0 text-[13px]">{rows(order.history).map((step, index) => <li key={index} className="flex flex-wrap items-baseline justify-between gap-x-4 rounded-lg bg-soft px-4 py-2.5">
+          <span className="font-medium capitalize">{display(step.status)}</span>
+          <span className="text-ink-2">{typeof step.by === 'string' ? `by ${step.by}${typeof step.handledBy === 'string' ? ` (${step.handledBy})` : ''}` : step.via === 'stripe' || step.via === 'stripe_test' ? 'by the card payment' : 'by the system'} · {orderTime(step.at)}</span></li>)}</ol></Card> : null}
       {order.channel==='wholesale'?<Card title="Business at time of order" description="Recorded when the order was placed. Later account edits do not change these details."><dl className="m-0 grid gap-2 [&>div]:rounded-lg [&>div]:bg-soft [&>div]:px-4 [&>div]:py-3 [&_dt]:text-xs [&_dt]:text-mute [&_dd]:m-0 [&_dd]:mt-0.5 [&_dd]:break-words [&_dd]:text-sm [&_dd]:font-medium">{[['businessName','Business'],['typeId','Business type'],['contactName','Contact'],['phone','Business phone'],['tradeLicense','Trade licence'],['taxRegistrationNumber','Tax registration number']].map(([key,label])=><div key={key}><dt>{label}</dt><dd>{display(record(order.wholesale)[key!])}</dd></div>)}</dl></Card>:null}
-      {admin && order.schemaVersion===2?<details className="mb-4 rounded-xl bg-surface p-5 border border-line [&>summary]:cursor-pointer [&>summary]:text-sm [&>summary]:font-semibold [&_h2]:mt-4 [&_h2]:text-sm [&_h2]:font-semibold [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:text-[13px] [&_p]:text-[13px]"><summary>Contribution reporting · actual costs</summary><OrderCosts key={id} orderId={id}/></details>:null}
+      {admin && costs && order.schemaVersion===2?<details className="mb-4 rounded-xl bg-surface p-5 border border-line [&>summary]:cursor-pointer [&>summary]:text-sm [&>summary]:font-semibold [&_h2]:mt-4 [&_h2]:text-sm [&_h2]:font-semibold [&_ul]:mt-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:text-[13px] [&_p]:text-[13px]"><summary>Contribution reporting · actual costs</summary><OrderCosts key={id} orderId={id}/></details>:null}
         </div>
         <div className="grid min-w-0 content-start max-xl:order-first [&>section]:mb-4 xl:sticky xl:top-20">
       <Card title="Order actions" description={status === "pending" ? "Next step: check the address and payment, then confirm." : status === "confirmed" ? "Next step: pack and check every item." : status === "packed" ? "Next step: dispatch with the bill details." : undefined}>
@@ -646,6 +667,7 @@ export function OrderDetail({
           method="PUT"
           fields={[
             { name: "billno", label: "Bill number", required: true },
+            { name: "handledBy", label: admin ? "Dispatched by (optional)" : "Pharmacist name", required: !admin, hint: "Who is dispatching this order. Several people share the store login." },
             {
               name: "billamount",
               label: "Bill amount (AED)",

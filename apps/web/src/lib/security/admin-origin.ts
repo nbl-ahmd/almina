@@ -41,6 +41,7 @@ const adminRoots = new Set<string>([...sections, 'login', 'receipts']);
 const adminApi = /^\/api\/(admin|growth\/admin|wholesale\/admin|marketing)(\/|$)/i;
 const previewReads = /^\/api\/(category-menu|catalog)(\/|$)/;
 const isAdminPath = (path: string) => /^\/admin(\/|$)/i.test(path);
+const shopOnlyFiles = /^\/(?:sitemap\.xml|sitemaps|feeds|llms\.txt)(?:\/|$)/i;
 const isFile = (path: string) => /\.[a-z0-9]+$/i.test(path);
 // The homepage draft preview reads the staff session, which exists only on the admin address.
 const isPreview = (url: URL) => url.pathname === '/' && url.searchParams.get('preview') === 'layout';
@@ -69,6 +70,8 @@ const pass: AdminRoute = { kind: 'pass' }, notFound: AdminRoute = { kind: 'notFo
 /** What the two addresses do with a request, before anything else looks at it. */
 export function adminRoute(request: Request, env: AdminAddresses): AdminRoute {
   const stage = mode(env);
+  // The shop's search-engine files are not the admin's, at every stage: no sitemap, feed or social image belongs on this address.
+  if (isAdminHost(request.headers.get('host'), env) && shopOnlyFiles.test(new URL(request.url).pathname)) return notFound;
   if (stage === 'shared') {
     const shop = shopDestination(request, env);
     return shop && !legacyAdminDestination(new URL(request.url).pathname) ? { kind: 'redirect', to: shop } : pass;

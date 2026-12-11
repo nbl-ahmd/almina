@@ -16,7 +16,7 @@ module.exports = function loginRoutes(auth, development = false, getDb = async (
     // Re-login rotates the current browser session after credentials succeed.
     const prior = readSessionCookie(req.headers, development);
     if (prior) await auth.logout(prior);
-    res.cookie(cookie, login.token, cookieOptions(development));
+    res.cookie(cookie, login.token, cookieOptions(development, login.lifetimeMs));
     res.json({ ...login.user, _id: login.user.id, expiresAt: login.expiresAt });
   }));
   router.get('/me', (req, res) => res.json({ ...req.identity, _id: req.identity.id }));

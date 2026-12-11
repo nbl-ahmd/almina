@@ -28,7 +28,7 @@ test('malformed login, bearer tokens and duplicate cookies fail before database 
     { username: 'x', password: 'x', role: 'admin' }]) await assert.rejects(auth.login(input), { status: 400 });
   for (const token of [undefined, '', 'Bearer ' + 'a'.repeat(43), 'b'.repeat(42)]) await assert.rejects(auth.authenticate(token), { status: 401 });
   assert.equal(reads, 0); assert.equal(cookieName(false), '__Host-almina_session');
-  assert.deepEqual(cookieOptions(false), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 28800000 });
+  assert.deepEqual(cookieOptions(false), { httpOnly: true, secure: true, sameSite: 'lax', path: '/', maxAge: 86400000 });
   assert.equal(readSessionCookie({ cookie: 'almina_session=' + 'a'.repeat(43) }, true), 'a'.repeat(43));
   assert.equal(readSessionCookie({ cookie: 'almina_session=' + 'a'.repeat(43) + '; almina_session=' + 'a'.repeat(43) }, true), undefined);
   verifyBrowserMutation({ headers: { origin: 'https://shop.example.invalid', 'x-csrf-protection': '1' } }, ['https://shop.example.invalid']);

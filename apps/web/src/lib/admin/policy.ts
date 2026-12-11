@@ -1,4 +1,5 @@
 import { artworkResultSchema, artworkTicketSchema, qualityReportSchema, enrichmentQueueSchema, enrichmentQuerySchema, enrichmentExportQuerySchema, barcodeGtinResultSchema, enrichmentPreviewResultSchema, enrichmentApplyResultSchema } from '@almina/contracts';
+import { staffActivityPageSchema, staffActivityQuerySchema } from '@almina/contracts';
 import { staffAlertQuerySchema,staffAlertFeedSchema,staffAlertPreferencesSchema,staffAlertRulesSchema } from '@almina/contracts';
 import {searchQuerySchema,searchAdminSchema,searchTestSchema} from '@almina/contracts/search';
 import { catalogueListQuerySchema, catalogueQueueQuerySchema, catalogueListSchema, catalogueQueueSchema, catalogueVisibilityResultSchema, productContentNames, subcategoryAssignResultSchema, productMoveResultSchema, starterPreviewSchema, starterStepSchema, isTaxonomyConflict } from '@almina/contracts';
@@ -13,6 +14,7 @@ export const identitySchema = z.object({
   cities: z.array(z.string()),
   branchId: z.uuid().nullable().optional(),
   accountType: z.literal("branch").optional(),
+  owner: z.boolean().optional(),
 });
 export type Identity = z.infer<typeof identitySchema>;
 export type AdminRecord = Record<string, unknown>;
@@ -37,9 +39,17 @@ export const sections = [
   "search",
   "wholesale",
   "marketing",
+  "activity",
 ] as const;
 export type Section = (typeof sections)[number];
-export function canVisit(role: Identity["role"], section: string, accountType?: Identity["accountType"]) {
+/** Areas that move to the owners once owners are designated: staff accounts, branches and delivery, store settings, operations, WhatsApp and marketing. */
+export const ownerOnlySections: ReadonlySet<string> = new Set(["users", "branches", "delivery-zones", "operations", "settings", "whatsapp", "marketing"]);
+const ownerOnlyPath = /^(?:auth\/(?:users|signup|branches|branch-login|branch-login-availability|branch-inventory|delivery-zones?|delivery-zone-delete|delivery-settings|delivery-place-search|order-routing)(?:\/.*)?|operations|store\/status|tax-issuers|review-requests|whatsapp(?:\/.*)?)$/;
+/** `owner` is present only once owners are designated: true for them, false for everyone else. */
+export function canVisit(role: Identity["role"], section: string, accountType?: Identity["accountType"], owner?: boolean) {
+  // Activity is the owners' alone; staff accounts are theirs once owners exist. The server enforces both: this only hides the link.
+  if (section === "activity") return owner === true;
+  if (owner === false && ownerOnlySections.has(section)) return false;
   if (accountType === "branch") return ["orders", "notifications"].includes(section);
   return (
     role === "admin" ||
@@ -57,6 +67,7 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ['GET', 'auth/order-routing', 'admin'], ['PUT', 'auth/order-routing', 'admin'], ['POST', 'auth/order-routing/preview', 'admin'], ['PUT', `auth/users/${id}/assignment`, 'admin'],
   ['POST', `orders/${id}/confirm`, 'staff'], ['POST', `orders/${id}/pack`, 'staff'], ['POST', `orders/${id}/adjust`, 'staff'],
   ['GET', 'orders/notification-settings', 'staff'], ['GET', 'orders/receiving', 'staff'], ['GET', 'orders/counts', 'staff'], ['PUT', `orders/${id}/routing`, 'admin'],
+  ['GET','activity','admin'],
   ['GET','tax-issuers','admin'],['PUT','tax-issuers','admin'],['GET','review-requests','admin'],['PUT','review-requests','admin'],
   ['GET','search','admin'],['GET','search/test','admin'],...['synonyms','rules','enrichment','query'].map(kind=>['POST','search/'+kind,'admin'] as [string,string,'admin']),
   ['GET', 'products/needs-action', 'admin'],
@@ -149,6 +160,7 @@ export function upstreamQuery(path: string, input: URLSearchParams): string {
     throw new Error("Invalid query");
   const values = Object.fromEntries(input);
   if(path==='taxonomy')return new URLSearchParams(z.object({counts:z.literal('1').optional()}).strict().parse(values) as Record<string,string>).toString();
+  if(path==='activity')return new URLSearchParams(staffActivityQuerySchema.partial().parse(values) as Record<string,string>).toString();
   if(path==='orders/notifications')return new URLSearchParams(Object.entries(staffAlertQuerySchema.parse(values)).filter((entry):entry is [string,string]=>typeof entry[1]==='string')).toString();
   if(path==='auth/branch-login-availability')return new URLSearchParams(branchLoginAvailabilityQuerySchema.parse(values)).toString();
   if(path==='search/test'){const query=searchQuerySchema.parse(values);return new URLSearchParams(Object.entries(query).filter(([,value])=>value!==undefined).map(([key,value])=>[key,String(value)])).toString();}
@@ -301,7 +313,7 @@ const fields = new Set([
   "wholesale",
   "businessName",
   "typeId",
-  "snapshotAvailable", "couponCode", "couponDiscountMinor",
+  "snapshotAvailable", "couponCode", "couponDiscountMinor", "history", "by", "via", "at",
   "buildingname",
   "flatno",
   "note",
@@ -331,6 +343,7 @@ const fields = new Set([
   "cancelled",
   "billno",
   "billamount",
+  "handledBy",
   "schemaVersion",
   "lineSnapshots",
   "totalsSnapshot",
@@ -389,6 +402,7 @@ export function projectAdminResponse(path: string, value: unknown): unknown {
   if(/^media\/products\/[a-fA-F0-9]{24}\/sign$/.test(path))return z.object({cloudName:z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),apiKey:z.string().regex(/^[0-9]{1,100}$/),
     uploads:z.array(z.object({publicId:z.string().regex(/^almina\/products\/[a-f0-9-]{36}-[0-4]$/),fields:z.object({allowed_formats:z.literal('webp'),overwrite:z.literal('false'),public_id:z.string().regex(/^almina\/products\/[a-f0-9-]{36}-[0-4]$/),
       timestamp:z.string().regex(/^[0-9]{10}$/),type:z.literal('upload'),api_key:z.string().regex(/^[0-9]{1,100}$/),signature:z.string().regex(/^[a-f0-9]{64}$/)}).strict()}).strict()).min(1).max(5)}).strict().parse(value);
+  if(path==='activity')return staffActivityPageSchema.parse(value);
   if(path==='products/quality')return qualityReportSchema.parse(value);
   if(path==='products/enrichment')return enrichmentQueueSchema.parse(value);
   if(path==='products/gtin-from-barcode')return barcodeGtinResultSchema.parse(value);
@@ -424,5 +438,7 @@ export function branchSetupConflict(path:string,body:unknown):string|null{if(!bo
 
 export function canAccessAdminRoute(user: Identity, method: string, path: string) {
   const policy = accessPolicy(method, path);
+  if (path === "activity" && user.owner !== true) return false;
+  if (user.owner === false && ownerOnlyPath.test(path)) return false;
   return Boolean(policy && (policy !== "admin" || user.role === "admin") && (user.accountType !== "branch" || storeAccountRouteAllowed(method, path)));
 }

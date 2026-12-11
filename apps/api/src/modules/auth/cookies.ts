@@ -1,9 +1,16 @@
 import type { Request } from 'express';
 import type { ErrorCode } from '@almina/contracts';
 import { HttpError } from '../../errors.js';
-export const sessionLifetimeMs = 8 * 60 * 60 * 1000;
-export function cookieOptions(development = false) {
-  return { httpOnly: true as const, secure: !development, sameSite: 'lax' as const, path: '/', maxAge: sessionLifetimeMs };
+const hour = 60 * 60 * 1000;
+/** A staff session ends after `idleMs` without use, or `absoluteMs` after sign-in, whichever comes first. Store logins stay signed in
+ *  across shifts on a counter computer; administrators, who can change anything, get shorter limits. */
+export function sessionPolicy(user: { accountType?: string | undefined }) {
+  return user.accountType === 'branch' ? { idleMs: 12 * hour, absoluteMs: 7 * 24 * hour } : { idleMs: 8 * hour, absoluteMs: 24 * hour };
+}
+/** The longest any session can last: the browser keeps the cookie that long, the server enforces idleness and the cap itself. */
+export const sessionLifetimeMs = sessionPolicy({ accountType: 'branch' }).absoluteMs;
+export function cookieOptions(development = false, maxAgeMs: number = sessionPolicy({}).absoluteMs) {
+  return { httpOnly: true as const, secure: !development, sameSite: 'lax' as const, path: '/', maxAge: maxAgeMs };
 }
 export function cookieName(development = false) { return development ? 'almina_session' : '__Host-almina_session'; }
 export function readSessionCookie(headers: { cookie?: string | undefined }, development = false): string | undefined {
