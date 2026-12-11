@@ -1,3 +1,10 @@
+## 2026-12-11 — Admin address live at `short` (pull request 207, commit 830ba716)
+
+Vercel production: `ADMIN_ORIGIN=https://admin.alminapharmacy.com` and `ADMIN_HOST_MODE=short`; domain added to the web
+project. Checked without signing in: sign-in page, redirects, headers and the shop. The API still refused the new origin
+(`AUTH_ALLOWED_ORIGINS` on Render not yet updated), so the live order indicator does not work there yet. Staff have not
+moved. Rollback: set `ADMIN_HOST_MODE` back to `shared` and redeploy.
+
 ## 2026-12-10 — Admin on its own address, Stages 3 to 5 (same branch)
 Written and tested locally behind `ADMIN_HOST_MODE` (unset keeps today's behaviour); not deployed. Rollout and rollback:
 "Going live" in `ADMIN_SUBDOMAIN_PLAN_2026-12-10.md`.
