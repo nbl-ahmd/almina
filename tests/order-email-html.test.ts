@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { customerOrderEmail, staffOrderEmail, emailOrder, emailImage } from '../apps/api/src/modules/notifications/order-email-html';
+import { customerOrderEmail, customerUpdateEmail, staffOrderEmail, emailOrder, emailImage, productImages } from '../apps/api/src/modules/notifications/order-email-html';
 import { staffOrderMessage } from '../apps/api/src/modules/notifications/staff-email';
 import { applicationEmailRequest } from '../apps/api/src/modules/notifications/provider';
 
@@ -16,7 +16,7 @@ const images = new Map([['p1', 'https://res.cloudinary.com/demo/image/upload/v1/
 test('the customer confirmation lists photos, prices and totals, escapes content and never contains phone or e-mail', () => {
   const mail = customerOrderEmail(emailOrder(order, images), { origin: 'https://alminapharmacy.com', supportEmail: 'info@alminapharmacy.com' });
   assert.equal(mail.subject, 'We received your Al Mina order OD7001');
-  for (const expected of ['OD7001', 'AED 99.75 each', 'AED 199.50', 'AED 25.00 each', 'Total', 'AED 250.00', 'Free', 'Cash on delivery', 'https://alminapharmacy.com/logo.png', 'res.cloudinary.com/demo/image/upload/v1/a.jpg']) assert.ok(mail.html.includes(expected), expected);
+  for (const expected of ['OD7001', '&times; AED 99.75', 'AED 199.50', '&times; AED 25.00', 'Total', 'AED 250.00', 'Free', 'Cash on delivery', 'https://alminapharmacy.com/logo.png', 'res.cloudinary.com/demo/image/upload/v1/a.jpg']) assert.ok(mail.html.includes(expected), expected);
   assert.ok(!mail.html.includes('<script>') && !mail.html.includes('<b>Ali'));
   for (const secret of ['0501234567', 'sara@example.com']) assert.ok(!mail.html.includes(secret) && !mail.text.includes(secret));
   assert.match(mail.text, /2 x CeraVe/);
@@ -40,7 +40,7 @@ test('e-mail photos are resized only for the image CDN and must be https', () =>
   assert.equal(emailImage('http://res.cloudinary.com/x/image/upload/a.jpg'), undefined);
   assert.equal(emailImage('javascript:alert(1)'), undefined);
   assert.equal(emailImage('https://example.com/a.png'), 'https://example.com/a.png');
-  assert.match(emailImage('https://res.cloudinary.com/x/image/upload/v1/a.webp')!, /upload\/w_160,h_160,c_pad,b_white,f_jpg,q_auto\/v1\/a\.webp$/);
+  assert.match(emailImage('https://res.cloudinary.com/x/image/upload/v1/a.webp')!, /upload\/w_240,h_240,c_pad,b_white,f_jpg,q_auto\/v1\/a\.webp$/);
 });
 
 test('rendered order content is sent as html and text instead of the hosted template', () => {
@@ -74,4 +74,29 @@ test('the review request is neutral, escaped, names the Google listing and carri
   assert.doesNotMatch(mail.text, /discount|voucher|points|reward|coupon|5 stars|five stars|happy with/i);
   assert.throws(() => reviewRequestEmail({ customerName: 'A', orderId: 'OD1', reviewUrl: 'javascript:alert(1)', stopUrl: 'https://alminapharmacy.com/unsubscribe?token=' + 'a'.repeat(43) }));
   assert.ok(reviewRequestEmail({ customerName: '', orderId: 'OD2', reviewUrl: 'https://g.page/r/x/review', stopUrl: 'https://alminapharmacy.com/unsubscribe?token=' + 'a'.repeat(43) }).text.includes('This is about your order OD2.'));
+});
+
+test('order lines find their photos by the product ids the catalogue keys on, and every kind of stored picture counts', async () => {
+  const id = '64b64b64b64b64b64b64b64b', seen: unknown[] = [];
+  const db = { collection: () => ({ find: (filter: { _id: { $in: unknown[] } }) => { seen.push(...filter._id.$in); return { toArray: async () => [{ _id: filter._id.$in[0], image: 'https://res.cloudinary.com/demo/image/upload/v1/one.jpg' }] }; } }) };
+  const found = await productImages(db as never, { lines: [{ productId: id }, { productId: id }, { productId: 'not-an-id' }] });
+  assert.equal(seen.length, 1); assert.equal(typeof seen[0], 'object'); assert.equal(String(seen[0]), id);
+  assert.match(found.get(id) ?? '', /w_240,h_240.*one\.jpg$/);
+});
+
+test('the confirmation and dispatch emails show progress and carry order markup without personal details', () => {
+  const view = emailOrder(order, images);
+  const confirmation = customerOrderEmail(view, { origin: 'https://alminapharmacy.com' });
+  assert.ok(confirmation.html.includes('Received') && confirmation.html.includes('On its way') && confirmation.html.includes('View your order') && confirmation.html.includes('https://alminapharmacy.com/account/orders'));
+  const blocks = (html: string) => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map(match => JSON.parse(match[1]!));
+  const [placed] = blocks(confirmation.html);
+  assert.equal(placed['@type'], 'Order'); assert.equal(placed.orderNumber, 'OD7001'); assert.equal(placed.price, '250.00'); assert.equal(placed.orderStatus, 'http://schema.org/OrderProcessing');
+  assert.equal(placed.acceptedOffer[0].eligibleQuantity.value, 2);
+  const dispatch = customerUpdateEmail(view, { kind: 'dispatch', changes: [], differenceMinor: 0, origin: 'https://alminapharmacy.com' });
+  const [[transit, parcel]] = blocks(dispatch.html);
+  assert.equal(transit.orderStatus, 'http://schema.org/OrderInTransit'); assert.equal(parcel['@type'], 'ParcelDelivery'); assert.equal(parcel.deliveryAddress.addressLocality, 'Al Ghubb');
+  for (const mail of [confirmation, dispatch]) for (const secret of ['0501234567', 'sara@example.com', 'Sea View']) assert.ok(!mail.html.match(/ld\+json">[^]*?<\/script>/g)!.join('').includes(secret), secret);
+  // A hostile product name can neither close the markup element nor reach the page unescaped.
+  const hostile = customerOrderEmail(emailOrder({ ...order, lines: [{ productId: 'p1', name: '</script><img src=x onerror=1>', quantity: 1 }] }), { origin: 'https://alminapharmacy.com' });
+  assert.equal((hostile.html.match(/<\/script>/g) ?? []).length, 1); assert.ok(!hostile.html.includes('<img src=x'));
 });
