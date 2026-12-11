@@ -26,3 +26,8 @@ export function windowedReadPolicy(tag: string, seconds = storefrontCacheSeconds
   if (!seconds) return { cache: 'no-store' as const };
   return { cache: 'force-cache' as const, next: { revalidate: seconds, tags: [tag] }, headers: { 'x-almina-cache-window': String(Math.floor(now / (seconds * 1000))) } };
 }
+/** A second read for a cached page whose first answer was degraded. A cached page may not use `no-store` (Next fails the render),
+ *  so this has its own cache key and the shortest lifetime, which also makes the page regenerate again straight away. */
+export function retryReadPolicy(tag: string, now = Date.now()) {
+  return { cache: 'force-cache' as const, next: { revalidate: 1, tags: [tag] }, headers: { 'x-almina-cache-window': `retry-${now}` } };
+}

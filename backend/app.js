@@ -32,11 +32,14 @@ function createLegacyApp(options) {
     res.status(ready ? 200 : 503).set('Cache-Control', 'no-store').json({ status: ready ? 'ready' : 'unavailable',
       commitSha: /^[a-f0-9]{40}$/.test(sha ?? '') ? sha : null });
   }));
+  const logger = options.logger ?? domain.createLogger({ service: 'api', environment: options.development ? 'development' : 'production', level: 'warn' });
   // Additive API ownership: one persistent listener, pool, outbox lifecycle and metrics window.
   const versioned = domain.createVersionedApp({ getDb,
     database: { mode: 'enabled', checkReadiness: () => domain.retainedReadiness(getDb, app.locals.draining) },
-    logger: options.logger ?? domain.createLogger({ service: 'api', environment: options.development ? 'development' : 'production', level: 'warn' }),
+    logger, webApiSecret: options.webApiSecret,
     webOrigins: options.origins, development: options.development, trustProxy: Array.isArray(options.trustProxy) ? options.trustProxy : [],
+    // Unset in production, which keeps the API's own quota. Browser tests raise it: all their traffic is one address.
+    rateLimit: options.rateLimit,
     draining: () => app.locals.draining, metrics: app.locals.operationsMetrics, observeRequests: false, commerceTelemetryEnabled: options.commerceTelemetryEnabled === true,
     onOrderCreated: order => app.locals.io?.emit('newOrder', { _id: order.id, orderId: order.orderId }),
     location: options.location,
@@ -45,7 +48,7 @@ function createLegacyApp(options) {
   app.locals.stripePayments = versioned.locals.stripePayments;
   app.use('/api/v1', (req, res, next) => { req.url = '/api/v1' + req.url; versioned(req, res, next); });
   app.use((_req, res, next) => app.locals.draining ? res.status(503).set('Retry-After', '30').json({ error: 'Service draining' }) : next());
-  installBoundary(app, { ...options, auth });
+  installBoundary(app, { ...options, auth, quota: domain.createCallerQuota({ secret: options.webApiSecret, logger }) });
   app.use('/api/recovery', express.json({ limit: '4mb', inflate: false }));
   app.use('/api/catalog-import', express.json({ limit: '4mb', inflate: false }));
   // Enrichment files: up to 1 MB of CSV inside JSON on preview, and the confirmed change list on apply.

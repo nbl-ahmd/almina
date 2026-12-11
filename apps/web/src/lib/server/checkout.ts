@@ -8,6 +8,7 @@ import { getWebEnvironment } from './env';
 import { orderSourcePermitted, sendCheckout } from '../attribution/gateway';
 import { revalidateTag } from 'next/cache';
 import { catalogContentTags } from '../catalog/cache-policy';
+import { serverIdentity, visitorIdentity } from '@almina/config/web-identity';
 
 const headers = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' };
 const checkout = checkoutInputSchema.extend({ acceptedQuoteHash: z.string().regex(/^[a-f0-9]{64}$/) });
@@ -47,7 +48,7 @@ export async function checkoutRequest(request: Request, quoteOnly: boolean | 'lo
     const target = new URL(stripeAction ? '/api/v1/payments/stripe/'+stripeAction : locationOnly ? (coverageOnly ? '/api/v1/checkout/coverage' : '/api/v1/checkout/location') : quoteRequest ? '/api/v1/checkout/quote' : '/api/v1/checkout', env.API_ORIGIN);
     const result = await sendCheckout(parsed.data, data => fetch(target, {
       method: 'POST', cache: 'no-store', redirect: 'error', credentials: 'omit',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Origin: env.WEB_ORIGIN, 'X-CSRF-Protection': '1', ...(customerToken?{Cookie:customerName+'='+customerToken}:{}) },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Origin: env.WEB_ORIGIN, 'X-CSRF-Protection': '1', ...(customerToken?{Cookie:customerName+'='+customerToken}:{}), ...visitorIdentity(request.headers) },
       body: JSON.stringify(data), signal: AbortSignal.timeout(15000),
     }));
     const body: unknown = await result.json();
@@ -74,7 +75,7 @@ export async function stripeCheckoutMode():Promise<'off'|'test'|'live'>{
   if(env.STRIPE_TEST_ENABLED)return 'test';
   if(env.APP_ENV!=='production')return 'off';
   try{
-    const response=await fetch(new URL('/api/v1/payments/stripe/availability',env.API_ORIGIN),{cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(3000)});
+    const response=await fetch(new URL('/api/v1/payments/stripe/availability',env.API_ORIGIN),{cache:'no-store',redirect:'error',credentials:'omit',signal:AbortSignal.timeout(3000),headers:serverIdentity()});
     const parsed=z.object({data:z.object({available:z.boolean(),testMode:z.boolean()})}).safeParse(await response.json());
     return response.ok&&parsed.success&&parsed.data.data.available&&!parsed.data.data.testMode?'live':'off';
   }catch{return 'off';}

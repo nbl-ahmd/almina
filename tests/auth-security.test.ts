@@ -49,6 +49,17 @@ test('retained uptime ping bypasses authentication and database work', async () 
   });
 });
 
+test('the mounted API keeps its 120 a minute quota unless the host passes another', async () => {
+  for (const [rateLimit, allowed] of [[undefined, 120], [200, 200]] as const) {
+    const app = createLegacyApp({ origins: [], development: true, routers: {}, rateLimit, getCommerceDb: async () => undefined });
+    await serve(app, async origin => {
+      const status = async () => (await fetch(origin + '/api/v1/nothing-here')).status;
+      for (let sent = 0; sent < allowed; sent++) assert.notEqual(await status(), 429);
+      assert.equal(await status(), 429);
+    });
+  }
+});
+
 test('every legacy privileged route rejects anonymous HTTP requests, including multipart, before any database/provider work', async t => {
   let reached = 0;
   const auth = createAuthService(async () => { reached++; assert.fail('anonymous auth must not access DB'); });

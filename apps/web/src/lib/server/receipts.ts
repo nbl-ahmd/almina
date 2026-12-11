@@ -1,8 +1,9 @@
 import 'server-only';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { apiErrorSchema, successSchema, vatReceiptSchema, type VatReceipt } from '@almina/contracts';
 import { getWebEnvironment } from './env';
 import { sessionHeader } from './admin/gateway';
+import { visitorIdentity } from '@almina/config/web-identity';
 
 export type ReceiptResult = { kind: 'ok'; receipt: VatReceipt } | { kind: 'not-ready' | 'sign-in' | 'not-found' | 'unavailable' };
 
@@ -13,7 +14,7 @@ async function read(path: string, cookie: string): Promise<ReceiptResult> {
   try {
     const response = await fetch(new URL('/api/v1' + path, env.API_ORIGIN), {
       cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(12000),
-      headers: { Accept: 'application/json', origin: env.WEB_ORIGIN, 'x-csrf-protection': '1', ...(cookie ? { cookie } : {}) },
+      headers: { Accept: 'application/json', origin: env.WEB_ORIGIN, 'x-csrf-protection': '1', ...(cookie ? { cookie } : {}), ...visitorIdentity(await headers()) },
     });
     const body: unknown = await response.json().catch(() => null);
     if (response.ok) {

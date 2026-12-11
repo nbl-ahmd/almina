@@ -4,6 +4,7 @@ import { revalidateTag } from 'next/cache';
 import { catalogContentTags, windowedReadPolicy } from '../../../../lib/catalog/cache-policy';
 import { getWebEnvironment } from '../../../../lib/server/env';
 import { currentIdentity, sessionHeader } from '../../../../lib/server/admin/gateway';
+import { serverIdentity, visitorIdentity } from '@almina/config/web-identity';
 const privateHeaders={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
 async function handle(request:NextRequest,{params}:{params:Promise<{path:string[]}>}) {
   const path=(await params).path.join('/');
@@ -24,7 +25,7 @@ async function handle(request:NextRequest,{params}:{params:Promise<{path:string[
     const customerName=env.APP_ENV==='development'?'almina_customer':'__Host-almina_customer';
     const tokens=path==='coupon-preview'?request.cookies.getAll(customerName):[];
     const customer=tokens.length===1&&/^[A-Za-z0-9_-]{43}$/.test(tokens[0]!.value)?customerName+'='+tokens[0]!.value:'';
-    const response=await fetch(new URL(target+request.nextUrl.search,env.API_ORIGIN),{method:request.method,redirect:'error',...policy,signal:AbortSignal.timeout(10000),headers:shared?{Accept:'application/json',...cacheHeaders}:{'Content-Type':'application/json',origin:env.WEB_ORIGIN,'x-csrf-protection':'1',...(admin?{cookie:await sessionHeader()}:customer?{cookie:customer}:{})},...(body?{body}:{})});
+    const response=await fetch(new URL(target+request.nextUrl.search,env.API_ORIGIN),{method:request.method,redirect:'error',...policy,signal:AbortSignal.timeout(10000),headers:shared?{Accept:'application/json',...cacheHeaders,...serverIdentity()}:{...visitorIdentity(request.headers),'Content-Type':'application/json',origin:env.WEB_ORIGIN,'x-csrf-protection':'1',...(admin?{cookie:await sessionHeader()}:customer?{cookie:customer}:{})},...(body?{body}:{})});
     // A saved change must be visible to shoppers at once; a cache failure never turns a committed write into an error.
     if(admin&&request.method==='POST'&&response.ok){try{revalidateTag(catalogContentTags.growth,{expire:0});}catch{console.error('Storefront content cache refresh failed');}}
     return NextResponse.json(await response.json(),{status:response.status,headers:privateHeaders});

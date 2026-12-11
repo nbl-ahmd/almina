@@ -5,6 +5,7 @@ import { quoteDtoSchema } from '@almina/contracts';
 import { catalogContentTags } from '../../../../lib/catalog/cache-policy';
 import { getWebEnvironment } from '../../../../lib/server/env';
 import { boundedBody } from '../../../../lib/server/bounded-body';
+import { visitorIdentity } from '@almina/config/web-identity';
 const headers={'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow'};
 async function handle(request:NextRequest,{params}:{params:Promise<{path:string[]}>}){
  const path=(await params).path.join('/'),env=getWebEnvironment(),admin=path.startsWith('admin/');
@@ -17,7 +18,7 @@ async function handle(request:NextRequest,{params}:{params:Promise<{path:string[
  const values=request.cookies.getAll(name);if(values.length!==1||!/^[A-Za-z0-9_-]{43}$/.test(values[0]!.value))return NextResponse.json({error:'Sign in required'},{status:401,headers});
  try{
   const body=request.method==='POST'?await boundedBody(request,64000):undefined;
-  const upstream=await fetch(new URL('/api/v1/'+(admin?'admin/wholesale/'+path.slice(6):'wholesale/'+path)+request.nextUrl.search,env.API_ORIGIN),{method:request.method,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000),headers:{cookie:name+'='+values[0]!.value,origin:env.WEB_ORIGIN,'x-csrf-protection':'1','Content-Type':'application/json'},...(body?{body}:{})});
+  const upstream=await fetch(new URL('/api/v1/'+(admin?'admin/wholesale/'+path.slice(6):'wholesale/'+path)+request.nextUrl.search,env.API_ORIGIN),{method:request.method,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000),headers:{cookie:name+'='+values[0]!.value,origin:env.WEB_ORIGIN,'x-csrf-protection':'1','Content-Type':'application/json',...visitorIdentity(request.headers)},...(body?{body}:{})});
   const result=await upstream.json();
   if(!upstream.ok)return NextResponse.json({error:'Unable to complete this request.',code:result.error?.code},{status:upstream.status,headers});
   if(path==='quote'){const quote=quoteDtoSchema.parse(result.data);return NextResponse.json({data:quote,quoteHash:createHash('sha256').update(JSON.stringify(quote)).digest('hex')},{headers});}

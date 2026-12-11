@@ -3,12 +3,13 @@ import { publicSitemapCache } from '../security/request-work';
 import { sitemapPageSchema, successSchema } from '@almina/contracts';
 import { getWebEnvironment } from './env';
 import { categoryPath, productPath } from '../catalog/model';
+import { serverIdentity } from '@almina/config/web-identity';
 
 export type SitemapKind = 'products' | 'categories';
 export async function sitemapPage(kind: SitemapKind, cursor?: string) {
   const query = new URLSearchParams({ kind, ...(cursor ? { cursor } : {}) });
   const read = (search: string) => fetch(new URL(`/api/v1/catalog/sitemap?${search}`, getWebEnvironment().API_ORIGIN), {
-    cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' },
+    cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json', ...serverIdentity() },
   });
   let response = await read(`${query}&lastmod=true`);
   // An API that predates modification dates rejects the unknown parameter; the sitemap still matters more than the dates.

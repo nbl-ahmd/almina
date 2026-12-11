@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { currentIdentity, sessionHeader } from "../../../../lib/server/admin/gateway";
 import { getWebEnvironment } from "../../../../lib/server/env";
+import { visitorIdentity } from "@almina/config/web-identity";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
     const env = getWebEnvironment();
     const lastEventId = request.headers.get("last-event-id");
     const upstream = await fetch(`${env.LEGACY_API_ORIGIN}/api/orders/events`, {
-      headers: { cookie: await sessionHeader(), origin: env.WEB_ORIGIN, ...(lastEventId && /^[a-f0-9]{8}\.\d{1,12}$/.test(lastEventId) ? { "last-event-id": lastEventId } : {}) },
+      headers: { cookie: await sessionHeader(), origin: env.WEB_ORIGIN, ...visitorIdentity(request.headers), ...(lastEventId && /^[a-f0-9]{8}\.\d{1,12}$/.test(lastEventId) ? { "last-event-id": lastEventId } : {}) },
       cache: "no-store",
       redirect: "manual",
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(RELAY_MS)]),

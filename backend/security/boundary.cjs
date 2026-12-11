@@ -17,7 +17,7 @@ function verifyWebhook(req, secret) {
   const expected = createHmac('sha256', secret).update(req.rawBody).digest();
   if (!timingSafeEqual(expected, Buffer.from(signature.slice(7), 'hex'))) throw fail(403, 'FORBIDDEN');
 }
-function installBoundary(app, { auth, origins, development = false, webhookSecret, trustProxy = false }) {
+function installBoundary(app, { auth, origins, development = false, webhookSecret, trustProxy = false, quota = (_name, limit) => ({ limit }) }) {
   app.disable('x-powered-by');
   app.set('query parser', 'simple');
   app.set('trust proxy', trustProxy);
@@ -41,8 +41,8 @@ function installBoundary(app, { auth, origins, development = false, webhookSecre
   // Fixed read-only live status endpoints cannot spend the allowance needed to save an order.
   // Both pools remain IP bounded before authentication; all existing RBAC still runs below.
   const liveRead = req => { const path = req.originalUrl.split('?')[0]; return (['GET','HEAD'].includes(req.method) && /^\/api\/(?:auth\/me|orders\/(?:receiving|events(?:\/stream)?|notifications))\/?$/i.test(path)) || (req.method === 'POST' && /^\/api\/orders\/events\/ticket\/?$/i.test(path)); };
-  app.use('/api', rateLimit({ windowMs:60000,limit:240,standardHeaders:'draft-8',legacyHeaders:false,skip:req=>!liveRead(req) }));
-  app.use('/api', rateLimit({ windowMs:60000,limit:120,standardHeaders:'draft-8',legacyHeaders:false,skip:liveRead }));
+  app.use('/api', rateLimit({ windowMs:60000,standardHeaders:'draft-8',legacyHeaders:false,skip:req=>!liveRead(req),...quota('legacy-live',240) }));
+  app.use('/api', rateLimit({ windowMs:60000,standardHeaders:'draft-8',legacyHeaders:false,skip:liveRead,...quota('legacy',120) }));
   app.post('/api/auth/login', rateLimit({ windowMs: 15 * 60000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false }));
   app.use('/api', wrap(async (req, res, next) => {
     const route = lookupPolicy(req.method, req.originalUrl.split('?')[0]);

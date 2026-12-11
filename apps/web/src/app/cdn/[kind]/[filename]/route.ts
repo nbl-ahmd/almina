@@ -1,5 +1,6 @@
 import { getWebEnvironment } from '../../../../lib/server/env';
 import { legacyMediaResponse } from '../../../../lib/catalog/legacy-media';
+import { serverIdentity } from '@almina/config/web-identity';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -7,7 +8,7 @@ async function respond(request:Request){
  const env=getWebEnvironment();
  let mapped:string|undefined,resolverReady=false;
  try{const lookup=new URL('/api/v1/catalog/legacy-media',env.API_ORIGIN);lookup.searchParams.set('path',new URL(request.url).pathname);
- const result=await fetch(lookup,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(3000)});
+ const result=await fetch(lookup,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(3000),headers:serverIdentity()});
  if(result.ok){resolverReady=true;const body=await result.json();const target=body?.data?.target;if(typeof target==='string'){const url=new URL(target);if(url.protocol==='https:'&&url.hostname==='res.cloudinary.com'&&url.pathname.startsWith(`/${env.CLOUDINARY_CLOUD_NAME}/image/upload/v`)&&!url.search&&!url.hash&&!url.username&&!url.password&&!url.port)mapped=url.href;}}
  // Older API deployments have no resolver; keep old image URLs available during rollout.
  }catch{/* Mapping failure retains existing compatibility delivery. */}

@@ -2,6 +2,7 @@ import { readCategory, categoryHref, productPath } from './catalog/model';
 import { brandSlug } from './catalog/merchandising';
 import { buildCategoryTree, nodeHref, readTaxonomyData } from './catalog/taxonomy';
 import type { KnownPublicPaths } from './public-cache';
+import { serverIdentity } from '@almina/config/web-identity';
 
 /** The category and brand addresses the catalogue has, for the proxy's check that a request may use a cached twin.
  *  Kept in memory for a minute (the proxy cannot use the data cache). A false "known" costs one cached 404 per address; a false
@@ -14,7 +15,7 @@ let failedAt = 0;
 let inflight: Promise<KnownPublicPaths | null> | null = null;
 
 async function json(url: URL, fetcher: typeof fetch): Promise<unknown> {
-  const response = await fetcher(url, { headers: { Accept: 'application/json' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
+  const response = await fetcher(url, { headers: { Accept: 'application/json', ...serverIdentity() }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(timeoutMs) });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error('unavailable');
   return response.json();
@@ -71,7 +72,7 @@ async function loadProducts(api: string, fetcher: typeof fetch): Promise<Readonl
     // Out of time: what was read is still all true, the rest simply renders per request.
     if (page > 0 && Date.now() >= deadline) return paths;
     const url = new URL('/api/v1/catalog/sitemap', api); url.searchParams.set('kind', 'products'); if (cursor) url.searchParams.set('cursor', cursor);
-    const response = await fetcher(url, { headers: { Accept: 'application/json' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(Math.max(200, Math.min(timeoutMs, deadline - Date.now()))) });
+    const response = await fetcher(url, { headers: { Accept: 'application/json', ...serverIdentity() }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(Math.max(200, Math.min(timeoutMs, deadline - Date.now()))) });
     if (!response.ok) throw new Error('unavailable');
     const result = productPathsFrom(await response.json());
     for (const path of result.paths) paths.add(path);

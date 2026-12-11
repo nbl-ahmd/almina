@@ -206,3 +206,11 @@ test('product addresses: every sitemap path is exactly the page address, paged, 
   assert.equal(cachedRouteFor(enabled, 'GET', '/products/daily-care-cream--pr-0001/extra', new URLSearchParams(), known as never), null);
   assert.equal(cachedRouteFor(enabled, 'POST', '/products/daily-care-cream--pr-0001', new URLSearchParams(), known as never), null);
 });
+
+test('the retry for a degraded search is something a cached page is allowed to ask for', async () => {
+  const { retryReadPolicy, windowedReadPolicy } = await import('../apps/web/src/lib/catalog/cache-policy');
+  const retry = retryReadPolicy('catalog:products', 5);
+  // `no-store` or revalidate 0 here fails the whole page render with a 500.
+  assert.equal(retry.cache, 'force-cache'); assert.ok(retry.next.revalidate > 0);
+  assert.notDeepEqual(retry.headers, windowedReadPolicy('catalog:products', 300, 5).headers);
+});
