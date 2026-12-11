@@ -28,22 +28,31 @@ const share = (amount: number, part: number, whole: number) => Number((BigInt(am
 /** Amounts for the quantities that will be supplied, always worked out from the original order so rounding cannot drift.
  *  Unit prices, VAT rates and the delivery fee are the ones the customer accepted: a shortage never makes them pay more. */
 export function adjustQuote(ordered: Quote, quantities: ReadonlyMap<string, number>): Quote {
-  const lines = ordered.lines.flatMap(line => {
+  const kept = ordered.lines.flatMap(line => {
     const quantity = quantities.get(line.productId) ?? line.quantity;
     if (!Number.isInteger(quantity) || quantity < 0 || quantity > line.quantity) throw new RangeError('Invalid supplied quantity');
     if (quantity === 0) return [];
-    if (quantity === line.quantity) return [line];
     const base = line.salePriceMinor ?? line.unitPriceMinor;
-    const voucher = line.voucherDiscountMinor === undefined ? undefined : share(line.voucherDiscountMinor, quantity, line.quantity);
-    const coupon = line.couponDiscountMinor === undefined ? undefined : share(line.couponDiscountMinor, quantity, line.quantity);
-    const charged = Math.max(0, base * quantity - (voucher ?? 0) - (coupon ?? 0));
+    const coupon = line.couponDiscountMinor === undefined ? undefined : quantity === line.quantity ? line.couponDiscountMinor : share(line.couponDiscountMinor, quantity, line.quantity);
+    return [{ line, quantity, base, coupon, room: Math.max(0, base * quantity - (coupon ?? 0)) }];
+  });
+  if (!kept.length) throw new RangeError('At least one item must be supplied');
+  if (kept.length === ordered.lines.length && kept.every(item => item.quantity === item.line.quantity)) return ordered;
+  // A reward voucher is credit the customer has already spent, so all of it stays on what is still supplied.
+  const room = kept.reduce((total, item) => total + item.room, 0), credit = Math.min(ordered.voucher?.discountMinor ?? 0, room);
+  const vouchers = kept.map(item => room ? Number(BigInt(credit) * BigInt(item.room) / BigInt(room)) : 0);
+  for (let index = 0, left = credit - vouchers.reduce((total, value) => total + value, 0); left > 0; index = (index + 1) % kept.length) {
+    if (vouchers[index]! < kept[index]!.room) { vouchers[index]! += 1; left -= 1; }
+  }
+  const lines = kept.map(({ line, quantity, coupon, room: before }, index) => {
+    const voucher = ordered.voucher ? vouchers[index]! : undefined;
+    const charged = before - (voucher ?? 0);
     // The checkout rule: VAT rounded once per line, half up; inclusive VAT is inside the charge.
     const denominator = ordered.vatMode === 'inclusive' ? 10000 + line.taxRateBps : 10000;
     const taxMinor = Number((BigInt(charged) * BigInt(line.taxRateBps) + BigInt(Math.floor(denominator / 2))) / BigInt(denominator));
-    return [{ ...line, quantity, ...(voucher === undefined ? {} : { voucherDiscountMinor: voucher }), ...(coupon === undefined ? {} : { couponDiscountMinor: coupon }),
-      taxMinor, discountMinor: line.unitPriceMinor * quantity - charged, lineTotalMinor: charged + (ordered.vatMode === 'exclusive' ? taxMinor : 0) }];
+    return { ...line, quantity, ...(voucher === undefined ? {} : { voucherDiscountMinor: voucher }), ...(coupon === undefined ? {} : { couponDiscountMinor: coupon }),
+      taxMinor, discountMinor: line.unitPriceMinor * quantity - charged, lineTotalMinor: charged + (ordered.vatMode === 'exclusive' ? taxMinor : 0) };
   });
-  if (!lines.length) throw new RangeError('At least one item must be supplied');
   const sum = (pick: (line: Quote['lines'][number]) => number) => lines.reduce((total, line) => total + pick(line), 0);
   const { coupon, voucher, ...rest } = ordered;
   const couponDiscount = sum(line => line.couponDiscountMinor ?? 0);

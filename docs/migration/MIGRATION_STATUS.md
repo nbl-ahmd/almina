@@ -11,7 +11,7 @@ unit must remain; supplying nothing is still a cancellation.
 - **Additive data.** `lines`, `totals`, `cartItems` and `customer` stay as ordered. The new `adjustment` field holds the supplied
   totals, the difference, and a history with actor and time. Everything about money, stock held and goods delivered reads through
   `effectiveOrder`: dispatch bill check, VAT receipt, restocking, rewards, reports, staff and customer views.
-- **Amounts** are recalculated from the original order: same unit prices, VAT rates and delivery fee; discounts kept in proportion,
+- **Amounts** are recalculated from the original order: same unit prices, VAT rates and delivery fee; coupons kept in proportion and reward vouchers kept whole,
   rounded in the customer's favour.
 - **Stock** is not changed: the missing units are not on the shelf. Staff correct wrong stock in Products.
 - **Card refunds** are requested in the dispatch transaction (`payment.partialRefund`) and sent right after, with the reconciler
