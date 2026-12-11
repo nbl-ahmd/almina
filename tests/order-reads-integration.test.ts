@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { MongoClient, ObjectId } from 'mongodb';
 import { retainedOrderDetail, retainedOrderList } from '../apps/api/src/modules/orders/compatibility-reads';
+import { project } from '../apps/web/src/lib/admin/policy';
+import { orderLinePhoto } from '../apps/web/src/lib/admin/order-lines';
 const uri = process.env.COMMERCE_TEST_URI;
 assert.ok(uri || process.env.REQUIRE_DATABASE_TESTS !== '1', 'Disposable database is required');
 test('maintained retained order reads preserve snapshots, historical totals/missing refs, flag parity and bounded city-authorized pages', { skip: !uri }, async () => {
@@ -26,6 +28,15 @@ test('maintained retained order reads preserve snapshots, historical totals/miss
     assert.ok(!JSON.stringify(old).includes('private'));
     const maintained = await retainedOrderDetail(db, String(freshId), {}, staff);
     assert.equal(maintained.customer.totalAmount, 20); assert.equal(maintained.cartItems[0]._id.name, 'Immutable purchased name'); assert.equal(maintained.cartItems[0]._id.price, 20);
+    // Staff see the current picture beside the recorded line, through the web's field allowlist; nothing else is read from the catalogue.
+    await db.collection('products').updateOne({ _id: productId }, { $set: { image: 'single.png', cloudinaryImages: ['https://res.cloudinary.com/synthetic/image/upload/pack.png'] } });
+    const pictured = (await retainedOrderDetail(db, String(freshId), {}, staff)).cartItems[0];
+    assert.equal(pictured._id.name, 'Immutable purchased name'); assert.equal(pictured._id.price, 20); assert.equal(pictured.lineTotalMinor, 2000);
+    assert.ok(!JSON.stringify(pictured).includes('private'));
+    assert.equal(orderLinePhoto((project(JSON.parse(JSON.stringify(pictured)))) as Record<string, unknown>), 'https://res.cloudinary.com/synthetic/image/upload/pack.png');
+    assert.equal((await retainedOrderList(db, {}, staff)).find(order => order.orderId === 'FRESH')!.cartItems[0]._id.image, null);
+    await db.collection('products').deleteOne({ _id: productId });
+    assert.equal(orderLinePhoto((await retainedOrderDetail(db, String(freshId), {}, staff)).cartItems[0]), null);
     await assert.rejects(retainedOrderDetail(db, String(freshId), {}, { ...staff, cities: [] }), { status: 404 });
     await assert.rejects(retainedOrderDetail(db, String(freshId), {}, { ...staff, cities: ['City B'] }), { status: 404 });
     await db.collection('orders').insertMany([

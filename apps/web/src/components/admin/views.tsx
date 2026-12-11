@@ -19,6 +19,7 @@ import { AdminForm, type Field } from "./forms";
 import { Badge, Card, PageHeader, buttonVariants, orderStatusTone } from "./ui";
 import { orderLinePresentation } from '../../lib/admin/order-lines';
 import Link from './link';
+import { PhotoIcon } from '@heroicons/react/24/outline';
 import type { Taxonomy } from '@almina/contracts';
 export function record(value: unknown): AdminRecord {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -508,12 +509,24 @@ function orderTime(value: unknown): string {
   const time = typeof value === "string" ? Date.parse(value) : NaN;
   return Number.isFinite(time) ? new Date(time).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Dubai" }) : display(value);
 }
+/** The picture staff compare with the pack on the shelf. It opens larger in a new tab. */
+function OrderLineProduct({ name, photo }: { name: string; photo: string | null }) {
+  const frame = "grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-white text-faint";
+  return <span className="inline-flex items-center gap-3 text-left">
+    {photo ? <a href={photo} target="_blank" rel="noreferrer" className={frame} aria-label={`Open picture of ${name}`}><img src={photo} alt="" width={64} height={64} loading="lazy" className="size-full object-contain" /></a>
+      : <span className={frame} title="No picture"><PhotoIcon className="size-6" aria-hidden="true" /></span>}
+    <span className="min-w-0">{name}</span>
+  </span>;
+}
 export function OrderDetail({
   order,
+  photos,
   admin,
   branches,
 }: {
   order: AdminRecord;
+  /** One picture address for each order line, in line order. */
+  photos?: (string | null)[];
   admin: boolean;
   branches?:OrderRouting['branches']|undefined;
 }) {
@@ -547,11 +560,12 @@ export function OrderDetail({
             ? "Recorded order lines"
             : "Historical lines (current product labels; original snapshots unavailable)"
         }
-        data={rows(order.cartItems).map((line) =>
-          orderLinePresentation(line, order.snapshotAvailable === true),
-        )}
+        data={rows(order.cartItems).map((line, index) => ({
+          ...orderLinePresentation(line, order.snapshotAvailable === true),
+          photo: photos?.[index] ?? null,
+        }))}
         columns={[
-          { key: "_id.name", label: "Product" },
+          { key: "_id.name", label: "Product", render: (line) => <OrderLineProduct name={display(record(line._id).name)} photo={typeof line.photo === "string" ? line.photo : null} /> },
           { key: "variantLabel", label: "Selected option" },
           { key: "quantity", label: "Quantity", align: "end" },
           {

@@ -74,6 +74,21 @@ async function compatibilityViews(db: Db, orders: Document[]) {
     _id: productById.get(String(item?._id)) ?? item?._id ?? null, quantity: item?.quantity,
   })) }));
 }
+/** Staff pick by sight, so recorded lines get the product's current pictures and nothing else from the catalogue:
+ *  names and amounts stay as ordered. A product that no longer exists has no picture, and an unreadable catalogue
+ *  never stops the order itself from opening. */
+async function withLinePhotos(db: Db, order: Document): Promise<Document> {
+  if (!order.snapshotAvailable) return order; // Historical lines already carry the current product.
+  const ids = [...new Set<string>(order.cartItems.map((item: Document) => String(item._id._id)))].filter(id => /^[a-f0-9]{24}$/i.test(id));
+  if (!ids.length) return order;
+  let products: Document[];
+  try {
+    products = await db.collection('products').find({ _id: { $in: ids.map(id => new ObjectId(id)) } },
+      { ...queryOptions, projection: { _id: 1, image: 1, images: 1, cloudinaryImages: 1 } }).limit(ids.length).toArray();
+  } catch { return order; }
+  const photos = new Map(products.map(({ _id, ...pictures }) => [String(_id), pictures]));
+  return { ...order, cartItems: order.cartItems.map((item: Document) => ({ ...item, _id: { ...item._id, ...photos.get(String(item._id._id)) } })) };
+}
 /** The stored decision is presented as `routing`; the raw stamp (with its trace) stays server-side. */
 function withRouting(order: Document, policy: Awaited<ReturnType<typeof readOrderRouting>>): Document {
   const { branchRouting: _stamp, ...rest } = order; void _stamp;
@@ -94,5 +109,5 @@ export async function retainedOrderDetail(db: Db, value: unknown, raw: unknown, 
   const doc = await db.collection('orders').findOne(placedOnly({ ...await branchOrderFilter(db, staff, orderFilter({ limit: 1 }, staff)), _id: new ObjectId(String(value)) }), { ...queryOptions, projection: orderDetailProjection });
   if (!doc) throw new HttpError(404, 'NOT_FOUND');
   const fulfilment = orderFulfilment(doc);
-  return { ...withRouting((await compatibilityViews(db, [doc]))[0]!, await readOrderRouting(db)), ...(fulfilment ? { fulfilment } : {}) };
+  return { ...withRouting(await withLinePhotos(db, (await compatibilityViews(db, [doc]))[0]!), await readOrderRouting(db)), ...(fulfilment ? { fulfilment } : {}) };
 }

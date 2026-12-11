@@ -11,3 +11,10 @@ export function orderLinePresentation(line: AdminRecord, snapshotAvailable: bool
       ? `${BigInt(total) / 100n}.${String(BigInt(total) % 100n).padStart(2, '0')}` : null,
   };
 }
+
+/** The stored picture reference for a line, chosen in the same order as the admin product list. */
+export function orderLinePhoto(line: AdminRecord): string | null {
+  const product = line._id && typeof line._id === 'object' ? line._id as AdminRecord : {};
+  const first = (value: unknown) => (Array.isArray(value) ? value : [value]).find((entry): entry is string => typeof entry === 'string' && entry !== '');
+  return first(product.cloudinaryImages) ?? first(product.image) ?? first(product.images) ?? null;
+}

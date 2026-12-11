@@ -1,3 +1,4 @@
+import { orderLinePhoto } from '../../../../../lib/admin/order-lines';
 import { NotificationCenter } from '../../../../../components/admin/notification-center';
 import { heroArtwork, sizeLabel } from '../../../../../lib/storefront/artwork';
 import { BranchWorkspaceView } from '../../../../../components/admin/branch-workspace';
@@ -74,6 +75,10 @@ function thumbnail(image: string | null): string | null {
   const cdn = cloudinaryImage(image, getWebEnvironment().CLOUDINARY_CLOUD_NAME);
   if (cdn) return cdn;
   return /^[A-Za-z0-9_.-]+$/.test(image) ? `${getWebEnvironment().LEGACY_API_ORIGIN}/api/products/images/${image}` : null;
+}
+/** A small copy of a stored picture, so an order does not download full-size photos. */
+function linePicture(image: string | null): string | null {
+  return thumbnail(image)?.replace('/image/upload/', '/image/upload/c_limit,w_480,h_480,f_auto,q_auto/') ?? null;
 }
 const PAGE_SIZE = 25;
 /** Small pictures for the category manager: storage addresses with a size transformation, or the legacy media origin. */
@@ -446,7 +451,7 @@ export default async function AdminPage({
   if(section==='delivery-zones')await adminRedirect('/admin/branches');
   if (section === "orders") {
     if (detail)
-      { const order=record(await adminRead(`orders/${detail}`));const setup=user.role==='admin'?record(await adminRead('auth/order-routing')):null;return <OrderDetail order={order} admin={user.role==='admin'} branches={setup?.branches as Parameters<typeof OrderDetail>[0]['branches']} />; }
+      { const order=record(await adminRead(`orders/${detail}`));const setup=user.role==='admin'?record(await adminRead('auth/order-routing')):null;return <OrderDetail order={order} photos={rows(order.cartItems).map(line=>linePicture(orderLinePhoto(line)))} admin={user.role==='admin'} branches={setup?.branches as Parameters<typeof OrderDetail>[0]['branches']} />; }
     // Status is a presentation filter; city authorization is always applied by the API.
     const [orderPage, counts, branchChoices] = await Promise.all([
       adminRead("orders", lookahead(qs)).then(value => pageOf(rows(value))),
