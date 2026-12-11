@@ -95,8 +95,10 @@ try {
   });
   // Shop and admin on two host names, neither the address the server listens on, with the admin already moved.
   // It listens on `localhost`: bound to 127.0.0.1, `next start` takes its own proxy rewrites for another site and loops.
+  // IPv4 first: where `localhost` resolves to ::1 (Linux CI), it would otherwise be out of reach at 127.0.0.1.
   const twoHosts = launch([next, 'start', '--hostname', 'localhost', '--port', '4752'], new URL('apps/web/', root), {
     WEB_ORIGIN: 'http://shop.localhost:4752', ADMIN_ORIGIN: 'http://admin.localhost:4752', ADMIN_HOST_MODE: 'moved', API_ORIGIN: 'http://127.0.0.1:4730', LEGACY_API_ORIGIN: 'http://127.0.0.1:4730',
+    NODE_OPTIONS: '--dns-result-order=ipv4first',
   });
   await Promise.all([wait('http://127.0.0.1:4752/cart', twoHosts), wait('http://127.0.0.1:4710/cart', storefront), wait('http://127.0.0.1:4720/admin/login', admin), wait('http://127.0.0.1:4740/checkout', checkout),
     wait('http://127.0.0.1:4750/cart', analytics), wait('http://127.0.0.1:4751/cart', advanced)]);
