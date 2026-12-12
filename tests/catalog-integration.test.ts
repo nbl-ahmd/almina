@@ -38,6 +38,10 @@ test('maintained catalog creation serializes single/batch IDs and rolls back cat
     assert.equal(await db.collection('categories').countDocuments({ name: 'New category' }), 1);
     assert.ok(products.every(value => /^000012\d$|^0000987$/.test(value.barcode)));
     assert.equal((await db.collection('products').findOne({ product_id: 'PD6000' }))!.stock, 7);
+    // Admin-created products start as new goods approved for Google export; the legacy batch leaves both unset.
+    const created = products.filter(value => /^000012\d$/.test(value.barcode));
+    assert.ok(created.length === 4 && created.every(value => value.condition === 'new' && value.googleApproved === true));
+    assert.ok(products.filter(value => value.barcode === '0000987').every(value => value.condition === undefined));
     const previousCounter = await db.collection('catalog_counters').findOne();
     await db.collection('categories').insertMany([{ name: 'Ambiguous' }, { name: 'Ambiguous' }]);
     await assert.rejects(createLegacyCatalogBatch(db, [{ ...batchRow, category: 'Must roll back' }, { ...batchRow, category: 'Ambiguous' }], actor), { code: 'IDEMPOTENCY_CONFLICT' });

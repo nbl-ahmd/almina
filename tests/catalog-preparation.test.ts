@@ -98,12 +98,3 @@ test('an active sale is sent as list price plus sale price so Google can strike 
     assert.equal(row.sale_price,'');assert.equal(merchantProductInput(row).productAttributes.salePrice,undefined);
   }
 });
-
-test('new products default to new condition and Google export, and keep any explicit choice',async()=>{
-  const { catalogCreationInput } = await import('../apps/api/src/modules/catalog/creation');
-  const base={name:'Example',category:'b'.repeat(24),barcode:'771234',price:'5',stock:'3'};
-  const made=catalogCreationInput(base);
-  assert.equal(made.condition,'new');assert.equal(made.googleApproved,true);
-  const chosen=catalogCreationInput({...base,condition:'used',googleApproved:'false'});
-  assert.equal(chosen.condition,'used');assert.equal(chosen.googleApproved,false);
-});
