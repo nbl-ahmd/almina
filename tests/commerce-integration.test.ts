@@ -241,29 +241,61 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       assert.ok(await commerce.checkout(input)); // Aborted attempt did not consume its key.
     });
 
-    await t.test('cancelling records why and queues exactly one customer email; reasons are refused on other changes', async () => {
+    await t.test('every step names who did it; a shared store login must type a name', async () => {
       const productId = await product(5);
       const order = (await commerce.checkout(intent(productId, 1)))!;
-      await assert.rejects(commerce.transition(order.id, { status: 'confirmed', cancelReason: 'out_of_stock' }, admin), { status: 400 });
-      await assert.rejects(commerce.transition(order.id, { status: 'cancelled', cancelReason: 'not-a-reason' }, admin), { status: 400 });
-      await commerce.transition(order.id, { status: 'cancelled', cancelReason: 'out_of_stock', cancelNote: 'Back next week' }, admin);
-      // A repeated press, even with a different reason, changes nothing and sends nothing more.
-      await commerce.transition(order.id, { status: 'cancelled', cancelReason: 'other' }, admin);
+      const store = { ...admin, id: String(new ObjectId()), username: 'store', name: 'Store', role: 'user' as const, accountType: 'branch' as const, branchId: randomUUID() };
+      // A branch login is shared between people, so it cannot confirm anonymously.
+      await assert.rejects(commerce.transition(order.id, { status: 'confirmed' }, { ...admin, accountType: 'branch' as const, role: 'user' as const }), { status: 400 });
+      await commerce.transition(order.id, { status: 'confirmed', handledBy: 'Sara Ali' }, admin);
+      await commerce.transition(order.id, { status: 'packed' }, admin);
       const doc = (await db.collection('orders').findOne({ _id: new ObjectId(order.id) }))!;
-      assert.equal(doc.cancellation.reason, 'out_of_stock'); assert.equal(doc.cancellation.note, 'Back next week');
-      const jobs = await db.collection('order_outbox').find({ orderId: doc._id, type: 'cancellation' }).toArray();
-      assert.equal(jobs.length, 1); assert.equal(jobs[0]!.state, 'pending'); assert.equal(jobs[0]!.staffEmailState, 'skipped');
-      // Cancelling without a reason (older callers) still works and still tells the customer.
-      const plain = (await commerce.checkout(intent(await product(5), 1)))!;
-      await commerce.transition(plain.id, { status: 'cancelled' }, admin);
-      assert.equal(await db.collection('order_outbox').countDocuments({ orderId: new ObjectId(plain.id), type: 'cancellation' }), 1);
+      const history = doc.statusHistory.filter((event: Document) => ['confirmed', 'packed'].includes(event.status));
+      // The typed name is kept; a personal account that leaves it out is recorded under its own name.
+      assert.deepEqual(history.map((event: Document) => event.handledBy), ['Sara Ali', 'Synthetic']);
+      void store;
+    });
+    await t.test('staff can only ask to cancel; an administrator approves or declines, and the customer is emailed once', async () => {
+      const productId = await product(5);
+      const order = (await commerce.checkout(intent(productId, 1)))!;
+      const staff = { ...admin, id: String(new ObjectId()), role: 'user' as const, cities: ['City A'] };
+      const stock = async () => (await db.collection('products').findOne({ _id: new ObjectId(productId) }))!.stock;
+      const jobs = () => db.collection('order_outbox').countDocuments({ orderId: new ObjectId(order.id), type: 'cancellation' });
+      // A cancellation always needs a reason, and only a reason belongs with a cancellation.
+      await assert.rejects(commerce.transition(order.id, { status: 'cancelled' }, admin), { status: 400 });
+      await assert.rejects(commerce.transition(order.id, { status: 'cancelled', cancelReason: 'not-a-reason' }, admin), { status: 400 });
+      await assert.rejects(commerce.transition(order.id, { status: 'confirmed', cancelReason: 'out_of_stock' }, admin), { status: 400 });
+      // Staff request: nothing is cancelled, restocked or sent; repeating it changes nothing.
+      assert.deepEqual(await commerce.transition(order.id, { status: 'cancelled', cancelReason: 'out_of_stock', cancelNote: 'Back next week', handledBy: 'Sara Ali' }, staff), { status: 'pending', cancellationRequested: true });
+      await commerce.transition(order.id, { status: 'cancelled', cancelReason: 'other', handledBy: 'Someone Else' }, staff);
+      let doc = (await db.collection('orders').findOne({ _id: new ObjectId(order.id) }))!;
+      assert.equal(doc.status, 'pending'); assert.equal(doc.cancellationRequest.state, 'pending'); assert.equal(doc.cancellationRequest.reason, 'out_of_stock'); assert.equal(doc.cancellationRequest.handledBy, 'Sara Ali');
+      assert.equal(await stock(), 4); assert.equal(await jobs(), 0);
+      // While it waits, the order cannot move on, and staff cannot decide it themselves.
+      await assert.rejects(commerce.transition(order.id, { status: 'confirmed', handledBy: 'Sara Ali' }, staff), { code: 'INVALID_TRANSITION' });
+      await assert.rejects(commerce.declineCancellation(order.id, { handledBy: 'Sara Ali' }, staff), { status: 403 });
+      // Declined: the order carries on, and staff may ask again later.
+      await commerce.declineCancellation(order.id, { handledBy: 'Owner Name' }, admin);
+      doc = (await db.collection('orders').findOne({ _id: new ObjectId(order.id) }))!;
+      assert.equal(doc.cancellationRequest.state, 'declined'); assert.equal(doc.cancellationRequest.decidedBy, 'Owner Name');
+      await commerce.transition(order.id, { status: 'confirmed', handledBy: 'Sara Ali' }, staff);
+      await commerce.transition(order.id, { status: 'cancelled', cancelReason: 'unreachable', handledBy: 'Sara Ali' }, staff);
+      assert.equal((await db.collection('orders').findOne({ _id: new ObjectId(order.id) }))!.cancellationRequest.state, 'pending');
+      // Approved: the administrator cancels. Stock returns, the reason, requester and approver are kept, one email is queued, repeats add nothing.
+      await commerce.transition(order.id, { status: 'cancelled', cancelReason: 'unreachable', handledBy: 'Owner Name' }, admin);
+      await commerce.transition(order.id, { status: 'cancelled', cancelReason: 'other', handledBy: 'Owner Name' }, admin);
+      doc = (await db.collection('orders').findOne({ _id: new ObjectId(order.id) }))!;
+      assert.equal(doc.status, 'cancelled'); assert.equal(await stock(), 5); assert.equal(await jobs(), 1);
+      assert.equal(doc.cancellationRequest.state, 'approved');
+      assert.equal(doc.cancellation.reason, 'unreachable'); assert.equal(doc.cancellation.handledBy, 'Owner Name'); assert.equal(doc.cancellation.requestedBy, 'Sara Ali');
+      assert.equal(doc.statusHistory.at(-1).handledBy, 'Owner Name');
     });
     await t.test('cancellation restores once, races safely with dispatch, blocks after dispatch and enforces city RBAC', async () => {
       const productId = await product(5);
       const input = intent(productId, 2);
       const order = (await commerce.checkout(input))!;
-      await assert.rejects(commerce.transition(order.id, { status: 'cancelled' }, { ...admin, role: 'user', cities: ['City B'] }), { status: 404 });
-      await Promise.all(Array.from({ length: 8 }, () => commerce.transition(order.id, { status: 'cancelled' }, admin)));
+      await assert.rejects(commerce.transition(order.id, { status: 'cancelled', cancelReason: 'other' }, { ...admin, role: 'user', cities: ['City B'] }), { status: 404 });
+      await Promise.all(Array.from({ length: 8 }, () => commerce.transition(order.id, { status: 'cancelled', cancelReason: 'other' }, admin)));
       assert.equal((await db.collection('products').findOne({ _id: new ObjectId(productId) }))!.stock, 5);
       const doc = (await db.collection('orders').findOne({ _id: new ObjectId(order.id) }))!;
       assert.equal(doc.statusHistory.filter((event: Document) => event.status === 'cancelled').length, 1);
@@ -271,7 +303,7 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       await assert.rejects(commerce.transition(order.id, { status: 'confirmed' }, admin), { code: 'INVALID_TRANSITION' });
       const race = (await commerce.checkout(intent(productId)))!;
       const results = await Promise.allSettled([
-        commerce.transition(race.id, { status: 'cancelled' }, admin),
+        commerce.transition(race.id, { status: 'cancelled', cancelReason: 'other' }, admin),
         commerce.transition(race.id, { status: 'dispatched', billno: '12345', billamount: 10 }, admin, true),
       ]);
       assert.equal(results.filter(result => result.status === 'fulfilled').length, 1);
@@ -294,7 +326,7 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       const receipt = await vatReceipt(db, { _id: new ObjectId(dispatched.id) });
       assert.equal(receipt.taxInvoiceNumber, '12345'); assert.equal(receipt.issuer.trn, '100000000000003'); assert.equal(receipt.totalMinor, 1000);
       assert.ok(receipt.dispatchedAt); assert.equal(receipt.netMinor + receipt.taxMinor + receipt.deliveryFeeMinor, receipt.totalMinor);
-      await assert.rejects(commerce.transition(dispatched.id, { status: 'cancelled' }, admin), { code: 'INVALID_TRANSITION' });
+      await assert.rejects(commerce.transition(dispatched.id, { status: 'cancelled', cancelReason: 'other' }, admin), { code: 'INVALID_TRANSITION' });
       await assert.rejects(commerce.transition(dispatched.id, { status: 'refunded' }, { ...admin, role: 'user', cities: ['City A'] }), { status: 403 });
       await commerce.transition(dispatched.id, { status: 'refunded' }, admin);
       // Refund records workflow state for delivery payment; it never assumes goods returned to stock.
@@ -318,7 +350,7 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       assert.equal((await db.collection('commerce_counters').findOne({}))!.value, 8001);
       const historicalPending = { orderId: 'OD6000', customer, cartItems: [{ _id: new ObjectId(), quantity: 99 }] };
       const inserted = await db.collection('orders').insertOne(historicalPending);
-      await commerce.transition(String(inserted.insertedId), { status: 'cancelled' }, admin);
+      await commerce.transition(String(inserted.insertedId), { status: 'cancelled', cancelReason: 'other' }, admin);
       // Unknown historical stock effects never prevent a safe flag-only cancellation or trigger a guessed restock.
       assert.equal((await db.collection('orders').findOne({ _id: inserted.insertedId }))!.status, 'cancelled');
     });
@@ -383,7 +415,7 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
         const login = await fetch(`${origin}/api/v1/auth/login`, { method: 'POST', headers: browserHeaders, body: '{"username":"synthetic","password":"synthetic-password"}' });
         assert.equal(login.status, 200);
         const cookie = login.headers.get('set-cookie')!.split(';')[0]!;
-        const result = await fetch(`${origin}/api/v1/admin/orders/${data.id}/status`, { method: 'POST', headers: { ...browserHeaders, Cookie: cookie }, body: '{"status":"cancelled"}' });
+        const result = await fetch(`${origin}/api/v1/admin/orders/${data.id}/status`, { method: 'POST', headers: { ...browserHeaders, Cookie: cookie }, body: '{"status":"cancelled","cancelReason":"other"}' });
         assert.equal(result.status, 200);
       });
       const { createLegacyApp } = require('../backend/app.js');
@@ -423,7 +455,7 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
         for (const query of ['limit=0', 'limit=101', 'offset=-1', 'filter=%7B%22%24where%22%3A%22x%22%7D', 'status=invalid']) assert.equal((await fetch(`${origin}/api/orders?${query}`, { headers: browserHeaders })).status, 400);
         const page = await fetch(`${origin}/api/orders?limit=1&offset=0&status=pending`, { headers: browserHeaders });
         assert.equal(page.status, 200); const listed = await page.json(); assert.equal(listed.length, 1); assert.equal(listed[0].status, 'pending');
-        const cancelled = await fetch(`${origin}/api/orders/cancel/${result.id}`, { method: 'PUT', headers: browserHeaders, body: '{"cancelled":true}' });
+        const cancelled = await fetch(`${origin}/api/orders/cancel/${result.id}`, { method: 'PUT', headers: browserHeaders, body: '{"cancelled":true,"cancelReason":"other"}' });
         assert.equal(cancelled.status, 200);
       });
 
@@ -441,7 +473,7 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
         await db.collection('orders').updateOne({ _id }, { $set: { status: from,
           dispatched: ['dispatched', 'refunded'].includes(from), canceled: from === 'cancelled' } });
         const before = await db.collection('orders').findOne({ _id });
-        const command = { status: to, ...(to === 'dispatched' ? { billno: '12345', billamount: 10 } : {}) };
+        const command = { status: to, ...(to === 'cancelled' ? { cancelReason: 'other' } : {}), ...(to === 'dispatched' ? { billno: '12345', billamount: 10 } : {}) };
         if (from === to || allowed[from]!.includes(to)) {
           assert.equal((await commerce.transition(created.id, command, admin)).status, to, `${from} -> ${to}`);
           if (from === to) assert.deepEqual(await db.collection('orders').findOne({ _id }), before);
@@ -465,7 +497,7 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
         { ...change(0), items: [{ productId, quantity: 0 }, { productId: second, quantity: 0 }] },
         { ...change(1), items: [{ productId: String(new ObjectId()), quantity: 0 }] }]) await assert.rejects(commerce.adjust(created.id, body, admin), { code: 'INVALID_REQUEST' });
       const elsewhere = { ...admin, id: String(new ObjectId()), role: 'user' as const, accountType: 'branch' as const, branchId: randomUUID() };
-      await assert.rejects(commerce.adjust(created.id, change(1), elsewhere), { code: 'NOT_FOUND' });
+      await assert.rejects(commerce.adjust(created.id, { ...change(1), handledBy: 'Test Person' }, elsewhere), { code: 'NOT_FOUND' });
       assert.deepEqual(await db.collection('orders').findOne({ _id }), original);
 
       const saved = await commerce.adjust(created.id, change(1), admin);
@@ -492,7 +524,7 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       const cancelled = (await commerce.checkout(intent(await product(5), 2)))!;
       const only = String((await db.collection('orders').findOne({ _id: new ObjectId(cancelled.id) }))!.lines[0].productId);
       await commerce.adjust(cancelled.id, { revision: 0, items: [{ productId: only, quantity: 1 }], reason: 'Damaged pack', customerAgreed: true }, admin);
-      await commerce.transition(cancelled.id, { status: 'cancelled' }, admin);
+      await commerce.transition(cancelled.id, { status: 'cancelled', cancelReason: 'other' }, admin);
       // Two were taken at checkout; only the one actually held comes back.
       assert.equal(await stockOf(only), 4);
     });

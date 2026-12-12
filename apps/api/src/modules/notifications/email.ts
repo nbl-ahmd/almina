@@ -34,7 +34,7 @@ export function orderUpdateMessage(raw: unknown, job: Document, from?: string): 
     text: content.text };
 }
 function updateContent(order: Document, kind: 'adjustment' | 'dispatch' | 'cancellation', images?: Map<string, string>, shared: { origin?: string; supportEmail?: string; receiptUrl?: string } = {}) {
-  if (kind === 'cancellation') return customerCancellationEmail(emailOrder(order, images), { ...shared, ...(order.cancellation?.reason ? { reason: String(order.cancellation.reason) } : {}), ...(order.cancellation?.note ? { note: String(order.cancellation.note) } : {}) });
+  if (kind === 'cancellation') return customerCancellationEmail(emailOrder(order, images), { ...shared, ...(order.cancellation?.reason ? { reason: String(order.cancellation.reason) } : {}), ...(order.cancellation?.note ? { note: String(order.cancellation.note) } : {}), ...(order.cancellation?.refundedOnline === true ? { refunded: true } : {}) });
   return customerUpdateEmail(emailOrder(order, images), { ...shared, kind, changes: supplyChanges(order), differenceMinor: Number(order.adjustment?.refundMinor ?? 0) });
 }
 function supplyChanges(order: Document): SupplyChange[] {

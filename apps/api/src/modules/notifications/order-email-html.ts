@@ -215,12 +215,13 @@ const cancelReasons: Record<string, string> = {
   unable_to_deliver: 'We are unable to deliver to your address.',
 };
 /** Sent to the customer when the pharmacy cancels an order. Says why when staff gave a reason, and never promises a refund. */
-export function customerCancellationEmail(order: EmailOrder, options: { reason?: string; note?: string; origin?: string; supportEmail?: string } = {}) {
+export function customerCancellationEmail(order: EmailOrder, options: { reason?: string; note?: string; refunded?: boolean; origin?: string; supportEmail?: string } = {}) {
   const name = firstName(order.customerName);
   const intro = `${name ? `${name}, we` : 'We'} are sorry: your order ${order.orderId} has been cancelled.`;
   const reason = options.reason ? cancelReasons[options.reason] : undefined;
   const note = clean(options.note, 80);
-  const paid = order.online ? 'You paid online, so please reply to this email and we will help you with the refund.' : 'You have not been charged. You paid on delivery, so there is nothing to pay.';
+  const paid = options.refunded ? `Your card payment of ${aed(order.totalMinor)} has been refunded. Banks usually take 5 to 10 working days to show it.`
+    : order.online ? 'You paid online, so please reply to this email and we will help you with the refund.' : 'You have not been charged. You paid on delivery, so there is nothing to pay.';
   const lines = [reason, note ? `Note from the pharmacy: ${note}` : undefined].filter((line): line is string => Boolean(line));
   const header = `<tr><td style="padding:14px 28px 4px">${pill('Order cancelled', TINT, ACTION)}`
     + `<h1 style="margin:12px 0 8px;font:800 26px/32px ${FONT};color:${INK}">Your order was cancelled</h1><p style="margin:0;font:15px/24px ${FONT};color:${MUTED}">${escapeHtml(intro)}</p></td></tr>`;

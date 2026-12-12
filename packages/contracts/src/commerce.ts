@@ -26,14 +26,17 @@ export const checkoutInputSchema = quoteInputSchema.extend({ idempotencyKey: z.u
 /** Why staff cancelled an order. The customer is told in plain words (see the cancellation e-mail). */
 export const cancelReasonSchema = z.enum(['out_of_stock', 'unreachable', 'customer_request', 'unable_to_deliver', 'other']);
 export type CancelReason = z.infer<typeof cancelReasonSchema>;
+export const handledBySchema = z.preprocess(value => value === '' ? undefined : value, z.string().trim().min(2).max(60).regex(/^[\p{L}][\p{L}\p{M} .'’-]*$/u).optional());
 export const statusInputSchema = z.object({ status: orderStatusSchema,
   cancelReason: cancelReasonSchema.optional(),
   /** Optional line from the pharmacy, shown to the customer in the cancellation e-mail. */
   cancelNote: z.preprocess(value => value === '' ? undefined : value, z.string().trim().min(1).max(80).optional()),
   billno: z.string().regex(/^\d{5,30}$/).optional(), billamount: z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER / 100).refine(value => /^\d+(\.\d{1,2})?$/.test(String(value))).optional(),
-  /** The pharmacist who handled the order, typed at dispatch (store logins are shared between people and shifts). */
-  handledBy: z.preprocess(value => value === '' ? undefined : value, z.string().trim().min(2).max(60).regex(/^[\p{L}][\p{L}\p{M} .'’-]*$/u).optional()),
+  /** The person who did this step. Store logins are shared between people and shifts, so a branch login must say who. */
+  handledBy: handledBySchema,
 }).strict();
+/** Decision on a cancellation that staff asked for: an administrator declines it, naming who is deciding. */
+export const cancellationDecisionSchema = z.object({ handledBy: handledBySchema }).strict();
 const minor = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 export const lineSnapshotSchema = z.object({
   familyKey:z.string().max(80).optional(),variantLabel:z.string().max(500).optional(),

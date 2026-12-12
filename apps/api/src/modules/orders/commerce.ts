@@ -24,6 +24,7 @@ import { applyCheckoutConsent } from '../growth/consent.js';
 import { adjustOrder } from './adjustment.js';
 import { effectiveOrder } from './effective.js';
 import { queueCustomerUpdate } from './customer-updates.js';
+import { requestCancellation, declineCancellation } from './cancellation.js';
 
 const options = { maxTimeMS: 3000 };
 export function quoteHash(quote: Quote) {
@@ -159,7 +160,7 @@ function checkoutResult(doc: Document, replayed: boolean) {
 function requestHash(input: CheckoutInput,customerId?:string,wholesale?:WholesaleCustomer) {
   return createHash('sha256').update(JSON.stringify({ customer: input.customer, items: normalizeItems(input.items), ...(wholesale?{channel:'wholesale',owner:wholesale.id}:{}), ...(input.voucherCode?{voucherCode:input.voucherCode,customerId}:{} ), ...(input.couponCode ? { couponCode: input.couponCode } : {}) })).digest('hex');
 }
-export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{beforeTransition:(id:string,input:{status:OrderStatus},staff:Staff)=>Promise<void>;afterDispatch?:(id:string)=>Promise<void>}) {
+export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{beforeTransition:(id:string,input:{status:OrderStatus;handledBy?:string|undefined;cancelReason?:string|undefined;cancelNote?:string|undefined},staff:Staff)=>Promise<void>;afterDispatch?:(id:string)=>Promise<void>}) {
   return {
     async previewCoupon(raw: unknown, customerId?: string) {
       const { items, couponCode } = parse(couponPreviewInputSchema, raw);
@@ -289,15 +290,28 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
       await paymentGuard?.beforeTransition(id, { status: 'packed' }, staff);
       return adjustOrder(await getDb(), id, raw, staff, !!paymentGuard);
     },
+    async declineCancellation(id: string, raw: unknown, staff: Staff) {
+      if (!/^[a-f0-9]{24}$/i.test(id)) throw new HttpError(400, 'INVALID_REQUEST');
+      return declineCancellation(await getDb(), id, raw, staff);
+    },
     async transition(id: string, raw: unknown, staff: Staff, legacyDispatch = false) {
       if (!/^[a-f0-9]{24}$/i.test(id)) throw new HttpError(400, 'INVALID_REQUEST');
       const input = parse(statusInputSchema, raw);
       if(input.status!=='cancelled'&&(input.cancelReason!==undefined||input.cancelNote!==undefined))throw new HttpError(400,'INVALID_REQUEST');
-      if(input.status!=='dispatched'&&(input.billno!==undefined||input.billamount!==undefined||input.handledBy!==undefined))throw new HttpError(400,'INVALID_REQUEST');
-      // A store login is used by several people over several shifts, so it must say who dispatched.
-      if (input.status === 'dispatched' && staff.accountType === 'branch' && !input.handledBy) throw new HttpError(400, 'INVALID_REQUEST');
+      if(input.status!=='dispatched'&&(input.billno!==undefined||input.billamount!==undefined))throw new HttpError(400,'INVALID_REQUEST');
+      // Every step says who did it. A store login is shared by several people and shifts, so it must be typed there;
+      // a personal account is recorded under its own name when the caller leaves it out.
+      const handledBy = input.handledBy ?? (staff.accountType === 'branch' ? undefined : (staff.name || staff.username || 'Staff account'));
+      if (!handledBy) throw new HttpError(400, 'INVALID_REQUEST');
       if (input.status === 'refunded' && staff.role !== 'admin') throw new HttpError(403, 'FORBIDDEN');
-      await paymentGuard?.beforeTransition(id,input,staff);
+      if (input.status === 'cancelled') {
+        // The customer is told why, so a cancellation always carries a reason.
+        if (!input.cancelReason) throw new HttpError(400, 'INVALID_REQUEST');
+        // Only an administrator cancels. Anyone else files a request that an administrator approves or declines, and that
+        // request never touches stock, payment or the customer.
+        if (staff.role !== 'admin') return requestCancellation(await getDb(), id, { ...input, handledBy }, staff);
+      }
+      await paymentGuard?.beforeTransition(id,{...input,handledBy},staff);
       const db = await getDb();
       const session = db.client.startSession();
       let outcome: { status: OrderStatus } | undefined;
@@ -321,6 +335,8 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
           if (current === 'legacy_conflict') throw new HttpError(409, 'INVALID_TRANSITION');
           // Replay of a status is a no-op and cannot mutate commercial snapshots or billing.
           if (current === input.status) { outcome = { status: current }; return; }
+          // While staff are waiting for a decision on a cancellation, the order must not move on to the customer.
+          if (order.cancellationRequest?.state === 'pending' && !['cancelled', 'refunded'].includes(input.status)) throw new HttpError(409, 'INVALID_TRANSITION');
           const path: OrderStatus[] = legacyDispatch && input.status === 'dispatched' && ['pending', 'confirmed', 'packed'].includes(current)
             ? (['confirmed', 'packed', 'dispatched'] as OrderStatus[]).slice(['pending', 'confirmed', 'packed'].indexOf(current)) : [input.status];
           let from = current;
@@ -334,7 +350,7 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
             const recorded = effectiveOrder(order).totals?.totalMinor ?? moneyMinor(order.customer?.totalAmount);
             if (moneyMinor(input.billamount) !== recorded) throw new HttpError(400, 'INVALID_REQUEST');
             fields.billno = input.billno; fields.billamount = recorded / 100;
-            if (input.handledBy) fields.handledBy = input.handledBy;
+            fields.handledBy = handledBy;
             // The money for units not supplied goes back once the rest has left; recorded here so it survives a restart.
             const owed = Number(order.adjustment?.refundMinor ?? 0);
             if (order.payment?.provider === 'stripe' && owed > 0) {
@@ -354,12 +370,14 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
           }
           if (input.status === 'cancelled') {
             await releaseCoupon(db, session, order);
-            // Kept on the order so staff can see later why it was cancelled and what the customer was told.
-            fields.cancellation = { at: new Date(), actorId: new ObjectId(staff.id), ...(input.cancelReason ? { reason: input.cancelReason } : {}), ...(input.cancelNote ? { note: input.cancelNote } : {}) };
+            // Kept on the order so staff can see later who cancelled it, who asked, why, and what the customer was told.
+            fields.cancellation = { at: new Date(), actorId: new ObjectId(staff.id), handledBy, ...(input.cancelReason ? { reason: input.cancelReason } : {}), ...(input.cancelNote ? { note: input.cancelNote } : {}),
+              ...(order.cancellationRequest?.state === 'pending' && order.cancellationRequest.handledBy ? { requestedBy: order.cancellationRequest.handledBy } : {}) };
+            if (order.cancellationRequest?.state === 'pending') fields['cancellationRequest.state'] = 'approved';
           }
           if(['cancelled','refunded'].includes(input.status))await reverseOrderRewards(db,session,order);
           fields.statusHistory = [...(Array.isArray(order.statusHistory) ? order.statusHistory : []),
-            ...path.map(status => ({ status, at: new Date(), actorId: new ObjectId(staff.id), ...(status === 'dispatched' && input.handledBy ? { handledBy: input.handledBy } : {}) }))];
+            ...path.map(status => ({ status, at: new Date(), actorId: new ObjectId(staff.id), handledBy }))];
           const predicate = order.status !== undefined ? { status: order.status } : { status: { $exists: false }, dispatched: order.dispatched ?? { $exists: false }, canceled: order.canceled ?? { $exists: false } };
           const updated = await db.collection<Document & { statusHistory?: Document[] }>('orders').updateOne({ _id: order._id, ...predicate }, { $set: fields }, { ...options, session });
           if (updated.modifiedCount !== 1) throw new HttpError(409, 'INVALID_TRANSITION');

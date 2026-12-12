@@ -14,8 +14,8 @@ import { ProductPhotos } from "./product-photos";
 import Image from "next/image";
 import type { ReactNode } from "react";
 import type { AdminRecord } from "../../lib/admin/policy";
-import { Command } from "./controls";
-import { CancelOrder } from "./cancel-order";
+import { CancelOrder, DeclineCancellation, cancelReasonLabel, type CancellationRequest } from "./cancel-order";
+import { OrderStep } from "./handled-by";
 import { AdminForm, type Field } from "./forms";
 import { Badge, Card, PageHeader, buttonVariants, orderStatusTone } from "./ui";
 import { orderLinePresentation } from '../../lib/admin/order-lines';
@@ -544,6 +544,10 @@ export function OrderDetail({
   const readyForFulfilment = !stripePayment || (stripePayment.testMode === false && stripePayment.state === 'paid');
   const fulfilment = orderFulfilmentSchema.safeParse(order.fulfilment).data;
   const open = ['pending', 'confirmed', 'packed'].includes(status);
+  // A cancellation staff asked for holds the order until an administrator decides.
+  const request = record(order.cancellationRequest) as CancellationRequest;
+  const held = request.state === 'pending';
+  const canProceed = readyForFulfilment && !held;
   return (
     <>
       <PageHeader
@@ -662,16 +666,18 @@ export function OrderDetail({
         </div>
         <div className="grid min-w-0 content-start max-xl:order-first [&>section]:mb-4 xl:sticky xl:top-20">
       <Card title="Order actions" description={status === "pending" ? "Next step: check the address and payment, then confirm." : status === "confirmed" ? "Next step: pack and check every item." : status === "packed" ? "Next step: dispatch with the bill details." : undefined}>
+        {held ? <div role="status" className="mb-3 grid gap-2 rounded-lg bg-bad-soft px-4 py-3 text-[13px] [&_p]:m-0"><p><strong>Cancellation requested</strong> by {request.handledBy ?? 'staff'}: {cancelReasonLabel(request.reason)}{request.note ? ` — ${request.note}` : ''}.</p>{admin ? <><p>Approve it with the button below, or decline to let staff carry on. Nothing has been cancelled or refunded yet.</p><span><DeclineCancellation id={id} /></span></> : <p>Waiting for an administrator to approve or decline it. The order is on hold.</p>}</div> : null}
+        {request.state === 'declined' && open ? <p className="mb-3 rounded-lg bg-fill px-4 py-3 text-[13px] m-0">An earlier cancellation request was declined{typeof (request as Record<string, unknown>).decidedBy === 'string' ? ` by ${String((request as Record<string, unknown>).decidedBy)}` : ''}.</p> : null}
         {!readyForFulfilment && open ? <p className="mb-3 grid gap-2 rounded-lg bg-fill px-4 py-3 text-[13px] [&_p]:m-0">Payment is not ready for fulfilment. Await a verified live payment before confirming, packing or dispatching.</p> : null}
-        {status === 'pending' && readyForFulfilment ? <div className="mb-3 grid gap-2 rounded-lg bg-fill px-4 py-3 text-[13px] [&_p]:m-0"><p>Verify the delivery address and payment status, then accept this order for your pharmacy.</p><Command path={`orders/${id}/confirm`} method="POST" variant="primary">Confirm order</Command></div> : null}
-        {status === 'confirmed' && readyForFulfilment ? <div className="mb-3 grid gap-2 rounded-lg bg-fill px-4 py-3 text-[13px] [&_p]:m-0"><p>Prepare and check every item before marking the order ready for dispatch.</p><Command path={`orders/${id}/pack`} method="POST" variant="primary">Mark as packed</Command></div> : null}
+        {status === 'pending' && canProceed ? <div className="mb-3 grid gap-2 rounded-lg bg-fill px-4 py-3 text-[13px] [&_p]:m-0"><p>Verify the delivery address and payment status, then accept this order for your pharmacy.</p><OrderStep path={`orders/${id}/confirm`} title="Confirm this order?" description="Your name is kept with the order.">Confirm order</OrderStep></div> : null}
+        {status === 'confirmed' && canProceed ? <div className="mb-3 grid gap-2 rounded-lg bg-fill px-4 py-3 text-[13px] [&_p]:m-0"><p>Prepare and check every item before marking the order ready for dispatch.</p><OrderStep path={`orders/${id}/pack`} title="Mark this order as packed?" description="Check every item first. Your name is kept with the order.">Mark as packed</OrderStep></div> : null}
         {fulfilment ? <div className="mb-3"><OrderSupply key={`${id}-${fulfilment.revision}`} orderId={id} fulfilment={fulfilment} online={stripePayment?.provider === 'stripe'} /></div> : null}
-        {readyForFulfilment ? <AdminForm
+        {canProceed ? <AdminForm
           path={`orders/${id}`}
           method="PUT"
           fields={[
             { name: "billno", label: "Bill number", required: true },
-            { name: "handledBy", label: admin ? "Dispatched by (optional)" : "Pharmacist name", required: !admin, hint: "Who is dispatching this order. Several people share the store login." },
+            { name: "handledBy", label: "Dispatched by", required: true, hint: "Who is dispatching this order. Several people share the store login, so type your own name. It is kept with the order." },
             {
               name: "billamount",
               label: "Bill amount (AED)",
@@ -687,7 +693,7 @@ export function OrderDetail({
         /> : null}
         <hr className="my-5 border-0 border-t border-line" />
         <div className="flex flex-wrap items-center gap-2">
-          <CancelOrder id={id} warning={stripePayment?.provider==='stripe'?"Cancel this Stripe order? A paid order requires a full refund; cancellation and any eligible restock complete only after Stripe confirms the refund.":"Cancel this order? The server will apply the existing cancellation and restocking policy."} />
+          {held && !admin ? null : <CancelOrder id={id} orderNumber={display(order.orderId)} admin={admin} request={held ? request : undefined} warning={stripePayment?.provider==='stripe'?"Cancel this Stripe order? A paid order requires a full refund; cancellation and any eligible restock complete only after Stripe confirms the refund.":"Cancel this order? The server will apply the existing cancellation and restocking policy."} />}
         </div>
         {admin ? (
           <details className="mt-5 border-t border-line pt-4 [&>summary]:cursor-pointer [&>summary]:text-[13px] [&>summary]:font-medium [&>summary]:text-ink-2">
@@ -707,7 +713,6 @@ export function OrderDetail({
                     "confirmed",
                     "packed",
                     "dispatched",
-                    "cancelled",
                     "refunded",
                   ].map((value) => ({ value, label: value })),
                 },
