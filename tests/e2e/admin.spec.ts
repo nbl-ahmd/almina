@@ -255,8 +255,10 @@ test('photos of a live product can be removed one by one and added to, and the p
   const photos = async () => (await (await page.request.get(adminOrigin + '/api/admin/products/' + productId)).json()).cloudinaryImages as string[];
   await page.goto(adminOrigin + '/admin/products/' + productId);
   await expect(page.locator('#product-photos')).toBeEnabled();
-  // The barcode is shown for reference, and is not sent with the form.
-  await expect(page.getByText('123', { exact: true })).toBeVisible();
+  // The barcode sits at the top as plain, copyable text; it is not a form field and is not sent with the save.
+  await expect(page.getByRole('heading', { name: 'Edit product' }).locator('xpath=following::*[@data-copy-value][1]')).toHaveText('123');
+  await expect(page.getByRole('button', { name: 'Copy barcode' })).toBeVisible();
+  await expect(page.locator('input[name="barcode"]')).toHaveCount(0);
   // Two photos in one save (the first upload of a product with no stored photos replaces the legacy set).
   await page.locator('#product-photos').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: image }, { name: 'b.png', mimeType: 'image/png', buffer: image }]);
   await page.getByRole('button', { name: 'Save product photos', exact: true }).click();
