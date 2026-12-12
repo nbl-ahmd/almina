@@ -16,6 +16,8 @@ const log = createWriteStream(new URL('.verification-results/e2e-servers.log', r
 const cleanEnvironment = Object.fromEntries(Object.entries({ PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
   TEST_MONGOD_PATH: process.env.TEST_MONGOD_PATH, AL_MINA_ISOLATED_BUILD: process.env.AL_MINA_ISOLATED_BUILD, AL_MINA_VERIFICATION_TAG: process.env.AL_MINA_VERIFICATION_TAG,
   AL_MINA_FIXTURE_RUN_ID: runId, APP_ENV: 'development',
+  // Web servers and the commerce fixture share one loopback address; the signed handoff tells them apart from the test's direct calls.
+  WEB_GATEWAY_SECRET: 'synthetic-loopback-gateway-test-secret-32-characters',
   // Browser tests reset their database between cases, so shared storefront caching is off here; the cache smoke covers it.
   CATALOG_CACHE_SECONDS: process.env.CATALOG_CACHE_SECONDS ?? '0', DATABASE_MODE: 'disabled', CLOUDINARY_CLOUD_NAME: 'synthetic', NEXT_TELEMETRY_DISABLED: '1', NODE_ENV: 'production',
 }).filter(([, value]) => value !== undefined));

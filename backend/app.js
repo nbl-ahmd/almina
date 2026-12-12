@@ -36,7 +36,7 @@ function createLegacyApp(options) {
   const versioned = domain.createVersionedApp({ getDb,
     database: { mode: 'enabled', checkReadiness: () => domain.retainedReadiness(getDb, app.locals.draining) },
     logger: options.logger ?? domain.createLogger({ service: 'api', environment: options.development ? 'development' : 'production', level: 'warn' }),
-    webOrigins: options.origins, development: options.development, trustProxy: Array.isArray(options.trustProxy) ? options.trustProxy : [],
+    webOrigins: options.origins, development: options.development, gatewaySecret: options.gatewaySecret, trustProxy: Array.isArray(options.trustProxy) ? options.trustProxy : [],
     draining: () => app.locals.draining, metrics: app.locals.operationsMetrics, observeRequests: false, commerceTelemetryEnabled: options.commerceTelemetryEnabled === true,
     onOrderCreated: order => app.locals.io?.emit('newOrder', { _id: order.id, orderId: order.orderId }),
     location: options.location,

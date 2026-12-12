@@ -2,6 +2,7 @@ import 'server-only';
 import { growthMetricsResponseSchema } from '@almina/contracts';
 import { getWebEnvironment } from '../env';
 import { requireIdentity, sessionHeader } from './gateway';
+import { currentVisitorHeaders } from '../current-visitor';
 
 /** Reuse the authenticated aggregate reporting contract; never expose customer rows. */
 export async function readDashboardReport(days: 7 | 30 | 90) {
@@ -9,7 +10,7 @@ export async function readDashboardReport(days: 7 | 30 | 90) {
   const env = getWebEnvironment();
   const response = await fetch(new URL(`/api/v1/admin/growth/metrics?days=${days}`, env.API_ORIGIN), {
     cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10000),
-    headers: { cookie: await sessionHeader(), origin: env.WEB_ORIGIN, 'x-csrf-protection': '1' },
+    headers: { ...(await currentVisitorHeaders()), cookie: await sessionHeader(), origin: env.WEB_ORIGIN, 'x-csrf-protection': '1' },
   });
   if (!response.ok) throw new Error('Order reporting is unavailable.');
   const payload: unknown = await response.json();

@@ -1,4 +1,5 @@
 import { resolveProxyTrust } from '@almina/config/proxy';
+import { gatewaySecret } from '@almina/config/gateway';
 import { isIP } from 'node:net';
 import { z } from 'zod';
 const source = z.object({
@@ -27,7 +28,7 @@ export function retainedRuntimeConfiguration(raw: Readonly<Record<string, string
     } catch { return true; }
   })) return invalid();
   if (trustProxy.length > 10 || new Set(trustProxy).size !== trustProxy.length || trustProxy.some(ip => !isIP(ip))) return invalid();
-  return { development, origins, trustProxy: resolveProxyTrust(trustProxy, raw.RENDER === 'true', development), port: value.PORT, mongoUri: value.MONGODB_URI, commerceTelemetryEnabled: value.COMMERCE_TELEMETRY_ENABLED,
+  return { development, origins, trustProxy: resolveProxyTrust(trustProxy, raw.RENDER === 'true', development), port: value.PORT, gatewaySecret: gatewaySecret(raw.WEB_GATEWAY_SECRET), mongoUri: value.MONGODB_URI, commerceTelemetryEnabled: value.COMMERCE_TELEMETRY_ENABLED,
     // zlib (built into the driver) compresses what is sent to and read from Atlas; outbound bytes are billed by the host.
     mongoOptions: { compressors: ['zlib' as const], monitorCommands: true, serverMonitoringMode: 'poll' as const, heartbeatFrequencyMS: 120000, serverSelectionTimeoutMS: 5000, connectTimeoutMS: 5000, maxPoolSize: 20, minPoolSize: 0, maxIdleTimeMS: 60000, waitQueueTimeoutMS: 3000, socketTimeoutMS: 15000 } };
 }

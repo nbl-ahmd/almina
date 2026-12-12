@@ -11,6 +11,7 @@ import {
   upstreamQuery,
   type Identity,
 } from "../../admin/policy";
+import { currentVisitorHeaders } from '../current-visitor';
 export class AdminError extends Error {
   constructor(readonly status: number) {
     super(
@@ -46,6 +47,7 @@ export async function upstream(path: string, init: RequestInit = {}) {
       signal: AbortSignal.timeout((path === "banners" || path === "taxonomy/starter") && init.method === "POST" ? 22000 : 12000),
       headers: {
         cookie: await sessionHeader(),
+        ...(await currentVisitorHeaders()),
         origin: env.WEB_ORIGIN,
         "x-csrf-protection": "1",
         // Asks the product list for each row's VAT details; an API that predates them ignores the header.

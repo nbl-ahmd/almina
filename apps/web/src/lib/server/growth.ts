@@ -7,9 +7,12 @@ import { catalogContentTags, windowedReadPolicy } from '../catalog/cache-policy'
 import type { ShippingPolicy } from '../policies';
 import { fetchRead } from './api-read';
 import { isSharedRender } from './shared-render';
+import { currentVisitorHeaders } from './current-visitor';
+import { serverCallerHeaders } from './api-caller';
 // Published storefront content is shared for a short window and purged when staff save through the website.
 async function read(path:string) {
-  const response=await fetchRead(new URL('/api/v1/growth/'+path,getWebEnvironment().API_ORIGIN),{...windowedReadPolicy(catalogContentTags.growth),redirect:'error'},6000);
+  const {headers:cacheHeaders,...policy}={headers:{},...windowedReadPolicy(catalogContentTags.growth)};
+  const response=await fetchRead(new URL('/api/v1/growth/'+path,getWebEnvironment().API_ORIGIN),{...policy,headers:{...cacheHeaders,...serverCallerHeaders()},redirect:'error'},6000);
   if(response.status===404)return null;
   if(!response.ok)throw new Error('Content service unavailable');
   return (await response.json() as {data:unknown}).data;
@@ -42,7 +45,7 @@ export async function getHomeLayoutDraft(locale:'en'|'ar'){
  try{
   const {currentIdentity,sessionHeader}=await import('./admin/gateway');
   if((await currentIdentity())?.role!=='admin')return null;
-  const response=await fetch(new URL('/api/v1/admin/growth/home-layout?'+new URLSearchParams({locale}),getWebEnvironment().API_ORIGIN),{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000),headers:{cookie:await sessionHeader(),origin:getWebEnvironment().WEB_ORIGIN}});
+  const response=await fetch(new URL('/api/v1/admin/growth/home-layout?'+new URLSearchParams({locale}),getWebEnvironment().API_ORIGIN),{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(6000),headers:{...await currentVisitorHeaders(),cookie:await sessionHeader(),origin:getWebEnvironment().WEB_ORIGIN}});
   if(!response.ok)return null;
   const parsed=homeLayoutAdminSchema.safeParse((await response.json() as {data:unknown}).data);
   return parsed.success?parsed.data:null;

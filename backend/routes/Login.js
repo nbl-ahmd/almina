@@ -11,7 +11,7 @@ module.exports = function loginRoutes(auth, development = false, getDb = async (
     if (!body || Object.keys(body).some(key => !['username', 'password'].includes(key))
       || typeof body.username !== 'string' || !body.username.length || body.username.length > 100
       || typeof body.password !== 'string' || !body.password.length || Buffer.byteLength(body.password) > 72) throw fail(400, 'INVALID_REQUEST');
-    await auth.limitLogin(body.username, req.ip);
+    await auth.limitLogin(body.username, res.locals.caller?.address ?? req.ip);
     const login = await auth.login(body);
     // Re-login rotates the current browser session after credentials succeed.
     const prior = readSessionCookie(req.headers, development);

@@ -11,6 +11,7 @@ import type { DatabaseProbe, GetDb } from './database.js';
 import { HttpError } from './errors.js';
 import { verifyBrowserMutation } from './modules/auth/cookies.js';
 import { errorHandler } from './http/errors.js';
+import { callerKey, identifyCaller, readAllowance } from './http/caller.js';
 import { apiRoutes } from './http/routes.js';
 import { validate, noBody } from './http/validation.js';
 import type { LocationOptions } from './modules/location/reverse.js';
@@ -22,6 +23,7 @@ export function createApp(options: {
   webOrigins?: readonly string[]; metrics?: OperationalMetrics; observeRequests?: boolean;
   commerceTelemetryEnabled?: boolean;
   stripePayments?: StripePayments;
+  gatewaySecret?: string | undefined;
   location?: LocationOptions;
   onOrderCreated?: (order: { id: string; orderId: string }) => void;
 }) {
@@ -90,7 +92,8 @@ export function createApp(options: {
     }
     next();
   });
-  app.use('/api/v1', rateLimit({ windowMs: 60000, limit: options.rateLimit ?? 120,
+  app.use('/api/v1', identifyCaller(options.gatewaySecret));
+  app.use('/api/v1', rateLimit({ windowMs: 60000, limit: readAllowance(options.rateLimit ?? 120), keyGenerator: callerKey,
     standardHeaders: 'draft-8', legacyHeaders: false,
     handler: (_req, _res, next) => next(new HttpError(429, 'RATE_LIMITED')) }));
   app.use('/api/v1', (req, res, next) => {

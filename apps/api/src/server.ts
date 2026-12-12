@@ -17,6 +17,7 @@ import { createDatabase } from './database.js';
 import { HttpError } from './errors.js';
 import { retentionWorker } from './modules/growth/retention.js';
 import { reviewRequestWorker } from './modules/growth/review-requests.js';
+import { gatewaySecret } from '@almina/config/gateway';
 
 async function main() {
   const env = readApiEnvironment(process.env);
@@ -44,7 +45,7 @@ async function main() {
   const reviewRequests = process.env.GROWTH_EMAIL_ENABLED === 'true' && process.env.EMAIL_PROVIDER === 'resend' && reminderOrigin && allowedOrigins.includes(reminderOrigin)
     ? reviewRequestWorker(async () => database.getDb(), { origin: reminderOrigin, onFailure: () => logger.log('error', 'reminder_failed') }) : undefined;
   const app = createApp({ database, logger, webOrigin: env.WEB_ORIGIN, development: env.APP_ENV === 'development',
-    trustProxy: env.API_TRUST_PROXY, draining: () => stopping, commerceTelemetryEnabled: env.COMMERCE_TELEMETRY_ENABLED,
+    trustProxy: env.API_TRUST_PROXY, gatewaySecret: gatewaySecret(process.env.WEB_GATEWAY_SECRET), draining: () => stopping, commerceTelemetryEnabled: env.COMMERCE_TELEMETRY_ENABLED,
     getDb: async () => {
       try { return await database.getDb(); }
       catch { throw new HttpError(503, 'SERVICE_UNAVAILABLE'); }

@@ -5,6 +5,7 @@ import {
   sessionHeader,
 } from "../../../../lib/server/admin/gateway";
 import { getWebEnvironment } from "../../../../lib/server/env";
+import { visitorCallerHeaders } from '../../../../lib/server/api-caller';
 const headers = {
   "Cache-Control": "private, no-store",
   "X-Robots-Tag": "noindex, nofollow",
@@ -77,6 +78,7 @@ async function handle(
         cache: "no-store",
         signal: AbortSignal.timeout(12000),
         headers: {
+          ...visitorCallerHeaders(request.headers),
           cookie: await sessionHeader(),
           origin: env.WEB_ORIGIN,
           "X-CSRF-Protection": "1",

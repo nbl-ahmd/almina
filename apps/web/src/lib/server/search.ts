@@ -4,9 +4,14 @@ import { searchQuerySchema,searchResponseSchema,searchSuggestionsSchema,type Sea
 import { getWebEnvironment } from './env';
 import { readProduct } from '../catalog/model';
 import { catalogContentTags, windowedReadPolicy } from '../catalog/cache-policy';
+import { serverCallerHeaders } from './api-caller';
+import { currentVisitorHeaders } from './current-visitor';
+import { isSharedRender } from './shared-render';
 async function requestSearch(url:string,shared:boolean){
+ // What a shopper typed is counted against that shopper; reads reused or rendered for everyone count as the web server's.
+ const caller=shared||await isSharedRender()?serverCallerHeaders():await currentVisitorHeaders();
  const {headers:cacheHeaders,...policy}={headers:{},...(shared?windowedReadPolicy(catalogContentTags.products):{cache:'no-store' as const})};
- const response=await fetch(url,{...policy,signal:AbortSignal.timeout(8000),redirect:'error',headers:{Accept:'application/json',...cacheHeaders}});
+ const response=await fetch(url,{...policy,signal:AbortSignal.timeout(8000),redirect:'error',headers:{Accept:'application/json',...cacheHeaders,...caller}});
  if(!response.ok)throw Error('Search unavailable');const body:unknown=await response.json();return searchResponseSchema.parse((body as {data?:unknown}).data);
 }
 /** One request for each distinct search in a render; the timeout signal turns off Next's own request memoization. */
@@ -24,7 +29,7 @@ export async function searchProducts(raw:Record<string,unknown>,shared=false){
  return {products:result.products.map(readProduct).filter(p=>p!==null),hasNext:result.pagination.hasNext,page:result.pagination.page,searchUnavailable:false,search:result};
 }
 export async function searchSuggestions(q:string,locale='en'){
- const env=getWebEnvironment(),response=await fetch(new URL('/api/v1/search/suggest?'+new URLSearchParams({q,locale}),env.API_ORIGIN),{cache:'no-store',signal:AbortSignal.timeout(2500),redirect:'error',headers:{Accept:'application/json'}});
+ const env=getWebEnvironment(),response=await fetch(new URL('/api/v1/search/suggest?'+new URLSearchParams({q,locale}),env.API_ORIGIN),{cache:'no-store',signal:AbortSignal.timeout(2500),redirect:'error',headers:{Accept:'application/json',...await currentVisitorHeaders()}});
  if(!response.ok)throw Error('Suggestions unavailable');const body:unknown=await response.json();return searchSuggestionsSchema.parse((body as {data?:unknown}).data);
 }
 export type SearchMetadata=SearchResponse;

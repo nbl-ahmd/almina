@@ -17,6 +17,8 @@ import { scriptPolicy } from './lib/security/script-policy';
 import { analyticsAssetsOrigin } from './lib/analytics/policy';
 import { localeCookie } from './lib/i18n';
 import { isGuideInternalPath, isGuidePath } from './lib/guides/paths';
+import { serverCallerHeaders } from './lib/server/api-caller';
+const apiFetch: typeof fetch = (url, init) => fetch(url, { ...init, headers: { ...init?.headers as Record<string, string> | undefined, ...serverCallerHeaders() } });
 export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const isMediaHost = request.nextUrl.hostname === new URL(mediaOrigin).hostname;
   if (request.nextUrl.pathname.startsWith('/media/') || isMediaHost) {
@@ -73,7 +75,7 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const environment = readWebEnvironment(process.env);
   // Address families (/categories/:slug, /brands/:slug) use a twin only for addresses the catalogue has; the check is skipped for everything else.
   const candidate = cachedRouteFor(process.env, request.method, request.nextUrl.pathname, request.nextUrl.searchParams, 'assume');
-  const known = !candidate?.known ? null : candidate.known === 'products' ? await knownProductPaths(environment.API_ORIGIN, fetch, Date.now(), promise => event?.waitUntil(promise)) : await knownPublicPaths({ api: environment.API_ORIGIN, legacy: environment.LEGACY_API_ORIGIN });
+  const known = !candidate?.known ? null : candidate.known === 'products' ? await knownProductPaths(environment.API_ORIGIN, apiFetch, Date.now(), promise => event?.waitUntil(promise)) : await knownPublicPaths({ api: environment.API_ORIGIN, legacy: environment.LEGACY_API_ORIGIN }, apiFetch);
   const route = candidate?.known ? cachedRouteFor(process.env, request.method, request.nextUrl.pathname, request.nextUrl.searchParams, known) : candidate;
   const cacheable = route !== null;
   const apiMediaOrigin = new URL(environment.LEGACY_API_ORIGIN).origin;

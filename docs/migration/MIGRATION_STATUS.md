@@ -1,3 +1,7 @@
+## 2026-12-10 — Per-visitor rate limits behind the web gateway (branch `claude/pensive-borg-c546c0`, not committed or deployed)
+
+Everyone reaching the API through the website shared the web server's rate limit; production logged refusals and failed brand pages on 9 December. The web app now signs who each call is for, and the API limits per visitor. Off until `WEB_GATEWAY_SECRET` is set on both Render and Vercel. See `GATEWAY_RATE_LIMITS_2026-12-10.md`.
+
 ## 2026-12-08 — Brand pages from two products; brand filter fixed (branch `claude/brand-pages-and-filter`, not deployed)
 
 Search Console listed 328 URLs as excluded by noindex. Almost all are correct: search results, private pages, an empty category and an empty guides hub. Three categories that are indexable now were crawled while noindex; indexing was requested. Generated brand pages are now indexable, and in the sitemap, from two in-stock products instead of three. One-product brand pages stay `noindex, follow`, so their links still count. `/search?brand=X` without a search term used to list the whole catalogue; it now lists that brand. See `BRAND_INDEXING_2026-12-08.md`.

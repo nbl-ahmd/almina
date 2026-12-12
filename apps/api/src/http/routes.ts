@@ -43,6 +43,7 @@ import { growthMetrics } from '../modules/growth/metrics.js';
 import { growthProductOptions,growthCategoryOptions } from '../modules/growth/selectors.js';
 import { Router, type Request, type RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
+import { callerAddress, callerKey } from './caller.js';
 import type { z } from 'zod';
 import { emptyQuerySchema, catalogQuerySchema, adminProductQuerySchema, cursorQuerySchema, resourceParamsSchema,
   businessProductParamsSchema, orderQuerySchema, loginBodySchema, productDtoSchema, categoryDtoSchema, bannerDtoSchema,
@@ -141,12 +142,12 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
     validate(emptyQuerySchema, req.query);
     send(res, storeDtoSchema, await catalog.store());
   });
-  router.post('/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false,
+  router.post('/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, keyGenerator: callerKey, standardHeaders: 'draft-8', legacyHeaders: false,
     handler: (_req, _res, next) => next(new HttpError(429, 'RATE_LIMITED')) }), async (req, res) => {
     validate(emptyQuerySchema, req.query);
     verifyBrowserMutation(req, origins, () => new HttpError(403, 'FORBIDDEN'));
     const input = validate(loginBodySchema, req.body);
-    await auth.limitLogin(input.username, req.ip);
+    await auth.limitLogin(input.username, callerAddress(req, res));
     const login = await auth.login(input);
     const prior = readSessionCookie(req.headers, development);
     if (prior) await auth.logout(prior);
@@ -313,7 +314,7 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
   router.post('/customers/recovery-cart',async(req,res)=>{verifyBrowserMutation(req,origins);validate(emptyQuerySchema,req.query);const customer=await limitedCustomer(req);send(res,growthZ.array(growthZ.object({id:growthZ.string(),quantity:growthZ.number().int().positive()})),await restoreRecoveryCart(await getDb(),customer.id,req.body));});
   router.all('/customers/recovery-cart',(_req,res,next)=>{res.set('Allow','POST');next(new HttpError(405,'METHOD_NOT_ALLOWED'));});
   read('/growth/reminder-options',async(req,res)=>{validate(emptyQuerySchema,req.query);send(res,retentionPolicySchema.extend({deliveryReady:growthZ.boolean()}),{...await retentionPolicy(await getDb()),deliveryReady:retentionProviderReady()});});
-  router.post('/growth/unsubscribe',rateLimit({windowMs:60000,limit:20,standardHeaders:'draft-8',legacyHeaders:false}),async(req,res)=>{verifyBrowserMutation(req,origins);validate(emptyQuerySchema,req.query);const input=validate(growthZ.object({token:growthZ.string().regex(/^[A-Za-z0-9_-]{43}$/)}).strict(),req.body);send(res,growthZ.object({cancelled:growthZ.literal(true)}),await (async()=>{const db=await getDb();await stopReviewRequests(db,input.token);return unsubscribeReminder(db,input.token);})());});
+  router.post('/growth/unsubscribe',rateLimit({windowMs:60000,limit:20,keyGenerator:callerKey,standardHeaders:'draft-8',legacyHeaders:false}),async(req,res)=>{verifyBrowserMutation(req,origins);validate(emptyQuerySchema,req.query);const input=validate(growthZ.object({token:growthZ.string().regex(/^[A-Za-z0-9_-]{43}$/)}).strict(),req.body);send(res,growthZ.object({cancelled:growthZ.literal(true)}),await (async()=>{const db=await getDb();await stopReviewRequests(db,input.token);return unsubscribeReminder(db,input.token);})());});
   router.all('/growth/unsubscribe',(_req,res,next)=>{res.set('Allow','POST');next(new HttpError(405,'METHOD_NOT_ALLOWED'));});
   router.get('/admin/growth/retention',async(req,res)=>{noBody(req);validate(emptyQuerySchema,req.query);await identity(req,true);send(res,retentionPolicySchema.extend({deliveryReady:growthZ.boolean()}),{...await retentionPolicy(await getDb()),deliveryReady:retentionProviderReady()});});
   router.post('/admin/growth/retention',async(req,res)=>{verifyBrowserMutation(req,origins);validate(emptyQuerySchema,req.query);const user=await identity(req,true);send(res,retentionPolicySchema,await saveRetentionPolicy(await getDb(),req.body,user.id));});
