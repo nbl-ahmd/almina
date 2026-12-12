@@ -81,6 +81,7 @@ const groups: NavGroup[] = [
   {
     label: 'Administration',
     items: [
+      { id: 'account', label: 'My account', href: '/admin/account', icon: UsersIcon },
       { id: 'users', label: 'Team & access', href: '/admin/users', icon: UsersIcon },
       { id: 'activity', label: 'Staff activity', href: '/admin/activity', icon: ClipboardDocumentListIcon },
       { id: 'settings', label: 'Store settings', href: '/admin/settings', icon: Cog6ToothIcon },

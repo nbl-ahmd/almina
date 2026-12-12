@@ -1,6 +1,6 @@
 import { assertBranchAssignment, readOrderRouting } from '../orders/routing.js';
 import { z } from 'zod';
-import { hash } from 'bcryptjs';
+import { compare, hash } from 'bcryptjs';
 import { ObjectId, type Db, type Document, type ClientSession } from 'mongodb';
 import { HttpError } from '../../errors.js';
 import { assertOwnerWhenConfigured } from './owners.js';
@@ -105,4 +105,41 @@ export async function assignStaffBranch(db: Db, userId: string, raw: unknown, ac
     await db.collection('auth_administration_audit').insertOne({ actorId: new ObjectId(actor), targetUserId: targetId, action: 'assign-branch', before: target.branchId ?? null, after: value.branchId, reason: value.reason, createdAt: new Date() }, { session });
   });
   return { message: 'Branch assignment updated' };
+}
+
+const newPassword = z.string().min(12).max(72).refine(value => Buffer.byteLength(value) <= 72);
+/** An administrator sets a new password for another staff account (once owners are named, only an owner may). The old password is
+ *  not needed or shown. The person's sessions end, so they sign in again with the new one. Store (branch) logins have their own
+ *  screen, and an account cannot reset its own password here. The change is recorded without the password. */
+export async function resetStaffPassword(db: Db, userId: string, raw: unknown, actor: string) {
+  const value = validate(z.object({ password: newPassword }).strict(), raw);
+  const targetId = new ObjectId(validate(id, userId));
+  if (targetId.equals(new ObjectId(validate(id, actor)))) throw new HttpError(403, 'FORBIDDEN');
+  assertOwnerWhenConfigured(actor);
+  await administrator(db, actor);
+  const password = await hash(value.password, 12);
+  await serializeStaffWrites(db, async session => {
+    const actorId = await administrator(db, actor, session);
+    const target = await db.collection('users').findOne({ _id: targetId, disabled: { $ne: true } }, { projection: { accountType: 1 }, session });
+    if (!target) throw new HttpError(404, 'NOT_FOUND');
+    if (target.accountType === 'branch') throw new HttpError(409, 'INVALID_TRANSITION');
+    await db.collection('users').updateOne({ _id: targetId }, { $set: { password, passwordChangedAt: new Date() } }, { session });
+    await db.collection('api_sessions').deleteMany({ userId: targetId }, { session });
+    await db.collection('auth_administration_audit').insertOne({ actorId, targetUserId: targetId, action: 'reset-password', reason: 'Administrator set a new password', createdAt: new Date() }, { session });
+  });
+  return { message: 'Password updated' };
+}
+/** Staff change their own password: the current one is required, and every session of the account ends afterwards. */
+export async function changeOwnPassword(db: Db, actor: string, raw: unknown) {
+  const value = validate(z.object({ currentPassword: z.string().min(1).max(200), password: newPassword }).strict(), raw);
+  if (value.currentPassword === value.password) throw new HttpError(400, 'INVALID_REQUEST');
+  const actorId = new ObjectId(validate(id, actor));
+  const user = await db.collection('users').findOne({ _id: actorId, disabled: { $ne: true } }, { projection: { password: 1, accountType: 1 }, maxTimeMS: 3000 });
+  if (!user || user.accountType === 'branch' || typeof user.password !== 'string') throw new HttpError(403, 'FORBIDDEN');
+  if (!await compare(value.currentPassword, user.password)) throw new HttpError(401, 'UNAUTHORIZED');
+  const password = await hash(value.password, 12);
+  await db.collection('users').updateOne({ _id: actorId }, { $set: { password, passwordChangedAt: new Date() } });
+  await db.collection('api_sessions').deleteMany({ userId: actorId });
+  await db.collection('auth_administration_audit').insertOne({ actorId, targetUserId: actorId, action: 'change-own-password', reason: 'Staff member changed their password', createdAt: new Date() });
+  return { message: 'Password updated' };
 }

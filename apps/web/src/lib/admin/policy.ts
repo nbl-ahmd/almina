@@ -40,6 +40,7 @@ export const sections = [
   "wholesale",
   "marketing",
   "activity",
+  "account",
 ] as const;
 export type Section = (typeof sections)[number];
 /** Areas that move to the owners once owners are designated: staff accounts, branches and delivery, store settings, operations, WhatsApp and marketing. */
@@ -48,7 +49,10 @@ const ownerOnlyPath = /^(?:auth\/(?:users|signup|branches|branch-login|branch-lo
 /** `owner` is present only once owners are designated: true for them, false for everyone else. */
 export function canVisit(role: Identity["role"], section: string, accountType?: Identity["accountType"], owner?: boolean) {
   // Activity is the owners' alone; staff accounts are theirs once owners exist. The server enforces both: this only hides the link.
-  if (section === "activity") return owner === true;
+  // Everyone with a personal login (not a shared store login) can change their own password.
+  if (section === "account") return accountType !== "branch";
+  // Owners see the log. While no owner is named, administrators see the setup steps instead.
+  if (section === "activity") return owner === true || (owner === undefined && role === "admin" && accountType !== "branch");
   if (owner === false && ownerOnlySections.has(section)) return false;
   if (accountType === "branch") return ["orders", "notifications"].includes(section);
   return (
@@ -86,6 +90,8 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ["GET", "auth/users", "admin"],
   ["POST", "auth/signup", "admin"],
   ["DELETE", `auth/users/${id}`, "admin"],
+  ["PUT", `auth/users/${id}/password`, "admin"],
+  ["POST", "auth/password", "staff"],
   ["GET", "products", "staff"],
   ["GET", "products/search", "staff"],
   ["GET", `products/${id}`, "staff"],
