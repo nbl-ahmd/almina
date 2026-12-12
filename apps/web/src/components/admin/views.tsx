@@ -310,7 +310,7 @@ export function ProductForm({
         {
           name: "condition",
           label: "Item condition",
-          value: display(product?.condition ?? ""),
+          value: display(product?.condition ?? (edit ? "" : "new")),
           options: [
             { value: "", label: "Not set" },
             { value: "new", label: "New" },
@@ -344,7 +344,7 @@ export function ProductForm({
         {
           name: "googleApproved",
           label: "Approved for Google catalog export",
-          value: product?.googleApproved === true ? "true" : "false",
+          value: product ? (product.googleApproved === true ? "true" : "false") : "true",
           options: [
             { value: "false", label: "Not approved" },
             { value: "true", label: "Approved" },

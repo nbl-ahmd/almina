@@ -17,6 +17,7 @@ export type MerchantProductInput = {
     availability: 'IN_STOCK' | 'OUT_OF_STOCK';
     condition: 'NEW' | 'USED' | 'REFURBISHED';
     price: { amountMicros: string; currencyCode: 'AED' };
+    salePrice?: { amountMicros: string; currencyCode: 'AED' };
     brand?: string;
     gtins?: string[];
     mpn?: string;
@@ -66,6 +67,7 @@ export function merchantProductInput(row: MerchantFeedRow, feedLabel = 'AE'): Me
       availability: row.availability === 'in_stock' ? 'IN_STOCK' : 'OUT_OF_STOCK',
       condition,
       price: { amountMicros: amountMicros(row.price), currencyCode: 'AED' },
+      ...(row.sale_price ? { salePrice: { amountMicros: amountMicros(row.sale_price), currencyCode: 'AED' as const } } : {}),
       ...(row.brand ? { brand: row.brand } : {}),
       ...(row.gtin ? { gtins: [row.gtin] } : {}),
       ...(row.mpn ? { mpn: row.mpn } : {}),

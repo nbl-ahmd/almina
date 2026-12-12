@@ -23,7 +23,9 @@ const input = z.object({ ...productFamilyFields, ...productContentFields, name: 
 export function catalogCreationInput(raw: unknown) {
   const parsed = input.safeParse(raw);
   if (!parsed.success) throw new HttpError(400, 'INVALID_REQUEST', invalidFields(parsed.error, { root: 'salePrice' }));
-  return parsed.data;
+  // The shop sells new goods only, and Google export is opt-out: the publication, product-type and review
+  // gates in the feed still decide what is actually sent, so a medicine can never leave through this default.
+  return { ...parsed.data, condition: parsed.data.condition ?? 'new' as const, googleApproved: parsed.data.googleApproved ?? true };
 }
 type ProductInput = ReturnType<typeof catalogCreationInput>;
 type Assets = { images: string[]; gdriveFileIds: string[] };
