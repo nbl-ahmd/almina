@@ -157,9 +157,12 @@ Orderrouter.put('/:orderId', async (req, res) => {
 });
 Orderrouter.put('/cancel/:orderId', async (req, res) => {
   if (Object.keys(req.query).length) return res.status(400).json({ error: 'Invalid request' });
-  if (!req.body || Object.keys(req.body).some(key => !['cancelled', 'canceled'].includes(key))
-    || Object.values(req.body).some(value => value !== true)) return res.status(400).json({ error: 'Invalid request' });
-  res.json(await commerceFor(req).transition(req.params.orderId, { status: 'cancelled' }, req.identity));
+  // `cancelReason` and `cancelNote` tell the customer why; the flags stay as they were.
+  const { cancelReason, cancelNote, ...flags } = req.body ?? {};
+  if (!req.body || Object.keys(flags).some(key => !['cancelled', 'canceled'].includes(key))
+    || Object.values(flags).some(value => value !== true)) return res.status(400).json({ error: 'Invalid request' });
+  res.json(await commerceFor(req).transition(req.params.orderId, { status: 'cancelled',
+    ...(cancelReason !== undefined ? { cancelReason } : {}), ...(cancelNote !== undefined ? { cancelNote } : {}) }, req.identity));
 });
 
 module.exports = Orderrouter;

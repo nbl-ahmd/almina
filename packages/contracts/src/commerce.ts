@@ -23,7 +23,13 @@ export const quoteInputSchema = z.object({ customer: customerInputSchema, items,
 // Opt-ins ticked at checkout. Grants only: an unticked box never withdraws an earlier choice. Outside the order fingerprint.
 export const checkoutMarketingConsentSchema = z.object({ email: z.boolean(), whatsapp: z.boolean() }).strict();
 export const checkoutInputSchema = quoteInputSchema.extend({ idempotencyKey: z.uuid(), marketingConsent: checkoutMarketingConsentSchema.optional(), searchAttribution:searchAttributionSchema.optional(), marketingAttribution: z.unknown().transform(marketingAttribution).optional(), acceptedQuoteHash: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict();
+/** Why staff cancelled an order. The customer is told in plain words (see the cancellation e-mail). */
+export const cancelReasonSchema = z.enum(['out_of_stock', 'unreachable', 'customer_request', 'unable_to_deliver', 'other']);
+export type CancelReason = z.infer<typeof cancelReasonSchema>;
 export const statusInputSchema = z.object({ status: orderStatusSchema,
+  cancelReason: cancelReasonSchema.optional(),
+  /** Optional line from the pharmacy, shown to the customer in the cancellation e-mail. */
+  cancelNote: z.preprocess(value => value === '' ? undefined : value, z.string().trim().min(1).max(80).optional()),
   billno: z.string().regex(/^\d{5,30}$/).optional(), billamount: z.number().finite().nonnegative().max(Number.MAX_SAFE_INTEGER / 100).refine(value => /^\d+(\.\d{1,2})?$/.test(String(value))).optional(),
   /** The pharmacist who handled the order, typed at dispatch (store logins are shared between people and shifts). */
   handledBy: z.preprocess(value => value === '' ? undefined : value, z.string().trim().min(2).max(60).regex(/^[\p{L}][\p{L}\p{M} .'’-]*$/u).optional()),

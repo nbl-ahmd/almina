@@ -241,6 +241,23 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       assert.ok(await commerce.checkout(input)); // Aborted attempt did not consume its key.
     });
 
+    await t.test('cancelling records why and queues exactly one customer email; reasons are refused on other changes', async () => {
+      const productId = await product(5);
+      const order = (await commerce.checkout(intent(productId, 1)))!;
+      await assert.rejects(commerce.transition(order.id, { status: 'confirmed', cancelReason: 'out_of_stock' }, admin), { status: 400 });
+      await assert.rejects(commerce.transition(order.id, { status: 'cancelled', cancelReason: 'not-a-reason' }, admin), { status: 400 });
+      await commerce.transition(order.id, { status: 'cancelled', cancelReason: 'out_of_stock', cancelNote: 'Back next week' }, admin);
+      // A repeated press, even with a different reason, changes nothing and sends nothing more.
+      await commerce.transition(order.id, { status: 'cancelled', cancelReason: 'other' }, admin);
+      const doc = (await db.collection('orders').findOne({ _id: new ObjectId(order.id) }))!;
+      assert.equal(doc.cancellation.reason, 'out_of_stock'); assert.equal(doc.cancellation.note, 'Back next week');
+      const jobs = await db.collection('order_outbox').find({ orderId: doc._id, type: 'cancellation' }).toArray();
+      assert.equal(jobs.length, 1); assert.equal(jobs[0]!.state, 'pending'); assert.equal(jobs[0]!.staffEmailState, 'skipped');
+      // Cancelling without a reason (older callers) still works and still tells the customer.
+      const plain = (await commerce.checkout(intent(await product(5), 1)))!;
+      await commerce.transition(plain.id, { status: 'cancelled' }, admin);
+      assert.equal(await db.collection('order_outbox').countDocuments({ orderId: new ObjectId(plain.id), type: 'cancellation' }), 1);
+    });
     await t.test('cancellation restores once, races safely with dispatch, blocks after dispatch and enforces city RBAC', async () => {
       const productId = await product(5);
       const input = intent(productId, 2);
@@ -490,6 +507,20 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       const job = await db.collection('order_outbox').findOne({ nextAttemptAt: { $exists: true } });
       assert.equal(job!.state, 'pending'); assert.equal(job!.attempts, 1);
       assert.ok(await db.collection('orders').findOne({ _id: job!.orderId }));
+    });
+    await t.test('the cancellation notice is sent for a cash order that was cancelled before its confirmation went out, after it', async () => {
+      const { startOrderOutbox } = require('../backend/commerce/outbox.cjs');
+      // Only the random fixture database is touched; earlier tests leave unrelated jobs behind.
+      await db.collection('order_outbox').deleteMany({});
+      const order = (await commerce.checkout(intent(await product(5), 1)))!;
+      await commerce.transition(order.id, { status: 'cancelled', cancelReason: 'unreachable' }, admin);
+      const sent: string[] = [];
+      const worker = startOrderOutbox(async () => db, { send: async (_order: Document, _signal: unknown, job: Document) => { sent.push(String(job.type ?? 'confirmation')); }, onFailure: () => undefined });
+      try { await worker.tick(); await worker.tick(); }
+      finally { worker.stop(); }
+      assert.deepEqual(sent, ['confirmation', 'cancellation']);
+      const jobs = await db.collection('order_outbox').find({ orderId: new ObjectId(order.id) }).toArray();
+      assert.deepEqual(jobs.map(job => `${job.type ?? 'confirmation'}:${job.state}`).sort(), ['cancellation:sent', 'confirmation:sent']);
     });
   } finally {
     // Only the random fixture database created by this test is removed.

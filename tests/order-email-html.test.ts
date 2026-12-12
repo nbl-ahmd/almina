@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { customerOrderEmail, customerUpdateEmail, staffOrderEmail, emailOrder, emailImage, productImages } from '../apps/api/src/modules/notifications/order-email-html';
+import { customerOrderEmail, customerCancellationEmail, customerUpdateEmail, staffOrderEmail, emailOrder, emailImage, productImages } from '../apps/api/src/modules/notifications/order-email-html';
 import { staffOrderMessage } from '../apps/api/src/modules/notifications/staff-email';
 import { applicationEmailRequest } from '../apps/api/src/modules/notifications/provider';
 
@@ -99,4 +99,15 @@ test('the confirmation and dispatch emails show progress and carry order markup 
   // A hostile product name can neither close the markup element nor reach the page unescaped.
   const hostile = customerOrderEmail(emailOrder({ ...order, lines: [{ productId: 'p1', name: '</script><img src=x onerror=1>', quantity: 1 }] }), { origin: 'https://alminapharmacy.com' });
   assert.equal((hostile.html.match(/<\/script>/g) ?? []).length, 1); assert.ok(!hostile.html.includes('<img src=x'));
+});
+
+test('the cancellation email says why in plain words, shows the pharmacy note escaped, and never leaks contact details', () => {
+  const mail = customerCancellationEmail(emailOrder(order, images), { reason: 'out_of_stock', note: 'Back <b>Monday</b>', origin: 'https://alminapharmacy.com', supportEmail: 'info@alminapharmacy.com' });
+  assert.equal(mail.subject, 'Your order OD7001 was cancelled');
+  for (const expected of ['OD7001', 'out of stock', 'Back &lt;b&gt;Monday&lt;/b&gt;', 'You have not been charged', 'info@alminapharmacy.com']) assert.ok(mail.html.includes(expected), expected);
+  assert.ok(!mail.html.includes('<b>Monday') && !mail.html.includes('<script>'));
+  for (const secret of ['0501234567', 'sara@example.com']) assert.ok(!mail.html.includes(secret) && !mail.text.includes(secret));
+  assert.match(mail.text, /out of stock/);
+  // No reason given (older callers) and an unknown reason both leave out the "Why" section instead of inventing one.
+  for (const reason of [undefined, 'something-new']) assert.ok(!customerCancellationEmail(emailOrder(order, images), reason ? { reason } : {}).html.includes('>Why<'));
 });

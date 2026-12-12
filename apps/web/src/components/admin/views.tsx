@@ -15,6 +15,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import type { AdminRecord } from "../../lib/admin/policy";
 import { Command } from "./controls";
+import { CancelOrder } from "./cancel-order";
 import { AdminForm, type Field } from "./forms";
 import { Badge, Card, PageHeader, buttonVariants, orderStatusTone } from "./ui";
 import { orderLinePresentation } from '../../lib/admin/order-lines';
@@ -686,14 +687,7 @@ export function OrderDetail({
         /> : null}
         <hr className="my-5 border-0 border-t border-line" />
         <div className="flex flex-wrap items-center gap-2">
-          <Command
-            path={`orders/cancel/${id}`}
-            body={{ cancelled: true }}
-            variant="danger"
-            confirm={stripePayment?.provider==='stripe'?"Cancel this Stripe order? A paid order requires a full refund; cancellation and any eligible restock complete only after Stripe confirms the refund.":"Cancel this order? The server will apply the existing cancellation and restocking policy."}
-          >
-            Cancel order
-          </Command>
+          <CancelOrder id={id} warning={stripePayment?.provider==='stripe'?"Cancel this Stripe order? A paid order requires a full refund; cancellation and any eligible restock complete only after Stripe confirms the refund.":"Cancel this order? The server will apply the existing cancellation and restocking policy."} />
         </div>
         {admin ? (
           <details className="mt-5 border-t border-line pt-4 [&>summary]:cursor-pointer [&>summary]:text-[13px] [&>summary]:font-medium [&>summary]:text-ink-2">

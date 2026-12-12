@@ -292,6 +292,7 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
     async transition(id: string, raw: unknown, staff: Staff, legacyDispatch = false) {
       if (!/^[a-f0-9]{24}$/i.test(id)) throw new HttpError(400, 'INVALID_REQUEST');
       const input = parse(statusInputSchema, raw);
+      if(input.status!=='cancelled'&&(input.cancelReason!==undefined||input.cancelNote!==undefined))throw new HttpError(400,'INVALID_REQUEST');
       if(input.status!=='dispatched'&&(input.billno!==undefined||input.billamount!==undefined||input.handledBy!==undefined))throw new HttpError(400,'INVALID_REQUEST');
       // A store login is used by several people over several shifts, so it must say who dispatched.
       if (input.status === 'dispatched' && staff.accountType === 'branch' && !input.handledBy) throw new HttpError(400, 'INVALID_REQUEST');
@@ -351,7 +352,11 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
             await restoreBranch(db,session,effectiveOrder(order));
             fields['inventory.restored'] = true;
           }
-          if (input.status === 'cancelled') await releaseCoupon(db, session, order);
+          if (input.status === 'cancelled') {
+            await releaseCoupon(db, session, order);
+            // Kept on the order so staff can see later why it was cancelled and what the customer was told.
+            fields.cancellation = { at: new Date(), actorId: new ObjectId(staff.id), ...(input.cancelReason ? { reason: input.cancelReason } : {}), ...(input.cancelNote ? { note: input.cancelNote } : {}) };
+          }
           if(['cancelled','refunded'].includes(input.status))await reverseOrderRewards(db,session,order);
           fields.statusHistory = [...(Array.isArray(order.statusHistory) ? order.statusHistory : []),
             ...path.map(status => ({ status, at: new Date(), actorId: new ObjectId(staff.id), ...(status === 'dispatched' && input.handledBy ? { handledBy: input.handledBy } : {}) }))];
@@ -359,6 +364,7 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
           const updated = await db.collection<Document & { statusHistory?: Document[] }>('orders').updateOne({ _id: order._id, ...predicate }, { $set: fields }, { ...options, session });
           if (updated.modifiedCount !== 1) throw new HttpError(409, 'INVALID_TRANSITION');
           if (input.status === 'dispatched' && order.schemaVersion === 2) await queueCustomerUpdate(db, session, order._id, 'dispatch');
+          if (input.status === 'cancelled' && order.schemaVersion === 2) await queueCustomerUpdate(db, session, order._id, 'cancellation');
           outcome = { status: input.status };
         }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' }, readPreference: 'primary', maxCommitTimeMS: 5000 });
         if (!outcome) throw new HttpError(503, 'COMMERCE_UNAVAILABLE');

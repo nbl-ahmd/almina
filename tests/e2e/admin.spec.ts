@@ -148,8 +148,14 @@ test('admin order update reaches the real writer and prevents cancellation after
   await streamSettled(page);
   await page.getByText('Administrator override: set the status manually').click();
   await expect(page.getByRole('combobox', { name: 'Order status', exact: true })).toHaveValue('dispatched');
-  await confirmClick(page, page.getByRole('button', { name: 'Cancel order', exact: true }));
-  await expect(page.locator('main')).toContainText('This record has changed or the action is unavailable.');
+  await page.getByRole('button', { name: 'Cancel order', exact: true }).click();
+  const cancelDialog = page.getByRole('dialog');
+  // Staff must say why: the customer is emailed the reason.
+  await cancelDialog.getByRole('button', { name: 'Cancel order', exact: true }).click();
+  await expect(cancelDialog.getByRole('alert')).toContainText('Choose why the order is being cancelled');
+  await cancelDialog.getByRole('combobox', { name: 'Why is it being cancelled?' }).selectOption('out_of_stock');
+  await cancelDialog.getByRole('button', { name: 'Cancel order', exact: true }).click();
+  await expect(page.getByText('This record has changed or the action is unavailable.').first()).toBeVisible();
   const result = await state(request); expect(result.orders[0]!.status).toBe('dispatched'); expect(result.stock).toBe(2);
   await page.goto(adminOrigin+'/admin/growth');
   await page.getByRole('tab',{name:'Reports',exact:true}).click();
