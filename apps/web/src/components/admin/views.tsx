@@ -490,7 +490,7 @@ export function ProductForm({
       publishDefault={edit ? product.disabled !== true : true}
       productLive={edit ? product.disabled !== true : true}
       {...(queue ? { queue } : {})}
-      {...(edit ? { mediaRevision: Number(product.mediaRevision ?? 0) } : {})}
+      {...(edit ? { mediaRevision: Number(product.mediaRevision ?? 0), productBarcode: typeof product.barcode === 'string' ? product.barcode.trim().slice(0, 100) : '' } : {})}
       typeUnconfirmed={typeUnconfirmed}
       productMedia={<aside className="grid content-start gap-4" aria-label="Product media">
           {edit ? <ProductPhotos key={display(product._id)} productId={display(product._id)} revision={Number(product.mediaRevision ?? 0)} current={gallery(product)} editable={Array.isArray(product.cloudinaryImages) && product.cloudinaryImages.length > 0 && gallery(product).length === product.cloudinaryImages.length} /> :
