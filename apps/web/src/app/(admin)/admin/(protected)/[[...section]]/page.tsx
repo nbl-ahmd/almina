@@ -68,6 +68,7 @@ import { CategoryManager } from '../../../../../components/admin/category-manage
 import type { Taxonomy } from '@almina/contracts';
 import { OrdersToolbar } from '../../../../../components/admin/orders-toolbar';
 import { OrdersTable } from '../../../../../components/admin/orders-table';
+import { ChangeOwnPassword, ResetStaffPassword } from '../../../../../components/admin/password-forms';
 import { ActivityView, ActivitySetup } from '../../../../../components/admin/activity-view';
 import type { StaffActivityPage } from '@almina/contracts';
 type Query = Record<string, string | string[] | undefined>;
@@ -494,6 +495,10 @@ export default async function AdminPage({
       </Command>
     </Card>
   );
+  if (section === "account") return <>
+    <PageHeader title="My account" description={`${user.name}. Change your own password.`} />
+    <Card title="Change password" description="Use a password only you know. Other staff, including administrators, never need yours."><ChangeOwnPassword /></Card>
+  </>;
   if (section === "users") {
     const users = rows(await adminRead("auth/users", qs));
     const workspace = await adminRead("auth/branches") as BranchWorkspace;
@@ -510,11 +515,11 @@ export default async function AdminPage({
           <Table caption="Branch store accounts" data={workspace.logins.map(login=>({...login, name:routing.branches.find(branch=>branch.id===login.branchId)?.name??'Branch unavailable'}))} columns={[{key:'name',label:'Branch'},{key:'username',label:'Store login'},{key:'disabled',label:'Access',render:item=>item.disabled?'Paused':'Can sign in'}]} actions={()=> <Link href="/admin/branches">Manage in Branches</Link>} />
         </Card>
         <Card title="Administrators" description="Business-wide access to catalogue, settings, accounts and all orders.">
-          <Table caption="Administrator accounts" data={users.filter(item=>item.role==='admin')} columns={[{key:'name',label:'Name'},{key:'username',label:'Username'}]} actions={item=>display(item._id)===user.id?'Current account':<Command path={`auth/users/${display(item._id)}`} method="DELETE" variant="danger" confirm="Deactivate this administrator and revoke all sessions? History is retained.">Deactivate account</Command>} />
+          <Table caption="Administrator accounts" data={users.filter(item=>item.role==='admin')} columns={[{key:'name',label:'Name'},{key:'username',label:'Username'}]} actions={item=>display(item._id)===user.id?<Link href="/admin/account">Change my password</Link>:<><ResetStaffPassword id={display(item._id)} name={display(item.name)||'this person'} /><Command path={`auth/users/${display(item._id)}`} method="DELETE" variant="danger" confirm="Deactivate this administrator and revoke all sessions? History is retained.">Deactivate account</Command></>} />
         </Card>
         {users.some(item=>item.role!=='admin')?<Card title="Legacy staff access" description="Review these older accounts before moving receiving devices to branch store logins.">
           <Callout tone="warning"><p>Legacy staff retain catalogue viewing and marketing access, in addition to assigned orders. Assign their receiving branch or deactivate them after replacing their login. New store accounts have narrower fulfilment permissions.</p></Callout>
-          <Table caption="Legacy staff accounts" data={users.filter(item=>item.role!=='admin')} columns={[{key:'name',label:'Name'},{key:'username',label:'Username'},{key:'role',label:'Access',render:()=> 'Legacy staff — broad access'},{key:'branchId',label:'Receiving branch',render:item=>routing.branches.find(branch=>branch.id===item.branchId)?.name??'Not assigned — review access'}]} actions={item=><><StaffBranchAssignment key={display(item._id)+display(item.branchId)} id={display(item._id)} branchId={typeof item.branchId==='string'?item.branchId:null} branches={routing.branches} /><Command path={`auth/users/${display(item._id)}`} method="DELETE" variant="danger" confirm="Deactivate this legacy account and revoke all sessions? History is retained.">Deactivate account</Command></>} />
+          <Table caption="Legacy staff accounts" data={users.filter(item=>item.role!=='admin')} columns={[{key:'name',label:'Name'},{key:'username',label:'Username'},{key:'role',label:'Access',render:()=> 'Legacy staff — broad access'},{key:'branchId',label:'Receiving branch',render:item=>routing.branches.find(branch=>branch.id===item.branchId)?.name??'Not assigned — review access'}]} actions={item=><><ResetStaffPassword id={display(item._id)} name={display(item.name)||'this person'} /><StaffBranchAssignment key={display(item._id)+display(item.branchId)} id={display(item._id)} branchId={typeof item.branchId==='string'?item.branchId:null} branches={routing.branches} /><Command path={`auth/users/${display(item._id)}`} method="DELETE" variant="danger" confirm="Deactivate this legacy account and revoke all sessions? History is retained.">Deactivate account</Command></>} />
         </Card>:null}
         {sessions}
         {users.length === 25 ? (

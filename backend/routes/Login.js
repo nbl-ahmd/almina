@@ -81,5 +81,16 @@ module.exports = function loginRoutes(auth, development = false, getDb = async (
     if (Object.keys(req.query).length || Object.keys(req.body ?? {}).length) throw fail(400, 'INVALID_REQUEST');
     res.json(await require('../commerce/dist/service.cjs').deactivateStaff(await getDb(), req.params.id, req.identity.id));
   }));
+  // An administrator sets a new password for a staff account; staff change their own with the current one.
+  router.put('/users/:id/password', wrap(async (req, res) => {
+    if (Object.keys(req.query).length) throw fail(400, 'INVALID_REQUEST');
+    res.json(await require('../commerce/dist/service.cjs').resetStaffPassword(await getDb(), req.params.id, req.body, req.identity.id));
+  }));
+  router.post('/password', wrap(async (req, res) => {
+    if (Object.keys(req.query).length) throw fail(400, 'INVALID_REQUEST');
+    const result = await require('../commerce/dist/service.cjs').changeOwnPassword(await getDb(), req.identity.id, req.body);
+    const { maxAge, ...options } = cookieOptions(development);
+    res.clearCookie(cookie, options).json(result);
+  }));
   return router;
 };

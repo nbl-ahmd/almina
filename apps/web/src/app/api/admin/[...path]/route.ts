@@ -101,7 +101,7 @@ async function handle(
             { status: result.status === 302 ? 200 : result.status, headers },
           );
     // Only the expected session cookie, with locally controlled attributes, can be issued to this host.
-    if (["auth/login", "auth/logout", "auth/logout-all"].includes(path)) {
+    if (["auth/login", "auth/logout", "auth/logout-all", "auth/password"].includes(path)) {
       const cookie = result.headers
         .getSetCookie()
         .find((value) => value.startsWith(sessionName() + "="));

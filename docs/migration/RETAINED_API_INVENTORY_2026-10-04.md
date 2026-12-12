@@ -178,6 +178,8 @@ Marketing artwork (2026-10-23): staff may upload a bounded, decoded raster throu
 | PUT | /api/auth/order-routing | admin | Revision-checked audited routing configuration |
 | POST | /api/auth/order-routing/preview | admin | Read-only address test using the saved routing policy |
 | PUT | /api/auth/users/:id/assignment | admin | Serialized staff branch assignment |
+| PUT | /api/auth/users/:id/password | admin | Administrator sets a staff password; ends that account's sessions; audited without the password (owner-only once owners are named)
+| POST | /api/auth/password | staff | Staff change their own password with the current one; ends all their sessions; audited
 | GET | /api/orders/receiving | orders | Scoped receiving signals |
 | GET | /api/orders/counts | orders | Open-queue counts (pending, confirmed, packed, dispatched, address review) within the staff member's scope |
 | GET | /api/orders/events | orders | Data-free order-change stream (server-sent events) fed by one change stream per API process |

@@ -26,7 +26,7 @@ export const routePolicies = [
   ['GET', '/api/auth/order-routing', 'admin'], ['PUT', '/api/auth/order-routing', 'admin'], ['POST', '/api/auth/order-routing/preview', 'admin'], ['PUT', '/api/auth/users/:id/assignment', 'admin'],
   ['POST', '/api/orders/:id/confirm', 'orders'], ['POST', '/api/orders/:id/pack', 'orders'], ['POST', '/api/orders/:id/adjust', 'orders'],
   ['GET', '/api/orders/notification-settings', 'staff'], ['GET', '/api/orders/receiving', 'orders'], ['GET', '/api/orders/counts', 'orders'], ['GET', '/api/orders/events', 'orders'], ['POST', '/api/orders/events/ticket', 'orders'], ['GET', '/api/orders/events/stream', 'stream'], ['PUT', '/api/orders/:id/routing', 'admin'],
-  ['POST', '/api/auth/signup', 'admin'], ['GET', '/api/auth/users', 'admin'], ['DELETE', '/api/auth/users/:id', 'admin'],
+  ['POST', '/api/auth/signup', 'admin'], ['GET', '/api/auth/users', 'admin'], ['DELETE', '/api/auth/users/:id', 'admin'], ['PUT', '/api/auth/users/:id/password', 'admin'], ['POST', '/api/auth/password', 'staff'],
   ['POST', '/api/products', 'admin'], ['GET', '/api/products', 'public'], ['GET', '/api/products/search', 'public'],
   ['GET', '/api/products/images/:filename', 'public'], ['GET', '/api/products/category/:categoryId', 'public'],
   ['GET', '/api/products/details/:productId', 'public'], ['GET', '/api/products/:id', 'public'],

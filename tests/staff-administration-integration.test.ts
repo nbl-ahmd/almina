@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { MongoClient, ObjectId } from 'mongodb';
 import { hash, compare } from 'bcryptjs';
-import { provisionStaff, deactivateStaff, retainedStaffList } from '../apps/api/src/modules/auth/administration';
+import { provisionStaff, deactivateStaff, retainedStaffList, resetStaffPassword, changeOwnPassword } from '../apps/api/src/modules/auth/administration';
 import { createAuthService } from '../apps/api/src/modules/auth/service';
 const uri = process.env.COMMERCE_TEST_URI;
 assert.ok(uri || process.env.REQUIRE_DATABASE_TESTS !== '1', 'Disposable database is required');
@@ -81,4 +81,30 @@ test('retained native HTTP staff adapter preserves provisioning response and dea
   } finally {
     server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); await db.dropDatabase(); await client.close();
   }
+});
+
+test('an administrator can set a staff password and anyone can change their own, ending sessions and recording neither password', { skip: !uri }, async () => {
+  const client = await new MongoClient(uri!).connect(), db = client.db('almina_password_test_' + randomUUID().replaceAll('-', ''));
+  const admin = new ObjectId(), office = new ObjectId(), store = new ObjectId(), old = await hash('synthetic-old-password', 4);
+  try {
+    await db.collection('users').insertMany([{ _id: admin, username: 'p-admin', name: 'Admin', password: old, role: 'admin', cities: [] },
+      { _id: office, username: 'p-office', name: 'Office', password: old, role: 'admin', cities: [] },
+      { _id: store, username: 'p-store', name: 'Store', password: old, role: 'user', accountType: 'branch', branchId: randomUUID(), cities: [] }]);
+    await db.collection('api_sessions').insertMany([{ userId: office, token: 'x1' }, { userId: admin, token: 'x2' }]);
+    await assert.rejects(resetStaffPassword(db, String(office), { password: 'short' }, String(admin)), { code: 'INVALID_REQUEST' });
+    await assert.rejects(resetStaffPassword(db, String(admin), { password: 'synthetic-new-password-1' }, String(admin)), { code: 'FORBIDDEN' });
+    await assert.rejects(resetStaffPassword(db, String(office), { password: 'synthetic-new-password-1' }, String(store)), { code: 'FORBIDDEN' });
+    await assert.rejects(resetStaffPassword(db, String(store), { password: 'synthetic-new-password-1' }, String(admin)), { code: 'INVALID_TRANSITION' });
+    await resetStaffPassword(db, String(office), { password: 'synthetic-new-password-1' }, String(admin));
+    assert.ok(await compare('synthetic-new-password-1', (await db.collection('users').findOne({ _id: office }))!.password));
+    assert.equal(await db.collection('api_sessions').countDocuments({ userId: office }), 0); assert.equal(await db.collection('api_sessions').countDocuments({ userId: admin }), 1);
+    await assert.rejects(changeOwnPassword(db, String(office), { currentPassword: 'wrong-password-value', password: 'synthetic-new-password-2' }), { status: 401 });
+    await assert.rejects(changeOwnPassword(db, String(store), { currentPassword: 'synthetic-old-password', password: 'synthetic-new-password-2' }), { status: 403 });
+    await assert.rejects(changeOwnPassword(db, String(office), { currentPassword: 'synthetic-new-password-1', password: 'synthetic-new-password-1' }), { code: 'INVALID_REQUEST' });
+    await changeOwnPassword(db, String(office), { currentPassword: 'synthetic-new-password-1', password: 'synthetic-new-password-2' });
+    assert.ok(await compare('synthetic-new-password-2', (await db.collection('users').findOne({ _id: office }))!.password));
+    const audit = await db.collection('auth_administration_audit').find({}).toArray();
+    assert.deepEqual(audit.map(row => row.action).sort(), ['change-own-password', 'reset-password']);
+    assert.ok(!JSON.stringify(audit).includes('synthetic-new-password'));
+  } finally { await db.dropDatabase(); await client.close(); }
 });
