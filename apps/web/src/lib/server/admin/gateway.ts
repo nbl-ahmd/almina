@@ -89,9 +89,18 @@ export async function adminRead(path: string, query = new URLSearchParams()) {
   const qs = upstreamQuery(path, query);
   const result = await upstream(path + (qs ? `?${qs}` : ""));
   if (result.status === 404) notFound();
-  if (!result.ok) throw new AdminError(result.status);
+  if (!result.ok) {
+    // Names the failing area and the API's own error code and request id (never the body's data), so a 5xx can be matched to the API log.
+    const detail = (await result.json().catch(() => null)) as { error?: { code?: unknown }; requestId?: unknown } | null;
+    console.error(JSON.stringify({ event: "admin_upstream_failed", path: path.split("?")[0], status: result.status, code: detail?.error?.code, requestId: detail?.requestId }));
+    throw new AdminError(result.status);
+  }
   try { return projectAdminResponse(path, await result.json()); }
-  catch { throw new AdminError(503); }
+  catch (error) {
+    const issues = error instanceof Error && "issues" in error && Array.isArray(error.issues) ? (error.issues as { path?: unknown[] }[]).slice(0, 5).map((issue) => issue.path?.join(".")) : undefined;
+    console.error(JSON.stringify({ event: "admin_response_rejected", path: path.split("?")[0], issues }));
+    throw new AdminError(503);
+  }
 }
 
 export function adminPushPublicKey() {
