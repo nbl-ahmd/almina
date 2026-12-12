@@ -84,3 +84,12 @@ test('owner-only areas close to office administrators only once owners are desig
   assert.equal(canVisit('admin', 'account', undefined, false), true); assert.equal(canVisit('user', 'account'), true); assert.equal(canVisit('user', 'account', 'branch'), false);
   assert.equal(canAccessAdminRoute({ ...office, owner: false }, 'POST', 'auth/password'), true);
 });
+
+test('the owner activity page reaches the commerce API with or without its default query string', async () => {
+  const { usesCommerceApi, upstreamQuery } = await import('../apps/web/src/lib/admin/policy');
+  // Reading the log with no filters still sends days and limit, and used to be routed to the retained API as a missing page.
+  const query = upstreamQuery('activity', new URLSearchParams());
+  assert.match(query, /days=7/);
+  for (const path of ['activity', 'activity?' + query, 'search', 'search/suggest', 'tax-issuers', 'review-requests']) assert.equal(usesCommerceApi(path), true, path);
+  for (const path of ['orders', 'orders?status=pending', 'products/search', 'auth/users']) assert.equal(usesCommerceApi(path), false, path);
+});
