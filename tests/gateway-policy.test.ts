@@ -93,3 +93,9 @@ test('the owner activity page reaches the commerce API with or without its defau
   for (const path of ['activity', 'activity?' + query, 'search', 'search/suggest', 'tax-issuers', 'review-requests']) assert.equal(usesCommerceApi(path), true, path);
   for (const path of ['orders', 'orders?status=pending', 'products/search', 'auth/users']) assert.equal(usesCommerceApi(path), false, path);
 });
+
+test('the activity page is read out of the API envelope, and a bare page is refused', () => {
+  const page = { items: [], people: [], next: null, days: 7 };
+  assert.deepEqual(projectAdminResponse('activity', { data: page, requestId: '3d40d35e-310b-4e13-bbfc-32d15b1e0ce9' }), page);
+  assert.throws(() => projectAdminResponse('activity', page));
+});
