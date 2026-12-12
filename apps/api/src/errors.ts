@@ -9,6 +9,7 @@ export class HttpError extends Error {
 
 export const errorMessages: Record<ErrorCode, string> = {
   ...taxonomyConflictMessages,
+  DUPLICATE_BARCODE: 'Another product already uses this barcode.',
   BRANCH_LOGIN_CONFLICT: 'Choose an available branch login. Existing credentials were not changed.',
   BRANCH_STOCK_RETIRED: 'All branches use the main catalogue stock. Update stock from Products.',
   BRANCH_STOCK_CONFLICT: 'Review branch allocations before changing available stock.',

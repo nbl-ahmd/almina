@@ -91,7 +91,7 @@ function createLegacyApp(options) {
     if (status === 429) res.set('Retry-After', '900');
     // Never serialize provider errors, database errors, request bodies or credentials.
     const code = ['BRANCH_LOGIN_CONFLICT','BRANCH_STOCK_CONFLICT','DELIVERY_SETUP_REQUIRED','DELIVERY_LOCATION_REQUIRED','CATALOG_REVIEW_REQUIRED', 'PRODUCT_FAMILY_CONFLICT', 'INVALID_REQUEST', 'INSUFFICIENT_STOCK', 'PRODUCT_UNAVAILABLE', 'MINIMUM_ORDER',
-      'ADDRESS_NOT_SERVICEABLE', 'PRICE_CHANGED', 'STOCK_CHANGED', 'RECOVERY_IMPORT_REQUIRED', 'IDEMPOTENCY_CONFLICT', 'COMMERCE_UNAVAILABLE', 'INVALID_TRANSITION', 'DELIVERY_UNCERTAIN', 'TAXONOMY_NAME_TAKEN', 'TAXONOMY_NOT_EMPTY', 'TAXONOMY_MAIN_HIDDEN', 'TAXONOMY_CHANGED'].includes(error.code) ? error.code : undefined;
+      'ADDRESS_NOT_SERVICEABLE', 'PRICE_CHANGED', 'STOCK_CHANGED', 'RECOVERY_IMPORT_REQUIRED', 'IDEMPOTENCY_CONFLICT', 'COMMERCE_UNAVAILABLE', 'INVALID_TRANSITION', 'DELIVERY_UNCERTAIN', 'DUPLICATE_BARCODE', 'TAXONOMY_NAME_TAKEN', 'TAXONOMY_NOT_EMPTY', 'TAXONOMY_MAIN_HIDDEN', 'TAXONOMY_CHANGED'].includes(error.code) ? error.code : undefined;
     // Field names only (validated here again), so the admin can say which entries to correct.
     const fields = status === 400 && Array.isArray(error.fields) ? error.fields.filter(name => typeof name === 'string' && /^[A-Za-z]{1,40}$/.test(name)).slice(0, 6) : [];
     res.status(status).json({ ...(code ? { code } : {}), ...(fields.length ? { fields } : {}), error: status === 401 ? 'Invalid credentials or session' : status === 403 ? 'Access denied'

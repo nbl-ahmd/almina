@@ -64,7 +64,7 @@ test('product VAT changes only when someone saves a change, reaches checkout, an
 
     const body = { name: 'Created', category: String(category), barcode: '2', price: '10.50', stock: '1' };
     assert.equal((await createCatalogProduct(db, { ...body, vat: 'true' }, actor)).vat, true);
-    assert.equal((await createCatalogProduct(db, body, actor)).vat, false);
+    assert.equal((await createCatalogProduct(db, { ...body, barcode: '3' }, actor)).vat, false);
 
     // The retained service: staff read VAT in the list but cannot change it.
     const tokens: Record<string, { id: string; role: string; cities: string[] }> = { ['a'.repeat(43)]: { id: actor, role: 'admin', cities: [] }, ['s'.repeat(43)]: { id: String(new ObjectId()), role: 'user', cities: [] } };
