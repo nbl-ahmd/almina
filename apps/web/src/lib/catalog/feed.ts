@@ -4,7 +4,7 @@ import { deliveryEstimate } from '../policies';
 import { type Product, displayPrice, productHref, productOptionLabel } from './model';
 export type FeedChannel='google'|'meta';
 export type FeedShipping={feeMinor:number;currency:string};
-export const feedColumns=['id','title','description','availability','condition','price','link','image_link','brand','gtin','mpn','identifier_exists','item_group_id','size','product_type','google_product_category','additional_image_link'];
+export const feedColumns=['id','title','description','availability','condition','price','sale_price','link','image_link','brand','gtin','mpn','identifier_exists','item_group_id','size','product_type','google_product_category','additional_image_link'];
 export function feedIssues(product:Product,channel:FeedChannel,images:string[]) {
   const missing=publicationIssues(product);
   if(!visibleToRetail(product))missing.push('Retail visibility');
@@ -21,10 +21,12 @@ export function feedIssues(product:Product,channel:FeedChannel,images:string[]) 
 }
 export function feedProduct(origin:string,product:Product,images:string[],channel:FeedChannel):Record<string,string>|null {
   if(feedIssues(product,channel,images).length)return null;
+  // An active sale is sent as the list price plus a sale price, so Google can show the old price struck through.
+  const discounted=product.sale===true&&displayPrice(product)>0&&displayPrice(product)<product.price;
   const label=productOptionLabel(product),title=`${product.name}${label?` — ${label}`:''}`;
   // Never truncate a strength or pack specification to satisfy a title limit.
   if(title.length>150)return null;
-  return {id:product.product_id,title,description:richTextToPlain(product.description!),availability:product.stock>0?(channel==='google'?'in_stock':'in stock'):(channel==='google'?'out_of_stock':'out of stock'),condition:product.condition!,price:`${displayPrice(product).toFixed(2)} AED`,link:new URL(productHref(product),origin).href,image_link:images[0]!,brand:product.brand||product.familyBrand||'',gtin:product.gtin||'',mpn:product.mpn||'',identifier_exists:channel==='google'&&product.identifierStatus==='not-assigned'&&!product.gtin&&!product.mpn?'no':'',item_group_id:product.familyKey||'',size:[product.variantSize,product.variantPackSize].filter(Boolean).join(' / '),product_type:product.category.name,google_product_category:product.googleProductCategory||'',additional_image_link:images.slice(1).join(',')};
+  return {id:product.product_id,title,description:richTextToPlain(product.description!),availability:product.stock>0?(channel==='google'?'in_stock':'in stock'):(channel==='google'?'out_of_stock':'out of stock'),condition:product.condition!,price:`${(discounted?product.price:displayPrice(product)).toFixed(2)} AED`,sale_price:discounted?`${displayPrice(product).toFixed(2)} AED`:'',link:new URL(productHref(product),origin).href,image_link:images[0]!,brand:product.brand||product.familyBrand||'',gtin:product.gtin||'',mpn:product.mpn||'',identifier_exists:channel==='google'&&product.identifierStatus==='not-assigned'&&!product.gtin&&!product.mpn?'no':'',item_group_id:product.familyKey||'',size:[product.variantSize,product.variantPackSize].filter(Boolean).join(' / '),product_type:product.category.name,google_product_category:product.googleProductCategory||'',additional_image_link:images.slice(1).join(',')};
 }
 export function escapeFeedXml(value:string){return value.replace(/[<>&"']/g,char=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[char]!));}
 export function feedXml(origin:string,rows:Record<string,string>[],shipping?:FeedShipping) {

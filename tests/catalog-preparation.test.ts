@@ -84,3 +84,17 @@ test('production feed response is gated, paginated and fails closed on outages, 
   calls=0;
   const paged=await catalogFeedResponse('google.xml',config,async()=>({products:[{...item,product_id:`PD${++calls}`}],nextCursor:calls===1?'c'.repeat(24):null,storeOpen:true,policyReady:true}),image);assert.equal(paged.status,200);assert.equal((await paged.text()).split('<item>').length-1,2);
 });
+
+test('an active sale is sent as list price plus sale price so Google can strike the old price through',async()=>{
+  const { merchantProductInput } = await import('../apps/web/src/lib/catalog/merchant-api');
+  const images=item.cloudinaryImages,origin='https://shop.example.invalid';
+  const sale=feedProduct(origin,{...item,sale:true,salePrice:8},images,'google')!;
+  assert.equal(sale.price,'10.50 AED');assert.equal(sale.sale_price,'8.00 AED');
+  const input=merchantProductInput(sale);
+  assert.equal(input.productAttributes.price.amountMicros,'10500000');assert.equal(input.productAttributes.salePrice?.amountMicros,'8000000');
+  assert.ok(feedXml(origin,[sale]).includes('<g:sale_price>8.00 AED</g:sale_price>'));
+  for(const odd of [{sale:false,salePrice:8},{sale:true,salePrice:10.5},{sale:true,salePrice:12},{sale:true,salePrice:0}]){
+    const row=feedProduct(origin,{...item,...odd},images,'google')!;
+    assert.equal(row.sale_price,'');assert.equal(merchantProductInput(row).productAttributes.salePrice,undefined);
+  }
+});

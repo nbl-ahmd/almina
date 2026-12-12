@@ -82,7 +82,10 @@ export async function assertCodesUnused(db: Db, codes: (string | undefined)[], s
   if (other) throw new HttpError(409, 'DUPLICATE_BARCODE');
 }
 export async function createCatalogProduct(db: Db, raw: unknown, actor: string, assets?: Assets) {
-  const value = catalogCreationInput(raw);
+  const parsed = catalogCreationInput(raw);
+  // Admin-created products only (imports stay as sourced). The shop sells new goods, and Google export is opt-out:
+  // the feed's review, type and photo gates still decide what is sent, so medicines never leave through this default.
+  const value = { ...parsed, condition: parsed.condition ?? 'new' as const, googleApproved: parsed.googleApproved ?? true };
   if (!ObjectId.isValid(actor)) throw new HttpError(400, 'INVALID_REQUEST');
   const session = db.client.startSession();
   let result: Document | undefined;
