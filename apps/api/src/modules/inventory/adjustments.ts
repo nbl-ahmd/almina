@@ -3,6 +3,7 @@ import { productContentFields, productContentNames, storePublicationIssues } fro
 import { createHash } from 'node:crypto';
 import { ObjectId, type Db, type Document } from 'mongodb';
 import { z } from 'zod';
+import { invalidFields } from '../catalog/invalid-fields.js';
 import { HttpError } from '../../errors.js';
 import { recordMediaHistory } from '../media/retention.js';
 import { productFamilyFields, familyFieldNames, validateProductFamily } from '@almina/contracts';
@@ -29,7 +30,7 @@ const mutation = z.object({ ...productFamilyFields, ...productContentFields, nam
 type Assets = { images: string[]; gdriveFileIds: string[] };
 export function inventoryInput(raw: unknown) {
   const result = mutation.safeParse(raw);
-  if (!result.success) throw new HttpError(400, 'INVALID_REQUEST');
+  if (!result.success) throw new HttpError(400, 'INVALID_REQUEST', invalidFields(result.error, { root: 'stock' }));
   return result.data;
 }
 function requestDigest(id: string, actor: string, input: ReturnType<typeof inventoryInput>, assetHash?: string) {

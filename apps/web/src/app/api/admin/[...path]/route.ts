@@ -85,6 +85,11 @@ async function handle(
       if (result.status === 409 && isProductFamilyConflict(path, request.method, result.status, failure)) {
         return NextResponse.json({ error: 'PRODUCT_FAMILY_CONFLICT' }, { status: 409, headers });
       }
+      if (result.status === 400 && /^products(?:\/[a-f0-9]{24})?$/i.test(path)) {
+        const rejected = (await result.json().catch(() => null)) as { fields?: unknown } | null;
+        const fields = Array.isArray(rejected?.fields) ? rejected.fields.filter((name): name is string => typeof name === 'string' && /^[A-Za-z]{1,40}$/.test(name)).slice(0, 6) : [];
+        if (fields.length) return NextResponse.json({ error: 'INVALID_FIELDS', fields }, { status: 400, headers });
+      }
       throw new AdminError(result.status >= 400 ? result.status : 502);
     }
     if (path === "products/enrichment/export") return new NextResponse(await result.text(), {
