@@ -12,6 +12,8 @@ type Context = {
   operation?: string;
   limiter?: string;
   caller?: string;
+  errorName?: string;
+  errorCode?: string;
   searchId?:string;locale?:'en'|'ar';queryHash?:string;lexical?:number;semantic?:number;resultCount?:number;relaxed?:boolean;corrected?:boolean;unavailable?:boolean;parseMs?:number;lexicalMs?:number;vectorMs?:number;fusionMs?:number;
 };
 
@@ -35,6 +37,8 @@ export function createLogger(options: {
       if (typeof context.durationMs === 'number' && Number.isFinite(context.durationMs)) safe.durationMs = context.durationMs;
       if (context.operation && ['products', 'product', 'categories', 'category', 'banners', 'store', 'sitemap'].includes(context.operation)) safe.operation = context.operation;
       if (context.limiter && ['api', 'search', 'legacy', 'legacy-live'].includes(context.limiter)) safe.limiter = context.limiter;
+      if (context.errorName && /^[A-Za-z]{1,40}$/.test(context.errorName)) safe.errorName = context.errorName;
+      if (context.errorCode && /^[A-Za-z0-9_.-]{1,40}$/.test(context.errorCode)) safe.errorCode = context.errorCode;
       if (context.caller && ['direct', 'web-visitor', 'web-server'].includes(context.caller)) safe.caller = context.caller;
       if(event==='search_query'){
         if(context.locale==='en'||context.locale==='ar')safe.locale=context.locale;

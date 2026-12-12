@@ -22,7 +22,9 @@ export function errorHandler(logger: Logger, metrics?: OperationalMetrics): Erro
       else if (['entity.parse.failed', 'request.aborted', 'request.size.invalid'].includes(String(error.type))) failure = new HttpError(400, 'INVALID_REQUEST');
     }
     const body: ApiError = { error: { code: failure.code, message: errorMessages[failure.code] }, requestId: res.locals.requestId as string };
-    logger.log(failure.status >= 500 ? 'error' : 'warn', 'request_failed', { requestId: body.requestId, status: failure.status });
+    // For a server failure, also say what kind of error it was (its class and code only, never its message or data).
+    const kind = failure.status >= 500 && error instanceof Error ? { errorName: error.name, errorCode: String((error as { code?: unknown }).code ?? '').slice(0, 40) } : {};
+    logger.log(failure.status >= 500 ? 'error' : 'warn', 'request_failed', { requestId: body.requestId, status: failure.status, ...kind });
     if (failure.status === 503) res.set('Retry-After', '5');
     res.status(failure.status).json(body);
   };
