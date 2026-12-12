@@ -7,15 +7,15 @@ type Receipt = { uploadKey: string; expectedMediaRevision: number; files?: strin
 
 /** Uploads a product's new photos. The receipt is kept until the upload is confirmed, so retrying after a lost response
  *  attaches the same assets once instead of uploading a second set. */
-export async function uploadWithReceipt(productId: string, files: File[], mediaRevision: number, onWait?: (seconds: number) => void) {
-  const chosen = files.map(file => `${file.name}:${file.size}:${file.lastModified}`).join('|');
+export async function uploadWithReceipt(productId: string, files: File[], mediaRevision: number, onWait?: (seconds: number) => void, keep?: string[]) {
+  const chosen = files.map(file => `${file.name}:${file.size}:${file.lastModified}`).join('|') + (keep ? `#keep:${keep.join(',')}` : '');
   let receipt: Receipt | null = null;
   try { receipt = JSON.parse(sessionStorage.getItem(receiptKey(productId)) ?? 'null') as Receipt | null; } catch { receipt = null; }
   // A receipt applies only to the same files against the same gallery; anything else is a new upload.
   if (!receipt || receipt.expectedMediaRevision !== mediaRevision || receipt.files !== chosen) receipt = { uploadKey: crypto.randomUUID(), expectedMediaRevision: mediaRevision, files: chosen };
   const current = { uploadKey: receipt.uploadKey, expectedMediaRevision: receipt.expectedMediaRevision };
   try { sessionStorage.setItem(receiptKey(productId), JSON.stringify(receipt)); } catch { /* private browsing */ }
-  const result = await withRateLimitRetry(() => uploadProductPhotos(productId, files, current), onWait);
+  const result = await withRateLimitRetry(() => uploadProductPhotos(productId, files, current, keep), onWait);
   clearReceipt(productId);
   return result as { mediaRevision?: number } | undefined;
 }
