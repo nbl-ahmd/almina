@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactN
 import { toast } from "sonner";
 import { SwitchRow } from "./kit";
 import { OfferField } from "./offer-field";
+import { BarcodeField } from "./barcode-field";
 import { ProductVatProvider, VatPriceFields, VatSwitch, type ProductVatSetup } from "./product-vat";
 import { PendingPhotosContext } from "./photo-context";
 import { uploadWithReceipt } from '../../lib/admin/photo-upload';
@@ -48,6 +49,7 @@ export type FieldKind =
   | "placements"
   | "offer"
   | "vat-price"
+  | "barcode"
   | "file"
   | "hidden";
 
@@ -331,6 +333,7 @@ function ComboField({ id, field }: { id: string; field: Field }) {
 
 function renderField(field: Field) {
   if (field.kind === "offer") return <OfferField key={field.name} name={field.name} label={field.label} initial={field.value} />;
+  if (field.kind === "barcode") return <BarcodeField key={field.name} name={field.name} label={field.label} hint={field.hint} />;
   if (field.kind === "vat-price") return <VatPriceFields key={field.name} saved={field.value ?? ""} />;
   if (field.kind === "combobox") return <ComboField key={field.name} id={`field-${field.name}`} field={field} />;
   if (field.kind === "placements" && field.taxonomy) return <PlacementsPicker key={field.name} id={`field-${field.name}`} label={field.label} taxonomy={field.taxonomy} placements={field.placements ?? []} />;

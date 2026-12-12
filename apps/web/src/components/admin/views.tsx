@@ -270,13 +270,15 @@ export function ProductForm({
         ...(!edit ? [{
           name: "barcode",
           label: "Barcode (optional)",
-          hint: "An ERP barcode is not automatically a verified GTIN.",
+          kind: "barcode" as const,
+          hint: "Scan or type the manufacturer's barcode. If the product has none, enter the shop's own code.",
         }] : []),
-        {
+        // A new product takes its GTIN from the barcode above, so there is one place to type it.
+        ...(edit ? [{
           name: "gtin",
           label: "Verified GTIN (optional)",
           value: display(product?.gtin ?? ""),
-        },
+        }] : []),
         {
           name: "mpn",
           label: "Manufacturer part number (optional)",
@@ -317,7 +319,7 @@ export function ProductForm({
           ],
           kind: "segmented",
         },
-        {
+        ...(edit ? [{
           name: "identifierStatus",
           label: "Manufacturer identifier status",
           value: display(product?.identifierStatus ?? ""),
@@ -327,7 +329,7 @@ export function ProductForm({
             { value: "assigned", label: "Assigned" },
             { value: "not-assigned", label: "Not assigned" },
           ],
-        },
+        }] : []),
         {
           name: "googleProductCategory",
           label: "Google product category",
@@ -443,7 +445,7 @@ export function ProductForm({
     : ['barcode', 'gtin', 'mpn', 'manufacturer', 'identifierStatus', 'saleUnit'].includes(name) ? 'Identifiers'
     : ['familyKey', 'familyName', 'familyBrand', 'familyForm', 'familyStrength', 'variantSize', 'variantFlavour', 'variantPackSize'].includes(name) ? 'Variants'
     : 'Catalogue feeds';
-  const order = ['name', 'brand', 'category', 'placements', 'productType', 'price', 'stock', 'stockReason', 'salePrice', 'packLabel', 'summary', 'description'];
+  const order = ['name', 'barcode', 'brand', 'category', 'placements', 'productType', 'price', 'stock', 'stockReason', 'salePrice', 'packLabel', 'summary', 'description'];
   // A new product starts as General. An existing product whose type was never confirmed starts with none selected, so no
   // save or queue shortcut can classify it: a person has to choose.
   const typeConfirmed = typeof product?.productType === 'string' && ['general', 'otc', 'prescription'].includes(product.productType);
@@ -452,6 +454,7 @@ export function ProductForm({
   const stockReasons = ['Stock count', 'Received stock', 'Damaged or expired', 'Correction'].map(value => ({ value, label: value }));
   const overrides: Record<string, Partial<Field>> = {
     name: { required: true, span: 'full', placeholder: 'e.g. Panadol Extra 500mg' },
+    barcode: { section: 'Basics', span: 'full' },
     brand: { kind: 'combobox', creatable: 'brand', required: true, placeholder: 'Choose or add a brand' },
     category: taxonomy
       ? { kind: 'category', required: true, taxonomy, subcategory: typeof product?.subcategory === 'string' ? product.subcategory : selectedSubcategory, hint: '' }
