@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { productFamilyFields, validateProductFamily } from '@almina/contracts';
 import { validateFamilyMembership } from './families.js';
 import { HttpError } from '../../errors.js';
+import { invalidFields } from './invalid-fields.js';
 import { productPlacements, productSubcategory } from './taxonomy.js';
 import { productPlacementsFieldSchema } from '@almina/contracts';
 
@@ -20,7 +21,7 @@ const input = z.object({ ...productFamilyFields, ...productContentFields, name: 
 }).strict().superRefine(validateProductFamily).refine(value => (!value.sale || value.salePrice !== undefined) && (value.salePrice === undefined || value.salePrice <= value.price));
 export function catalogCreationInput(raw: unknown) {
   const parsed = input.safeParse(raw);
-  if (!parsed.success) throw new HttpError(400, 'INVALID_REQUEST');
+  if (!parsed.success) throw new HttpError(400, 'INVALID_REQUEST', invalidFields(parsed.error, { root: 'salePrice' }));
   return parsed.data;
 }
 type ProductInput = ReturnType<typeof catalogCreationInput>;

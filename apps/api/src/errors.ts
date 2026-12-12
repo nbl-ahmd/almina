@@ -1,7 +1,7 @@
 import { taxonomyConflictMessages, type ErrorCode } from '@almina/contracts';
 
 export class HttpError extends Error {
-  constructor(readonly status: number, readonly code: ErrorCode) {
+  constructor(readonly status: number, readonly code: ErrorCode, readonly fields: readonly string[] = []) {
     super(code);
     this.name = 'HttpError';
   }

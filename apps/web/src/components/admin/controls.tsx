@@ -84,6 +84,11 @@ export async function adminRequest(
     throw new Error('Banner storage is unavailable. Reload Banners to check whether it was published before retrying.');
   }
   if (path.startsWith('media/artwork/') && result.status === 503) throw new Error('Image storage is unavailable or not configured on this server. Retry shortly; an approved image URL can be pasted instead where the field allows it.');
+  if (result.status === 400 && /^products(?:\/[a-f0-9]{24})?$/i.test(path)) {
+    const rejected: unknown = await result.json().catch(() => null);
+    const names = rejected && typeof rejected === 'object' && 'fields' in rejected && Array.isArray(rejected.fields) ? rejected.fields.filter((name): name is string => typeof name === 'string') : [];
+    if (names.length) throw new Error(`Check ${names.map(name => productFieldLabels[name] ?? name).join(', ')} and try again.`);
+  }
   if (!result.ok)
     throw new Error(
       result.status === 401
@@ -102,6 +107,15 @@ export async function adminRequest(
     );
   return result.status === 204 ? null : ((await result.json()) as unknown);
 }
+/** What staff call the product entries the server can reject, for "Check ... and try again". */
+export const productFieldLabels: Record<string, string> = {
+  name: 'the product name', brand: 'the brand', category: 'the category', subcategory: 'the subcategory', price: 'the price', salePrice: 'the offer price', sale: 'the offer', stock: 'the stock',
+  barcode: 'the barcode', gtin: 'the GTIN (it must be a valid barcode number, or leave it blank)', mpn: 'the manufacturer part number', summary: 'the summary (300 characters at most)',
+  description: 'the description (4,000 characters at most)', ingredients: 'the ingredients', usage: 'the usage text', warnings: 'the warnings', storage: 'the storage text',
+  manufacturer: 'the manufacturer', saleUnit: 'the saleable unit', packLabel: 'the pack / specification', productForm: 'the product form', strength: 'the strength',
+  seoTitle: 'the search title (150 characters at most)', seoDescription: 'the search description (320 characters at most)', imageSource: 'the image source link (it must start with https://)',
+  placements: 'the extra categories', familyKey: 'the product family', familyName: 'the family name', familyBrand: 'the family brand', variantSize: 'the variant size',
+};
 const loginSchema = z.object({
   username: z.string().trim().min(1, 'Enter your username.').max(100),
   password: z.string().min(1, 'Enter your password.'),
