@@ -28,7 +28,8 @@ async function database() {
   await db.collection('stores').insertOne({ name: 'Synthetic' });
   return { db, close: async () => { await db.dropDatabase(); await client.close(); } };
 }
-const newProduct = (category: ObjectId | string, extra: Record<string, unknown> = {}) => ({ name: 'Synthetic product', category: String(category), barcode: 'x', price: '10', stock: '5', ...extra });
+let barcodes = 0; // every new product gets its own barcode: a barcode already in use is refused
+const newProduct = (category: ObjectId | string, extra: Record<string, unknown> = {}) => ({ name: 'Synthetic product', category: String(category), barcode: `x${++barcodes}`, price: '10', stock: '5', ...extra });
 const publicList = (db: Db, filter: Record<string, unknown>) => retainedProductList(db, retainedCatalogQuery({ filter: JSON.stringify(filter) }, 'products'));
 const stored = async (db: Db, name: string) => (await db.collection('categories').findOne({ name }))!;
 

@@ -1,11 +1,12 @@
 import { validateAudience } from '../catalog/validate-audience.js';
-import { productContentFields } from '@almina/contracts';
+import { productContentFields, normalizeGtin } from '@almina/contracts';
 import { randomUUID } from 'node:crypto';
 import { ObjectId, type Db, type Document, type ClientSession } from 'mongodb';
 import { z } from 'zod';
 import { productFamilyFields, validateProductFamily } from '@almina/contracts';
 import { validateFamilyMembership } from './families.js';
 import { HttpError } from '../../errors.js';
+import { gtinSpellings } from './quality.js';
 import { invalidFields } from './invalid-fields.js';
 import { productPlacements, productSubcategory } from './taxonomy.js';
 import { productPlacementsFieldSchema } from '@almina/contracts';
@@ -72,6 +73,14 @@ export async function insertCatalogProduct(db: Db, value: ProductInput, id: stri
     actor, reason: 'Initial catalog stock', delta: value.stock, before: 0, after: value.stock, createdAt: new Date() }, { session });
   return product;
 }
+/** A new product may not reuse a barcode or GTIN another live product already carries. A GTIN is compared in every spelling (EAN-13 against
+ *  its UPC-A or GTIN-14 form). Archived products do not count. Runs inside the creation transaction, which serializes creations. */
+export async function assertCodesUnused(db: Db, codes: (string | undefined)[], session: ClientSession) {
+  const forms = [...new Set(codes.flatMap(code => { const value = code?.trim(); if (!value) return []; const gtin = normalizeGtin(value); return gtin ? [value, ...gtinSpellings(gtin)] : [value]; }))];
+  if (!forms.length) return;
+  const other = await db.collection('products').findOne({ archivedAt: { $exists: false }, $or: [{ barcode: { $in: forms } }, { gtin: { $in: forms } }] }, { session, projection: { _id: 1 } });
+  if (other) throw new HttpError(409, 'DUPLICATE_BARCODE');
+}
 export async function createCatalogProduct(db: Db, raw: unknown, actor: string, assets?: Assets) {
   const value = catalogCreationInput(raw);
   if (!ObjectId.isValid(actor)) throw new HttpError(400, 'INVALID_REQUEST');
@@ -80,6 +89,7 @@ export async function createCatalogProduct(db: Db, raw: unknown, actor: string, 
   try {
     await session.withTransaction(async () => {
       await serializeCatalog(db, session, false);
+      await assertCodesUnused(db, [value.barcode, value.gtin], session);
       const [id] = await allocateCatalogIds(db, 1, 0, session);
       const product = await insertCatalogProduct(db, value, id!, actor, session, assets);
       // Retain the populated create response used by older admin callers.

@@ -26,7 +26,8 @@ test('maintained catalog creation serializes single/batch IDs and rolls back cat
     await db.collection('products').insertOne({ product_id: 'PD6000', name: 'Retained', stock: 7, price: 9.99 });
     await db.collection('products').insertOne({ product_id: 'RECOVERED_999999', name: 'Recovered', stock: 0, price: 1 });
     const outcomes = await Promise.all([
-      ...Array.from({ length: 4 }, () => createCatalogProduct(db, input, actor)),
+      // Each has its own barcode: a new product may not reuse one that is already in use.
+      ...Array.from({ length: 4 }, (_, index) => createCatalogProduct(db, { ...input, barcode: `000012${index}` }, actor)),
       ...Array.from({ length: 3 }, () => createLegacyCatalogBatch(db, [batchRow, batchRow], actor)),
     ]);
     assert.equal(outcomes.length, 7);
@@ -35,7 +36,7 @@ test('maintained catalog creation serializes single/batch IDs and rolls back cat
     assert.deepEqual(products.map(value => Number(value.product_id.substring(2))).sort((a, b) => a - b), Array.from({ length: 10 }, (_, i) => 6001 + i));
     assert.equal(await db.collection('inventory_adjustments').countDocuments({ actor }), 10);
     assert.equal(await db.collection('categories').countDocuments({ name: 'New category' }), 1);
-    assert.ok(products.every(value => ['0000123', '0000987'].includes(value.barcode)));
+    assert.ok(products.every(value => /^000012\d$|^0000987$/.test(value.barcode)));
     assert.equal((await db.collection('products').findOne({ product_id: 'PD6000' }))!.stock, 7);
     const previousCounter = await db.collection('catalog_counters').findOne();
     await db.collection('categories').insertMany([{ name: 'Ambiguous' }, { name: 'Ambiguous' }]);
@@ -45,7 +46,7 @@ test('maintained catalog creation serializes single/batch IDs and rolls back cat
     assert.equal(await db.collection('inventory_adjustments').countDocuments(), 10);
     assert.deepEqual(await db.collection('catalog_counters').findOne(), previousCounter);
     for (const invalid of [{ price: '1.001' }, { price: '1', sale: true, salePrice: '2' }, { stock: '1.5' }, { barcode: 123 }, { category: String(new ObjectId()) }]) {
-      await assert.rejects(createCatalogProduct(db, { ...input, ...invalid }, actor), { code: 'INVALID_REQUEST' });
+      await assert.rejects(createCatalogProduct(db, { ...input, barcode: 'unused-code', ...invalid }, actor), { code: 'INVALID_REQUEST' });
     }
     await assert.rejects(createLegacyCatalogBatch(db, [batchRow, { ...batchRow, category: 'No partial category', price: '1.001' }], actor));
     assert.equal(await db.collection('categories').countDocuments({ name: 'No partial category' }), 0);
@@ -249,9 +250,9 @@ test('families preserve SKU stock, reject mixed strengths and duplicate options,
   try {
     await db.collection('stores').insertOne({status:'open'});
     await db.collection('categories').insertOne({_id:category,name:'Supports'});
-    const small=await createCatalogProduct(db,common,actor);
-    const large=await createCatalogProduct(db,{...common,variantSize:'Large',price:'30',stock:'2'},actor);
-    await assert.rejects(createCatalogProduct(db,{...common,variantSize:'small'},actor),{code:'PRODUCT_FAMILY_CONFLICT'});
+    const small=await createCatalogProduct(db,{...common,barcode:'shared-small'},actor);
+    const large=await createCatalogProduct(db,{...common,barcode:'shared-large',variantSize:'Large',price:'30',stock:'2'},actor);
+    await assert.rejects(createCatalogProduct(db,{...common,barcode:'shared-other',variantSize:'small'},actor),{code:'PRODUCT_FAMILY_CONFLICT'});
     for(const change of [{familyStrength:'10mg'},{name:'Synthetic 10mg'},{variantFlavour:'Mint'},{familyForm:'Other'}]) {
       await assert.rejects(createCatalogProduct(db,{...common,variantSize:'Medium',...change},actor),{code:'PRODUCT_FAMILY_CONFLICT'});
     }
@@ -326,4 +327,28 @@ test('category artwork uses only public, available retail products and exposes o
   const rows=await categoryArtwork(db);assert.equal(rows.length,1);assert.equal(String(rows[0]!._id),String(visible));assert.equal(rows[0]!.image,'public.jpg');
   assert.equal('price' in rows[0]!,false);assert.equal('name' in rows[0]!,false);
  }finally{await db.dropDatabase();await client.close();}
+});
+
+test('a new product cannot reuse a barcode or GTIN another live product carries, in any spelling; archived products do not count', { skip: !uri }, async () => {
+  const client = await new MongoClient(uri!).connect();
+  const db = client.db(`almina_barcode_dup_${randomUUID().replaceAll('-', '')}`);
+  const actor = String(new ObjectId()), category = new ObjectId();
+  const input = { name: 'Synthetic', category: String(category), price: '12.50', stock: '2', sale: false };
+  try {
+    await db.collection('stores').insertOne({ status: 'closed' });
+    await db.collection('categories').insertOne({ _id: category, name: 'Existing category' });
+    await createCatalogProduct(db, { ...input, barcode: '4006381333931', gtin: '4006381333931' }, actor);
+    await createCatalogProduct(db, { ...input, barcode: 'SHOP-0001' }, actor);
+    // The same barcode, the same value as a GTIN, and its GTIN-14 spelling are all refused; nothing is written.
+    for (const attempt of [{ barcode: '4006381333931' }, { barcode: 'SHOP-0002', gtin: '4006381333931' }, { barcode: '04006381333931' }, { barcode: 'SHOP-0001' }])
+      await assert.rejects(createCatalogProduct(db, { ...input, ...attempt }, actor), { status: 409, code: 'DUPLICATE_BARCODE' });
+    assert.equal(await db.collection('products').countDocuments(), 2);
+    // A different or empty barcode is fine, and several products may have none.
+    await createCatalogProduct(db, { ...input, barcode: '4006381333948' }, actor);
+    await createCatalogProduct(db, { ...input, barcode: '' }, actor);
+    await createCatalogProduct(db, { ...input, barcode: '' }, actor);
+    // Once the owner of a code is archived, the code can be used again.
+    await db.collection('products').updateOne({ barcode: 'SHOP-0001' }, { $set: { archivedAt: new Date() } });
+    await createCatalogProduct(db, { ...input, barcode: 'SHOP-0001' }, actor);
+  } finally { await db.dropDatabase(); await client.close(); }
 });

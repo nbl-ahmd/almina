@@ -82,6 +82,7 @@ async function handle(
       const failure: unknown = result.status === 409 ? await result.json().catch(() => null) : null;
       const setupConflict=result.status===409?branchSetupConflict(path,failure)??categoryConflict(path,failure):null;if(setupConflict)return NextResponse.json({error:setupConflict},{status:409,headers});
       if (result.status === 409 && failure && typeof failure === 'object' && 'code' in failure && failure.code === 'CATALOG_REVIEW_REQUIRED' && /^products(?:\/(?:publish\/)?[a-f0-9]{24})?$/i.test(path)) return NextResponse.json({error:'CATALOG_REVIEW_REQUIRED'},{status:409,headers});
+      if (result.status === 409 && failure && typeof failure === 'object' && 'code' in failure && failure.code === 'DUPLICATE_BARCODE' && path === 'products') return NextResponse.json({ error: 'DUPLICATE_BARCODE' }, { status: 409, headers });
       if (result.status === 409 && isProductFamilyConflict(path, request.method, result.status, failure)) {
         return NextResponse.json({ error: 'PRODUCT_FAMILY_CONFLICT' }, { status: 409, headers });
       }
