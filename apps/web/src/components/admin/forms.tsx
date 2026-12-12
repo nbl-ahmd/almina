@@ -500,7 +500,6 @@ export function AdminForm({
   productLive,
   queue,
   mediaRevision = 0,
-  productBarcode,
   typeUnconfirmed = false,
   artwork,
 }: {
@@ -526,8 +525,6 @@ export function AdminForm({
   queue?: { context: CatalogueContext; nextId: string | null };
   /** Gallery revision of the product being edited, for uploading chosen photos with the save. */
   mediaRevision?: number;
-  /** Product editor: the saved barcode, shown read-only (it cannot be changed here). Undefined on a new product. */
-  productBarcode?: string;
   /** The saved product has no confirmed type: it is never filled in or published without a person choosing one. */
   typeUnconfirmed?: boolean;
 }) {
@@ -784,10 +781,7 @@ export function AdminForm({
   const priceAndStock = (body: ReactNode) => productVat ? <ProductVatProvider {...productVat}>{body}</ProductVatProvider> : body;
   const moreGroups = ['Care & usage', 'Identifiers', 'Variants', 'Catalogue feeds'].filter(name => named(name).length);
   const productBody = <>
-    {card('Basics', '', <>{grid(named('Basics'))}
-      {productBarcode !== undefined ? <div className="grid gap-1 text-sm font-medium"><span>Barcode</span>
-        <p className="m-0 min-h-9 rounded-lg border border-line bg-soft px-3 py-2 font-mono text-[13px] font-normal text-ink-2 select-all">{productBarcode || 'Not set'}</p>
-        <span className="text-xs font-normal text-mute">Shown for reference. It is not changed from this page.</span></div> : null}</>)}
+    {card('Basics', '', grid(named('Basics')))}
     {card('Price & stock', '', priceAndStock(<>
       {/* VAT and stock are shared by every channel, so only the retail price and offer follow the Retail switch. */}
       <VatSwitch />
