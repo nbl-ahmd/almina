@@ -242,6 +242,55 @@ test('admin stock adjustment requires a reason, preserves the retry receipt and 
   expect(response.status()).toBe(409); expect((await state(request)).stock).toBe(7);
 });
 
+test('photos of a live product can be removed one by one and added to, and the product can be deleted after confirming', async ({ page, request }) => {
+  const { createRequire } = await import('node:module'); const require = createRequire(`${process.cwd()}/package.json`);
+  const sharp = require('./backend/node_modules/sharp');
+  const image = await sharp({ create: { width: 2, height: 2, channels: 3, background: '#ffffff' } }).png().toBuffer();
+  await login(page);
+  await page.route('https://api.cloudinary.com/**', async route => {
+    const publicId = /name="public_id"\r\n\r\n([^\r]+)/.exec(route.request().postData() ?? '')?.[1] ?? '';
+    await request.post(`${commerceOrigin}/__fixture/media-asset?publicId=${encodeURIComponent(publicId)}`);
+    await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{}' });
+  });
+  const photos = async () => (await (await page.request.get(adminOrigin + '/api/admin/products/' + productId)).json()).cloudinaryImages as string[];
+  await page.goto(adminOrigin + '/admin/products/' + productId);
+  await expect(page.locator('#product-photos')).toBeEnabled();
+  // Two photos in one save (the first upload of a product with no stored photos replaces the legacy set).
+  await page.locator('#product-photos').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: image }, { name: 'b.png', mimeType: 'image/png', buffer: image }]);
+  await page.getByRole('button', { name: 'Save product photos', exact: true }).click();
+  await expect(page.getByText(/Product photos saved/).first()).toBeVisible();
+  const two = await photos(); expect(two).toHaveLength(2);
+  await page.reload();
+  await expect(page.getByRole('list', { name: 'Current photos' }).getByRole('listitem')).toHaveCount(2);
+  // Remove the first one; the save button wakes up, and nothing is sent until it is pressed.
+  await expect(page.getByRole('button', { name: 'Save product photos', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Remove current photo 1' }).click();
+  await expect(page.getByRole('list', { name: 'Current photos' }).getByRole('listitem')).toHaveCount(1);
+  // The last remaining photo cannot be removed.
+  await expect(page.getByRole('button', { name: 'Remove current photo 1' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Save product photos', exact: true }).click();
+  await expect(page.getByText(/Photos updated/).first()).toBeVisible();
+  expect(await photos()).toEqual([two[1]]);
+  // Add one back.
+  await page.reload();
+  await expect(page.locator('#product-photos')).toBeEnabled();
+  await page.locator('#product-photos').setInputFiles({ name: 'c.png', mimeType: 'image/png', buffer: image });
+  await page.getByRole('button', { name: 'Save product photos', exact: true }).click();
+  await expect(page.getByText(/Photos updated/).first()).toBeVisible();
+  const added = await photos(); expect(added).toHaveLength(2); expect(added[0]).toBe(two[1]);
+  // Delete: cancelling keeps the product, confirming removes it from the list; stock is untouched.
+  await page.reload();
+  await expect(page.locator('#product-photos')).toBeEnabled();
+  await page.getByRole('button', { name: 'Delete product', exact: true }).click();
+  await page.getByRole('button', { name: /^Cancel/ }).click();
+  expect((await page.request.get(adminOrigin + '/api/admin/products/' + productId)).status()).toBe(200);
+  await page.getByRole('button', { name: 'Delete product', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete product', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/products$/);
+  await expect(page.getByRole('table', { name: 'Product inventory' })).toContainText('No products match');
+  expect((await state(request)).stock).toBe(4);
+});
+
 test('authenticated Cloudinary replacement works through the gateway and archive preserves stock', async ({ page, request }) => {
   const { createRequire } = await import('node:module'); const require = createRequire(`${process.cwd()}/package.json`);
   const sharp = require('./backend/node_modules/sharp');

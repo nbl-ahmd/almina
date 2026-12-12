@@ -89,6 +89,36 @@ test('signed media retries reconcile provider acceptance and preserve old refere
   } finally { await db.dropDatabase(); await client.close(); }
 });
 
+test('a gallery edit keeps chosen photos in order, adds new ones, and refuses addresses the product does not own', { skip: !uri }, async () => {
+  const client = await new MongoClient(uri!).connect();
+  const db = client.db('almina_media_keep_test_' + randomUUID().replaceAll('-', ''));
+  const actor = String(new ObjectId()), id = new ObjectId();
+  const config = { cloudName: 'synthetic', apiKey: '123456', apiSecret: 'synthetic-not-a-secret' };
+  const url = (name: string) => `https://res.cloudinary.com/synthetic/image/upload/v1/almina/products/${name}.webp`;
+  const stored = new Map<string, object>();
+  const transport: typeof fetch = async target => { const publicId = decodeURIComponent(String(target).split('/upload/')[1]!); return stored.has(publicId) ? Response.json(stored.get(publicId)) : new Response('{}', { status: 404 }); };
+  const asset = (publicId: string) => ({ public_id: publicId, version: 1, resource_type: 'image', type: 'upload', format: 'webp', width: 500, height: 500, bytes: 100, secure_url: `https://res.cloudinary.com/synthetic/image/upload/v1/${publicId}.webp` });
+  try {
+    await db.collection('products').insertOne({ _id: id, product_id: 'PD_KEEP', stock: 5, price: 10, cloudinaryImages: [url('one'), url('two'), url('three')], mediaRevision: 4 });
+    // Removing a photo: no upload, the others stay in order, the revision moves on and the change is recorded.
+    const trimmed = await commitDirectCloudinaryImages(db, String(id), actor, { uploadKey: randomUUID(), expectedMediaRevision: 4, count: 0, keep: [url('one'), url('three')] }, config, transport) as { cloudinaryImages: string[]; mediaRevision: number };
+    assert.deepEqual(trimmed.cloudinaryImages, [url('one'), url('three')]); assert.equal(trimmed.mediaRevision, 5);
+    assert.equal(await db.collection('media_history').countDocuments(), 1);
+    // Adding to what is kept: the new photo follows the kept ones.
+    const key = randomUUID(); stored.set(`almina/products/${key}-0`, asset(`almina/products/${key}-0`));
+    const extended = await commitDirectCloudinaryImages(db, String(id), actor, { uploadKey: key, expectedMediaRevision: 5, count: 1, keep: [url('three')] }, config, transport) as { cloudinaryImages: string[] };
+    assert.deepEqual(extended.cloudinaryImages, [url('three'), `https://res.cloudinary.com/synthetic/image/upload/v1/almina/products/${key}-0.webp`]);
+    // A removed photo cannot be kept again, a stranger's address is refused, and nothing changes.
+    for (const keep of [[url('two')], ['https://res.cloudinary.com/synthetic/image/upload/v1/other.webp']])
+      await assert.rejects(commitDirectCloudinaryImages(db, String(id), actor, { uploadKey: randomUUID(), expectedMediaRevision: 6, count: 0, keep }, config, transport), { status: 409 });
+    assert.equal((await db.collection('products').findOne({ _id: id }))!.mediaRevision, 6);
+    // Without `keep` the old behaviour holds: an upload replaces the gallery.
+    const replaceKey = randomUUID(); stored.set(`almina/products/${replaceKey}-0`, asset(`almina/products/${replaceKey}-0`));
+    const replaced = await commitDirectCloudinaryImages(db, String(id), actor, { uploadKey: replaceKey, expectedMediaRevision: 6, count: 1 }, config, transport) as { cloudinaryImages: string[] };
+    assert.equal(replaced.cloudinaryImages.length, 1);
+  } finally { await db.dropDatabase(); await client.close(); }
+});
+
 test('a direct upload is attached only after Cloudinary confirms every photo, once, and a stale revision is refused', { skip: !uri }, async () => {
   const client = await new MongoClient(uri!).connect();
   const db = client.db('almina_media_direct_test_' + randomUUID().replaceAll('-', ''));

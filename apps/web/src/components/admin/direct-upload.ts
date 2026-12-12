@@ -5,9 +5,11 @@ type Ticket = { cloudName: string; apiKey: string; uploads: { publicId: string; 
 const perPhotoBudget = 4 * 1024 * 1024;
 /** Sends product photos straight from the browser to Cloudinary using tickets the server signs, then asks the server to confirm and attach
  *  them. The photos never pass through the hosting gateway or the API, so a photo costs them a few hundred bytes of JSON, not megabytes. */
-export async function uploadProductPhotos(productId: string, files: File[], receipt: { uploadKey: string; expectedMediaRevision: number }) {
-  const prepared = await prepareProductImages(files, perPhotoBudget);
-  const request = { uploadKey: receipt.uploadKey, expectedMediaRevision: receipt.expectedMediaRevision, count: prepared.length };
+export async function uploadProductPhotos(productId: string, files: File[], receipt: { uploadKey: string; expectedMediaRevision: number }, keep?: string[]) {
+  // Removing photos needs no upload; a gallery may not end up empty.
+  const prepared = files.length || !keep ? await prepareProductImages(files, perPhotoBudget) : [];
+  const request = { uploadKey: receipt.uploadKey, expectedMediaRevision: receipt.expectedMediaRevision, count: prepared.length, ...(keep ? { keep } : {}) };
+  if (!prepared.length) return adminRequest(`media/products/${productId}/commit`, 'POST', request);
   const ticket = await adminRequest(`media/products/${productId}/sign`, 'POST', request) as Ticket;
   if (!ticket || !/^[A-Za-z0-9_-]{1,100}$/.test(ticket.cloudName) || ticket.uploads?.length !== prepared.length) throw new Error('Photo storage is unavailable. Try again shortly.');
   await sendToStorage(ticket, prepared);

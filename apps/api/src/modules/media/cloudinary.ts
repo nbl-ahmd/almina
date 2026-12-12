@@ -58,7 +58,11 @@ export async function signedRasterUpload(config: CloudinaryConfig, bytes: Uint8A
   if (!response.ok) throw new HttpError(503, 'SERVICE_UNAVAILABLE');
   return verifyAsset(await responseJson(response), publicId, config, true);
 }
-const uploadRequest = z.object({ uploadKey: z.uuid(), expectedMediaRevision: z.union([z.string().regex(/^\d{1,9}$/).transform(Number), z.number().int().min(0).max(999999999)]), count: z.number().int().min(1).max(5) }).strict();
+/** `keep` lists the existing photos that stay, in order; the new photos follow them. Without it the new photos replace the whole gallery.
+ *  With it a gallery may be trimmed or extended, but never emptied. */
+const uploadRequest = z.object({ uploadKey: z.uuid(), expectedMediaRevision: z.union([z.string().regex(/^\d{1,9}$/).transform(Number), z.number().int().min(0).max(999999999)]),
+  count: z.number().int().min(0).max(5), keep: z.array(z.string().max(500)).max(5).optional() }).strict()
+  .refine(request => request.keep ? request.keep.length + request.count >= 1 && request.keep.length + request.count <= 5 && new Set(request.keep).size === request.keep.length : request.count >= 1);
 /** Browser-direct uploads: the server only decides where a photo may go and signs that, so the image bytes never pass through this process.
  *  Each ticket pins the public id (derived from the upload key), the format and "never overwrite". */
 export function directUploadTickets(config: CloudinaryConfig, raw: unknown, nowSeconds = Math.floor(Date.now() / 1000)) {
@@ -118,15 +122,19 @@ export async function commitDirectCloudinaryImages(db: Db, id: string, actor: st
   const parsed = uploadRequest.safeParse(raw);
   if (!parsed.success || !ObjectId.isValid(id) || !ObjectId.isValid(actor)) throw new HttpError(400, 'INVALID_REQUEST');
   const { uploadKey, expectedMediaRevision, count } = parsed.data;
-  const digest = createHash('sha256').update(JSON.stringify({ id, actor, expectedMediaRevision, cloud: config.cloudName, count, mode: 'direct' })).digest('hex');
+  const { keep } = parsed.data;
+  const digest = createHash('sha256').update(JSON.stringify({ id, actor, expectedMediaRevision, cloud: config.cloudName, count, mode: 'direct', ...(keep ? { keep } : {}) })).digest('hex');
   const { receipt } = await claimUpload(db, id, actor, uploadKey, digest);
   if (receipt.state === 'complete') return receipt.result;
   const product = await db.collection('products').findOne({ _id: new ObjectId(id) });
   if (!product || product.archivedAt) throw new HttpError(404, 'NOT_FOUND');
   if ((product.mediaRevision ?? 0) !== expectedMediaRevision) throw new HttpError(409, 'IDEMPOTENCY_CONFLICT');
+  // Only photos the product already has may be kept: a browser cannot attach an arbitrary address.
+  const own = Array.isArray(product.cloudinaryImages) ? product.cloudinaryImages as unknown[] : [];
+  if (keep?.some(url => !own.includes(url))) throw new HttpError(409, 'IDEMPOTENCY_CONFLICT');
   const signal = AbortSignal.timeout(15000);
-  const urls = await Promise.all(Array.from({ length: count }, (_, index) => lookupDirectAsset(config, `almina/products/${uploadKey}-${index}`, 'webp', signal, transport)));
-  return attachProductImages(db, id, actor, uploadKey, expectedMediaRevision, urls, 'Reviewed direct Cloudinary replacement');
+  const added = await Promise.all(Array.from({ length: count }, (_, index) => lookupDirectAsset(config, `almina/products/${uploadKey}-${index}`, 'webp', signal, transport)));
+  return attachProductImages(db, id, actor, uploadKey, expectedMediaRevision, [...(keep ?? []), ...added], keep ? 'Reviewed direct Cloudinary gallery edit' : 'Reviewed direct Cloudinary replacement');
 }
 export async function replaceCloudinaryImages(db: Db, id: string, actor: string, raw: unknown,
   files: Uint8Array[], config: CloudinaryConfig, transport: typeof fetch = fetch) {

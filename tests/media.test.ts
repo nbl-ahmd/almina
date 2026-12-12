@@ -59,3 +59,12 @@ test('direct-upload tickets pin the public id, format and no-overwrite, are sign
   for (const bad of [{ uploadKey, expectedMediaRevision: 0, count: 6 }, { uploadKey, expectedMediaRevision: 0, count: 0 }, { uploadKey: 'x', expectedMediaRevision: 0, count: 1 }, { uploadKey, expectedMediaRevision: 0, count: 1, publicId: 'other/path' }])
     assert.throws(() => directUploadTickets(config, bad, 1), { status: 400 });
 });
+
+test('a gallery edit may keep, trim or extend photos but never empties the gallery or repeats one', () => {
+  const config = { cloudName: 'synthetic', apiKey: '123456', apiSecret: 'synthetic-not-a-secret' };
+  const uploadKey = '6f1d2b1e-9d2c-4f6c-8c64-1f0f6d6b9a11', a = 'https://res.cloudinary.com/synthetic/image/upload/v1/a.webp', b = 'https://res.cloudinary.com/synthetic/image/upload/v1/b.webp';
+  assert.equal(directUploadTickets(config, { uploadKey, expectedMediaRevision: 0, count: 0, keep: [a] }, 1).uploads.length, 0);
+  assert.equal(directUploadTickets(config, { uploadKey, expectedMediaRevision: 0, count: 1, keep: [a, b] }, 1).uploads.length, 1);
+  for (const bad of [{ count: 0, keep: [] }, { count: 0, keep: [a, a] }, { count: 4, keep: [a, b] }, { count: 0 }, { count: 1, keep: ['x'.repeat(501)] }])
+    assert.throws(() => directUploadTickets(config, { uploadKey, expectedMediaRevision: 0, ...bad }, 1), { status: 400 });
+});

@@ -20,6 +20,7 @@ import Link from './link';
 import { CloudArrowUpIcon } from "@heroicons/react/24/outline";
 import { adminRequest } from "./controls";
 import { useConfirm } from "./confirm-dialog";
+import { Button } from "./shadcn/button";
 import { whatsappRetryKey } from '../../lib/admin/whatsapp-retry';
 import { readCatalogueContext, type CatalogueContext, type ProductPlacement, type Taxonomy } from '@almina/contracts';
 import { CategoryPicker } from './category-picker';
@@ -553,6 +554,9 @@ export function AdminForm({
   const pricing = useProductTrade(productId, productAudience);
   const formRef = useRef<HTMLFormElement>(null);
   const [photoFiles, setPhotoFiles] = useState<File[]>([]);
+  /** Existing photos that stay, in order; null until the gallery is edited. */
+  const [keepPhotos, setKeepPhotos] = useState<string[] | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [stockChanged, setStockChanged] = useState(false);
   const [published, setPublished] = useState(publishDefault);
   const [partialSave, setPartialSave] = useState<{ terms: TradeTerms; created: boolean } | null>(null);
@@ -686,10 +690,10 @@ export function AdminForm({
       if (productEditor) {
         if (!savedProductId) throw new Error('Product saved, but its identifier was not returned. Reload Products to continue.');
         // Photos go up before the product is published, so it never appears in the shop without them.
-        if (photoFiles.length) {
+        if (photoFiles.length || (keepPhotos && path !== 'products')) {
           try {
-            await uploadWithReceipt(savedProductId, photoFiles, path === 'products' ? 0 : mediaRevision, seconds => toast.message(`Pausing ${seconds} seconds, then uploading.`));
-            setPhotoFiles([]);
+            await uploadWithReceipt(savedProductId, photoFiles, path === 'products' ? 0 : mediaRevision, seconds => toast.message(`Pausing ${seconds} seconds, then uploading.`), path === 'products' ? undefined : keepPhotos ?? undefined);
+            setPhotoFiles([]); setKeepPhotos(null);
           } catch (failure) {
             const reason = failure instanceof Error ? failure.message : 'upload failed.';
             if (path !== 'products') {
@@ -799,8 +803,17 @@ export function AdminForm({
       </div>
     </details>
   </>;
-  return <PendingPhotosContext.Provider value={{ files: photoFiles, setFiles: setPhotoFiles }}><div className="grid gap-4">{dialog}
+  /** "Delete" archives: the product leaves the shop and the catalogue, while its orders, history and photos are kept. */
+  async function deleteProduct() {
+    if (!productId) return;
+    if (!(await ask('Delete this product? It disappears from the shop and the product list straight away. Past orders keep their own copy of the product, so order history is not affected.', { action: 'Delete product', danger: true }))) return;
+    setDeleting(true);
+    try { await adminRequest(`products/${productId}`, 'DELETE'); toast.success('Product deleted'); router.push(adminHref('/admin/products')); router.refresh(); }
+    catch (failure) { toast.error(failure instanceof Error ? failure.message : 'The product could not be deleted.'); setDeleting(false); }
+  }
+  return <PendingPhotosContext.Provider value={{ files: photoFiles, setFiles: setPhotoFiles, keep: keepPhotos, setKeep: setKeepPhotos }}><div className="grid gap-4">{dialog}
     <div className={productEditor && productMedia ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]' : ''}>
+    <div className="grid min-w-0 gap-4">
     <form ref={formRef} className="grid min-w-0 gap-4" onSubmit={submit} aria-busy={pending} onChange={event => {
       if (productEditor && event.target instanceof HTMLInputElement && event.target.name === 'stock') setStockChanged(event.target.value !== fields.find(field => field.name === 'expectedStock')?.value);
     }}>
@@ -812,6 +825,8 @@ export function AdminForm({
       </fieldset>
       {saveControls}
     </form>
+    {productId ? <section className="grid gap-2 rounded-xl border border-line bg-surface p-5" aria-labelledby="delete-product-title"><h2 id="delete-product-title" className="m-0 text-base font-semibold">Delete product</h2><p className="m-0 text-[13px] text-mute">Removes it from the shop and the list. Past orders keep their own record of it.</p><div><Button variant="outline" disabled={pending || deleting} onClick={() => void deleteProduct()} className="border-bad text-bad hover:bg-bad-soft">{deleting ? 'Deleting…' : 'Delete product'}</Button></div></section> : null}
+    </div>
     {productEditor && productMedia ? <div className="min-w-0 max-xl:order-first xl:sticky xl:top-20">{productMedia}</div> : null}
     </div>
   </div></PendingPhotosContext.Provider>;
