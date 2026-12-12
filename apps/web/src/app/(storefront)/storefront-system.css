@@ -225,8 +225,8 @@
   .product-places:dir(rtl) { padding: 8px 2px 8px 12px; -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 12px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 12px), transparent); }
   .product-places::-webkit-scrollbar { display: none; }
   .product-places li { display: flex; flex: 0 1 auto; min-inline-size: 3.25rem; scroll-snap-align: start; }
-  .product-places li:first-child { flex-shrink: 0; min-inline-size: 0; max-inline-size: 100%; }
-  .product-places li:first-child:not(:only-child) { max-inline-size: calc(100% - 3.25rem - 4px); }
+  .product-places li:first-child { flex-shrink: 0; min-inline-size: 0; max-inline-size: min(100%, 9.5rem); }
+  .product-places li:first-child:not(:only-child) { max-inline-size: min(calc(100% - 3.25rem - 4px), 9.5rem); }
   .product-place {
     position: relative; display: inline-flex; align-items: center; max-inline-size: 100%; block-size: 18px; padding: 0 6px; border-radius: 4px;
     background: var(--qc-extra-tint); color: var(--qc-extra); font-size: var(--qc-fs-11); line-height: 1; font-weight: 500; white-space: nowrap; text-decoration: none;
@@ -234,7 +234,7 @@
   }
   /* The label is cut, not the tag: clipping the tag would also clip its taller touch area. */
   .product-place > span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
-  .product-places li:first-child .product-place { background: var(--qc-price-tint); color: var(--qc-price); font-weight: 600; }
+  .product-places li:first-child .product-place { background: var(--qc-price-tint); color: var(--qc-price); font-weight: 500; }
   .product-place::after { content: ""; position: absolute; inset-block: -8px; inset-inline: -2px; }
   .product-place:active { transform: scale(.97); }
   .product-place:focus-visible { outline: 2px solid var(--qc-ink); outline-offset: 1px; }
@@ -247,13 +247,16 @@
   del { text-decoration: none; }
   del .currency-visual { position: relative; }
   del .currency-visual::after { content: ""; position: absolute; inset-inline: -1px; inset-block-start: 52%; border-block-start: 1.5px solid currentColor; opacity: .8; pointer-events: none; }
-  .product-card-identity { gap: 1px; padding: 0 2px; }
+  /* The identity block takes the room above the price. Its second line (pack size) sits at the bottom of that room, directly
+     above the price, so pack and price line up across a row whether the name takes two lines or three. */
+  .product-card-identity { gap: 1px; padding: 0 2px; flex: 1 1 auto; grid-template-rows: auto 1fr; }
+  .product-card-identity > :nth-child(2) { align-self: end; }
   .product-card-identity :is(h2, h3) { margin: 0; min-block-size: 0; font-size: var(--qc-fs-14); line-height: 1.3; font-weight: 600; letter-spacing: 0; }
   .product-card-identity :is(h2, h3) a { color: var(--qc-ink); }
   /* Names stop at three lines so one long name cannot stretch its whole row; the full name stays in the page for
      screen readers, in the tooltip and on the product page. */
   .product-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
-  .product-tile-pack { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: -webkit-match-parent; text-align: match-parent; }
+  .product-tile-meta.product-tile-pack { color: color-mix(in srgb, var(--qc-ink) 78%, #fff); font-size: var(--qc-fs-13); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: -webkit-match-parent; text-align: match-parent; }
   .product-tile-meta { margin: 0; color: var(--qc-muted); font-size: var(--qc-fs-12); line-height: 1.3; font-weight: 500; }
   .product-card-purchase { margin-block-start: auto; padding: 0 2px; }
   .product-card-buy-row { display: flex !important; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
