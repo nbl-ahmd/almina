@@ -448,3 +448,9 @@ export function canAccessAdminRoute(user: Identity, method: string, path: string
   if (user.owner === false && ownerOnlyPath.test(path)) return false;
   return Boolean(policy && (policy !== "admin" || user.role === "admin") && (user.accountType !== "branch" || storeAccountRouteAllowed(method, path)));
 }
+
+/** Which admin paths the new commerce API serves (the rest go to the retained API). A query string never changes the answer. */
+export function usesCommerceApi(path: string): boolean {
+  const base = path.split("?")[0]!;
+  return ["search", "tax-issuers", "review-requests", "activity"].includes(base) || base.startsWith("search/");
+}
