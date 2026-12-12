@@ -112,8 +112,8 @@ Orderrouter.get('/receiving', async (req, res) => {
 });
 for (const [action, status] of [['confirm', 'confirmed'], ['pack', 'packed']]) {
   Orderrouter.post(`/:id/${action}`, async (req, res) => {
-    if (Object.keys(req.query).length || Object.keys(req.body ?? {}).length) return res.status(400).json({ error: 'INVALID_REQUEST' });
-    res.json(await commerceFor(req).transition(req.params.id, { status }, req.identity));
+    if (Object.keys(req.query).length || Object.keys(req.body ?? {}).some(key => key !== 'handledBy')) return res.status(400).json({ error: 'INVALID_REQUEST' });
+    res.json(await commerceFor(req).transition(req.params.id, { status, ...(req.body?.handledBy !== undefined ? { handledBy: req.body.handledBy } : {}) }, req.identity));
   });
 }
 Orderrouter.post('/:id/adjust', async (req, res) => {
@@ -157,9 +157,17 @@ Orderrouter.put('/:orderId', async (req, res) => {
 });
 Orderrouter.put('/cancel/:orderId', async (req, res) => {
   if (Object.keys(req.query).length) return res.status(400).json({ error: 'Invalid request' });
-  if (!req.body || Object.keys(req.body).some(key => !['cancelled', 'canceled'].includes(key))
-    || Object.values(req.body).some(value => value !== true)) return res.status(400).json({ error: 'Invalid request' });
-  res.json(await commerceFor(req).transition(req.params.orderId, { status: 'cancelled' }, req.identity));
+  // `cancelReason` and `cancelNote` tell the customer why; the flags stay as they were.
+  const { cancelReason, cancelNote, handledBy, ...flags } = req.body ?? {};
+  if (!req.body || Object.keys(flags).some(key => !['cancelled', 'canceled'].includes(key))
+    || Object.values(flags).some(value => value !== true)) return res.status(400).json({ error: 'Invalid request' });
+  res.json(await commerceFor(req).transition(req.params.orderId, { status: 'cancelled',
+    ...(cancelReason !== undefined ? { cancelReason } : {}), ...(cancelNote !== undefined ? { cancelNote } : {}), ...(handledBy !== undefined ? { handledBy } : {}) }, req.identity));
+});
+// An administrator turns down a cancellation that staff asked for.
+Orderrouter.put('/decline-cancel/:orderId', async (req, res) => {
+  if (Object.keys(req.query).length) return res.status(400).json({ error: 'Invalid request' });
+  res.json(await commerceFor(req).declineCancellation(req.params.orderId, req.body, req.identity));
 });
 
 module.exports = Orderrouter;

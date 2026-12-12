@@ -299,7 +299,7 @@ test('legacy order reads and transactional commands enforce city scope and rejec
       cities = assignment;
       for (const [method, path, body] of [['GET', `/api/orders/${id}`, undefined],
         ['PUT', `/api/orders/${id}`, { billno: '12345', billamount: 12 }],
-        ['PUT', `/api/orders/cancel/${id}`, {}]] as const) {
+        ['PUT', `/api/orders/cancel/${id}`, { cancelled: true, cancelReason: 'other', handledBy: 'Test Person' }]] as const) {
         const response = await fetch(origin + path, { method, headers: browserHeaders,
           ...(body ? { body: JSON.stringify(body) } : {}) });
         assert.equal(response.status, 404); assert.equal(saved, 0);
@@ -311,7 +311,7 @@ test('legacy order reads and transactional commands enforce city scope and rejec
     assert.equal((await fetch(path, { method: 'PUT', headers: browserHeaders, body: '{"billno":"12345","billamount":12,"cities":["City B"]}' })).status, 400);
     assert.equal((await fetch(path, { method: 'PUT', headers: browserHeaders, body: '{"billno":"12345","billamount":12}' })).status, 200);
     assert.equal(saved, 1);
-    assert.equal((await fetch(`${origin}/api/orders/cancel/${id}`, { method: 'PUT', headers: browserHeaders, body: '{}' })).status, 409);
+    assert.equal((await fetch(`${origin}/api/orders/cancel/${id}`, { method: 'PUT', headers: browserHeaders, body: '{"cancelled":true,"cancelReason":"other","handledBy":"Test Person"}' })).status, 409);
     assert.equal(saved, 1);
   });
 });

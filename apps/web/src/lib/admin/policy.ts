@@ -129,6 +129,7 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ["GET", `orders/${id}`, "staff"],
   ["PUT", `orders/${id}`, "staff"],
   ["PUT", `orders/cancel/${id}`, "staff"],
+  ["PUT", `orders/decline-cancel/${id}`, "admin"],
   ["PUT", `orders/edit/${id}`, "admin"],
   ["POST", "orders/subscribe", "staff"],
   ["DELETE", "orders/subscribe", "staff"],

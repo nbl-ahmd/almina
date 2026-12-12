@@ -138,6 +138,7 @@ test('admin order update reaches the real writer and prevents cancellation after
   await expect(lines.getByRole('cell', { name: '40.00', exact: true })).toBeVisible();
   await page.screenshot({ path: '.verification-results/admin-order-price.jpg', type: 'jpeg', fullPage: true });
   await page.getByRole('textbox', { name: 'Bill number', exact: true }).fill('12345');
+  await page.getByRole('textbox', { name: /Dispatched by/ }).fill('Amal K.');
   await page.getByRole('spinbutton', { name: 'Bill amount (AED)', exact: true }).fill('40');
   await confirmClick(page, page.getByRole('button', { name: 'Dispatch order', exact: true }));
   await expect(savedToast(page)).toBeVisible();
@@ -148,8 +149,21 @@ test('admin order update reaches the real writer and prevents cancellation after
   await streamSettled(page);
   await page.getByText('Administrator override: set the status manually').click();
   await expect(page.getByRole('combobox', { name: 'Order status', exact: true })).toHaveValue('dispatched');
-  await confirmClick(page, page.getByRole('button', { name: 'Cancel order', exact: true }));
-  await expect(page.locator('main')).toContainText('This record has changed or the action is unavailable.');
+  await page.getByRole('button', { name: 'Cancel order', exact: true }).click();
+  const cancelDialog = page.getByRole('dialog');
+  // Staff must say why: the customer is emailed the reason.
+  await cancelDialog.getByRole('button', { name: 'Cancel order', exact: true }).click();
+  await expect(cancelDialog.getByRole('alert')).toContainText('Choose why the order is being cancelled');
+  await cancelDialog.getByRole('combobox', { name: 'Why is it being cancelled?' }).selectOption('out_of_stock');
+  await cancelDialog.getByRole('button', { name: 'Cancel order', exact: true }).click();
+  await expect(cancelDialog.getByRole('alert')).toContainText('Type your name');
+  await cancelDialog.getByRole('textbox', { name: /Your name/ }).fill('Amal K.');
+  await cancelDialog.getByRole('button', { name: 'Cancel order', exact: true }).click();
+  // An administrator also has to type the order number: cancelling cannot be undone.
+  await expect(cancelDialog.getByRole('alert')).toContainText('to confirm');
+  await cancelDialog.getByRole('textbox', { name: /^Type OD\d+ to confirm$/ }).fill((await state(request)).orders[0]!.orderId);
+  await cancelDialog.getByRole('button', { name: 'Cancel order', exact: true }).click();
+  await expect(page.getByText('This record has changed or the action is unavailable.').first()).toBeVisible();
   const result = await state(request); expect(result.orders[0]!.status).toBe('dispatched'); expect(result.stock).toBe(2);
   await page.goto(adminOrigin+'/admin/growth');
   await page.getByRole('tab',{name:'Reports',exact:true}).click();
@@ -185,6 +199,7 @@ test('a pharmacist supplies fewer units after agreeing it with the customer, the
   await page.getByRole('checkbox', { name: 'I called the customer and they agreed to this change.' }).check();
   await page.screenshot({ path: '.verification-results/admin-order-adjust.jpg', type: 'jpeg', fullPage: true });
   // Nothing is saved until the effect has been read and confirmed.
+  await page.getByRole('textbox', { name: /Your name/ }).fill('Amal K.');
   await page.getByRole('button', { name: 'Review change', exact: true }).click();
   const prompt = page.getByRole('alertdialog');
   await expect(prompt).toContainText('2 → 1');
@@ -202,6 +217,7 @@ test('a pharmacist supplies fewer units after agreeing it with the customer, the
   await quantity.selectOption('1');
   await page.getByRole('textbox', { name: 'Why?' }).fill('Only one on the shelf');
   await page.getByRole('checkbox', { name: 'I called the customer and they agreed to this change.' }).check();
+  await page.getByRole('textbox', { name: /Your name/ }).fill('Amal K.');
   await confirmClick(page, page.getByRole('button', { name: 'Review change', exact: true }));
   await expect(page.getByText('Supplying less than ordered', { exact: true })).toBeVisible();
   await page.reload(); await streamSettled(page);

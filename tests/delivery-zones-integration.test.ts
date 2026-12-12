@@ -71,7 +71,7 @@ test('real geospatial coverage, overlap priorities, shared inventory, reassignme
  assert.equal(stored.inventory.source,'main');assert.equal((await db.collection('products').findOne({_id:new ObjectId(productId)}))!.stock,9);assert.equal(await db.collection('branch_inventory').countDocuments(),1);
  assert.equal((await retainedOrderList(db,{},staffB)).length,1);assert.equal((await retainedOrderList(db,{},staffA)).length,0);
  const recipients=await db.collection('users').find(await routingRecipients(db,stored)).toArray();assert.deepEqual(recipients.map(row=>String(row._id)).sort(),[actor,staffB.id].sort());
- await service.transition(orderId,{status:'cancelled'},staffB);await service.transition(orderId,{status:'cancelled'},staffB);assert.equal((await db.collection('products').findOne({_id:new ObjectId(productId)}))!.stock,10);assert.equal(await db.collection('branch_inventory').countDocuments(),1);
+ await service.transition(orderId,{ status: 'cancelled', cancelReason: 'other', handledBy: 'Branch Person' },staffB);assert.equal((await db.collection('orders').findOne({_id:new ObjectId(orderId)}))!.status,'pending');await service.transition(orderId,{ status: 'cancelled', cancelReason: 'other' },admin);await service.transition(orderId,{ status: 'cancelled', cancelReason: 'other' },admin);assert.equal((await db.collection('products').findOne({_id:new ObjectId(productId)}))!.stock,10);assert.equal(await db.collection('branch_inventory').countDocuments(),1);
  });
  await t.test('concurrent final main stock cannot oversell and failed reservations leave no partial order',async()=>{
  await db.collection('products').updateMany({},{$set:{stock:1}});
@@ -112,14 +112,14 @@ test('real geospatial coverage, overlap priorities, shared inventory, reassignme
  await reassignDelivery(db,placed.id,{branchId:a,expectedBranchId:b,reason:'Synthetic return handoff'},actor);
  assert.equal((await db.collection('branch_inventory').findOne({branchId:a,productId:new ObjectId(productId)}))!.stock,3);
  assert.equal((await db.collection('products').findOne({_id:new ObjectId(productId)}))!.stock,0);
- await service.transition(placed.id,{status:'cancelled'},admin);await service.transition(placed.id,{status:'cancelled'},admin);
+ await service.transition(placed.id,{ status: 'cancelled', cancelReason: 'other' },admin);await service.transition(placed.id,{ status: 'cancelled', cancelReason: 'other' },admin);
  assert.equal((await db.collection('products').findOne({_id:new ObjectId(productId)}))!.stock,1);
  assert.equal((await db.collection('branch_inventory').findOne({branchId:a,productId:new ObjectId(productId)}))!.stock,3);
  });
  await t.test('untouched legacy orders still restore both recorded reservations on cancellation',async()=>{
  const intent=input(),quote=await service.quote({customer,items}),placed=await service.checkout({...intent,acceptedQuoteHash:quoteHash(quote)});
  await db.collection('orders').updateOne({_id:new ObjectId(placed.id)},{$unset:{'inventory.source':''}});
- await service.transition(placed.id,{status:'cancelled'},admin);await service.transition(placed.id,{status:'cancelled'},admin);
+ await service.transition(placed.id,{ status: 'cancelled', cancelReason: 'other' },admin);await service.transition(placed.id,{ status: 'cancelled', cancelReason: 'other' },admin);
  assert.equal((await db.collection('products').findOne({_id:new ObjectId(productId)}))!.stock,1);
  assert.equal((await db.collection('branch_inventory').findOne({branchId:a,productId:new ObjectId(productId)}))!.stock,4);
  });

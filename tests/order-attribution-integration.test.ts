@@ -129,7 +129,7 @@ test('optional order attribution on a disposable replica set', { skip: !uri }, a
       assert.equal(JSON.stringify(orderDetailDto(document)).includes('winter-care'), false);
       assert.equal(Object.keys(orderDetailProjection).some(key => key.startsWith('marketingAttribution')), false);
       const actor = { id: String(new ObjectId()), role: 'admin' } as never;
-      await commerce.transition(tagged.id, { status: 'cancelled' }, actor);
+      await commerce.transition(tagged.id, { status: 'cancelled', cancelReason: 'other' }, actor);
       assert.deepEqual((await stored(tagged.id)).marketingAttribution, source);
     });
 

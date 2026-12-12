@@ -3,6 +3,7 @@ import type {LocalWriteSignal} from '../notifications/wake.js';
 import { releaseCoupon } from '../coupons/service.js';
 import { branchOrderFilter } from '../orders/routing.js';
 import { restoreBranch } from '../delivery/service.js';
+import { queueCustomerUpdate } from '../orders/customer-updates.js';
 import { purgeStorefront } from '../catalog/storefront-purge.js';
 import { createHash } from 'node:crypto';
 import Stripe from 'stripe';
@@ -141,7 +142,14 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
         }await restoreBranch(db,session,effectiveOrder(order));fields['inventory.restored']=true;restocked=true;}
         if(expired||refunded){
           const status=expired||order.payment.cancellationRequested?'cancelled':'refunded';
-          Object.assign(fields,{status,canceled:status==='cancelled',statusHistory:[...(order.statusHistory??[]),{status,at:now,source:testMode?'stripe_test':'stripe'}]});
+          // Who asked for the cancellation was recorded when the refund was requested; the order is cancelled only now that Stripe confirms the money went back.
+          const details=!expired&&status==='cancelled'?order.payment.cancellationDetails as Document|undefined:undefined;
+          Object.assign(fields,{status,canceled:status==='cancelled',statusHistory:[...(order.statusHistory??[]),{status,at:now,source:testMode?'stripe_test':'stripe',...(details?.handledBy?{handledBy:details.handledBy}:{}),...(details?.actorId?{actorId:details.actorId}:{})}]});
+          if(details){
+            fields.cancellation={at:now,actorId:details.actorId,handledBy:details.handledBy,...(details.reason?{reason:details.reason}:{}),...(details.note?{note:details.note}:{}),...(details.requestedBy?{requestedBy:details.requestedBy}:{}),refundedOnline:true};
+            if(order.cancellationRequest?.state==='pending')fields['cancellationRequest.state']='approved';
+            if(order.schemaVersion===2)await queueCustomerUpdate(db,session,order._id,'cancellation');
+          }
           if (expired) await releaseCoupon(db, session, order);
           if(!testMode)await reverseOrderRewards(db,session,order);
         }
@@ -264,7 +272,7 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
       }
       await synchronize(key);return response(key);
     },
-    async beforeTransition(id:string,input:{status:OrderStatus},staff:Staff){
+    async beforeTransition(id:string,input:{status:OrderStatus;handledBy?:string|undefined;cancelReason?:string|undefined;cancelNote?:string|undefined},staff:Staff){
       const db=await getDb(),order=await db.collection('orders').findOne({...await branchOrderFilter(db,staff,orderFilter({limit:1},staff)),_id:new ObjectId(id)});
       if(!order||order.payment?.provider!=='stripe')return;
       if(!options||order.payment.testMode!==testMode||testMode)throw new HttpError(409,'INVALID_TRANSITION');
@@ -286,6 +294,7 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
       const claimed=await db.collection('orders').updateOne({_id:order._id,status:refreshed.status,'payment.state':refreshed.payment.state,'payment.refundRequested':{$ne:true}},{$set:{
         'payment.refundRequested':true,'payment.refundRequestedAt':new Date(),'payment.state':'refund_pending',
         'payment.cancellationRequested':input.status==='cancelled','payment.restoreOnRefund':input.status==='cancelled'&&refreshed.cancellationRestocks===true,
+        ...(input.status==='cancelled'?{'payment.cancellationDetails':{actorId:new ObjectId(staff.id),...(input.handledBy?{handledBy:input.handledBy}:{}),...(input.cancelReason?{reason:input.cancelReason}:{}),...(input.cancelNote?{note:input.cancelNote}:{}),...(refreshed.cancellationRequest?.state==='pending'&&refreshed.cancellationRequest.handledBy?{requestedBy:refreshed.cancellationRequest.handledBy}:{})}}:{}),
       }});
       if(!claimed.modifiedCount&&!refreshed.payment.refundRequested)throw new HttpError(409,'INVALID_TRANSITION');
       // The bounded reconciler executes the durable refund request outside HTTP/Mongo transactions.

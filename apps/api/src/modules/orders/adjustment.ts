@@ -41,6 +41,9 @@ export async function adjustOrder(db: Db, id: string, raw: unknown, staff: Staff
   const parsed = orderAdjustmentInputSchema.safeParse(raw);
   if (!parsed.success || new Set(parsed.data.items.map(item => item.productId)).size !== parsed.data.items.length) throw new HttpError(400, 'INVALID_REQUEST');
   const input = parsed.data, session = db.client.startSession();
+  // Same rule as every other step: a shared store login must say who, a personal account is recorded under its own name.
+  const handledBy = input.handledBy ?? (staff.accountType === 'branch' ? undefined : (staff.name || staff.username || 'Staff account'));
+  if (!handledBy) throw new HttpError(400, 'INVALID_REQUEST');
   let outcome: { revision: number; totalMinor: number; refundMinor: number } | undefined;
   try {
     await session.withTransaction(async () => {
@@ -69,10 +72,10 @@ export async function adjustOrder(db: Db, id: string, raw: unknown, staff: Staff
       const totals = quoteDtoSchema.parse(adjustQuote(values.ordered, next));
       const refundMinor = values.ordered.totalMinor - totals.totalMinor, revision = values.revision + 1, at = new Date(), actorId = new ObjectId(staff.id);
       if (refundMinor < 0) throw new HttpError(503, 'COMMERCE_UNAVAILABLE');
-      const history = [...(Array.isArray(order.adjustment?.history) ? order.adjustment.history : []), { revision, at, actorId, reason: input.reason, changes }];
+      const history = [...(Array.isArray(order.adjustment?.history) ? order.adjustment.history : []), { revision, at, actorId, handledBy, reason: input.reason, changes }];
       const updated = await db.collection('orders').updateOne({ _id: order._id, status: order.status, 'payment.refundRequested': { $ne: true },
         'adjustment.revision': values.revision || { $exists: false } },
-      { $set: { adjustment: { revision, totals, refundMinor, reason: input.reason, customerAgreed: true, actorId, at, history } } }, { ...query, session });
+      { $set: { adjustment: { revision, totals, refundMinor, reason: input.reason, customerAgreed: true, actorId, handledBy, at, history } } }, { ...query, session });
       if (updated.modifiedCount !== 1) throw new HttpError(409, 'IDEMPOTENCY_CONFLICT');
       await queueCustomerUpdate(db, session, order._id, 'adjustment', revision);
       outcome = { revision, totalMinor: totals.totalMinor, refundMinor };

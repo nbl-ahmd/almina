@@ -1,7 +1,7 @@
 import type { Db, Document } from 'mongodb';
 import { effectiveOrder } from '../orders/effective.js';
 import { usesResend, sendApplicationEmail } from './provider.js';
-import { customerOrderEmail, customerUpdateEmail, emailOrder, productImages, type SupplyChange } from './order-email-html.js';
+import { customerOrderEmail, customerCancellationEmail, customerUpdateEmail, emailOrder, productImages, type SupplyChange } from './order-email-html.js';
 import { z } from 'zod';
 import { HttpError } from '../../errors.js';
 import { receiptToken } from '../orders/vat-receipts.js';
@@ -21,18 +21,20 @@ export function confirmationMessage(raw: unknown, from?: string): MailMessage {
     to: value.data.customer.email, subject: 'Your order has been received',
     text: `Al Mina Pharmacy has received order ${value.data.orderId}. Our team will contact you about fulfillment.` };
 }
-export function updateType(job?: Document): 'adjustment' | 'dispatch' | null {
-  return job?.type === 'adjustment' || job?.type === 'dispatch' ? job.type : null;
+export function updateType(job?: Document): 'adjustment' | 'dispatch' | 'cancellation' | null {
+  return job?.type === 'adjustment' || job?.type === 'dispatch' || job?.type === 'cancellation' ? job.type : null;
 }
 /** Plain-text form for the retained SMTP path, with its own subject and Message-ID. */
 export function orderUpdateMessage(raw: unknown, job: Document, from?: string): MailMessage {
-  const base = confirmationMessage(raw, from), order = raw as Document, dispatched = updateType(job) === 'dispatch';
-  return { ...base, messageId: `<almina-order-${order.orderId}-${dispatched ? 'dispatched' : `adjusted-${job.revision}`}@alminapharmacy.com>`,
-    subject: dispatched ? 'Your order is on its way' : 'We have updated your order',
+  const base = confirmationMessage(raw, from), order = raw as Document, kind = updateType(job) ?? 'adjustment', dispatched = kind === 'dispatch';
+  const content = updateContent(order, kind);
+  return { ...base, messageId: `<almina-order-${order.orderId}-${kind === 'cancellation' ? 'cancelled' : dispatched ? 'dispatched' : `adjusted-${job.revision}`}@alminapharmacy.com>`,
+    subject: content.subject,
     // The same words as the formatted email, so both providers tell the customer what changed and what they pay.
-    text: updateContent(order, dispatched ? 'dispatch' : 'adjustment').text };
+    text: content.text };
 }
-function updateContent(order: Document, kind: 'adjustment' | 'dispatch', images?: Map<string, string>, shared: { origin?: string; supportEmail?: string; receiptUrl?: string } = {}) {
+function updateContent(order: Document, kind: 'adjustment' | 'dispatch' | 'cancellation', images?: Map<string, string>, shared: { origin?: string; supportEmail?: string; receiptUrl?: string } = {}) {
+  if (kind === 'cancellation') return customerCancellationEmail(emailOrder(order, images), { ...shared, ...(order.cancellation?.reason ? { reason: String(order.cancellation.reason) } : {}), ...(order.cancellation?.note ? { note: String(order.cancellation.note) } : {}), ...(order.cancellation?.refundedOnline === true ? { refunded: true } : {}) });
   return customerUpdateEmail(emailOrder(order, images), { ...shared, kind, changes: supplyChanges(order), differenceMinor: Number(order.adjustment?.refundMinor ?? 0) });
 }
 function supplyChanges(order: Document): SupplyChange[] {
@@ -107,6 +109,6 @@ export async function sendOrderEmail(db: Db, order: unknown, signal?: AbortSigna
   const update = updateType(job);
   const content = update ? updateContent(record as Document, update, images, shared) : customerOrderEmail(emailOrder(record, images), shared);
   // The provider drops a repeated event id for a day, so each kind of news needs its own.
-  const eventId = !update ? orderId : update === 'dispatch' ? `${orderId}:dispatched` : `${orderId}:adjusted:${job!.revision}`;
+  const eventId = !update ? orderId : update === 'dispatch' ? `${orderId}:dispatched` : update === 'cancellation' ? `${orderId}:cancelled` : `${orderId}:adjusted:${job!.revision}`;
   await send(db, { kind: 'order', to: message.to, eventId, variables: { ORDER_ID: orderId, TOTAL: total }, content }, signal);
 }
