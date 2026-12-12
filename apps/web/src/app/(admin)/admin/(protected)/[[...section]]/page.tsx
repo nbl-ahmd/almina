@@ -47,6 +47,7 @@ import {
   Pager,
   buttonVariants,
 } from '../../../../../components/admin/ui';
+import { CopyValue } from "../../../../../components/admin/copy-value";
 import {
   Table,
   rows,
@@ -239,7 +240,7 @@ export default async function AdminPage({
             title={product ? "Edit product" : "Create product"}
             description={
               product
-                ? `Update content, stock and channel readiness for ${display(product.name)}.`
+                ? <>{`Update content, stock and channel readiness for ${display(product.name)}.`}<span className="mt-2 block"><CopyValue label="Barcode" value={typeof product.barcode === 'string' ? product.barcode.trim().slice(0, 100) : ''} /></span></>
                 : "Add a product with reviewed content and opening stock."
             }
             actions={
