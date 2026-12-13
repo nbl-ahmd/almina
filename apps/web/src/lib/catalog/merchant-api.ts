@@ -5,6 +5,8 @@
 export type MerchantFeedRow = Record<string, string>;
 
 export type MerchantProductInput = {
+  /** Set only when staff turned in-store availability off for this product. Never sent to Google as a product field. */
+  inStoreOff?: true;
   contentLanguage: 'en';
   feedLabel: string;
   offerId: string;

@@ -124,6 +124,14 @@ test('Merchant sends in-store inventory only when a shop code is set, retries a 
   assert.equal(local.localInventoryAttributes.price.amountMicros, input.productAttributes.price.amountMicros);
   assert.equal(local.localInventoryAttributes.salePrice?.amountMicros, input.productAttributes.salePrice?.amountMicros);
 
+  // Staff switched the shop off for this product: online listing unchanged, in-store listing reads out of stock, and the flag is internal.
+  const offInput = merchantInput({ ...product, inStoreAvailable: false }, config)!;
+  assert.equal(offInput.inStoreOff, true);
+  assert.equal(offInput.productAttributes.availability, 'IN_STOCK');
+  assert.equal(merchantLocalInventory(offInput, '0913').localInventoryAttributes.availability, 'OUT_OF_STOCK');
+  assert.equal(merchantInput({ ...product, inStoreAvailable: true }, config)!.inStoreOff, undefined);
+  assert.equal(merchantInput(product, config)!.inStoreOff, undefined);
+
   // Without a shop code nothing local is sent and the result keeps its old shape.
   const off = fixture(); const sent: string[] = []; off.provider.upsertLocal = async id => { sent.push(id); };
   assert.deepEqual(await syncMerchantSnapshot([input], source, off.provider, off.store), { eligible: 1, uploaded: 1, withdrawn: 0 });
