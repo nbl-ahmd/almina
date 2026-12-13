@@ -80,8 +80,8 @@ test('campaign coupon pricing, configuration and transactional usage', { skip: !
     assert.equal((await listCoupons(db)).items[0]!.uses, 1);
     assert.equal(await db.collection('orders').countDocuments(), 1);
     assert.equal((await db.collection('products').findOne({ _id: care }))!.stock, 7);
-    await service.transition(success.value.id, { status: 'cancelled' }, { id: actor, role: 'admin' } as never);
-    await service.transition(success.value.id, { status: 'cancelled' }, { id: actor, role: 'admin' } as never);
+    await service.transition(success.value.id, { status: 'cancelled', cancelReason: 'other' }, { id: actor, role: 'admin' } as never);
+    await service.transition(success.value.id, { status: 'cancelled', cancelReason: 'other' }, { id: actor, role: 'admin' } as never);
     assert.equal((await listCoupons(db)).items[0]!.uses, 0);
     assert.deepEqual((await db.collection('orders').findOne({ _id: new ObjectId(success.value.id) }))!.totals.coupon, preview);
 
@@ -169,8 +169,8 @@ test('campaign coupon pricing, configuration and transactional usage', { skip: !
     assert.deepEqual(await uses(), { total: 1, mine: 1 });
     const order = await db.collection('orders').findOne({ _id: new ObjectId(placed[0]!.order.id) });
     assert.deepEqual([order!.customerId, order!.couponCustomerId], [shopper, shopper]);
-    await service.transition(placed[0]!.order.id, { status: 'cancelled' }, { id: actor, role: 'admin' } as never);
-    await service.transition(placed[0]!.order.id, { status: 'cancelled' }, { id: actor, role: 'admin' } as never);
+    await service.transition(placed[0]!.order.id, { status: 'cancelled', cancelReason: 'other' }, { id: actor, role: 'admin' } as never);
+    await service.transition(placed[0]!.order.id, { status: 'cancelled', cancelReason: 'other' }, { id: actor, role: 'admin' } as never);
     assert.deepEqual(await uses(), { total: 0, mine: 0 });
     // Editing the coupon later never changes the placed order.
     await saveCoupon(db, { ...rules, revision: noOffers.revision, discount: { type: 'fixed', amountMinor: 100 } }, actor);

@@ -64,7 +64,7 @@ test('rewards, saved products, reviews and voucher checkout',{skip:!uri},async t
  const index=results.findIndex(row=>row.status==='fulfilled'),row=results[index]!;if(row.status!=='fulfilled')throw Error('Missing order');
  assert.equal((await service.checkout(intents[index],String(owner))).id,row.value.id);
  assert.equal((await db.collection('products').findOne({_id:product}))!.stock,49);
- await service.transition(row.value.id,{status:'cancelled'},{id:actor,role:'admin',username:'admin',name:'Test'} as never);
+ await service.transition(row.value.id,{ status: 'cancelled', cancelReason: 'other' },{id:actor,role:'admin',username:'admin',name:'Test'} as never);
  assert.equal((await rewardAccount(db,String(owner))).vouchers.length,1);
  assert.equal((await db.collection('products').findOne({_id:product}))!.stock,50);
  await db.collection('reward_vouchers').updateOne({code},{$set:{expiresAt:new Date(0)}});

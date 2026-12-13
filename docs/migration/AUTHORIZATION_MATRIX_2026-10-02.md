@@ -54,7 +54,8 @@ Inventory of all application HTTP handlers, Next actions, media mounts and realt
 | GET | `/api/orders/:id` | Admin or staff in assigned cities |
 | PUT | `/api/orders/edit/:orderId` | Admin |
 | PUT | `/api/orders/:orderId` | Admin or staff in assigned cities |
-| PUT | `/api/orders/cancel/:orderId` | Admin or staff in assigned cities |
+| PUT | `/api/orders/cancel/:orderId` | Admin cancels; staff in assigned cities only file a request |
+| PUT | `/api/orders/decline-cancel/:orderId` | Admin |
 | POST | `/api/whatsapp/image` | Admin |
 | GET | `/api/whatsapp/image` | Admin |
 | GET | `/api/whatsapp/image/:filename` | Public published poster media; management/listing remains admin-only |

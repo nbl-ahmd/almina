@@ -32,9 +32,10 @@ export function orderOutbox(getDb: () => Promise<Db> | Db, options: {
       if (!order) throw new Error('Missing committed order');
       // News about an accepted order stays true after the refund for missing units; it is dropped only when the order is
       // cancelled, or a later change replaces it.
-      const update=job.type==='adjustment'||job.type==='dispatch';
+      const update=job.type==='adjustment'||job.type==='dispatch'||job.type==='cancellation';
       const dead=['cancelled','refunded'].includes(order.status);
-      const stale=update&&(dead||Boolean(order.payment?.refundRequested)||(job.type==='adjustment'&&job.revision!==order.adjustment?.revision));
+      // The cancellation notice is the one piece of news that is only true while the order stays cancelled.
+      const stale=update&&(job.type==='cancellation'?order.status!=='cancelled':dead||Boolean(order.payment?.refundRequested)||(job.type==='adjustment'&&job.revision!==order.adjustment?.revision));
       if(stale||(order.payment?.provider==='stripe'&&(order.payment.testMode!==false||(!update&&(order.payment.state!=='paid'||order.payment.refundRequested||dead))))){
         await db.collection('order_outbox').updateOne({_id:job._id,leaseToken},{$set:{state:'cancelled',pushState:'done'},$unset:{leaseToken:'',leaseUntil:''}});return;
       }

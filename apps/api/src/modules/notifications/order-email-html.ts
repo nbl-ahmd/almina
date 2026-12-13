@@ -207,6 +207,34 @@ export function customerUpdateEmail(order: EmailOrder, options: { kind: 'adjustm
   return { subject: `${title} (${order.orderId})`, html: shell({ preheader: intro, ...(options.origin ? { origin: options.origin } : {}), header, body, footer, markup: orderMarkup(order, { ...(options.origin ? { origin: options.origin } : {}), status: dispatched ? 'OrderInTransit' : 'OrderProcessing' }) }), text };
 }
 
+/** What staff chose when cancelling, in words for the customer. Unknown values fall back to no stated reason. */
+const cancelReasons: Record<string, string> = {
+  out_of_stock: 'Some of the items in your order are out of stock, so we could not supply it.',
+  unreachable: 'We were not able to reach you to confirm the order.',
+  customer_request: 'We cancelled it because you asked us to.',
+  unable_to_deliver: 'We are unable to deliver to your address.',
+};
+/** Sent to the customer when the pharmacy cancels an order. Says why when staff gave a reason, and never promises a refund. */
+export function customerCancellationEmail(order: EmailOrder, options: { reason?: string; note?: string; refunded?: boolean; origin?: string; supportEmail?: string } = {}) {
+  const name = firstName(order.customerName);
+  const intro = `${name ? `${name}, we` : 'We'} are sorry: your order ${order.orderId} has been cancelled.`;
+  const reason = options.reason ? cancelReasons[options.reason] : undefined;
+  const note = clean(options.note, 80);
+  const paid = options.refunded ? `Your card payment of ${aed(order.totalMinor)} has been refunded. Banks usually take 5 to 10 working days to show it.`
+    : order.online ? 'You paid online, so please reply to this email and we will help you with the refund.' : 'You have not been charged. You paid on delivery, so there is nothing to pay.';
+  const lines = [reason, note ? `Note from the pharmacy: ${note}` : undefined].filter((line): line is string => Boolean(line));
+  const header = `<tr><td style="padding:14px 28px 4px">${pill('Order cancelled', TINT, ACTION)}`
+    + `<h1 style="margin:12px 0 8px;font:800 26px/32px ${FONT};color:${INK}">Your order was cancelled</h1><p style="margin:0;font:15px/24px ${FONT};color:${MUTED}">${escapeHtml(intro)}</p></td></tr>`;
+  const body = (lines.length ? section('Why', panel(lines.map(escapeHtml).join('<br>'))) : '')
+    + section('Items in this order', itemsTable(order) + summaryTable(order))
+    + `<tr><td style="padding:14px 28px 0;font:14px/22px ${FONT};color:${MUTED}">${escapeHtml(paid)}</td></tr>`
+    + (isOrigin(options.origin) ? `<tr><td style="padding:22px 28px 22px">${button(`${options.origin}/products`, 'Continue shopping')}</td></tr>` : '');
+  const help = `Questions about your order? Reply to this email${options.supportEmail ? ` or write to ${escapeHtml(options.supportEmail)}` : ''} and quote ${escapeHtml(order.orderId)}.`;
+  const footer = `<div style="padding-bottom:8px;color:${INK};font-weight:600">${help}</div>Al Mina Pharmacy &middot; Ras Al Khaimah, United Arab Emirates<br>You are receiving this because an order was placed with this e-mail address at Al Mina Pharmacy.`;
+  const text = [intro, ...(lines.length ? ['', ...lines] : []), '', ...order.lines.map(line => `${line.quantity} x ${line.name}`), '', paid, '', `Questions? Reply to this email and quote ${order.orderId}.`].join('\n');
+  return { subject: `Your order ${order.orderId} was cancelled`, html: shell({ preheader: intro, ...(options.origin ? { origin: options.origin } : {}), header, body, footer }), text };
+}
+
 /** Alert for the shop team. Phone number and e-mail are left out on purpose: staff open the order for contact details. */
 export function staffOrderEmail(order: EmailOrder, options: { adminOrigin?: string; storefrontOrigin?: string; reminder?: { stage: number; waitingMinutes: number } } = {}) {
   const link = isOrigin(options.adminOrigin) ? `${options.adminOrigin}/admin/orders?status=pending` : undefined;

@@ -100,6 +100,7 @@ The temporary `/api/image-review` routes were retired on 29 November 2026 (see [
 | PUT | /api/orders/edit/:orderId | admin | Orderrouter.js → maintained transaction commerce; subscription/email adapters |
 | PUT | /api/orders/:orderId | orders | Orderrouter.js → maintained transaction commerce; subscription/email adapters |
 | PUT | /api/orders/cancel/:orderId | orders | Orderrouter.js → maintained transaction commerce; subscription/email adapters |
+| PUT | /api/orders/decline-cancel/:orderId | admin | Orderrouter.js → maintained commerce (administrator declines a staff cancellation request) |
 | POST | /api/whatsapp/image | admin | Maintained poster metadata/reference creation; retained Drive upload and realtime adapter |
 | GET | /api/whatsapp/image | admin | Maintained bounded poster list/projection; archived assets hidden from lists |
 | GET | /api/whatsapp/image/:filename | public | Maintained bounded raster/reference lookup; archived shared URLs retained; Drive provider adapter |
