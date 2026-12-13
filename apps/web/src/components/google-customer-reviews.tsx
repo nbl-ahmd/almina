@@ -1,4 +1,5 @@
 'use client';
+import { track } from '../lib/analytics/client';
 import Script from 'next/script';
 import { useRef } from 'react';
 import { surveyPayload, type GoogleCommerceConfiguration, type ReviewReceipt } from '../lib/google/commerce';
@@ -23,7 +24,7 @@ export function GoogleCustomerReviews({ config, receipt, nonce, locale }: { conf
         const key = `almina.google-review.offered.${payload!.order_id}`;
         try { if (sessionStorage.getItem(key)) return; } catch { /* Per-mount dedup still works. */ }
         google.gapi.surveyoptin.render(payload!);
-        rendered.current = true;
+        rendered.current = true; track('review_survey_offered');
         try { sessionStorage.setItem(key, '1'); } catch { /* Never block a confirmed order. */ }
       } catch { /* The optional provider cannot change checkout success. */ }
     }); } catch { /* An unavailable SDK cannot interrupt the receipt. */ }

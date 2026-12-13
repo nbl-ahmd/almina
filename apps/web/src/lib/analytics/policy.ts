@@ -82,7 +82,8 @@ const domain = (value: unknown) => value === '$direct' || (typeof value === 'str
 const events = new Set(['$pageview', '$pageleave', '$web_vitals', 'product_viewed', 'product_added_to_cart', 'cart_updated',
   'checkout_reviewed', 'checkout_confirmed', 'checkout_failed', 'client_error', 'search_performed', 'search_matched',
   'campaign_viewed', 'campaign_clicked', 'contact_clicked', 'not_found_viewed', 'assist_page_viewed', '$exception', '$snapshot', '$rageclick', '$dead_click',
-  'checkout_started', 'search_result_clicked', 'cart_viewed', 'product_removed_from_cart', 'customer_signed_in', 'product_saved']);
+  'checkout_started', 'search_result_clicked', 'cart_viewed', 'product_removed_from_cart', 'customer_signed_in', 'product_saved',
+  'checkout_signin_required', 'checkout_guest_continued', 'checkout_quote_shown', 'checkout_payment_step', 'review_survey_offered']);
 
 /** Set by the SDK: identifiers, device description and scroll depth. None carries page content. */
 const sdkKeys = new Set(['token', 'distinct_id', '$device_id', '$session_id', '$window_id', '$lib', '$lib_version', '$insert_id', '$time',
@@ -108,6 +109,7 @@ const shopKeys: Record<string, (value: unknown) => unknown> = {
   ...Object.fromEntries(['LCP', 'INP', 'CLS', 'FCP', 'TTFB'].map(name => [`$web_vitals_${name}_value`, amount])),
   // A random ID per order (see analytics/purchase.ts), never the order number: lets Google count a repeated sale once.
   purchase_id: matching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+  delivery_fee_aed: amount, free_delivery: flag, delivery_emirate: matching(/^[A-Za-z ]{2,40}$/),
   test_payment: flag, product_otc: flag, sign_in_method: matching(/^(email|google)$/), search_term: value => searchTerm(value),
 };
 
