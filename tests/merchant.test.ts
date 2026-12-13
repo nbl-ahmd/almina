@@ -31,12 +31,14 @@ test('Merchant publication requires reviewed real owned photos and general-sale 
   assert.equal(input.offerId, 'PD1'); assert.equal(input.productAttributes.price.amountMicros, '10500000');
   assert.equal(input.productAttributes.imageLink, photo); assert.match(input.productAttributes.link, /^https:\/\/shop\.example\.invalid\/products\//);
   for (const patch of [
-    { productType: 'otc' }, { productType: 'prescription' }, { googleApproved: false }, { contentReviewed: false },
-    { stockVerified: false }, { condition: undefined }, { imageRights: 'unreviewed' }, { identifierStatus: 'unknown' },
+    { productType: 'otc' }, { productType: 'prescription' }, { contentReviewed: false },
+    { stockVerified: false }, { imageRights: 'unreviewed' },
     { cloudinaryImages: [], image: 'product-placeholder.svg' }, { cloudinaryImages: ['https://res.cloudinary.com/other/image/upload/v1/item.webp'] },
     { cloudinaryImages: ['https://evil.invalid/item.jpg'] }, { disabled: true }, { category: { ...product.category, disabled: true } },
   ]) assert.equal(merchantInput({ ...product, ...patch }, config), null);
   assert.equal(merchantInput({ ...product, stock: 0 }, config)!.productAttributes.availability, 'OUT_OF_STOCK');
+  // Automatic for Google: no approval switch, condition or identifier review needed.
+  for (const patch of [{ googleApproved: false }, { condition: undefined }, { identifierStatus: 'unknown' as const }]) assert.equal(merchantInput({ ...product, ...patch }, config)!.productAttributes.condition, 'NEW');
 });
 
 test('Merchant credentials are disabled by default and fail closed outside production or on unsafe configuration', () => {

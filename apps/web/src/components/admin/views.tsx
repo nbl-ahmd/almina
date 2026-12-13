@@ -309,29 +309,6 @@ export function ProductForm({
           hint: "Medicines must be classified before they can be published.",
         },
         {
-          name: "condition",
-          label: "Item condition",
-          value: display(product?.condition ?? (edit ? "" : "new")),
-          options: [
-            { value: "", label: "Not set" },
-            { value: "new", label: "New" },
-            { value: "used", label: "Used" },
-            { value: "refurbished", label: "Refurbished" },
-          ],
-          kind: "segmented",
-        },
-        ...(edit ? [{
-          name: "identifierStatus",
-          label: "Manufacturer identifier status",
-          value: display(product?.identifierStatus ?? ""),
-          options: [
-            { value: "", label: "Not reviewed" },
-            { value: "unknown", label: "Unknown" },
-            { value: "assigned", label: "Assigned" },
-            { value: "not-assigned", label: "Not assigned" },
-          ],
-        }] : []),
-        {
           name: "googleProductCategory",
           label: "Google product category",
           value: display(product?.googleProductCategory ?? ""),
@@ -340,17 +317,8 @@ export function ProductForm({
     ),
     ...section(
       "Marketing",
-      "Optional channel approvals and search overrides. Storefront publishing does not require these.",
+      "Meta approval and search overrides. Google export is automatic for general-sale products: nothing to switch on.",
       [
-        {
-          name: "googleApproved",
-          label: "Approved for Google catalog export",
-          value: product ? (product.googleApproved === true ? "true" : "false") : "true",
-          options: [
-            { value: "false", label: "Not approved" },
-            { value: "true", label: "Approved" },
-          ],
-        },
         {
           name: "metaApproved",
           label: "Approved for Meta catalog export",

@@ -66,10 +66,10 @@ test('the quality report counts coverage, feed readiness, identifier problems an
     assert.equal(report.live.missing.brand, 1);
     assert.equal(report.all.missing.category, 1);
     assert.equal(report.instock.total, 7);
-    assert.equal(report.merchant.ready, 2);
+    assert.equal(report.merchant.ready, 3, 'the cream with no identifier review is ready: that step is automatic now');
     assert.equal(report.merchant.medicines, 1);
     assert.equal(report.merchant.legacyPhotoOnly, 1);
-    assert.ok(report.merchant.reviewSteps.some(row => row.issue === 'Manufacturer identifier review' && row.products === 2));
+    assert.ok(!report.merchant.reviewSteps.some(row => row.issue === 'Manufacturer identifier review'));
     assert.ok(report.merchant.dataGaps.some(row => row.issue === 'Brand'));
     assert.ok(!report.merchant.dataGaps.some(row => row.issue === 'Channel approval'), 'approvals are review steps, not data gaps');
     assert.ok(!report.merchant.dataGaps.some(row => row.issue === 'Retail visibility'), 'wholesale-only products are not reported as missing data');

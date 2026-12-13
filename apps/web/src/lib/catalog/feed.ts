@@ -1,24 +1,28 @@
 import { publicationIssues, visibleToRetail } from '@almina/contracts';
 import { richTextToPlain } from '@almina/contracts/rich-text';
 import { deliveryEstimate } from '../policies';
+import { googleCategoryFor } from './google-categories';
 import { type Product, displayPrice, productHref, productOptionLabel } from './model';
 export type FeedChannel='google'|'meta';
 export type FeedShipping={feeMinor:number;currency:string};
 export const feedColumns=['id','title','description','availability','condition','price','sale_price','link','image_link','brand','gtin','mpn','identifier_exists','item_group_id','size','product_type','google_product_category','additional_image_link'];
 export function feedIssues(product:Product,channel:FeedChannel,images:string[]) {
-  const missing=publicationIssues(product);
+  // Staff only fill in the basics. For Google the rest is automatic: the pharmacy sells new goods only, every general-sale product is
+  // exported (no approval switch), the manufacturer identifier status follows the GTIN/MPN the product has, and pack size and
+  // description are not required (the feed builds a plain description). Medicines stay excluded below. Meta keeps its own rules.
+  const missing=publicationIssues(product).filter(issue=>channel!=='google'||!['Pack / specification','Description'].includes(issue));
   if(!visibleToRetail(product))missing.push('Retail visibility');
   if(product.product_id.length>(channel==='google'?50:100))missing.push('Channel identifier length');
-  if(!product.condition)missing.push('Condition review');
   if(product.name.length>150)missing.push('Product title exceeds 150 characters');
-  if(!(channel==='google'?product.googleApproved:product.metaApproved))missing.push('Channel approval');
-  if(channel==='google'&&(!product.identifierStatus||product.identifierStatus==='unknown'))missing.push('Manufacturer identifier review');
+  if(channel==='meta'&&!product.metaApproved)missing.push('Channel approval');
   if(channel==='google'&&product.productType!=='general')missing.push('Google UAE healthcare eligibility review (medicines excluded)');
-  if(product.identifierStatus==='assigned'&&!product.gtin&&!product.mpn)missing.push('Assigned manufacturer identifier is missing');
+  if(channel==='meta'&&product.identifierStatus==='assigned'&&!product.gtin&&!product.mpn)missing.push('Assigned manufacturer identifier is missing');
   if(channel==='meta'&&product.productType!=='general')missing.push('Meta healthcare eligibility review (medicines excluded)');
   if(!images.length||images.some(url=>!url.startsWith('https://')||/\/product-placeholder\.svg(?:[?#]|$)/.test(url)))missing.push('Public HTTPS product image');
   return [...new Set(missing)];
 }
+// A plain factual line for products saved without a description, so the listing is never blocked on one.
+function fallbackDescription(product:Product){return [product.name,product.brand||product.familyBrand,product.packLabel,`${product.category.name} at Al Mina Pharmacy.`].filter(Boolean).join(' - ');}
 export function feedProduct(origin:string,product:Product,images:string[],channel:FeedChannel):Record<string,string>|null {
   if(feedIssues(product,channel,images).length)return null;
   // An active sale is sent as the list price plus a sale price, so Google can show the old price struck through.
@@ -26,7 +30,7 @@ export function feedProduct(origin:string,product:Product,images:string[],channe
   const label=productOptionLabel(product),title=`${product.name}${label?` — ${label}`:''}`;
   // Never truncate a strength or pack specification to satisfy a title limit.
   if(title.length>150)return null;
-  return {id:product.product_id,title,description:richTextToPlain(product.description!),availability:product.stock>0?(channel==='google'?'in_stock':'in stock'):(channel==='google'?'out_of_stock':'out of stock'),condition:product.condition!,price:`${(discounted?product.price:displayPrice(product)).toFixed(2)} AED`,sale_price:discounted?`${displayPrice(product).toFixed(2)} AED`:'',link:new URL(productHref(product),origin).href,image_link:images[0]!,brand:product.brand||product.familyBrand||'',gtin:product.gtin||'',mpn:product.mpn||'',identifier_exists:channel==='google'&&product.identifierStatus==='not-assigned'&&!product.gtin&&!product.mpn?'no':'',item_group_id:product.familyKey||'',size:[product.variantSize,product.variantPackSize].filter(Boolean).join(' / '),product_type:product.category.name,google_product_category:product.googleProductCategory||'',additional_image_link:images.slice(1).join(',')};
+  return {id:product.product_id,title,description:richTextToPlain(product.description||'')||fallbackDescription(product),availability:product.stock>0?(channel==='google'?'in_stock':'in stock'):(channel==='google'?'out_of_stock':'out of stock'),condition:'new',price:`${(discounted?product.price:displayPrice(product)).toFixed(2)} AED`,sale_price:discounted?`${displayPrice(product).toFixed(2)} AED`:'',link:new URL(productHref(product),origin).href,image_link:images[0]!,brand:product.brand||product.familyBrand||'',gtin:product.gtin||'',mpn:product.mpn||'',identifier_exists:channel==='google'&&!product.gtin&&!product.mpn?'no':'',item_group_id:product.familyKey||'',size:[product.variantSize,product.variantPackSize].filter(Boolean).join(' / '),product_type:product.category.name,google_product_category:product.googleProductCategory||(channel==='google'?googleCategoryFor(product.category.name):undefined)||'',additional_image_link:images.slice(1).join(',')};
 }
 export function escapeFeedXml(value:string){return value.replace(/[<>&"']/g,char=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[char]!));}
 export function feedXml(origin:string,rows:Record<string,string>[],shipping?:FeedShipping) {

@@ -52,9 +52,10 @@ test('channel feeds use SKU IDs, exact images, gross prices and platform-specifi
   assert.ok(shippingXml.includes('<g:max_transit_time>5</g:max_transit_time>'));
   assert.ok(!feedXml('https://shop.example.invalid',[google]).includes('<g:shipping>'));
   assert.ok(feedCsv([{...meta,description:'=HYPERLINK("bad")'}]).includes("'=HYPERLINK"));
-  assert.equal(feedProduct('https://shop.example.invalid',{...item,googleApproved:false},item.cloudinaryImages,'google'),null);
+  // Google needs no approval switch, condition or identifier review: they are automatic. Meta still needs its approval.
+  for(const patch of [{googleApproved:false},{condition:undefined},{identifierStatus:'unknown' as const}])assert.equal(feedProduct('https://shop.example.invalid',{...item,...patch},item.cloudinaryImages,'google')?.condition,'new');
+  assert.equal(feedProduct('https://shop.example.invalid',{...item,metaApproved:false},item.cloudinaryImages,'meta'),null);
   assert.equal(feedProduct('https://shop.example.invalid',{...item,productType:'otc'},item.cloudinaryImages,'meta'),null);
-  assert.equal(feedProduct('https://shop.example.invalid',{...item,identifierStatus:'unknown'},item.cloudinaryImages,'google'),null);
   assert.ok(feedIssues(item,'google',[]).includes('Public HTTPS product image'));
 });
 test('pagination is self-canonical while search/filter and invalid pagination remain excluded',()=>{
@@ -97,4 +98,26 @@ test('an active sale is sent as list price plus sale price so Google can strike 
     const row=feedProduct(origin,{...item,...odd},images,'google')!;
     assert.equal(row.sale_price,'');assert.equal(merchantProductInput(row).productAttributes.salePrice,undefined);
   }
+});
+
+test('Google feed needs no description or pack size: a plain description is built and identifier_exists follows the GTIN/MPN',()=>{
+  const bare={...item,description:'',packLabel:'',gtin:'',mpn:'',identifierStatus:undefined};
+  const row=feedProduct('https://shop.example.invalid',bare,item.cloudinaryImages,'google')!;
+  assert.equal(row.description,'Example shampoo 100 ml - Example - Hair care at Al Mina Pharmacy.');assert.equal(row.identifier_exists,'no');
+  assert.equal(feedProduct('https://shop.example.invalid',{...bare,gtin:'4006381333931'},item.cloudinaryImages,'google')!.identifier_exists,'');
+  assert.equal(feedProduct('https://shop.example.invalid',bare,item.cloudinaryImages,'meta'),null);
+  assert.equal(feedProduct('https://shop.example.invalid',{...bare,productType:'otc' as const},item.cloudinaryImages,'google'),null);
+});
+
+test('shop categories map to Google categories; a product\'s own value wins and unmapped categories are not guessed',async()=>{
+  const { googleCategoryFor, googleCategoryMap } = await import('../apps/web/src/lib/catalog/google-categories');
+  assert.equal(googleCategoryFor('Hair Care'),'486');assert.equal(googleCategoryFor('hair  care'),'486');
+  assert.equal(googleCategoryFor('Vitamins and Supplements'),'525');assert.equal(googleCategoryFor('Vitamins & Supplements'),'525');
+  for(const unmapped of ['Self Medications','General','Sexual Wellness','Nothing like this'])assert.equal(googleCategoryFor(unmapped),undefined);
+  for(const [name,[id,path]] of Object.entries(googleCategoryMap)){assert.ok(Number.isInteger(id)&&id>0,name);assert.ok(path.length>3,name);}
+  const origin='https://shop.example.invalid',images=item.cloudinaryImages;
+  const inCategory=(name:string,extra:object={})=>({...item,category:{...item.category,name},...extra});
+  assert.equal(feedProduct(origin,inCategory('Skincare'),images,'google')!.google_product_category,'567');
+  assert.equal(feedProduct(origin,inCategory('Skincare',{googleProductCategory:'2844'}),images,'google')!.google_product_category,'2844');
+  assert.equal(feedProduct(origin,inCategory('General'),images,'google')!.google_product_category,'');
 });
