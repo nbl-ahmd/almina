@@ -108,6 +108,9 @@ test('checkout starts and opened search results pass without unlisted properties
 
 test('funnel events keep only validated values', () => {
   assert.deepEqual(capture('cart_viewed', { item_count: 2, value_aed: 30, email: 'a@b.c' })?.properties, { item_count: 2, value_aed: 30 });
+  assert.deepEqual(capture('checkout_quote_shown', { delivery_fee_aed: 0, free_delivery: true, value_aed: 42, item_count: 2, payment_method: 'cod' })?.properties, { delivery_fee_aed: 0, free_delivery: true, value_aed: 42, item_count: 2, payment_method: 'cod' });
+  for (const name of ['checkout_signin_required', 'checkout_guest_continued', 'checkout_payment_step', 'review_survey_offered']) assert.equal(capture(name, {})?.event, name);
+  assert.deepEqual(capture('checkout_quote_shown', { delivery_fee_aed: 5, address: 'Villa 1, Street 2' })?.properties, { delivery_fee_aed: 5 });
   assert.deepEqual(capture('customer_signed_in', { sign_in_method: 'google' })?.properties, { sign_in_method: 'google' });
   assert.deepEqual(capture('customer_signed_in', { sign_in_method: 'a@b.c' })?.properties, {});
   assert.deepEqual(capture('checkout_reviewed', { payment_method: 'stripe' })?.properties, { payment_method: 'stripe' });

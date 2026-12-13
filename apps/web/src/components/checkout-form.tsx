@@ -207,7 +207,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
     const requestState = locationRequest;
     void Promise.resolve().then(() => {
       if (!active) return;
-      setGuest(new URLSearchParams(window.location.search).get('guest')==='1');
+      {const guestParam=new URLSearchParams(window.location.search).get('guest')==='1';setGuest(guestParam);if(guestParam)track('checkout_guest_continued');}
       setCouponCode(readCoupon());
       try {
         const area = savedArea();
@@ -250,7 +250,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
     return()=>{active=false;};},[]);
   useEffect(()=>{
     if(!ready||!accountChecked||attempt||draft||recoveryBlocked)return;
-    if(!account&&!guest)window.location.replace('/account?checkout=1');
+    if(!account&&!guest){track('checkout_signin_required');window.location.replace('/account?checkout=1');}
     else if(account&&(!account.name?.trim()||!account.mobile?.trim()))window.location.replace('/account?checkout=1');
   },[ready,accountChecked,account,guest,attempt,draft,recoveryBlocked]);
   function setField(name:string,value:string,onlyIfEmpty=false){const field=form.current?.elements.namedItem(name);if(field instanceof HTMLInputElement&&(!onlyIfEmpty||!field.value))field.value=value;}
@@ -367,14 +367,15 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       // A cart modified in another tab cannot become a stale payable review.
       if(JSON.stringify(input.items)!==JSON.stringify(storedCart().map(line=>({productId:line.id,quantity:line.quantity}))))throw new InputError('CART_CHANGED');
       setReviewed({...response,...input});setOrderExpanded(true);
-      recordCommerceEvent('checkout_reviewed',undefined,{payment_method:input.customer.payment});return true;
-    }catch(failure){recordCommerceEvent('checkout_failed',undefined,failureDetails(failure));setError(failure instanceof CheckoutFailure?(couponIssue(failure.code) || errors[failure.code] || t(locale,'checkoutErrorReviewGeneric')):failure instanceof InputError?inputs[failure.code]:t(locale,'checkoutErrorCheckDetails'));return false;}
+      recordCommerceEvent('checkout_reviewed',undefined,{payment_method:input.customer.payment});
+      track('checkout_quote_shown',{delivery_fee_aed:response.quote.deliveryFeeMinor/100,free_delivery:response.quote.deliveryFeeMinor===0,value_aed:response.quote.totalMinor/100,item_count:response.quote.lines.reduce((sum,line)=>sum+line.quantity,0),payment_method:input.customer.payment});return true;
+    }catch(failure){recordCommerceEvent('checkout_failed',undefined,failureDetails(failure));track('checkout_failed',failureDetails(failure));setError(failure instanceof CheckoutFailure?(couponIssue(failure.code) || errors[failure.code] || t(locale,'checkoutErrorReviewGeneric')):failure instanceof InputError?inputs[failure.code]:t(locale,'checkoutErrorCheckDetails'));return false;}
     finally{busy.current=false;setWorking(false);}
   }
   async function review(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(await refreshQuote()){
       if(stage==='details'&&window.matchMedia('(max-width: 1023px)').matches){history.pushState({...history.state,alminaCheckoutStage:'payment'},'','#payment');}
-      setStage('payment');setReviewFocusRequest(value => value + 1);
+      setStage('payment');track('checkout_payment_step');setReviewFocusRequest(value => value + 1);
     }
   }
   function changePayment(value:string){
@@ -424,7 +425,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
         saveCart(storedCart().map(line => ({ id: line.id, quantity: Math.max(0, line.quantity - (purchased.get(line.id) ?? 0)) })).filter(line => line.quantity > 0));
       } catch { /* Committed order remains successful; cart storage cannot undo it. */ }
     } catch (failure) {
-      recordCommerceEvent('checkout_failed',undefined,failureDetails(failure));
+      recordCommerceEvent('checkout_failed',undefined,failureDetails(failure));track('checkout_failed',failureDetails(failure));
       if (failure instanceof CheckoutFailure && failure.definite && (!stripeSubmission||['COUPON_UNAVAILABLE','COUPON_NOT_APPLICABLE','COUPON_MINIMUM','COUPON_COMBINATION','COUPON_PAYMENT_MINIMUM','COUPON_SIGN_IN_REQUIRED','COUPON_ALREADY_USED','RATE_LIMITED','PRICE_CHANGED','INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','MINIMUM_ORDER','INVALID_TRANSITION','COMMERCE_UNAVAILABLE'].includes(failure.code))) {
         clearPending();
         setAttempt(null); setReviewed(null);
