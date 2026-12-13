@@ -204,3 +204,11 @@ test('replay can start: project settings are fetched, feature flags and the CDN 
   assert.deepEqual(options.capture_performance, { web_vitals: true, network_timing: false });
   assert.equal(options.session_recording?.maskAllInputs, true);
 });
+
+test('an address instruction marks or clears an internal device', async () => {
+  const { internalChoice } = await import('../apps/web/src/lib/analytics/internal');
+  assert.equal(internalChoice('?internal=1'), true);
+  assert.equal(internalChoice('?q=a&internal=0'), false);
+  assert.equal(internalChoice('?internal=yes'), undefined);
+  assert.equal(internalChoice(''), undefined);
+});
