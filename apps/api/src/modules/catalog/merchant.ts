@@ -59,7 +59,9 @@ export function merchantInput(raw: unknown, config: Pick<MerchantConfiguration, 
   // explicit content, rights, identifier, stock and Google approval review.
   if (!product || product.productType !== 'general') return null;
   const row = feedProduct(config.origin, product, merchantImages(product, config.cloudName), 'google');
-  return row ? merchantProductInput(row, 'AE') : null;
+  if (!row) return null;
+  const input = merchantProductInput(row, 'AE');
+  return product.inStoreAvailable === false ? { ...input, inStoreOff: true } : input;
 }
 
 export async function validateMerchantImages(input: MerchantProductInput, cloudName: string, transport: typeof fetch = fetch): Promise<boolean> {
@@ -94,7 +96,9 @@ export type MerchantLocalInventory = {
 };
 /** The in-store listing of a product the shop already sends online: same price, sale price and stock state, for one Business Profile shop. */
 export function merchantLocalInventory(input: MerchantProductInput, storeCode: string): MerchantLocalInventory {
-  const { price, salePrice, availability } = input.productAttributes;
+  const { price, salePrice } = input.productAttributes;
+  // Staff switched the shop off for this product (not stocked there, or slow to bring in): Google shows it as not available in store.
+  const availability = input.inStoreOff ? 'OUT_OF_STOCK' as const : input.productAttributes.availability;
   return { storeCode, localInventoryAttributes: { price, ...(salePrice ? { salePrice } : {}), availability } };
 }
 
@@ -137,7 +141,8 @@ export function createMerchantProvider(config: MerchantConfiguration): MerchantP
       return parsed.data.dataSource;
     },
     async upsert(input) {
-      await request(`products/v1/accounts/${config.account}/productInputs:insert?dataSource=${encodeURIComponent(config.dataSource)}`, 'POST', input);
+      const body: Partial<MerchantProductInput> = { ...input }; delete body.inStoreOff;
+      await request(`products/v1/accounts/${config.account}/productInputs:insert?dataSource=${encodeURIComponent(config.dataSource)}`, 'POST', body);
     },
     async upsertLocal(offerId, local) {
       await request(`inventories/v1/accounts/${config.account}/products/${resource(offerId)}/localInventories:insert`, 'POST', local);

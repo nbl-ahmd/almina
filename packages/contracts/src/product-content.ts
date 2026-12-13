@@ -32,6 +32,8 @@ export const productContentFields = {
   condition:choice(['new','used','refurbished'] as const), googleProductCategory:text(150),
   imageSource:z.union([z.literal(''),z.url().refine(value=>value.startsWith('https://')&&!new URL(value).username&&!new URL(value).password)]).optional(),
   imageRights:choice(['unreviewed','authorized'] as const), contentReviewed:flag,stockVerified:flag, googleApproved:flag,metaApproved:flag,
+  /** Sold from the shop shelf too (click and collect, Google in-store listing). Absent means yes; staff switch it off per product. */
+  inStoreAvailable:flag,
 };
 export const productContentNames=Object.keys(productContentFields) as (keyof typeof productContentFields)[];
 export const productContentSchema=z.object(productContentFields).strict();
