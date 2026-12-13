@@ -23,6 +23,8 @@ const credentialsSchema = z.object({
 });
 export type MerchantConfiguration = {
   account: string; dataSource: string; origin: string; cloudName: string;
+  // Business Profile shop code. Present only when in-store (local) inventory should be sent with each product.
+  storeCode?: string;
   credentials: z.infer<typeof credentialsSchema>;
 };
 export function merchantConfiguration(source: Readonly<Record<string, string | undefined>>): MerchantConfiguration | null {
@@ -34,11 +36,12 @@ export function merchantConfiguration(source: Readonly<Record<string, string | u
     const origin = new URL(source.GROWTH_WEB_ORIGIN ?? source.WEB_ORIGIN ?? '');
     if (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash) throw new Error();
     const cloudName = z.string().regex(/^[A-Za-z0-9_-]+$/).parse(source.CLOUDINARY_CLOUD_NAME);
+    const storeCode = source.GOOGLE_MERCHANT_STORE_CODE ? z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).parse(source.GOOGLE_MERCHANT_STORE_CODE) : undefined;
     const raw = source.GOOGLE_MERCHANT_SERVICE_ACCOUNT_JSON;
     if (!raw || raw.length > 20000) throw new Error();
     const credentials = credentialsSchema.parse(JSON.parse(raw));
     if (!credentials.client_email.endsWith(`@${credentials.project_id}.iam.gserviceaccount.com`)) throw new Error();
-    return { account, dataSource: `accounts/${account}/dataSources/${dataSourceId}`, origin: origin.origin, cloudName, credentials };
+    return { account, dataSource: `accounts/${account}/dataSources/${dataSourceId}`, origin: origin.origin, cloudName, credentials, ...(storeCode ? { storeCode } : {}) };
   } catch { throw new Error('Merchant configuration invalid'); }
 }
 
@@ -85,10 +88,21 @@ export async function validateMerchantImages(input: MerchantProductInput, cloudN
   return true;
 }
 
+export type MerchantLocalInventory = {
+  storeCode: string;
+  localInventoryAttributes: { price: { amountMicros: string; currencyCode: 'AED' }; salePrice?: { amountMicros: string; currencyCode: 'AED' }; availability: 'IN_STOCK' | 'OUT_OF_STOCK' };
+};
+/** The in-store listing of a product the shop already sends online: same price, sale price and stock state, for one Business Profile shop. */
+export function merchantLocalInventory(input: MerchantProductInput, storeCode: string): MerchantLocalInventory {
+  const { price, salePrice, availability } = input.productAttributes;
+  return { storeCode, localInventoryAttributes: { price, ...(salePrice ? { salePrice } : {}), availability } };
+}
+
 export type MerchantProvider = {
   verify: () => Promise<void>;
   owner: (offerId: string) => Promise<string | null>;
   upsert: (input: MerchantProductInput) => Promise<void>;
+  upsertLocal?: (offerId: string, local: MerchantLocalInventory) => Promise<void>;
   remove: (offerId: string) => Promise<void>;
 };
 export function createMerchantProvider(config: MerchantConfiguration): MerchantProvider {
@@ -125,26 +139,30 @@ export function createMerchantProvider(config: MerchantConfiguration): MerchantP
     async upsert(input) {
       await request(`products/v1/accounts/${config.account}/productInputs:insert?dataSource=${encodeURIComponent(config.dataSource)}`, 'POST', input);
     },
+    async upsertLocal(offerId, local) {
+      await request(`inventories/v1/accounts/${config.account}/products/${resource(offerId)}/localInventories:insert`, 'POST', local);
+    },
     async remove(offerId) {
       await request(`products/v1/accounts/${config.account}/productInputs/${resource(offerId)}?dataSource=${encodeURIComponent(config.dataSource)}`, 'DELETE', undefined, true);
     },
   };
 }
 
-type Managed = { offerId: string; hash?: string; refreshedAt?: Date };
+type Managed = { offerId: string; hash?: string; localHash?: string; refreshedAt?: Date };
 export type MerchantSyncStore = {
   list: () => Promise<Managed[]>;
   pending: (offerId: string) => Promise<void>;
   saved: (offerId: string, hash: string, at: Date) => Promise<void>;
+  savedLocal?: (offerId: string, hash: string) => Promise<void>;
   removed: (offerId: string) => Promise<void>;
   renew: () => Promise<void>;
 };
-export async function syncMerchantSnapshot(inputs: MerchantProductInput[], dataSource: string, provider: MerchantProvider, store: MerchantSyncStore, now = new Date(), checkImages: (input: MerchantProductInput) => Promise<boolean> = async () => true) {
+export async function syncMerchantSnapshot(inputs: MerchantProductInput[], dataSource: string, provider: MerchantProvider, store: MerchantSyncStore, now = new Date(), checkImages: (input: MerchantProductInput) => Promise<boolean> = async () => true, storeCode?: string) {
   if (inputs.length > 20000 || new Set(inputs.map(input => input.offerId)).size !== inputs.length) throw new Error('Merchant snapshot invalid');
   await provider.verify();
   const previous = await store.list(), byId = new Map(previous.map(item => [item.offerId, item]));
   if (previous.length > 20000) throw new Error('Merchant managed product bound exceeded');
-  const seen = new Set<string>(); let uploaded = 0, withdrawn = 0;
+  const seen = new Set<string>(), uploadedNow = new Set<string>(); let uploaded = 0, withdrawn = 0;
   for (const input of inputs) {
     const hash = createHash('sha256').update(JSON.stringify(input)).digest('hex'), prior = byId.get(input.offerId);
     if (prior?.hash === hash && prior.refreshedAt && now.getTime() - prior.refreshedAt.getTime() < 86400000) { seen.add(input.offerId); continue; }
@@ -158,6 +176,7 @@ export async function syncMerchantSnapshot(inputs: MerchantProductInput[], dataS
     await store.pending(input.offerId);
     await provider.upsert(input);
     await store.saved(input.offerId, hash, now);
+    uploadedNow.add(input.offerId);
     uploaded++;
   }
   // Only a fully read, validated and successfully uploaded snapshot can remove
@@ -168,7 +187,18 @@ export async function syncMerchantSnapshot(inputs: MerchantProductInput[], dataS
     await store.removed(prior.offerId);
     withdrawn++;
   }
-  return { eligible: seen.size, uploaded, withdrawn };
+  if (!storeCode || !provider.upsertLocal || !store.savedLocal) return { eligible: seen.size, uploaded, withdrawn };
+  // In-store inventory is attached to a product Google has already processed, so a brand-new product can be refused for a few
+  // minutes. Such a failure never blocks the online listing; it is retried on the next run and reported in the result.
+  let localUploaded = 0, localFailed = 0;
+  for (const input of inputs) {
+    if (!seen.has(input.offerId)) continue;
+    const local = merchantLocalInventory(input, storeCode), localHash = createHash('sha256').update(JSON.stringify(local)).digest('hex');
+    if (!uploadedNow.has(input.offerId) && byId.get(input.offerId)?.localHash === localHash) continue;
+    try { await store.renew(); await provider.upsertLocal(input.offerId, local); await store.savedLocal(input.offerId, localHash); localUploaded++; }
+    catch (error) { if ((error as Error).message === 'Merchant lease lost') throw error; localFailed++; }
+  }
+  return { eligible: seen.size, uploaded, withdrawn, localUploaded, localFailed };
 }
 
 export async function processMerchantSync(db: Db, config: MerchantConfiguration, provider = createMerchantProvider(config), checkImages = (input: MerchantProductInput) => validateMerchantImages(input, config.cloudName), options: { onlyIfStale?: boolean } = {}) {
@@ -178,8 +208,9 @@ export async function processMerchantSync(db: Db, config: MerchantConfiguration,
   catch (error) { if ((error as { code?: number }).code !== 11000) throw error; }
   // Start-up check: a restart only needs a sync when the last one is old or failed. Edits made while running already triggered one.
   if (options.onlyIfStale) {
-    const last = await jobs.findOne({ _id: jobId }, { projection: { lastSuccessAt: 1, state: 1 }, maxTimeMS: 3000 });
-    if (last?.state === 'ready' && last.lastSuccessAt instanceof Date && Date.now() - last.lastSuccessAt.getTime() < 86400000) return null;
+    const last = await jobs.findOne({ _id: jobId }, { projection: { lastSuccessAt: 1, state: 1, storeCode: 1 }, maxTimeMS: 3000 });
+    // Turning in-store inventory on or changing the shop code needs a run even if the last one was recent.
+    if (last?.state === 'ready' && (last.storeCode ?? null) === (config.storeCode ?? null) && last.lastSuccessAt instanceof Date && Date.now() - last.lastSuccessAt.getTime() < 86400000) return null;
   }
   const lease = await jobs.findOneAndUpdate({ _id: jobId, leaseUntil: { $lte: new Date() } }, { $set: { owner, leaseUntil: new Date(Date.now() + 300000) } }, { returnDocument: 'after', maxTimeMS: 3000 });
   if (!lease) return null;
@@ -209,13 +240,16 @@ export async function processMerchantSync(db: Db, config: MerchantConfiguration,
     const products = db.collection<Document & { _id: string }>('merchant_products');
     const key = (offerId: string) => `${config.dataSource}/${offerId}`;
     const result = await syncMerchantSnapshot(inputs, config.dataSource, provider, {
-      list: async () => (await products.find({ dataSource: config.dataSource }, { maxTimeMS: 3000 }).limit(20001).toArray()).map(row => ({ offerId: String(row.offerId), ...(typeof row.hash === 'string' ? { hash: row.hash } : {}), ...(row.refreshedAt instanceof Date ? { refreshedAt: row.refreshedAt } : {}) })),
+      list: async () => (await products.find({ dataSource: config.dataSource }, { maxTimeMS: 3000 }).limit(20001).toArray()).map(row => ({ offerId: String(row.offerId), ...(typeof row.hash === 'string' ? { hash: row.hash } : {}), ...(typeof row.localHash === 'string' ? { localHash: row.localHash } : {}), ...(row.refreshedAt instanceof Date ? { refreshedAt: row.refreshedAt } : {}) })),
       pending: async offerId => { await products.updateOne({ _id: key(offerId) }, { $set: { dataSource: config.dataSource, offerId, state: 'pending' } }, { upsert: true, maxTimeMS: 3000 }); },
       saved: async (offerId, hash, at) => { await products.updateOne({ _id: key(offerId) }, { $set: { hash, refreshedAt: at, state: 'synced' } }, { maxTimeMS: 3000 }); },
+      savedLocal: async (offerId, hash) => { await products.updateOne({ _id: key(offerId) }, { $set: { localHash: hash } }, { maxTimeMS: 3000 }); },
       removed: async offerId => { await products.deleteOne({ _id: key(offerId), dataSource: config.dataSource }, { maxTimeMS: 3000 }); },
       renew: async () => { const result = await jobs.updateOne({ _id: jobId, owner, leaseUntil: { $gt: new Date() } }, { $set: { leaseUntil: new Date(Date.now() + 300000) } }, { maxTimeMS: 3000 }); if (result.matchedCount !== 1) throw new Error('Merchant lease lost'); },
-    }, new Date(), checkImages);
-    await jobs.updateOne({ _id: jobId, owner }, { $set: { ...result, lastSuccessAt: new Date(), state: 'ready' } }, { maxTimeMS: 3000 });
+    }, new Date(), checkImages, config.storeCode);
+    await jobs.updateOne({ _id: jobId, owner }, { $set: { ...result, storeCode: config.storeCode ?? null, lastSuccessAt: new Date(), state: 'ready' } }, { maxTimeMS: 3000 });
+    // Online listings are saved; a pending in-store listing makes the worker try again in a few minutes.
+    if ('localFailed' in result && result.localFailed > 0) throw new Error('Merchant local inventory pending');
     succeeded = true;
     return result;
   } finally {
