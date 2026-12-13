@@ -80,8 +80,8 @@ test('every new order is stamped with one owner and a reason; visibility, reassi
     assert.deepEqual(receivers.map(user => String(user._id)).sort(), [adminId, staffA.id].sort());
     // The branch that does not own it cannot move it along either.
     const commerce = createCommerceService(async () => db);
-    await assert.rejects(commerce.transition(String(inA.order._id), { status: 'confirmed' }, staffB), { code: 'NOT_FOUND' });
-    await commerce.transition(String(inA.order._id), { status: 'confirmed' }, staffA);
+    await assert.rejects(commerce.transition(String(inA.order._id), { status: 'confirmed', handledBy: 'Test Person' }, staffB), { code: 'NOT_FOUND' });
+    await commerce.transition(String(inA.order._id), { status: 'confirmed', handledBy: 'Test Person' }, staffA);
 
     // The address tester uses the same decision and changes nothing.
     const before = await db.collection('orders').countDocuments();

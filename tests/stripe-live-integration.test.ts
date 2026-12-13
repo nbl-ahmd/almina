@@ -122,19 +122,27 @@ test('live-mode state machine with simulated provider and real isolated replica 
     });
     await t.test('paid cancellation fences dispatch, queues one refund, and restores exactly once after confirmation',async()=>{
       const input=await intent(),started=await payments.start(input),doc=await order(started.orderId);pay(await remoteFor(started.orderId));await payments.status({idempotencyKey:input.idempotencyKey});
-      await assert.rejects(commerce.transition(String(doc._id),{status:'cancelled'},{...admin,role:'user',cities:['Synthetic City']}),{status:403});
+      // Staff cannot cancel or refund. Their request only holds the order: no money moves, nothing is restocked, the customer hears nothing.
+      const staff={...admin,role:'user' as const,cities:['Synthetic City']};
+      assert.deepEqual(await commerce.transition(String(doc._id),{ status: 'cancelled', cancelReason: 'unreachable' },staff),{status:'pending',cancellationRequested:true});
+      assert.equal((await order(started.orderId)).payment.state,'paid');assert.equal((await order(started.orderId)).cancellationRequest.state,'pending');assert.equal(await stock(input),4);
+      await assert.rejects(commerce.transition(String(doc._id),{status:'confirmed'},admin),{code:'INVALID_TRANSITION'});
+      assert.equal(await db.collection('order_outbox').countDocuments({orderId:doc._id,type:'cancellation'}),0);
       await assert.rejects(commerce.transition(String(doc._id),{status:'cancelled',billamount:1},admin),{code:'INVALID_REQUEST'});
-      const before=refundCalls;await commerce.transition(String(doc._id),{status:'cancelled'},admin);
+      const before=refundCalls;await commerce.transition(String(doc._id),{ status: 'cancelled', cancelReason: 'other' },admin);
       assert.equal((await order(started.orderId)).payment.state,'refund_pending');assert.equal(await stock(input),4);assert.equal(refundCalls,before);
       await assert.rejects(commerce.transition(String(doc._id),{status:'dispatched',billno:'12345',billamount:20},admin,true),{code:'INVALID_TRANSITION'});
       await payments.reconcile();await payments.reconcile();
       assert.equal(refundCalls,before+1);assert.equal((await order(started.orderId)).status,'cancelled');assert.equal(await stock(input),5);
-      await commerce.transition(String(doc._id),{status:'cancelled'},admin);assert.equal(await stock(input),5);
+      // The refund is confirmed, so the cancellation is recorded with who asked and who approved, and the customer is told once.
+      const cancelled=await order(started.orderId);assert.equal(cancelled.cancellationRequest.state,'approved');assert.equal(cancelled.cancellation.refundedOnline,true);assert.equal(cancelled.cancellation.requestedBy,'Synthetic');
+      assert.equal(await db.collection('order_outbox').countDocuments({orderId:doc._id,type:'cancellation'}),1);
+      await commerce.transition(String(doc._id),{ status: 'cancelled', cancelReason: 'other' },admin);assert.equal(await stock(input),5);
     });
     await t.test('pending and uncertain refunds do not restock or permit dispatch',async()=>{
       for(const behavior of ['pending','timeout'] as const){refundBehavior=behavior;
         const input=await intent(),started=await payments.start(input),doc=await order(started.orderId),remote=await remoteFor(started.orderId);pay(remote);await payments.status({idempotencyKey:input.idempotencyKey});
-        await commerce.transition(String(doc._id),{status:'cancelled'},admin);const before=refundCalls;
+        await commerce.transition(String(doc._id),{ status: 'cancelled', cancelReason: 'other' },admin);const before=refundCalls;
         try{await payments.reconcile();}catch{/* An uncertain provider result is retried from durable state. */}
         await payments.reconcile();assert.equal(refundCalls,before+1);assert.equal(await stock(input),4);
         assert.equal((await order(started.orderId)).payment.state,'refund_pending');
@@ -150,7 +158,7 @@ test('live-mode state machine with simulated provider and real isolated replica 
       await payments.status({idempotencyKey:input.idempotencyKey});assert.equal((await order(started.orderId)).status,'refunded');assert.equal(await stock(input),4);
       const second=await intent(),secondStarted=await payments.start(second),secondDoc=await order(secondStarted.orderId),secondRemote=await remoteFor(secondStarted.orderId);pay(secondRemote);await payments.status({idempotencyKey:second.idempotencyKey});
       await commerce.transition(String(secondDoc._id),{status:'dispatched',billno:'54321',billamount:20},admin,true);
-      await assert.rejects(commerce.transition(String(secondDoc._id),{status:'cancelled'},admin),{code:'INVALID_TRANSITION'});
+      await assert.rejects(commerce.transition(String(secondDoc._id),{ status: 'cancelled', cancelReason: 'other' },admin),{code:'INVALID_TRANSITION'});
       await commerce.transition(String(secondDoc._id),{status:'refunded'},admin);await payments.reconcile();assert.equal((await order(secondStarted.orderId)).status,'refunded');assert.equal(await stock(second),4);
       const third=await intent(),thirdStarted=await payments.start(third),thirdDoc=await order(thirdStarted.orderId),thirdRemote=await remoteFor(thirdStarted.orderId);pay(thirdRemote);thirdRemote.payment_intent.latest_charge.disputed=true;
       await payments.status({idempotencyKey:third.idempotencyKey});await assert.rejects(commerce.transition(String(thirdDoc._id),{status:'confirmed'},admin),{code:'INVALID_TRANSITION'});
@@ -158,12 +166,12 @@ test('live-mode state machine with simulated provider and real isolated replica 
     });
     await t.test('a dispute opening after cancellation is requested stops automatic refunds',async()=>{
       const input=await intent(),started=await payments.start(input),doc=await order(started.orderId),remote=await remoteFor(started.orderId);pay(remote);await payments.status({idempotencyKey:input.idempotencyKey});
-      await commerce.transition(String(doc._id),{status:'cancelled'},admin);remote.payment_intent.latest_charge.disputed=true;
+      await commerce.transition(String(doc._id),{ status: 'cancelled', cancelReason: 'other' },admin);remote.payment_intent.latest_charge.disputed=true;
       const before=refundCalls;await payments.reconcile();assert.equal(refundCalls,before);assert.equal(await stock(input),4);assert.match((await order(started.orderId)).payment.refundIssue,/Dispute/);
     });
     await t.test('failed refunds are visible and do not repeatedly initiate money movements',async()=>{
       refundBehavior='failed';const input=await intent(),started=await payments.start(input),doc=await order(started.orderId),remote=await remoteFor(started.orderId);pay(remote);await payments.status({idempotencyKey:input.idempotencyKey});
-      await commerce.transition(String(doc._id),{status:'cancelled'},admin);const before=refundCalls;await payments.reconcile();await payments.reconcile();assert.equal(refundCalls,before+1);
+      await commerce.transition(String(doc._id),{ status: 'cancelled', cancelReason: 'other' },admin);const before=refundCalls;await payments.reconcile();await payments.reconcile();assert.equal(refundCalls,before+1);
       assert.equal(await stock(input),4);assert.ok((await order(started.orderId)).payment.refundIssue);refundBehavior='succeeded';
     });
     await t.test('refund webhooks verify mode and queued emails stop after payment state changes',async()=>{
@@ -184,8 +192,8 @@ test('live-mode state machine with simulated provider and real isolated replica 
       const started=await payments.start(input,shopper),doc=await order(started.orderId);pay(await remoteFor(started.orderId));await payments.status({idempotencyKey:input.idempotencyKey});
       const uses=async()=>({total:(await db.collection<{_id:string;uses:number}>('checkout_coupons').findOne({_id:'PAID5'}))!.uses,customer:(await db.collection<{_id:string;count:number}>('coupon_customer_uses').findOne({_id:'PAID5:'+shopper}))!.count});
       assert.deepEqual(await uses(),{total:1,customer:1});
-      for(let attempt=0;attempt<3;attempt++)await commerce.transition(String(doc._id),{status:'cancelled'},admin);
-      await payments.reconcile();await payments.reconcile();await commerce.transition(String(doc._id),{status:'cancelled'},admin);
+      for(let attempt=0;attempt<3;attempt++)await commerce.transition(String(doc._id),{ status: 'cancelled', cancelReason: 'other' },admin);
+      await payments.reconcile();await payments.reconcile();await commerce.transition(String(doc._id),{ status: 'cancelled', cancelReason: 'other' },admin);
       assert.equal((await order(started.orderId)).status,'cancelled');assert.deepEqual(await uses(),{total:1,customer:1});
     });
     await t.test('a short supply refunds only the difference, after dispatch, once, and survives a provider outage',async()=>{
@@ -218,7 +226,7 @@ test('live-mode state machine with simulated provider and real isolated replica 
       // Cancelling an adjusted order still returns the whole payment and only the unit that was held.
       const second=await paidOrder();
       await commerce.adjust(second.id,one(second.productId),admin);
-      await commerce.transition(second.id,{status:'cancelled'},admin);
+      await commerce.transition(second.id,{ status: 'cancelled', cancelReason: 'other' },admin);
       await payments.reconcile();await payments.reconcile();
       assert.equal((await order(second.orderId)).status,'cancelled');assert.equal((await order(second.orderId)).payment.state,'refunded');
       assert.equal(partialCalls.length,2);assert.equal(await stock(second.input),4);

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { quoteDtoSchema, type Quote } from './commerce';
+import { quoteDtoSchema, handledBySchema, type Quote } from './commerce';
 
 /** Supplying less than was ordered. The customer's original order snapshot is never changed: the supplied quantities are
  *  stored beside it, and this one function works out their amounts for both the server and the staff preview. */
@@ -9,6 +9,8 @@ export const orderAdjustmentInputSchema = z.object({
   items: z.array(z.object({ productId: z.string().regex(/^[a-f0-9]{24}$/i), quantity: z.number().int().min(0).max(1000) }).strict()).min(1).max(100),
   reason: z.string().trim().min(3).max(300),
   customerAgreed: z.literal(true),
+  /** Who agreed this with the customer. A branch login is shared, so it must be typed there. */
+  handledBy: handledBySchema,
 }).strict();
 export type OrderAdjustmentInput = z.infer<typeof orderAdjustmentInputSchema>;
 

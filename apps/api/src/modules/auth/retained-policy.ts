@@ -45,7 +45,7 @@ export const routePolicies = [
   ['POST', '/api/store/cart/add', 'public'],
   ['POST', '/api/orders', 'public'], ['POST', '/api/orders/quote', 'public'], ['POST', '/api/orders/email', 'admin'], ['POST', '/api/orders/subscribe', 'staff'], ['DELETE', '/api/orders/subscribe', 'staff'],
   ['GET', '/api/orders', 'orders'], ['GET', '/api/orders/:id', 'orders'],
-  ['PUT', '/api/orders/edit/:orderId', 'admin'], ['PUT', '/api/orders/:orderId', 'orders'], ['PUT', '/api/orders/cancel/:orderId', 'orders'],
+  ['PUT', '/api/orders/edit/:orderId', 'admin'], ['PUT', '/api/orders/:orderId', 'orders'], ['PUT', '/api/orders/cancel/:orderId', 'orders'], ['PUT', '/api/orders/decline-cancel/:orderId', 'admin'],
   ['POST', '/api/whatsapp/image', 'admin'], ['GET', '/api/whatsapp/image', 'admin'],
   ['GET', '/api/whatsapp/image/:filename', 'public'], ['DELETE', '/api/whatsapp/image/:id', 'admin'],
   ['POST', '/api/whatsapp/s', 'admin'], ['POST', '/api/whatsapp/sr', 'admin'], ['POST', '/api/whatsapp', 'admin'],

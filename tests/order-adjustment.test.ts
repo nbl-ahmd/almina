@@ -65,8 +65,8 @@ test('each message about an order has its own provider event id, and the plain t
       adjustment: { revision: 2, totals: supplied, refundMinor: 2000 } };
     const sent: { eventId: string; variables?: Record<string, unknown> }[] = [];
     const send = (async (_db: unknown, message: { eventId: string; variables?: Record<string, unknown> }) => { sent.push(message); }) as never;
-    for (const job of [{ type: 'confirmation' }, { type: 'adjustment', revision: 1 }, { type: 'adjustment', revision: 2 }, { type: 'dispatch' }]) await sendOrderEmail({} as never, order, undefined, job, send);
-    assert.deepEqual(sent.map(message => message.eventId), ['OD1', 'OD1:adjusted:1', 'OD1:adjusted:2', 'OD1:dispatched']);
+    for (const job of [{ type: 'confirmation' }, { type: 'adjustment', revision: 1 }, { type: 'adjustment', revision: 2 }, { type: 'dispatch' }, { type: 'cancellation' }]) await sendOrderEmail({} as never, order, undefined, job, send);
+    assert.deepEqual(sent.map(message => message.eventId), ['OD1', 'OD1:adjusted:1', 'OD1:adjusted:2', 'OD1:dispatched', 'OD1:cancelled']);
     assert.equal(sent[0]!.variables!.TOTAL, 'AED 15.00');
     const plain = orderUpdateMessage(order, { type: 'adjustment', revision: 2 }, 'shop@example.invalid').text!;
     assert.match(plain, /3 ordered, 1 to be sent/); assert.match(plain, /Please have AED 15\.00 ready/);
@@ -100,7 +100,7 @@ test('the original order is kept and everything downstream reads the supplied on
 });
 
 test('later news is never mistaken for a second confirmation', () => {
-  assert.equal(updateType({ type: 'confirmation' }), null); assert.equal(updateType({ type: 'dispatch' }), 'dispatch');
+  assert.equal(updateType({ type: 'confirmation' }), null); assert.equal(updateType({ type: 'cancellation' }), 'cancellation'); assert.equal(updateType({ type: 'dispatch' }), 'dispatch');
   const order = { orderId: 'OD1', customer: { email: 'synthetic@example.invalid' } };
   const adjusted = orderUpdateMessage(order, { type: 'adjustment', revision: 2 }, 'shop@example.invalid'), sent = orderUpdateMessage(order, { type: 'dispatch' }, 'shop@example.invalid');
   assert.match(adjusted.messageId!, /adjusted-2/); assert.match(sent.messageId!, /dispatched/); assert.notEqual(adjusted.subject, sent.subject);

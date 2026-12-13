@@ -162,9 +162,9 @@ test('private wholesale invitations, pricing and shared inventory',{skip:!uri},a
    await db.collection('orders').updateOne({_id:row._id},{$set:{status:'dispatched'}});
    await assert.rejects(confirmRewardDelivery(db,{orderId:row.orderId},admin.id),{code:'INVALID_TRANSITION'});
    await db.collection('orders').updateOne({_id:row._id},{$set:{status:'pending'}});
-   await commerce.transition(String(row._id),{status:'cancelled'},admin);
+   await commerce.transition(String(row._id),{ status: 'cancelled', cancelReason: 'other' },admin);
    assert.equal((await db.collection('products').findOne())!.stock,20);
-   await commerce.transition(String(row._id),{status:'cancelled'},admin);
+   await commerce.transition(String(row._id),{ status: 'cancelled', cancelReason: 'other' },admin);
    assert.equal((await db.collection('products').findOne())!.stock,20);
   });
   await t.test('retail and wholesale compete for one stock pool without overselling',async()=>{
