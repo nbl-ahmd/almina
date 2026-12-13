@@ -7,6 +7,7 @@ import { configureAnalytics, syncReplay, track } from '../lib/analytics/client';
 import { consentCopy, orderSourceCopy } from '../lib/analytics/copy';
 import { chooseOrderSource, orderSourceConsentKey, shownChoice } from '../lib/attribution/order-source';
 import { analyticsMode, contactChannel, contactContext, googleMode, type AnalyticsConfig } from '../lib/analytics/policy';
+import { internalDevice } from '../lib/analytics/internal';
 import { chooseUsage, consentKey, privacyBlocked, usageChoice } from '../lib/telemetry/browser';
 import type { Locale } from '../lib/i18n';
 
@@ -28,7 +29,8 @@ export function Analytics({ config, locale = 'en', orderSource = false, searchRe
   useReportWebVitals(reportVital);
   useEffect(() => {
     const synchronize = () => {
-      const choice = usageChoice(), blocked = privacyBlocked();
+      // Staff and test devices count as a privacy block: nothing is sent and no question is asked.
+      const choice = usageChoice(), blocked = privacyBlocked() || internalDevice();
       configureAnalytics({ key, host, cookieless, ga4, ga4Advanced }, analyticsMode(choice, blocked, cookieless), googleMode(choice, blocked, ga4Advanced));
       setAsk(!blocked && shownChoice(orderSource) === 'unset');
     };
