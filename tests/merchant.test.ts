@@ -113,3 +113,36 @@ test('Invalid photo withdraws a managed offer; temporary photo failure prevents 
   await assert.rejects(syncMerchantSnapshot([input], source, outage.provider, outage.store, new Date(), async () => { throw new Error('outage'); }));
   assert.ok(!outage.calls.some(call => call.startsWith('delete:')));
 });
+
+test('Merchant sends in-store inventory only when a shop code is set, retries a refusal, and skips unchanged items', async () => {
+  const { merchantLocalInventory } = await import('../apps/api/src/modules/catalog/merchant');
+  const input = merchantInput({ ...product, sale: true, salePrice: 8 }, config)!;
+  const local = merchantLocalInventory(input, '0913');
+  assert.equal(local.storeCode, '0913'); assert.equal(local.localInventoryAttributes.availability, 'IN_STOCK');
+  assert.equal(local.localInventoryAttributes.price.amountMicros, input.productAttributes.price.amountMicros);
+  assert.equal(local.localInventoryAttributes.salePrice?.amountMicros, input.productAttributes.salePrice?.amountMicros);
+
+  // Without a shop code nothing local is sent and the result keeps its old shape.
+  const off = fixture(); const sent: string[] = []; off.provider.upsertLocal = async id => { sent.push(id); };
+  assert.deepEqual(await syncMerchantSnapshot([input], source, off.provider, off.store), { eligible: 1, uploaded: 1, withdrawn: 0 });
+  assert.equal(sent.length, 0);
+
+  // A refusal (product not processed yet) does not undo the online listing; the next run retries only the in-store part.
+  const f = fixture(); const hashes = new Map<string, string>(); let refuse: boolean = true; const bodies: object[] = [];
+  f.provider.upsertLocal = async (id, body) => { if (refuse) throw new Error('not yet'); bodies.push(body); sent.push(id); };
+  const stored = f.store.list; f.store.savedLocal = async (id, hash) => { hashes.set(id, hash); };
+  f.store.list = async () => (await stored()).map(row => ({ ...row, ...(hashes.has(row.offerId) ? { localHash: hashes.get(row.offerId)! } : {}) }));
+  const at = new Date();
+  assert.deepEqual(await syncMerchantSnapshot([input], source, f.provider, f.store, at, async () => true, '0913'), { eligible: 1, uploaded: 1, withdrawn: 0, localUploaded: 0, localFailed: 1 });
+  refuse = false;
+  assert.deepEqual(await syncMerchantSnapshot([input], source, f.provider, f.store, new Date(at.getTime() + 60000), async () => true, '0913'), { eligible: 1, uploaded: 0, withdrawn: 0, localUploaded: 1, localFailed: 0 });
+  assert.equal(sent.join(), 'PD1'); assert.equal(bodies.length, 1);
+  // Nothing changed: no further calls.
+  assert.deepEqual(await syncMerchantSnapshot([input], source, f.provider, f.store, new Date(at.getTime() + 120000), async () => true, '0913'), { eligible: 1, uploaded: 0, withdrawn: 0, localUploaded: 0, localFailed: 0 });
+  assert.equal(bodies.length, 1);
+});
+
+test('Merchant shop code is validated and optional', () => {
+  const base = { GOOGLE_MERCHANT_SYNC_ENABLED: 'true', APP_ENV: 'production', DATABASE_ENV: 'production', GOOGLE_MERCHANT_ACCOUNT_ID: '1', GOOGLE_MERCHANT_DATA_SOURCE_ID: '2', WEB_ORIGIN: 'https://shop.example.invalid', CLOUDINARY_CLOUD_NAME: 'example' };
+  assert.throws(() => merchantConfiguration({ ...base, GOOGLE_MERCHANT_STORE_CODE: 'bad code!' }), /invalid/);
+});
