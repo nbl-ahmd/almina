@@ -1,6 +1,7 @@
 import { publicationIssues, visibleToRetail } from '@almina/contracts';
 import { richTextToPlain } from '@almina/contracts/rich-text';
 import { deliveryEstimate } from '../policies';
+import { googleCategoryFor } from './google-categories';
 import { type Product, displayPrice, productHref, productOptionLabel } from './model';
 export type FeedChannel='google'|'meta';
 export type FeedShipping={feeMinor:number;currency:string};
@@ -29,7 +30,7 @@ export function feedProduct(origin:string,product:Product,images:string[],channe
   const label=productOptionLabel(product),title=`${product.name}${label?` — ${label}`:''}`;
   // Never truncate a strength or pack specification to satisfy a title limit.
   if(title.length>150)return null;
-  return {id:product.product_id,title,description:richTextToPlain(product.description||'')||fallbackDescription(product),availability:product.stock>0?(channel==='google'?'in_stock':'in stock'):(channel==='google'?'out_of_stock':'out of stock'),condition:'new',price:`${(discounted?product.price:displayPrice(product)).toFixed(2)} AED`,sale_price:discounted?`${displayPrice(product).toFixed(2)} AED`:'',link:new URL(productHref(product),origin).href,image_link:images[0]!,brand:product.brand||product.familyBrand||'',gtin:product.gtin||'',mpn:product.mpn||'',identifier_exists:channel==='google'&&!product.gtin&&!product.mpn?'no':'',item_group_id:product.familyKey||'',size:[product.variantSize,product.variantPackSize].filter(Boolean).join(' / '),product_type:product.category.name,google_product_category:product.googleProductCategory||'',additional_image_link:images.slice(1).join(',')};
+  return {id:product.product_id,title,description:richTextToPlain(product.description||'')||fallbackDescription(product),availability:product.stock>0?(channel==='google'?'in_stock':'in stock'):(channel==='google'?'out_of_stock':'out of stock'),condition:'new',price:`${(discounted?product.price:displayPrice(product)).toFixed(2)} AED`,sale_price:discounted?`${displayPrice(product).toFixed(2)} AED`:'',link:new URL(productHref(product),origin).href,image_link:images[0]!,brand:product.brand||product.familyBrand||'',gtin:product.gtin||'',mpn:product.mpn||'',identifier_exists:channel==='google'&&!product.gtin&&!product.mpn?'no':'',item_group_id:product.familyKey||'',size:[product.variantSize,product.variantPackSize].filter(Boolean).join(' / '),product_type:product.category.name,google_product_category:product.googleProductCategory||(channel==='google'?googleCategoryFor(product.category.name):undefined)||'',additional_image_link:images.slice(1).join(',')};
 }
 export function escapeFeedXml(value:string){return value.replace(/[<>&"']/g,char=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[char]!));}
 export function feedXml(origin:string,rows:Record<string,string>[],shipping?:FeedShipping) {

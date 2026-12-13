@@ -108,3 +108,16 @@ test('Google feed needs no description or pack size: a plain description is buil
   assert.equal(feedProduct('https://shop.example.invalid',bare,item.cloudinaryImages,'meta'),null);
   assert.equal(feedProduct('https://shop.example.invalid',{...bare,productType:'otc' as const},item.cloudinaryImages,'google'),null);
 });
+
+test('shop categories map to Google categories; a product\'s own value wins and unmapped categories are not guessed',async()=>{
+  const { googleCategoryFor, googleCategoryMap } = await import('../apps/web/src/lib/catalog/google-categories');
+  assert.equal(googleCategoryFor('Hair Care'),'486');assert.equal(googleCategoryFor('hair  care'),'486');
+  assert.equal(googleCategoryFor('Vitamins and Supplements'),'525');assert.equal(googleCategoryFor('Vitamins & Supplements'),'525');
+  for(const unmapped of ['Self Medications','General','Sexual Wellness','Nothing like this'])assert.equal(googleCategoryFor(unmapped),undefined);
+  for(const [name,[id,path]] of Object.entries(googleCategoryMap)){assert.ok(Number.isInteger(id)&&id>0,name);assert.ok(path.length>3,name);}
+  const origin='https://shop.example.invalid',images=item.cloudinaryImages;
+  const inCategory=(name:string,extra:object={})=>({...item,category:{...item.category,name},...extra});
+  assert.equal(feedProduct(origin,inCategory('Skincare'),images,'google')!.google_product_category,'567');
+  assert.equal(feedProduct(origin,inCategory('Skincare',{googleProductCategory:'2844'}),images,'google')!.google_product_category,'2844');
+  assert.equal(feedProduct(origin,inCategory('General'),images,'google')!.google_product_category,'');
+});
