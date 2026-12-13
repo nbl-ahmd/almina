@@ -124,13 +124,13 @@ function baseProductData(origin: string, product: Product, images: string[], shi
     ...(product.gtin?{gtin:product.gtin}:{}),...(product.mpn?{mpn:product.mpn}:{}),
     // Only what staff recorded; never inferred from the brand.
     ...(product.manufacturer?{manufacturer:{'@type':'Organization',name:product.manufacturer}}:{}),
-    ...(product.condition?{itemCondition:`https://schema.org/${{new:'NewCondition',used:'UsedCondition',refurbished:'RefurbishedCondition'}[product.condition]}`}:{}) ,
+    itemCondition:'https://schema.org/NewCondition',
     ...(product.description ? { description: richTextToPlain(product.description) } : {}),
     // Keep the visible missing-photo state, but never present a placeholder to
     // Google as a product photograph merely to pass required-field checks.
     ...(photos.length ? { image: photos } : {}),
     offers: { '@type': 'Offer', url: productUrl,
-      ...(product.condition?{itemCondition:`https://schema.org/${{new:'NewCondition',used:'UsedCondition',refurbished:'RefurbishedCondition'}[product.condition]}`}:{}) ,
+      itemCondition:'https://schema.org/NewCondition',
       priceCurrency: 'AED', price: displayPrice(product).toFixed(2),
       // The struck-through list price, under the same rule the page uses to show it.
       ...(product.sale && displayPrice(product) < product.price ? { priceSpecification: { '@type': 'UnitPriceSpecification', priceType: 'https://schema.org/StrikethroughPrice', price: product.price.toFixed(2), priceCurrency: 'AED' } } : {}),
