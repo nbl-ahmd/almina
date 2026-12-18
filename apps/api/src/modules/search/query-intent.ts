@@ -27,7 +27,11 @@ export function queryIntent(input:Pick<SearchInput,'q'|'minPrice'|'maxPrice'|'in
  if(input.inStock!==undefined)intent.inStock=input.inStock;if(input.offers!==undefined)intent.offers=input.offers;
  const text=normalized.replace(/(?:products?\s+)?(?:under|below|less than|above|over|اقل من|تحت|اكثر من)\s*\d+(?:\.\d{1,2})?/g,' ')
  .replace(/\b(?:cheap|cheapest|budget|affordable|products?|in stock|offers?|sale|discounts?|for|something|to|at home)\b/g,' ').replace(/\s+/g,' ').trim();
- return {intent,text};
+ // Shoppers type sentences. Politeness, place names and "best/buy online" say nothing about which product is wanted and no
+ // product name contains them, so left in they make an "all words must match" search return nothing. "size 3" keeps the 3
+ // (it is how nappies are labelled) and drops the word "size". Never strips down to nothing.
+ const plain=text.replace(/\b(?:i need|i want|i am looking for|looking for|where to buy|where can i buy|please|best|good|top|buy|online|available|uae|dubai|sharjah|ajman|abu dhabi|ras al khaimah|rak|near me|price of|price)\b/g,' ').replace(/\bsize\s+(\d+)\b/g,'$1').replace(/\s+/g,' ').trim();
+ return {intent,text:plain||text};
 }
 export function relaxationQueries(text:string,intent:SearchIntent){
  if(intent.identifier)return [];
@@ -35,5 +39,12 @@ export function relaxationQueries(text:string,intent:SearchIntent){
  if(intent.size)queries.push(text.replace(intent.size,'').replace(/\s+/g,' ').trim());
  if(intent.brand&&intent.productKind)queries.push(`${normalizeSearch(intent.brand)} ${intent.productKind}`);
  if(intent.productKind)queries.push(intent.productKind);
- return [...new Set(queries)].filter(q=>q&&q!==text).slice(0,3);
+ // A long exact name ("anantra rapid 2's blister") often has one word too many: try it with the last word, then the last two,
+ // dropped. Only from three words up, so a two-word name never turns into a different product.
+ const words=text.split(' ').filter(Boolean);
+ if(!intent.size&&!/\d$/.test(text)){
+ if(words.length>=3)queries.push(words.slice(0,-1).join(' '));
+ if(words.length>=4)queries.push(words.slice(0,-2).join(' '));
+ }
+ return [...new Set(queries)].filter(q=>q&&q!==text).slice(0,5);
 }
