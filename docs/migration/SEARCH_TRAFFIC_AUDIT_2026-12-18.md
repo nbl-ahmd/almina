@@ -34,3 +34,7 @@ Sources: Search Console (`sc-domain:alminapharmacy.com`), GA4 (`414471023`), Pos
 ## Next measurements
 
 After deploy: request indexing for the five new guides, then compare Search Console clicks and CTR for `/guides/*` and the product pages in two to four weeks.
+
+## Picomatch mitigation expiry extended
+
+The picomatch mitigation (`scripts/tooling/picomatch-security.mjs`) expired on 17 December and failed every install in CI. On 18 December advisory GHSA-fc5q-39xc-vjpf was marked withdrawn on GitHub, no patched release exists (4.0.7 is the newest and listed as affected), and picomatch is reached only through build tooling. The expiry moves to 17 January 2027. Review again then: remove the mitigation if the advisory stays withdrawn.

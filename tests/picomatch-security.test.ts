@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 test('pinned mitigation is idempotent, verified, and expires for upstream review', async () => {
   await verifyPicomatch({ apply: true });
   await verifyPicomatch();
-  await assert.rejects(verifyPicomatch({ now: Date.parse('2026-12-17T00:00:00Z') }), /expired/);
+  await assert.rejects(verifyPicomatch({ now: Date.parse('2027-01-17T00:00:00Z') }), /expired/);
 });
 
 test('single-branch wildcard extglobs cannot generate backtracking expressions', () => {
