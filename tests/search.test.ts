@@ -112,7 +112,7 @@ test('intent reads "tooth paste" as the toothpaste kind',()=>{
  assert.equal(queryIntent(input('toothpaste')).intent.productKind,'toothpaste');
 });
 test('sentence-style queries lose filler words but never become empty, and "size 3" keeps its number',()=>{
- assert.equal(queryIntent(input('best toothpaste for kids in dubai')).text,'toothpaste kids in');
+ assert.equal(queryIntent(input('best toothpaste for kids in dubai')).text,'toothpaste kids');
  assert.equal(queryIntent(input('where can i buy panadol online uae')).text,'panadol');
  assert.equal(queryIntent(input('size 3 diapers')).text,'3 diaper');
  assert.equal(queryIntent(input('best')).text,'best');

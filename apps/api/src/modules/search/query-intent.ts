@@ -30,7 +30,7 @@ export function queryIntent(input:Pick<SearchInput,'q'|'minPrice'|'maxPrice'|'in
  // Shoppers type sentences. Politeness, place names and "best/buy online" say nothing about which product is wanted and no
  // product name contains them, so left in they make an "all words must match" search return nothing. "size 3" keeps the 3
  // (it is how nappies are labelled) and drops the word "size". Never strips down to nothing.
- const plain=text.replace(/\b(?:i need|i want|i am looking for|looking for|where to buy|where can i buy|please|best|good|top|buy|online|available|uae|dubai|sharjah|ajman|abu dhabi|ras al khaimah|rak|near me|price of|price)\b/g,' ').replace(/\bsize\s+(\d+)\b/g,'$1').replace(/\s+/g,' ').trim();
+ const plain=text.replace(/\b(?:i need|i want|i am looking for|looking for|where to buy|where can i buy|please|best|good|top|buy|online|available|uae|dubai|sharjah|ajman|abu dhabi|ras al khaimah|rak|near me|price of|price|in)\b/g,' ').replace(/\bsize\s+(\d+)\b/g,'$1').replace(/\s+/g,' ').trim();
  return {intent,text:plain||text};
 }
 export function relaxationQueries(text:string,intent:SearchIntent){

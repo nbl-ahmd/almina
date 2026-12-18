@@ -23,7 +23,7 @@ export class SearchService{
  constructor(private provider:SearchProvider,private configuration:()=>Promise<SearchConfiguration>,private observe:(measurement:SearchDiagnostic)=>void=()=>{}){}
  async search(input:SearchInput):Promise<SearchExecution>{
  const started=performance.now(),deadline=Date.now()+4500,searchId=randomUUID(),normalizedQuery=normalizeSearch(input.q),config=await this.configuration();
- const {intent,text}=queryIntent(input,config.brands),expansions=input.literal?[]:searchExpansions(input.q,config.synonyms,input.locale);
+ const {intent,text}=queryIntent(input,config.brands),expansions=input.literal?[]:[...new Set([...(text&&text!==normalizedQuery?searchExpansions(text,config.synonyms,input.locale):[]),...searchExpansions(input.q,config.synonyms,input.locale)])].slice(0,10);
  const expandedKinds=[...new Set(expansions.map(q=>queryIntent({q},config.brands).intent.productKind).filter((kind):kind is string=>Boolean(kind)))];
  if(!intent.productKind&&expandedKinds.length===1)intent.productKind=expandedKinds[0];
  const rules=config.rules.filter(rule=>rule.enabled&&normalizeSearch(rule.query)===normalizedQuery&&(!rule.startsAt||rule.startsAt<=new Date().toISOString())&&(!rule.endsAt||rule.endsAt>new Date().toISOString()));

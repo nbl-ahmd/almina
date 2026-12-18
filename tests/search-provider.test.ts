@@ -91,3 +91,9 @@ test('a step that finds only one or two products does not hide the next step, an
  const enough=await run([[0,1,2],[3]]);assert.equal(enough.stages,1);assert.equal(enough.ids.length,3);
  const empty=await run([[],[],[4]]);assert.equal(empty.stages,3);assert.equal(empty.ids.length,1);
 });
+test('a sentence query is expanded from its cleaned words, not only from what was typed',async()=>{
+ let seen:string[]=[];
+ await new SearchService(provider({search:async request=>{seen=request.expansions;return [candidate(0)];}}),configuration).search(searchQuerySchema.parse({q:'best toothpaste for kids in dubai'}));
+ assert.ok(seen.includes('tooth paste kids'),'expansions: '+seen.join(' | '));
+ assert.ok(!seen[0]!.includes('best'),'cleaned-text expansions come first');
+});
