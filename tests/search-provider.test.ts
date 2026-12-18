@@ -69,10 +69,25 @@ test('literal search stays literal: no spelling variants are added',async()=>{
  await new SearchService(provider({search:async request=>{seen=request.expansions;return [candidate(0)];}}),configuration).search(searchQuerySchema.parse({q:'tooth paste',literal:'true'}));
  assert.deepEqual(seen,[]);
 });
-test('words spread across fields are a separate step: never part of the plain or synonym query, never fuzzy',()=>{
+test('every word may be found in a different field, in the plain and synonym queries but never the fuzzy one',()=>{
  const env=readSearchEnvironment({SEARCH_PROVIDER:'atlas',ATLAS_SEARCH_PRODUCT_INDEX:'products_search'} as unknown as NodeJS.ProcessEnv);
  const request={input:searchQuerySchema.parse({q:'3 diaper'}),text:'3 diaper',intent:{concerns:[]},expansions:['3 diaper']};
- const fields=JSON.stringify(lexicalStage(env,request,'fields'));
- assert.ok(fields.includes('"must"'));assert.ok(fields.includes('"query":"3"'));assert.ok(fields.includes('"query":"diaper"'));assert.ok(!fields.includes('fuzzy'));
- for(const mode of ['strict','synonym','fuzzy'] as const)assert.ok(!JSON.stringify(lexicalStage(env,request,mode)).includes('"must"'),mode+' must not carry the cross-field clause');
+ for(const mode of ['strict','synonym'] as const){const stage=JSON.stringify(lexicalStage(env,request,mode));assert.ok(stage.includes('"must"'),mode);assert.ok(stage.includes('"query":"3"'));assert.ok(stage.includes('"query":"diaper"'));}
+ assert.ok(!JSON.stringify(lexicalStage(env,request,'fuzzy')).includes('"must"'));
+ assert.ok(!JSON.stringify(lexicalStage(env,{...request,text:'diaper',expansions:[]},'strict')).includes('"must"'));
+});
+test('a step that finds only one or two products does not hide the next step, and finding enough stops the search',async()=>{
+ const {AtlasSearchProvider}=await import('../apps/api/src/modules/search/atlas-provider');
+ const env=readSearchEnvironment({SEARCH_PROVIDER:'atlas',ATLAS_SEARCH_PRODUCT_INDEX:'products_search'} as unknown as NodeJS.ProcessEnv);
+ const docs=searchProducts.slice(0,5).map(p=>withCategory(p));
+ const run=async(script:number[][])=>{let call=0;const stages:string[]=[];
+  const db={collection:()=>({aggregate:(pipeline:Document[])=>({toArray:async()=>{
+   if(pipeline[0]&&'$search' in pipeline[0]){stages.push('search');const ids=script[call++]??[];return ids.map(i=>({_id:docs[i]!._id,score:1}));}
+   const wanted=new Set(((pipeline[0] as {$match:{$and:[{_id:{$in:unknown[]}}]}}).$match.$and[0]._id.$in).map(String));return docs.filter(d=>wanted.has(String(d._id)));
+  }})})};
+  const request={input:searchQuerySchema.parse({q:'tooth paste'}),text:'tooth paste',intent:{concerns:[]},expansions:['toothpaste']};
+  const found=await new AtlasSearchProvider(db as never,env).search(request);return {ids:found.map(c=>String(c.product._id)),tiers:found.map(c=>c.tier),stages:stages.length};};
+ const thin=await run([[0],[1,2,3]]);assert.equal(thin.stages,2);assert.equal(thin.ids.length,4);
+ const enough=await run([[0,1,2],[3]]);assert.equal(enough.stages,1);assert.equal(enough.ids.length,3);
+ const empty=await run([[],[],[4]]);assert.equal(empty.stages,3);assert.equal(empty.ids.length,1);
 });
