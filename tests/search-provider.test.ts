@@ -69,11 +69,12 @@ test('literal search stays literal: no spelling variants are added',async()=>{
  await new SearchService(provider({search:async request=>{seen=request.expansions;return [candidate(0)];}}),configuration).search(searchQuerySchema.parse({q:'tooth paste',literal:'true'}));
  assert.deepEqual(seen,[]);
 });
-test('every word may be found in a different field, in the plain and synonym queries but never the fuzzy one',()=>{
+test('every word may be found in a different field in the plain query only',()=>{
  const env=readSearchEnvironment({SEARCH_PROVIDER:'atlas',ATLAS_SEARCH_PRODUCT_INDEX:'products_search'} as unknown as NodeJS.ProcessEnv);
  const request={input:searchQuerySchema.parse({q:'3 diaper'}),text:'3 diaper',intent:{concerns:[]},expansions:['3 diaper']};
- for(const mode of ['strict','synonym'] as const){const stage=JSON.stringify(lexicalStage(env,request,mode));assert.ok(stage.includes('"must"'),mode);assert.ok(stage.includes('"query":"3"'));assert.ok(stage.includes('"query":"diaper"'));}
- assert.ok(!JSON.stringify(lexicalStage(env,request,'fuzzy')).includes('"must"'));
+ {const stage=JSON.stringify(lexicalStage(env,request,'strict'));assert.ok(stage.includes('"must"'));assert.ok(stage.includes('"query":"3"'));assert.ok(stage.includes('"query":"diaper"'));}
+ for(const mode of ['synonym','fuzzy'] as const)assert.ok(!JSON.stringify(lexicalStage(env,request,mode)).includes('"must"'),mode+' stays small');
+ const many=lexicalStage(env,{...request,expansions:Array.from({length:10},(_,i)=>'tooth paste kids '+i)},'synonym');assert.ok(JSON.stringify(many).length<9000,'synonym stage stays bounded');
  assert.ok(!JSON.stringify(lexicalStage(env,{...request,text:'diaper',expansions:[]},'strict')).includes('"must"'));
 });
 test('a step that finds only one or two products does not hide the next step, and finding enough stops the search',async()=>{

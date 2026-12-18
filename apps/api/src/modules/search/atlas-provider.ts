@@ -32,7 +32,9 @@ export function lexicalStage(env:SearchEnvironment,request:RetrievalInput,mode:'
  const should:Document[]=[...['product_id','barcode','gtin'].map(path=>({equals:{path,value:input.q.trim(),score:{constant:{value:tuning.exactIdentifierScore}}}})),{text:{path:paths,query:textQuery,matchCriteria:'all',...(mode==='fuzzy'?{fuzzy:{maxEdits:text.split(' ').every(token=>token.length>=tuning.fuzzyMinimumTermLengthForTwoEdits)?2:1,prefixLength:tuning.fuzzyPrefixLength,maxExpansions:tuning.fuzzyMaxExpansions}}:{}),...(mode==='synonym'?{synonyms:'almina'}:{})}}];
  // "All words must match" is checked inside one field at a time, so "3 diaper" fails for a product whose name has the brand and
  // size and whose category (not its name) says diaper. Also accept a product where every word is found somewhere in it.
- if(mode!=='fuzzy')for(const query of (Array.isArray(textQuery)?textQuery:[textQuery])){const tokens=query.split(' ').filter(Boolean);
+ // Plain step only, for the typed words alone: repeated over every spelling variant it made the synonym query so large that long
+ // queries timed out and the shopper saw "search is temporarily unavailable".
+ if(mode==='strict'&&typeof textQuery==='string'){const tokens=textQuery.split(' ').filter(Boolean);
  if(tokens.length>=2&&tokens.length<=6)should.push({compound:{must:tokens.map(token=>({text:{path:paths,query:token}}))}});}
  for(const [path,boost] of Object.entries(tuning.fieldBoosts))
  should.push({text:{path,query:textQuery,matchCriteria:'all',score:{boost:{value:boost}},...(mode==='fuzzy'?{fuzzy:{maxEdits:1,prefixLength:tuning.fuzzyPrefixLength,maxExpansions:tuning.autocompleteMaxExpansions}}:{})}});
