@@ -69,11 +69,10 @@ test('literal search stays literal: no spelling variants are added',async()=>{
  await new SearchService(provider({search:async request=>{seen=request.expansions;return [candidate(0)];}}),configuration).search(searchQuerySchema.parse({q:'tooth paste',literal:'true'}));
  assert.deepEqual(seen,[]);
 });
-test('multi-word queries also match when each word is found in a different field, never with fuzziness',()=>{
+test('words spread across fields are a separate step: never part of the plain or synonym query, never fuzzy',()=>{
  const env=readSearchEnvironment({SEARCH_PROVIDER:'atlas',ATLAS_SEARCH_PRODUCT_INDEX:'products_search'} as unknown as NodeJS.ProcessEnv);
  const request={input:searchQuerySchema.parse({q:'3 diaper'}),text:'3 diaper',intent:{concerns:[]},expansions:['3 diaper']};
- const stage=JSON.stringify(lexicalStage(env,request,'strict'));
- assert.ok(stage.includes('"must"'));assert.ok(stage.includes('"query":"3"'));assert.ok(stage.includes('"query":"diaper"'));
- const single=JSON.stringify(lexicalStage(env,{...request,text:'diaper',expansions:[]},'strict'));assert.ok(!single.includes('"must"'));
- assert.ok(!JSON.stringify(lexicalStage(env,request,'synonym')).includes('fuzzy'));
+ const fields=JSON.stringify(lexicalStage(env,request,'fields'));
+ assert.ok(fields.includes('"must"'));assert.ok(fields.includes('"query":"3"'));assert.ok(fields.includes('"query":"diaper"'));assert.ok(!fields.includes('fuzzy'));
+ for(const mode of ['strict','synonym','fuzzy'] as const)assert.ok(!JSON.stringify(lexicalStage(env,request,mode)).includes('"must"'),mode+' must not carry the cross-field clause');
 });

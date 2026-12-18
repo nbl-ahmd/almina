@@ -25,15 +25,16 @@ export function atlasFilters(input:SearchInput,intent:SearchIntent):Document[]{r
  ...((input.minPrice??intent.minPrice)!==undefined||(input.maxPrice??intent.maxPrice)!==undefined?[{compound:{should:['price','salePrice'].map(path=>({range:{path,...((input.minPrice??intent.minPrice)===undefined?{}:{gte:input.minPrice??intent.minPrice}),...((input.maxPrice??intent.maxPrice)===undefined?{}:{lte:input.maxPrice??intent.maxPrice})}})),minimumShouldMatch:1}}]:[]),
  // Effective sale price is checked against the current MongoDB document below.
  ];}
-export function lexicalStage(env:SearchEnvironment,request:RetrievalInput,mode:'strict'|'fuzzy'|'synonym'='strict'):Document{
+export function lexicalStage(env:SearchEnvironment,request:RetrievalInput,mode:'strict'|'fuzzy'|'synonym'|'fields'='strict'):Document{
  const {text,intent,input}=request;
  if(intent.identifier)return {$search:{index:env.ATLAS_SEARCH_PRODUCT_INDEX,compound:{filter:atlasFilters(input,intent),should:['product_id','barcode','gtin'].map(path=>({equals:{path,value:intent.identifier}})),minimumShouldMatch:1}}};
+ // "All words must match" is checked inside one field at a time, so "3 diaper" fails for a product whose name has the brand and
+ // size and whose category (not its name) says diaper. This step accepts a product where every word is found somewhere in it. It
+ // runs only after the plain and spelling-variant steps found nothing, so it can never hide their results.
+ if(mode==='fields'){const tokens=text.split(' ').filter(Boolean).slice(0,6);
+  return {$search:{index:env.ATLAS_SEARCH_PRODUCT_INDEX,compound:{filter:atlasFilters(input,intent),must:tokens.map(token=>({text:{path:paths,query:token}}))}}};}
  const textQuery=mode==='synonym'?(request.expansions.length?request.expansions:[text]):text;
  const should:Document[]=[...['product_id','barcode','gtin'].map(path=>({equals:{path,value:input.q.trim(),score:{constant:{value:tuning.exactIdentifierScore}}}})),{text:{path:paths,query:textQuery,matchCriteria:'all',...(mode==='fuzzy'?{fuzzy:{maxEdits:text.split(' ').every(token=>token.length>=tuning.fuzzyMinimumTermLengthForTwoEdits)?2:1,prefixLength:tuning.fuzzyPrefixLength,maxExpansions:tuning.fuzzyMaxExpansions}}:{}),...(mode==='synonym'?{synonyms:'almina'}:{})}}];
- // "All words must match" is checked inside one field at a time, so "pampers 3 diaper" fails for a product whose name has the
- // brand and size and whose category (not its name) says diaper. Also accept a product where every word is found somewhere in it.
- if(mode!=='fuzzy')for(const query of (Array.isArray(textQuery)?textQuery:[textQuery])){const tokens=query.split(' ').filter(Boolean);
- if(tokens.length>=2&&tokens.length<=6)should.push({compound:{must:tokens.map(token=>({text:{path:paths,query:token}}))}});}
  for(const [path,boost] of Object.entries(tuning.fieldBoosts))
  should.push({text:{path,query:textQuery,matchCriteria:'all',score:{boost:{value:boost}},...(mode==='fuzzy'?{fuzzy:{maxEdits:1,prefixLength:tuning.fuzzyPrefixLength,maxExpansions:tuning.autocompleteMaxExpansions}}:{})}});
  if(text&&mode==='strict')should.push({equals:{path:'searchDocument.normalizedName',value:normalizeSearch(input.q),score:{boost:{value:tuning.exactNameBoost}}}});
@@ -52,9 +53,9 @@ export class AtlasSearchProvider implements SearchProvider{
  const mode:'strict'|undefined=request.input.literal||request.intent.identifier?'strict':undefined;
  let rows:Document[]=[];let tier=4;
  if(!request.text&&!request.intent.identifier){rows=await this.db.collection('products').aggregate<Document>([{$search:{index:this.env.ATLAS_SEARCH_PRODUCT_INDEX,compound:{filter:atlasFilters(request.input,request.intent)}}},{$match:currentFilter(request.input,request.intent)},...visibleCategoryStages,{$limit:limits.candidates},{$project:{_id:1}}],{maxTimeMS:this.time(request.deadline),allowDiskUse:false}).toArray();}
- else for(const channel of (mode?[mode]:['strict','synonym','fuzzy'] as const)){
+ else for(const channel of (mode?[mode]:['strict','synonym',...(request.text.split(' ').filter(Boolean).length>=2?['fields' as const]:[]),'fuzzy'] as const)){
  rows=await this.db.collection('products').aggregate<Document>([lexicalStage(this.env,request,channel),{$match:currentFilter(request.input,request.intent)},...visibleCategoryStages,{$limit:limits.candidates},{$project:{_id:1,score:{$meta:'searchScore'},highlights:{$meta:'searchHighlights'}}}],{maxTimeMS:this.time(request.deadline),allowDiskUse:false}).toArray();
- tier=channel==='strict'?4:channel==='synonym'?5:6;if(rows.length||request.intent.identifier)break;
+ tier=channel==='strict'?4:channel==='synonym'?5:channel==='fields'?5:6;if(rows.length||request.intent.identifier)break;
  }
  const hydrated=await this.hydrate(rows.map(row=>String(row._id)),request.input,request.intent),byId=new Map(hydrated.map(row=>[String(row._id),row]));
  return rows.flatMap((row,index)=>{const product=byId.get(String(row._id));if(!product)return [];
