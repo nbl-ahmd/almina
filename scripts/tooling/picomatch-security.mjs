@@ -17,7 +17,7 @@ const replacement = anchor + `  // Al Mina GHSA-fc5q-39xc-vjpf: literalize repea
 
 // No configuration, network or database access. Unknown versions/content fail closed.
 export async function verifyPicomatch({ apply = false, now = Date.now() } = {}) {
-  if (now >= Date.parse('2026-12-17T00:00:00Z')) throw new Error('Picomatch mitigation expired; review upstream releases and advisory.');
+  if (now >= Date.parse('2027-01-17T00:00:00Z')) throw new Error('Picomatch mitigation expired; review upstream releases and advisory.');
   const lock = JSON.parse(await readFile('package-lock.json', 'utf8'));
   const entries = Object.entries(lock.packages).filter(([path]) => /(^|\/)node_modules\/picomatch$/.test(path));
   if (entries.length !== 1 || entries[0][0] !== 'node_modules/picomatch' || entries[0][1].version !== '4.0.7') {

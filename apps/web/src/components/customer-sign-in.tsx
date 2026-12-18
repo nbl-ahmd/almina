@@ -128,7 +128,7 @@ export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?
           <h1 id="sign-in-heading" className="mb-2 text-[28px] font-semibold leading-tight tracking-[-0.025em]">{challenge ? a("Check your email") : purpose === 'wholesale' ? a("Business sign-in") : a("Welcome to Al Mina")}</h1>
           <p className="m-0 text-sm leading-6">{challenge ? a("Enter your six-digit sign-in code.") : purpose === 'wholesale' ? a("Use the email address on your pharmacy invitation.") : optionsFailed || (options && !options.emailEnabled && !options.googleClientId) ? a("Continue as a guest") : a("Sign in or create your account.")}</p>
         </div>
-      {purpose==='retail'?<div className="mb-5 text-center"><CheckoutLink guest className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium transition-colors hover:bg-white">{a("Continue as a guest")}<ArrowRightIcon className="size-4" /></CheckoutLink></div>:null}
+      {purpose==='retail'?<div className="mb-5 text-center"><CheckoutLink guest className="button-secondary w-full rounded-full">{a("Checkout as a guest, no account needed")}<ArrowRightIcon className="size-4" /></CheckoutLink></div>:null}
         {!challenge && purpose === 'retail' && (options?.emailEnabled || options?.googleClientId) ? <ul className="signin-benefits" aria-label={a("With an account")}>
           <li><TruckIcon aria-hidden="true" /><span>{a("Follow every order")}</span></li>
           <li><StarIcon aria-hidden="true" /><span>{a("Rate what you bought")}</span></li>

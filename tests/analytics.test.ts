@@ -21,6 +21,8 @@ test('catalogue addresses keep their name while order, account and unusual addre
   assert.equal(safePath('/products/insulin-pen--PD0042'), '/products/insulin-pen--PD0042');
   assert.equal(safePath('/categories/diabetes--aaaaaaaaaaaaaaaaaaaaaaaa'), '/categories/diabetes--aaaaaaaaaaaaaaaaaaaaaaaa');
   assert.equal(safePath('/health-guides/managing-asthma'), '/health-guides/managing-asthma');
+  assert.equal(safePath('/guides/sunscreen-guide'), '/guides/sunscreen-guide');
+  assert.equal(safePath('/guides'), '/guides');
   assert.equal(safePath('/ar/categories/pain-relief'), '/ar/categories/pain-relief');
   assert.equal(safePath('/brands/%D9%81%D9%8A%D8%AC%D8%B1%D8%A7'), '/brands/%D9%81%D9%8A%D8%AC%D8%B1%D8%A7');
   assert.equal(safePath('/products/a b'), '/products/:product');

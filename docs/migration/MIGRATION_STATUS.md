@@ -1,3 +1,8 @@
+## 2026-12-18 — Search traffic audit and fixes (not yet deployed)
+
+[Audit](SEARCH_TRAFFIC_AUDIT_2026-12-18.md): the shop gets about 250 sessions a month, so the fixes target visibility: product title rule,
+five new guides plus a stronger sunscreen guide, guests-checkout button, guide pages named in analytics. Nothing is live until deployed.
+
 ## 2026-12-11 — Production API back on the pharmacy's Render account
 
 Vercel's `API_ORIGIN` and `LEGACY_API_ORIGIN`, and the deploy guard, name `https://almina-of4b.onrender.com`. Both hosts
