@@ -20,6 +20,20 @@ The best sunscreen for your face is the one you'll put on every morning without 
 
 Sunscreens from Cetaphil, Bioderma, La Roche-Posay, CeraVe and ACM are available at Al Mina Pharmacy.
 
+## Best sunscreen for your situation
+
+- **Dry skin:** pick a cream or lotion with hydrating ingredients such as glycerin or hyaluronic acid. It does the job of a light moisturiser, so you may not need a separate one in summer.
+- **Oily or combination skin:** a gel, fluid or "light gel-cream" absorbs without a greasy film. Look for "non-comedogenic" on the label.
+- **Sensitive skin:** choose a fragrance-free formula with a short ingredient list. Mineral (zinc oxide or titanium dioxide) filters are often better tolerated, though they can leave a white cast on deeper skin tones.
+- **Indian, Arab and deeper skin tones:** darker skin still burns, and it marks easily, so use SPF 50 every day. A fluid or gel sunscreen avoids the white cast, and a tinted one blends in.
+- **Men:** the same SPF 50 rule applies. A light gel or fluid that dries fast is easier to wear under a beard line and in humid weather.
+- **Pigmentation and melasma:** use a high-protection, ideally tinted sunscreen, because visible light also darkens pigment.
+- **Under make-up:** apply sunscreen first, wait a few minutes, then use make-up. A moisturiser with SPF is not a substitute unless you apply the full amount.
+
+## Sunscreen vs sun cream vs sunblock
+
+They mean the same thing in practice. "Sunscreen" and "sun cream" are everyday words, and "sunblock" is an older term for a product that sits on the skin, such as zinc oxide. What matters is the SPF number and a broad-spectrum label, not the name. For daily use in the UAE, choose SPF 50 or 50+ with a UVA rating.
+
 ::: products
 ![Cetaphil Sun SPF 50+ Gel 100 ml](cetaphil-sun-spf-50-gel-100-ml.webp) /products/cetaphil-sun-spf-50-gel-100-ml--PD1248
 ![Bioderma Photoderm SPF 50+ Light Gel-Cream 40 ml](bioderma-photoderm-spf50-light-gel-cream-40-ml.webp) /products/bioderma-photoderm-spf50-light-gel-cream-40-ml--PD0819
@@ -64,6 +78,18 @@ You can, but face sunscreens are usually lighter and less likely to clog pores o
 
 ### Which sunscreen is best for the face?
 Choose a broad-spectrum SPF 50 or 50+ in a texture that suits your skin: a gel or light gel-cream if it is oily, a hydrating cream if it is dry, and a fragrance-free one if it is sensitive.
+
+### What is the best sunscreen for the UAE climate?
+Choose a broad-spectrum SPF 50 or 50+ with a UVA rating, in a texture you will wear daily. For the UAE's heat and humidity, many people prefer a gel or a fluid, and those who sweat a lot or swim should look for a water-resistant one.
+
+### Is SPF 50 much better than SPF 30?
+SPF 50 blocks about 98% of UVB and SPF 30 about 97%. The practical benefit is a bigger safety margin when you apply less than the recommended amount, so SPF 50 is the better choice in strong sun.
+
+### Can I use sunscreen every day, and is it safe for sensitive skin?
+Yes. Daily sunscreen is recommended, and a fragrance-free or mineral formula is usually gentler on sensitive skin. Test a new one on a small area first.
+
+### Does sunscreen help with dark spots and pigmentation?
+It helps prevent them from getting darker and from coming back, which is why dermatologists recommend daily SPF 50 alongside any treatment. It does not remove spots that are already there.
 
 ### What is tinted sunscreen for?
 Tinted sunscreen adds colour that also blocks visible light, which is why it suits pigment-prone skin and melasma. It still needs to be broad spectrum, and you apply it in the same amount as any other sunscreen.

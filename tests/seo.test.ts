@@ -159,6 +159,11 @@ test('product titles and descriptions are built from real fields and drop boiler
   for (const boiler of ['View pack details and shop with Al Mina Pharmacy in Ras Al Khaimah.', 'Davey licorice-root hand cream, 100 g. View pack details and shop with Al Mina Pharmacy in Ras Al Khaimah.', 'View product details at Al Mina Pharmacy, Ras Al Khaimah, UAE. More text to pass the length gate.'])
     assert.match(productDescription({ name: 'Cream', category: 'Skin', staff: boiler }), /^Buy Cream online/);
   assert.equal(productTitle('CeraVe Hand Cream 85 g', '', 'CeraVe Hand Cream  85g | Al Mina Pharmacy'), 'Buy CeraVe Hand Cream 85 g Online in UAE');
+  // An imported abbreviation says less than the name, so it does not win (production title was "Nf Vigormax Plus 60 S").
+  assert.equal(productTitle('Natural Fervor Vigormax Plus Performance Enhancing Capsules For Men 60s', '', 'Nf Vigormax Plus 60 S | Al Mina Pharmacy'),
+    'Natural Fervor Vigormax Plus Performance Enhancing Capsules For Men 60s');
+  // A staff title that adds words the name lacks is still kept.
+  assert.equal(productTitle('Plain name', '', 'Best cream for UAE skin | Al Mina Pharmacy'), 'Best cream for UAE skin');
   const generic = 'CeraVe Thera Hand Cream Frg Free 85 g. View the listed size, model and pack details and order from Al Mina Pharmacy in Ras Al Khaimah.';
   const built = productDescription({ name: 'CeraVe Thera Hand Cream Frg Free 85 g', brand: 'CeraVe', category: 'Hand Care', optionLabel: '85 g', staff: generic });
   assert.ok(!/listed size/i.test(built));

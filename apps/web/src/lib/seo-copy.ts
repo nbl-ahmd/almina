@@ -15,14 +15,23 @@ const NAME_FIXES: [RegExp, string][] = [
 export function seoProductName(name: string) {
   return NAME_FIXES.reduce((text, [pattern, replacement]) => text.replace(pattern, replacement), name).replace(/\s+/g, ' ').trim();
 }
-const suffixLength = ` | ${siteName}`.length;
+/** An imported title that only abbreviates the product name ("Nf Vigormax Plus 60 S" for "Natural Fervor Vigormax Plus … 60's")
+ *  says less than the name itself and carries no price or place, so it must not outrank the generated title. A title staff really
+ *  wrote is long enough to add something, or uses words the name does not. */
+function isShortenedName(title: string, name: string) {
+  const words = (text: string) => text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  const known = new Set(words(name));
+  const own = words(title).filter(word => word.length > 2 && !known.has(word));
+  return own.length === 0 && title.length < name.length;
+}
+const suffixLength =` | ${siteName}`.length;
 /** The richest title that keeps the whole result, with the site suffix, near 70 characters. */
 export function productTitle(name: string, optionLabel = '', staff = '') {
   // A title staff actually edited (not just the name plus the site suffix) is kept as written.
   const edited = staff.replace(/\s*\|\s*Al Mina Pharmacy\s*$/i, '').trim();
   const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '');
   // Compared on letters and digits only, so spacing, punctuation or an appended size do not make an import look hand-written.
-  if (edited && !plain(edited).startsWith(plain(name)) && !plain(name).startsWith(plain(edited))) return edited;
+  if (edited && !plain(edited).startsWith(plain(name)) && !plain(name).startsWith(plain(edited)) && !isShortenedName(edited, name)) return edited;
   const base = seoProductName(name);
   const labelled = optionLabel && !base.toLowerCase().includes(optionLabel.toLowerCase()) ? `${base} — ${optionLabel}` : base;
   // Long supplier names cannot fit; "Buy … Online" still tells a shopper and a link preview what the page is.

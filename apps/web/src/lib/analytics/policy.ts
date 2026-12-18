@@ -31,15 +31,15 @@ export function googleMode(choice: 'allowed' | 'declined' | 'unset', blocked: bo
 
 const fixedPaths = new Set(['', 'products', 'categories', 'brands', 'offers', 'search', 'cart', 'checkout', 'checkout/stripe',
   'account', 'account/orders', 'saved', 'about', 'contact', 'privacy', 'returns', 'shipping', 'terms', 'map', 'ras-al-khaimah',
-  'unsubscribe', 'health-guides']);
+  'unsubscribe', 'health-guides', 'guides']);
 const childPaths: Record<string, string> = { products: ':product', categories: ':category', brands: ':brand', offers: ':offer',
-  collections: ':collection', shop: ':page', pages: ':page', routines: ':routine', 'health-guides': ':guide', sections: ':section' };
+  collections: ':collection', shop: ':page', pages: ':page', routines: ':routine', 'health-guides': ':guide', guides: ':guide', sections: ':section' };
 
 /** Catalogue addresses keep their name (owner decision, 6 Dec 2026: product, brand and category names are measured, so the pages
  *  that show them are named too). Order references, sign-in and account addresses stay page types, and so do tokens and
  *  anything unusual. `null` marks staff and wholesale screens, which are never measured. */
 const slugOnly = /^[A-Za-z0-9\-_.~%]{1,200}$/;
-const named = new Set(['products', 'categories', 'brands', 'offers', 'collections', 'shop', 'pages', 'routines', 'health-guides']);
+const named = new Set(['products', 'categories', 'brands', 'offers', 'collections', 'shop', 'pages', 'routines', 'health-guides', 'guides']);
 export function safePath(pathname: string): string | null {
   const parts = pathname.split('/').filter(Boolean);
   const first = parts[0] ?? '';

@@ -55,7 +55,7 @@ export const arabicAccountCopy: Record<string, string> = {
   'Email sign-in is temporarily unavailable. Use Google, or continue as a guest.':'تسجيل الدخول بالبريد غير متاح مؤقتاً. استخدم Google أو تابع كزائر.',
   'Business sign-in is not available. Please contact the pharmacy; wholesale access requires verified sign-in.':'تسجيل دخول الأعمال غير متاح. تواصل مع الصيدلية؛ يتطلب الوصول للجملة تسجيل دخول موثّقاً.',
   'Account sign-in is not connected yet. You can still browse, save products on this device and check out as a guest.':'تسجيل الدخول للحساب غير متصل بعد. يمكنك التصفح وحفظ المنتجات على هذا الجهاز وإتمام الشراء كزائر.',
-  'Read our privacy notice':'اقرأ إشعار الخصوصية','account privacy notice':'إشعار خصوصية الحساب','Continue as a guest':'المتابعة كزائر',
+  'Read our privacy notice':'اقرأ إشعار الخصوصية','account privacy notice':'إشعار خصوصية الحساب','Continue as a guest':'المتابعة كزائر','Checkout as a guest, no account needed':'إتمام الطلب كزائر بدون حساب',
   'Saved order recovery could not load. Contact the pharmacy before placing another order.':'تعذّر استعادة الطلب المحفوظ. تواصل مع الصيدلية قبل تقديم طلب آخر.',
   'Sign-in is temporarily unavailable. Please try again.':'تسجيل الدخول غير متاح مؤقتاً. حاول مرة أخرى.','Unable to review the order.':'تعذّرت مراجعة الطلب.',
   'Complete the delivery details and choose valid case quantities.':'أكمل بيانات التوصيل واختر كميات عبوات صحيحة.',
