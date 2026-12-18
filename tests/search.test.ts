@@ -111,3 +111,17 @@ test('intent reads "tooth paste" as the toothpaste kind',()=>{
  assert.equal(queryIntent(input('sun screen')).intent.productKind,'sunscreen');
  assert.equal(queryIntent(input('toothpaste')).intent.productKind,'toothpaste');
 });
+test('sentence-style queries lose filler words but never become empty, and "size 3" keeps its number',()=>{
+ assert.equal(queryIntent(input('best toothpaste for kids in dubai')).text,'toothpaste kids in');
+ assert.equal(queryIntent(input('where can i buy panadol online uae')).text,'panadol');
+ assert.equal(queryIntent(input('size 3 diapers')).text,'3 diaper');
+ assert.equal(queryIntent(input('best')).text,'best');
+ assert.equal(queryIntent(input('vitamin a')).text,'vitamin a');
+});
+test('relaxation drops trailing words only from three words up',()=>{
+ const make=(q:string)=>{const {intent,text}=queryIntent(input(q));return relaxationQueries(text,intent);};
+ assert.ok(make("anantra rapid tablet blister").includes('anantra rapid tablet'));
+ assert.ok(make("anantra rapid tablet blister").includes('anantra rapid'));
+ assert.deepEqual(make('panadol extra'),[]);
+ assert.ok(make('a b c d e f').length<=5);
+});
