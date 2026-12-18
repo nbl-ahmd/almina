@@ -57,3 +57,15 @@ test('customer-language expansion uses the original phrase and carries an unambi
  const p=provider({search:async request=>{if(!observed){observed=true;assert.ok(request.expansions.includes('glucose monitor'));assert.equal(request.intent.productKind,'glucose monitor');}return [];}});
  await new SearchService(p,configuration).search(searchQuerySchema.parse({q:'machine to check sugar at home'}));assert.equal(observed,true);
 });
+test('"tooth paste" reaches the provider with the one-word spelling, and "toothpaste" with the two-word one',async()=>{
+ for(const [typed,expected] of [['tooth paste','toothpaste'],['toothpaste','tooth paste'],['tooth pastes','toothpaste']] as const){
+  const seen:string[][]=[];
+  await new SearchService(provider({search:async request=>{seen.push(request.expansions);return [candidate(0)];}}),configuration).search(searchQuerySchema.parse({q:typed}));
+  assert.ok(seen[0]!.includes(expected),`${typed} should also search ${expected}`);
+ }
+});
+test('literal search stays literal: no spelling variants are added',async()=>{
+ let seen:string[]=['unset'];
+ await new SearchService(provider({search:async request=>{seen=request.expansions;return [candidate(0)];}}),configuration).search(searchQuerySchema.parse({q:'tooth paste',literal:'true'}));
+ assert.deepEqual(seen,[]);
+});

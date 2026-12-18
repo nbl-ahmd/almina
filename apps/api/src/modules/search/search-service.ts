@@ -5,6 +5,7 @@ import type { SearchInput,SearchResponse,SearchSynonym,SearchRule,SearchSuggesti
 import { normalizeSearch } from './query-normalizer.js';
 import { queryIntent,relaxationQueries } from './query-intent.js';
 import { expandSynonyms } from './synonyms.js';
+import { searchExpansions } from './query-variants.js';
 import { rankCandidates } from './ranking.js';
 import { currentPrice,semanticAllowed } from './policy.js';
 import { groupedSuggestions,emptySuggestions,productLink } from './atlas-provider.js';
@@ -22,7 +23,7 @@ export class SearchService{
  constructor(private provider:SearchProvider,private configuration:()=>Promise<SearchConfiguration>,private observe:(measurement:SearchDiagnostic)=>void=()=>{}){}
  async search(input:SearchInput):Promise<SearchExecution>{
  const started=performance.now(),deadline=Date.now()+4500,searchId=randomUUID(),normalizedQuery=normalizeSearch(input.q),config=await this.configuration();
- const {intent,text}=queryIntent(input,config.brands),expansions=input.literal?[]:expandSynonyms(input.q,config.synonyms,input.locale);
+ const {intent,text}=queryIntent(input,config.brands),expansions=input.literal?[]:searchExpansions(input.q,config.synonyms,input.locale);
  const expandedKinds=[...new Set(expansions.map(q=>queryIntent({q},config.brands).intent.productKind).filter((kind):kind is string=>Boolean(kind)))];
  if(!intent.productKind&&expandedKinds.length===1)intent.productKind=expandedKinds[0];
  const rules=config.rules.filter(rule=>rule.enabled&&normalizeSearch(rule.query)===normalizedQuery&&(!rule.startsAt||rule.startsAt<=new Date().toISOString())&&(!rule.endsAt||rule.endsAt>new Date().toISOString()));
@@ -32,7 +33,7 @@ export class SearchService{
  try{
  lexical=await this.provider.search({input,text,intent,expansions,deadline});
  if(!lexical.length&&!input.literal&&!intent.identifier){for(const relaxedQuery of relaxationQueries(text,intent)){
- const candidates=await this.provider.search({input,text:relaxedQuery,intent,expansions:expandSynonyms(relaxedQuery,config.synonyms,input.locale),relaxed:true,deadline});
+ const candidates=await this.provider.search({input,text:relaxedQuery,intent,expansions:searchExpansions(relaxedQuery,config.synonyms,input.locale),relaxed:true,deadline});
  // Relaxation must not invent medication substitution. Only reviewed general-sale products qualify.
  lexical=candidates.filter(c=>semanticAllowed(c.product));if(lexical.length){relaxed=true;interpretedQuery=relaxedQuery;break;}}
  }
