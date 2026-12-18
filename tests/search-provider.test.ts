@@ -69,3 +69,11 @@ test('literal search stays literal: no spelling variants are added',async()=>{
  await new SearchService(provider({search:async request=>{seen=request.expansions;return [candidate(0)];}}),configuration).search(searchQuerySchema.parse({q:'tooth paste',literal:'true'}));
  assert.deepEqual(seen,[]);
 });
+test('multi-word queries also match when each word is found in a different field, never with fuzziness',()=>{
+ const env=readSearchEnvironment({SEARCH_PROVIDER:'atlas',ATLAS_SEARCH_PRODUCT_INDEX:'products_search'} as unknown as NodeJS.ProcessEnv);
+ const request={input:searchQuerySchema.parse({q:'3 diaper'}),text:'3 diaper',intent:{concerns:[]},expansions:['3 diaper']};
+ const stage=JSON.stringify(lexicalStage(env,request,'strict'));
+ assert.ok(stage.includes('"must"'));assert.ok(stage.includes('"query":"3"'));assert.ok(stage.includes('"query":"diaper"'));
+ const single=JSON.stringify(lexicalStage(env,{...request,text:'diaper',expansions:[]},'strict'));assert.ok(!single.includes('"must"'));
+ assert.ok(!JSON.stringify(lexicalStage(env,request,'synonym')).includes('fuzzy'));
+});
