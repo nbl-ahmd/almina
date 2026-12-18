@@ -92,3 +92,22 @@ test('embedding worker supports the retained synchronous database getter and con
   await worker!.stop();assert.equal(calls,1);assert.deepEqual(logs,['{"event":"search_embedding_batch_failed"}']);
  } finally {console.error=previous;}
 });
+test('spelling variants: one-word and two-word compounds, plurals, and nothing for codes or Arabic',async()=>{
+ const {queryVariants,searchExpansions}=await import('../apps/api/src/modules/search/query-variants');
+ assert.ok(queryVariants('tooth paste').includes('toothpaste'));
+ assert.ok(queryVariants('toothpaste').includes('tooth paste'));
+ assert.ok(queryVariants('Tooth Pastes').includes('toothpaste'));
+ assert.ok(queryVariants('sun screen spf').includes('sunscreen spf'));
+ assert.ok(queryVariants('colgate tooth paste').includes('colgate toothpaste'));
+ assert.ok(queryVariants('tooth brushes').includes('tooth brush'));
+ assert.deepEqual(queryVariants('panadol 500 mg'),[]);assert.deepEqual(queryVariants('PD1945'),[]);assert.deepEqual(queryVariants('واقي الشمس'),[]);assert.deepEqual(queryVariants(''),[]);
+ assert.ok(!queryVariants('tooth paste').includes('tooth paste'));
+ assert.ok(queryVariants('a b c d e f g').length===0);
+ assert.ok(searchExpansions('nappy',seedSynonyms).includes('diaper'));
+ assert.ok(searchExpansions('tooth paste',seedSynonyms).length<=10);
+});
+test('intent reads "tooth paste" as the toothpaste kind',()=>{
+ assert.equal(queryIntent(input('tooth paste for kids')).intent.productKind,'toothpaste');
+ assert.equal(queryIntent(input('sun screen')).intent.productKind,'sunscreen');
+ assert.equal(queryIntent(input('toothpaste')).intent.productKind,'toothpaste');
+});
