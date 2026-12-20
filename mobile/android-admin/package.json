@@ -1,0 +1,16 @@
+{
+  "name": "almina-admin-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Android shell (Capacitor) that opens the Al Mina admin. Not part of the root npm workspaces.",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  }
+}

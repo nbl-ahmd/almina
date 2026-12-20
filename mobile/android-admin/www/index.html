@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Al Mina Admin</title>
+<style>
+  html,body{height:100%;margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f6f7f8;color:#1b1f23}
+  main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;box-sizing:border-box}
+  h1{font-size:1.25rem;margin:0}
+  p{margin:0;max-width:22rem;line-height:1.5;color:#4a5560}
+  button{margin-top:8px;min-height:48px;padding:0 28px;border:0;border-radius:10px;background:#0b6b57;color:#fff;font-size:1rem;font-weight:600}
+  button:active{opacity:.85}
+</style>
+</head>
+<body>
+<main>
+  <h1>Can't reach Al Mina Admin</h1>
+  <p>Check the internet connection on this device, then try again.</p>
+  <button id="retry" type="button">Try again</button>
+</main>
+<script>
+  // Plain navigation to the admin host; the shell only allows that host.
+  document.getElementById('retry').addEventListener('click', function () {
+    window.location.replace('https://admin.alminapharmacy.com/');
+  });
+</script>
+</body>
+</html>
