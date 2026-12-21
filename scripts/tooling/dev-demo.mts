@@ -62,7 +62,9 @@ try {
     AUTH_ALLOWED_ORIGINS: 'http://127.0.0.1:4760', MONGODB_URI: replica.getUri(demoDatabaseName),
     ALMINA_RUNTIME_ENV_FILE: fileURLToPath(envFile), ADMIN_PUSH_ENABLED: 'false', COMMERCE_TELEMETRY_ENABLED: 'false',
     // Local testing of the Android app's device registry only; unset (the default) leaves the routes off.
-    ...(process.env.ANDROID_APP_ENABLED === 'true' ? { ANDROID_APP_ENABLED: 'true' } : {}) });
+    ...(process.env.ANDROID_APP_ENABLED === 'true' ? { ANDROID_APP_ENABLED: 'true' } : {}),
+    // Likewise for sending the order alert to a real phone: only when both are supplied by the person running the demo.
+    ...(process.env.FCM_ENABLED === 'true' && process.env.FCM_SERVICE_ACCOUNT_JSON ? { FCM_ENABLED: 'true', FCM_SERVICE_ACCOUNT_JSON: process.env.FCM_SERVICE_ACCOUNT_JSON } : {}) });
   let ready = false;
   for (let attempt = 0; attempt < 150 && !stopping && api.exitCode === null; attempt++) {
     try { ready = (await fetch('http://127.0.0.1:4770/health/ready', { signal: AbortSignal.timeout(1000) })).ok; } catch { /* Startup only. */ }
