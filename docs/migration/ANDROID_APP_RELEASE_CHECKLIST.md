@@ -14,7 +14,14 @@ itself. A release is only needed when the **native shell** changes (sound, chann
 
 ## Build and sign
 
-- [ ] Build on a clean checkout of `master` (`mobile/android-admin`), not from a dirty working tree.
+- [ ] Build on a clean checkout of `master` (`mobile/android-admin`), not from a dirty working tree. In a separate worktree copy in the local-only
+      `google-services.json` and `local.properties` (never committed), and run `npx cap sync android` with
+      `NODE_PATH=<main checkout>/node_modules` (the bare worktree has no TypeScript for `capacitor.config.ts`). Do **not** set
+      `ALMINA_SHELL_DEV_URL`; check with `unzip -p <apk> assets/capacitor.config.json | grep '"url"'` that only the admin host is there.
+      Build with `JAVA_HOME` = Android Studio's bundled JDK and `ANDROID_HOME=~/Library/Android/sdk`: `./gradlew assembleRelease`.
+- [ ] Sign by hand (the Gradle release is unsigned): `zipalign -p -f 4` the APK, then `apksigner sign` with the keystore (`export` the
+      password so `apksigner` can read it) and `apksigner verify --print-certs` (one signer, v2 and v3). Tools are in
+      `~/Library/Android/sdk/build-tools/<version>/`.
 - [ ] Sign with the **release keystore** from the owner's password manager. Never use the debug key. Never commit the keystore or its
       passwords.
 - [ ] Confirm the APK is a release build: debugging off, backup off, only the admin host allowed.
@@ -33,7 +40,7 @@ itself. A release is only needed when the **native shell** changes (sound, chann
 One-time setup (owner): create a GitHub **fine-grained token** for this repository only, permission **Contents: read-only**, and set it in
 Vercel as `ANDROID_RELEASE_TOKEN` together with `ANDROID_APP_ENABLED=true` (web). The token stays on the server; staff never see it.
 
-- [ ] Create a GitHub Release (private repo) with the tag `android-vX.Y.Z` (for example `android-v1.0.1`). Leave it as a normal release: drafts and
+- [ ] Create a GitHub Release (private repo; `gh release create` needs the **full 40-character commit** for `--target`) with the tag `android-vX.Y.Z` (for example `android-v1.0.1`). Leave it as a normal release: drafts and
       pre-releases are ignored.
 - [ ] Attach the signed APK named exactly `almina-admin-X.Y.Z.apk`.
 - [ ] In the release notes put the changelog and a line `SHA-256: <64 hex characters>` (`shasum -a 256 almina-admin-X.Y.Z.apk`). The download
