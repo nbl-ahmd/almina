@@ -178,19 +178,19 @@ docs-only or the Render ignored-paths filter is in place. After merge: confirm R
 
 ### Phase 0 - Prerequisites and decisions (no code)
 
-- [ ] Owner: create a **Firebase project** (free), add an Android app with id `com.alminapharmacy.admin` **[ASK: confirm the id; it
-      cannot change later]**.
-- [ ] Owner: provide the Android **`google-services.json`** (client config) to the developer machine; keep it out of git (3.4).
+- [x] Owner: create a **Firebase project** (free), add an Android app with id `com.alminapharmacy.admin` **[ASK: confirm the id; it
+      cannot change later]**. Done 2026-12-21: existing Firebase project `al-mina-ba5a8` ("Al Mina", Spark plan, account pharmacy.spmb) reused; Android app `com.alminapharmacy.admin` registered (nickname "Al Mina Admin (Android)"); Cloud Messaging API (V1) enabled, legacy API off. App id registered on the owner's instruction to set it up; it is now fixed.
+- [x] Owner: provide the Android **`google-services.json`** (client config) to the developer machine; keep it out of git (3.4). Placed at `mobile/android-admin/android/app/google-services.json`, ignored by `mobile/android-admin/.gitignore`.
 - [ ] Owner: create a **Firebase service account** with only the "Firebase Cloud Messaging API Admin" role, and place its JSON into Render
       as `FCM_SERVICE_ACCOUNT_JSON` (base64) **only when Phase 4 is ready to test**. Never paste it into chat.
 - [ ] Owner: pick the **alarm sound** **[ASK]**: a loud, clear, royalty-free tone about 3-5 seconds (provide `order_alarm.ogg` or `.mp3`,
       and say where it came from for licensing). Claude can propose royalty-free options with sources.
 - [ ] Owner: choose **two test devices of different brands** (for example one Samsung and one Xiaomi/Oppo) and a charger. **[ASK]**
 - [ ] Owner (optional but recommended): set Render **Build Filters -> Ignored Paths** `mobile/**` and `docs/**` (3.2).
-- [ ] Developer machine: Android Studio (current stable), Android SDK platform and build tools, a JDK version required by the chosen
+- [x] Developer machine: Android Studio (current stable), Android SDK platform and build tools, a JDK version required by the chosen
       Capacitor major (check the Capacitor docs for the exact JDK and Gradle versions; expect JDK 21 for current majors), `adb`,
       Node from `.nvmrc`. Verify with `adb devices` and an emulator or phone.
-- [ ] Confirm the current stable **Capacitor** major and its Android requirements from its official documentation before choosing versions.
+- [x] Confirm the current stable **Capacitor** major and its Android requirements from its official documentation before choosing versions.
 - [ ] Decide the **APK hosting** option (Phase 5) **[ASK]**.
 
 Exit: all [ASK] answers recorded in the Progress log.
@@ -387,3 +387,4 @@ Exit: pilot signed off by the owner.
 | 2026-12-21 | 1 (build) | Debug APK builds successfully on the dev Mac (Android Studio's bundled JDK 25, SDK 37, Gradle 9.8.2): `app-debug.apk`, 4.9 MB. Two-device checks still pending (no phone connected). | Install on two phones of different brands and run the Phase 1 checks |
 | 2026-12-21 | 1 (device checks) | Samsung Galaxy S23 (Android 17): sign-in, orders, photo upload, rotation, large text, offline page and external links (open in Chrome) pass. Two fixes found by the tests: `MainActivity` now flushes WebView cookies on pause/stop (sign-in did not survive a swipe-away) and handles the hardware back button itself (Capacitor 9 core has none, so back closed the app). **Open:** the same checks on a second phone of a different brand; Phase 0 [ASK] answers. | Second-device test, then Phase 2 |
 | 2026-12-21 | 2 (server groundwork) | Flag-gated device registry added: strict contracts (`packages/contracts/src/devices.ts`), `apps/api/src/modules/devices/` (register upsert, heartbeat, remove, admin list with no tokens), `staff_devices` + 4 additive indexes, gateway rules/unwrap/`usesCommerceApi`, store logins allowed to register their own phone (list stays admin-only), device calls kept out of Staff activity, deactivation and "sign out everywhere" (`/auth/logout-all`, best effort) disable the person's devices (flag on only). Also touched, inertly: `storeAccountRouteAllowed` (shared with the retained API) and the Staff-activity `quiet` pattern. With `ANDROID_APP_ENABLED` unset the routes are not installed (404) and nothing else changes. Tests: `tests/devices.test.ts` (unit/policy) and `tests/devices-integration.test.ts` (real MongoDB). Decisions: password reset does not disable devices (same person, same phone); the app-release route stays in Phase 6; the per-device cap keeps the newest 15 by `lastSeenAt`. Playwright admin specs not run (no UI change). | Owner runs `scripts/migrations/api-indexes.ts`, reviews and merges after closing time (flags stay unset; this PR deploys both API and web), then verifies storefront, admin login, orders list, Staff activity |
+| 2026-12-21 | 0 (Firebase) | Firebase project `al-mina-ba5a8` reused, Android app registered, `google-services.json` placed locally (git-ignored), FCM v1 enabled. **Still open:** FCM service account JSON (create only when Phase 4 is ready; role Firebase Cloud Messaging API Admin; goes to Render only), alarm sound, second test device, APK hosting choice, Render Ignored Paths. | Phase 3 can start |
