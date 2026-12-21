@@ -60,7 +60,9 @@ try {
   }
   const api = launch(['backend/server.js'], root, { ...clean, APP_ENV: 'development', NODE_ENV: 'development', PORT: '4770',
     AUTH_ALLOWED_ORIGINS: 'http://127.0.0.1:4760', MONGODB_URI: replica.getUri(demoDatabaseName),
-    ALMINA_RUNTIME_ENV_FILE: fileURLToPath(envFile), ADMIN_PUSH_ENABLED: 'false', COMMERCE_TELEMETRY_ENABLED: 'false' });
+    ALMINA_RUNTIME_ENV_FILE: fileURLToPath(envFile), ADMIN_PUSH_ENABLED: 'false', COMMERCE_TELEMETRY_ENABLED: 'false',
+    // Local testing of the Android app's device registry only; unset (the default) leaves the routes off.
+    ...(process.env.ANDROID_APP_ENABLED === 'true' ? { ANDROID_APP_ENABLED: 'true' } : {}) });
   let ready = false;
   for (let attempt = 0; attempt < 150 && !stopping && api.exitCode === null; attempt++) {
     try { ready = (await fetch('http://127.0.0.1:4770/health/ready', { signal: AbortSignal.timeout(1000) })).ok; } catch { /* Startup only. */ }

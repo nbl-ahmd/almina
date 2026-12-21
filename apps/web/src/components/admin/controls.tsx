@@ -169,6 +169,8 @@ export function SessionControls() {
         onClick={async () => {
           setPending(true);
           try {
+            // Inside the Android app, take this phone off the alert list while the session is still valid.
+            if (/AlminaAndroid\//.test(navigator.userAgent)) await import("../../lib/admin/android-shell").then(shell => shell.unregisterAndroidShell()).catch(() => undefined);
             await adminRequest("auth/logout", "POST");
             window.location.assign(adminHref("/admin/login"));
           } catch {
