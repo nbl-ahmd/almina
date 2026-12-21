@@ -30,11 +30,18 @@ itself. A release is only needed when the **native shell** changes (sound, chann
 
 ## Publish
 
-- [ ] Attach the APK to the GitHub Release (private repo) named `android-vX.Y.Z`, with the checksum and changelog.
-- [ ] Set `ANDROID_APP_LATEST` to the new version in Vercel (and API if used). Set `ANDROID_APP_MINIMUM` only if old versions must be
-      blocked (rare).
-- [ ] Open `/admin/app` as staff on an old build: banner appears, download works.
-- [ ] Tell staff (WhatsApp group or similar) what changed and that they tap **Update**.
+One-time setup (owner): create a GitHub **fine-grained token** for this repository only, permission **Contents: read-only**, and set it in
+Vercel as `ANDROID_RELEASE_TOKEN` together with `ANDROID_APP_ENABLED=true` (web). The token stays on the server; staff never see it.
+
+- [ ] Create a GitHub Release (private repo) with the tag `android-vX.Y.Z` (for example `android-v1.0.1`). Leave it as a normal release: drafts and
+      pre-releases are ignored.
+- [ ] Attach the signed APK named exactly `almina-admin-X.Y.Z.apk`.
+- [ ] In the release notes put the changelog and a line `SHA-256: <64 hex characters>` (`shasum -a 256 almina-admin-X.Y.Z.apk`). The download
+      page shows it so staff can compare.
+- [ ] Open `/admin/app` as staff in Chrome: it shows the new version, size and checksum, and **Download app** saves the file. The newest
+      release is picked automatically; there is no version setting to change.
+- [ ] Tell staff (WhatsApp group or similar) what changed and to download it from the Android app page (Notifications, then **Get the app**).
+- [ ] Later (Phase 6): the in-app update banner and the minimum-version block.
 
 ## After
 
@@ -43,6 +50,6 @@ itself. A release is only needed when the **native shell** changes (sound, chann
 
 ## If something is wrong
 
-- Do not delete the previous release. Point `ANDROID_APP_LATEST` back to the previous version to stop the banner, and fix forward with
+- Do not delete the previous release. Mark the bad release as a pre-release on GitHub (the page then offers the one before it), and fix forward with
   a higher `versionCode` (Android cannot install a lower one over a newer one without uninstalling).
 - The website and the web alarm keep working in Chrome the whole time.

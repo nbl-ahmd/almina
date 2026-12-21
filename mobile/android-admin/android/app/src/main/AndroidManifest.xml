@@ -27,6 +27,12 @@
 
         </activity>
 
+        <!-- A notification message with no channel of its own lands on the order channel, and the push plugin needs application
+             meta-data to exist before it will post an alert while the app is open (see capacitor.config.ts). -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="new-orders" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

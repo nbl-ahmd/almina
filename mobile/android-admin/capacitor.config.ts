@@ -23,6 +23,11 @@ const config: CapacitorConfig = {
     allowNavigation: [dev ? dev.hostname : adminHost],
     errorPath: 'index.html',
   },
+  plugins: {
+    // With the app open on screen, Android posts nothing for a notification message by itself; without this a staff member looking at
+    // the admin would get no OS alarm for a new order. "alert" posts it on the message's own channel (new-orders, which has the alarm sound).
+    PushNotifications: { presentationOptions: ['alert', 'sound'] },
+  },
   android: {
     allowMixedContent: false,
     // Debugging stays off for the production shell.

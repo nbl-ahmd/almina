@@ -28,6 +28,16 @@ test('an ordinary browser makes no device requests and never touches native plug
   expect(await page.evaluate(() => (window as unknown as { __native: string[] }).__native)).toEqual([]);
 });
 
+test('with the app switched off the app page and the download do not exist, even when signed in', async ({ page }) => {
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
+  expect((await page.request.get(`${adminOrigin}/admin/app/download`, { maxRedirects: 0 })).status()).toBe(404);
+  expect((await page.request.get(`${adminOrigin}/admin/app`)).status()).toBe(404);
+  await page.goto(`${adminOrigin}/admin/notifications`);
+  await expect(page.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Get the app' })).toHaveCount(0);
+});
+
 test.describe('inside the Android app', () => {
   test.use({ userAgent: shellUa });
   test('the token without a native bridge stays inert', async ({ page }) => {
