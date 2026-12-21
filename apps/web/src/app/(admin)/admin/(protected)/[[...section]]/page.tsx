@@ -37,6 +37,7 @@ import {
   type Section,
 } from "../../../../../lib/admin/policy";
 import { getWebEnvironment } from "../../../../../lib/server/env";
+import { androidAppEnabled } from "../../../../../lib/server/android-release";
 import {
   Badge,
   Callout,
@@ -615,6 +616,7 @@ export default async function AdminPage({
           </p>
           <NotificationSettings publicKey={adminPushPublicKey()} />
         </Card>
+        {androidAppEnabled() ? <Card title="Android app"><p>Install the Al Mina Admin app on a staff phone so new orders ring like an alarm, even when the screen is off. <Link href="/admin/app">Get the app</Link></p></Card> : null}
         {user.role === "admin" ? <Callout><p>Signing out of every device is under <Link href="/admin/users">Team &amp; access</Link>.</p></Callout> : sessions}
       </>
     );

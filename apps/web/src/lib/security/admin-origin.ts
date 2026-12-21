@@ -37,7 +37,7 @@ function at(origin: string, path: string, search: URLSearchParams) {
 }
 
 const reads = (request: Request) => request.method === 'GET' || request.method === 'HEAD';
-const adminRoots = new Set<string>([...sections, 'login', 'receipts']);
+const adminRoots = new Set<string>([...sections, 'login', 'receipts', 'app']);
 const adminApi = /^\/api\/(admin|growth\/admin|wholesale\/admin|marketing)(\/|$)/i;
 const previewReads = /^\/api\/(category-menu|catalog)(\/|$)/;
 const isAdminPath = (path: string) => /^\/admin(\/|$)/i.test(path);
