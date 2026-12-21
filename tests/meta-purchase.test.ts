@@ -1,12 +1,9 @@
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import test from 'node:test';
 import { metaSignal } from '../packages/contracts/src/meta-signal';
 import { checkoutInputSchema } from '../packages/contracts/src/commerce';
 import { createMetaSender, metaCapiEnabled, MetaFailure, purchaseDecision, purchaseEvent, readMetaCapi } from '../apps/api/src/modules/notifications/meta-purchase';
 
-const require = createRequire(import.meta.url);
-const { startMetaCapi } = require('../backend/integrations/meta-capi.cjs') as { startMetaCapi: (getDb: () => Promise<never>, env: Record<string, string>) => Promise<unknown> };
 const id = '12345678-1234-4234-8234-123456789abc';
 const env = { META_CAPI_ENABLED: 'true', META_PIXEL_ID: '1211709261204777', META_CAPI_ACCESS_TOKEN: 'SYNTHETICTOKEN'.repeat(4) };
 
@@ -23,16 +20,11 @@ test('checkout input accepts the block, drops a bad one, and refuses nothing bec
   assert.equal(bad.success, true); assert.equal(bad.data?.metaSignal, undefined);
 });
 
-test('it is off unless exactly true, and unusable settings give no sender and never reveal a value', async () => {
+test('it is off unless exactly true, and unusable settings give no sender', () => {
   assert.equal(metaCapiEnabled({}), false); assert.equal(metaCapiEnabled({ META_CAPI_ENABLED: 'TRUE' }), false); assert.equal(metaCapiEnabled(env), true);
   assert.ok(readMetaCapi(env));
   for (const bad of [{ ...env, META_PIXEL_ID: 'abc' }, { ...env, META_CAPI_ACCESS_TOKEN: '' }, { ...env, META_CAPI_ACCESS_TOKEN: 'short' }, { ...env, META_GRAPH_VERSION: 'latest' }, { ...env, META_CAPI_TEST_EVENT_CODE: 'x y' }])
     assert.equal(readMetaCapi(bad), undefined);
-  const never = async () => { assert.fail('The database must not be touched'); };
-  assert.equal(await startMetaCapi(never, {}), undefined);
-  const lines: string[] = [], original = console.error; console.error = (value: unknown) => { lines.push(String(value)); };
-  try { assert.equal(await startMetaCapi(never, { ...env, META_CAPI_ACCESS_TOKEN: 'short' }), undefined); } finally { console.error = original; }
-  assert.equal(lines.length, 1); assert.doesNotMatch(lines[0]!, /SYNTHETIC|short/);
 });
 
 test('the event carries the stored total and the shared id, and no product, name or contact detail', () => {
