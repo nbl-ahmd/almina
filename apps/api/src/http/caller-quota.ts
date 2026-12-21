@@ -3,7 +3,7 @@ import { isIP } from 'node:net';
 import type { Request } from 'express';
 import { ipKeyGenerator, type Options } from 'express-rate-limit';
 import type { Logger } from '@almina/config/logger';
-import { readWebApiSecret, visitorHeader, webKeyHeader } from '@almina/config/web-identity';
+import { readWebApiSecret, visitorAgentHeader, visitorHeader, webKeyHeader } from '@almina/config/web-identity';
 
 /** The storefront server's allowance, for each of its addresses, for reads it makes for no particular visitor (page renders, sitemaps). A crawl
  *  of one uncached page a second costs about 300 of these a minute. */
@@ -39,7 +39,20 @@ export function createCallerQuota(options: { secret?: string | undefined; logger
       : { kind: 'web-server', key: 'web-server:' + ipKeyGenerator(req.ip ?? '') };
   };
 
-  return function quota(limiter: LimiterName, limit: number, refuse: Options['handler'] = refusePlainly): Partial<Options> {
+  /** The shopper's own address when the storefront server vouches for it with the shared key, else undefined. Used only to tell Meta
+   *  where an order came from; without the key the connecting address is the storefront's host, not the shopper. */
+  const visitorAddress = (req: Request): string | undefined => {
+    const who = caller(req);
+    const header = req.headers[visitorHeader];
+    return who.kind === 'web-visitor' && typeof header === 'string' ? header : undefined;
+  };
+
+  const visitorAgent = (req: Request): string | undefined => {
+    const header = req.headers[visitorAgentHeader];
+    return visitorAddress(req) && typeof header === 'string' && header.length <= 400 ? header : undefined;
+  };
+
+  function quota(limiter: LimiterName, limit: number, refuse: Options['handler'] = refusePlainly): Partial<Options> {
     const handler: Options['handler'] = (req, res, next, applied) => {
       const seen = (req as Request & { rateLimit?: { used: number; limit: number } }).rateLimit;
       // One line for each bucket and window, so a burst is attributable without a line for every refused request.
@@ -53,7 +66,8 @@ export function createCallerQuota(options: { secret?: string | undefined; logger
     if (!expected) return { limit, handler };
     return { handler, keyGenerator: req => caller(req).key,
       limit: req => caller(req).kind === 'web-server' ? Math.max(limit, options.serverLimit ?? webServerLimit) : limit };
-  };
+  }
+  return Object.assign(quota, { visitorAddress, visitorAgent });
 }
 
 export type CallerQuota = ReturnType<typeof createCallerQuota>;

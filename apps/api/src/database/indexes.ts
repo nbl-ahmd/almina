@@ -74,6 +74,7 @@ export const indexPlan: Readonly<Record<string, readonly IndexDescription[]>> = 
   order_outbox: [{name:'staff_alert_job_claim',key:{inAppState:1,createdAt:1,_id:1}},{ name: 'commerce_outbox_claim', key: { state: 1, leaseUntil: 1, createdAt: 1 } },
     { name: 'staff_push_job_claim', key: { createdAt: 1, pushState: 1, pushLeaseUntil: 1, pushNextAttemptAt: 1 } },
     { name: 'staff_fcm_job_claim', key: { createdAt: 1, fcmState: 1, fcmLeaseUntil: 1, fcmNextAttemptAt: 1 } }],
+  meta_purchase_jobs: [{ name: 'meta_purchase_claim', key: { state: 1, nextAttemptAt: 1, createdAt: 1 } }, { name: 'meta_purchase_expiry', key: { expiresAt: 1 }, expireAfterSeconds: 0 }],
   staff_push_deliveries: [{ name: 'staff_push_review', key: { state: 1, createdAt: 1 } }],
   staff_device_deliveries: [{ name: 'staff_device_delivery_review', key: { state: 1, createdAt: 1 } }],
   catalog_search_terms:[{name:'search_token_prefix',key:{terms:1}}],

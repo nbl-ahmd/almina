@@ -6,6 +6,7 @@ import { test, type TestContext } from 'node:test';
 import { createLogger } from '@almina/config/logger';
 import { readWebApiSecret, serverIdentity, visitorIdentity } from '@almina/config/web-identity';
 import { createApp } from '../apps/api/src/app.js';
+import { createCallerQuota } from '../apps/api/src/http/caller-quota.js';
 
 const { createLegacyApp } = createRequire(import.meta.url)('../backend/app.js');
 const secret = 'synthetic-web-api-secret-0123456789';
@@ -136,4 +137,18 @@ test('every storefront API caller identifies itself, and shared reads never name
   for (const file of ['lib/server/catalog.ts', 'lib/server/sitemap.ts', 'lib/public-cache-known.ts', 'app/cdn/[kind]/[filename]/route.ts', 'app/feeds/[channel]/route.ts']) {
     assert.doesNotMatch(read(file), /visitorIdentity/, file);
   }
+});
+
+test('the shopper address and browser string are taken only from a storefront server that holds the shared key', () => {
+  const quota = createCallerQuota({ secret });
+  const request = (headers: Record<string, string>, ip = '10.0.0.1') => ({ headers, ip }) as never;
+  const agent = { 'x-almina-client-ua': 'synthetic-browser' };
+  assert.equal(quota.visitorAddress(request({ ...web('203.0.113.9') })), '203.0.113.9');
+  assert.equal(quota.visitorAgent(request({ ...web('203.0.113.9'), ...agent })), 'synthetic-browser');
+  assert.equal(quota.visitorAddress(request({ ...web('203.0.113.9', 'wrong-key-wrong-key-wrong-key-0000') })), undefined);
+  assert.equal(quota.visitorAddress(request({ 'x-almina-client-ip': '203.0.113.9' })), undefined, 'no key: a visitor cannot choose their own address');
+  assert.equal(quota.visitorAddress(request(web('not-an-address'))), undefined);
+  assert.equal(quota.visitorAgent(request({ ...web(), ...agent })), undefined, 'a string without a vouched address is ignored');
+  assert.equal(quota.visitorAgent(request({ ...web('203.0.113.9'), 'x-almina-client-ua': 'x'.repeat(401) })), undefined);
+  assert.equal(createCallerQuota({}).visitorAddress(request({ ...web('203.0.113.9') })), undefined, 'without a configured secret nothing is trusted');
 });

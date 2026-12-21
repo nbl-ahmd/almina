@@ -1,6 +1,7 @@
 import { deliveryPointSchema, zoneDeliverySchema } from './delivery-zones';
 import {searchAttributionSchema} from './search';
 import { marketingAttribution } from './marketing-attribution';
+import { metaSignal } from './meta-signal';
 import { z } from 'zod';
 import { couponCodeSchema, appliedCouponSchema } from './coupons';
 import { rakDeliveryAreas } from './rak-delivery-areas';
@@ -22,7 +23,7 @@ export const quoteInputSchema = z.object({ customer: customerInputSchema, items,
 // Optional only for retained legacy clients; the Next gateway requires acknowledgment.
 // Opt-ins ticked at checkout. Grants only: an unticked box never withdraws an earlier choice. Outside the order fingerprint.
 export const checkoutMarketingConsentSchema = z.object({ email: z.boolean(), whatsapp: z.boolean() }).strict();
-export const checkoutInputSchema = quoteInputSchema.extend({ idempotencyKey: z.uuid(), marketingConsent: checkoutMarketingConsentSchema.optional(), searchAttribution:searchAttributionSchema.optional(), marketingAttribution: z.unknown().transform(marketingAttribution).optional(), acceptedQuoteHash: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict();
+export const checkoutInputSchema = quoteInputSchema.extend({ idempotencyKey: z.uuid(), marketingConsent: checkoutMarketingConsentSchema.optional(), searchAttribution:searchAttributionSchema.optional(), marketingAttribution: z.unknown().transform(marketingAttribution).optional(), metaSignal: z.unknown().transform(metaSignal).optional(), acceptedQuoteHash: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict();
 /** Why staff cancelled an order. The customer is told in plain words (see the cancellation e-mail). */
 export const cancelReasonSchema = z.enum(['out_of_stock', 'unreachable', 'customer_request', 'unable_to_deliver', 'other']);
 export type CancelReason = z.infer<typeof cancelReasonSchema>;

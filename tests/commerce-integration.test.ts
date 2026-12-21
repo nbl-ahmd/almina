@@ -142,6 +142,33 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       // Wholesale orders never carry consent, and a consent failure can never undo an order (covered by the try/catch).
     });
 
+    await t.test('a consented browser block queues one server-side Meta purchase after the commit, outside the fingerprint, and only while switched on', async () => {
+      const productId = await product(6), jobs = db.collection('meta_purchase_jobs');
+      const signal = { eventId: '12345678-1234-4234-8234-123456789abc', fbp: 'fb.1.1700000000000.123456789', fbc: 'not-a-click-id' };
+      const base = { ...intent(productId), metaSignal: signal };
+      delete process.env.META_CAPI_ENABLED;
+      await commerce.checkout(base, undefined, undefined, undefined, { ip: '203.0.113.9', userAgent: 'synthetic-agent' });
+      assert.equal(await jobs.countDocuments(), 0, 'switched off: nothing is queued');
+      process.env.META_CAPI_ENABLED = 'true';
+      try {
+        await commerce.checkout(intent(productId));
+        assert.equal(await jobs.countDocuments(), 0, 'no browser block (no permission): nothing is queued');
+        await commerce.checkout({ ...intent(productId), metaSignal: { eventId: 'not-a-uuid' } });
+        assert.equal(await jobs.countDocuments(), 0, 'a malformed block is dropped, and the order still succeeds');
+        const live = { ...intent(productId), metaSignal: signal };
+        const placed = await commerce.checkout(live, undefined, undefined, undefined, { ip: '203.0.113.9', userAgent: 'synthetic-agent' });
+        const job = (await jobs.findOne({ _id: `meta:${placed.id}` as never }))!;
+        assert.equal(job.eventId, signal.eventId); assert.equal(job.fbp, signal.fbp); assert.equal(job.fbc, undefined, 'an invalid click id is dropped');
+        assert.equal(job.ip, '203.0.113.9'); assert.equal(job.state, 'pending'); assert.ok(job.expiresAt instanceof Date);
+        assert.equal(String(job.orderId), placed.id);
+        const stored = (await db.collection('orders').findOne({ _id: new ObjectId(placed.id) }))!;
+        assert.equal(JSON.stringify(stored).includes('203.0.113.9'), false, 'the address is never stored on the order');
+        // A retry with a different block replays the same order and queues nothing more.
+        const replay = await commerce.checkout({ ...live, metaSignal: { eventId: '87654321-4321-4234-8234-123456789abc' } }, undefined, undefined, undefined, { ip: '198.51.100.1' });
+        assert.equal(replay.id, placed.id); assert.equal(replay.replayed, true); assert.equal(await jobs.countDocuments(), 1);
+      } finally { delete process.env.META_CAPI_ENABLED; }
+    });
+
     await t.test('changed quotes require review before writes and committed retries survive repricing', async () => {
       const productId = await product(3);
       const input = intent(productId);

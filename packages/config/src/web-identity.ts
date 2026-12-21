@@ -3,6 +3,8 @@
 // ignored unless the key matches, and nothing is sent while WEB_API_SHARED_SECRET is unset. Server code only.
 export const webKeyHeader = 'x-almina-web-key';
 export const visitorHeader = 'x-almina-client-ip';
+/** The shopper's browser string, forwarded only on a checkout that carries a consented Meta block. */
+export const visitorAgentHeader = 'x-almina-client-ua';
 
 type Source = Readonly<Record<string, string | undefined>>;
 

@@ -16,6 +16,7 @@
     "./consent": "./src/consent.ts",
     "./delivery-emirates": "./src/delivery-emirates.ts",
     "./marketing-attribution": "./src/marketing-attribution.ts",
+    "./meta-signal": "./src/meta-signal.ts",
     "./media": "./src/media.ts",
     "./order-adjustment": "./src/order-adjustment.ts",
     "./rich-text": "./src/rich-text.ts",

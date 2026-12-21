@@ -226,7 +226,7 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
   return {
     enabled:!!options,
     async availability(){const ready=!!options&&(testMode||await accountReady());return {available:ready&&options?.acceptingPayments!==false,ready,testMode};},
-    async start(raw:unknown,customerId?:string){
+    async start(raw:unknown,customerId?:string,requestContext?:{ip?:string|undefined;userAgent?:string|undefined}){
       const config=configured();
       const parsed=checkoutInputSchema.safeParse(raw);
       if(!parsed.success||parsed.data.customer.payment!=='stripe'||!parsed.data.acceptedQuoteHash||parsed.data.voucherCode)throw new HttpError(400,'INVALID_REQUEST');
@@ -261,7 +261,7 @@ export function createStripePayments(getDb:()=>Promise<Db>, options?:StripeOptio
         if(url.protocol!=='https:'||url.hostname!=='checkout.stripe.com'||url.username||url.password)throw new HttpError(503,'SERVICE_UNAVAILABLE');
         await attempts.updateOne({_id:key},{$set:{sessionId:created.data.id,checkoutUrl:url.href}});attempt=await attemptFor(key);
       }
-      await commerce.checkout(input,customerId,undefined,{sessionId:attempt.sessionId,attemptId:key,expiresAt:attempt.expiresAt,testMode});
+      await commerce.checkout(input,customerId,undefined,{sessionId:attempt.sessionId,attemptId:key,expiresAt:attempt.expiresAt,testMode},requestContext);
       await synchronize(key);return response(key);
     },
     async status(raw:unknown,cancel=false){

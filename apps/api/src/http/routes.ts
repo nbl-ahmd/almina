@@ -231,13 +231,13 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
   for(const action of ['start','status','cancel'] as const) router.post('/payments/stripe/'+action,async(req,res)=>{
     validate(emptyQuerySchema,req.query);verifyBrowserMutation(req,origins,()=>new HttpError(403,'FORBIDDEN'));
     if(!payments)throw new HttpError(404,'NOT_FOUND');
-    const result=action==='start'?await payments.start(req.body,req.body?.couponCode?await couponCustomer(req):undefined):await payments.status(req.body,action==='cancel');
+    const result=action==='start'?await payments.start(req.body,req.body?.couponCode?await couponCustomer(req):undefined,{ ip: (res.locals.visitorIp as string | undefined) ?? req.ip, userAgent: (res.locals.visitorAgent as string | undefined) ?? req.get('user-agent') }):await payments.status(req.body,action==='cancel');
     send(res,stripeCheckoutDtoSchema,result);
   });
   router.post('/checkout', async (req, res) => {
     validate(emptyQuerySchema, req.query);
     verifyBrowserMutation(req, origins, () => new HttpError(403, 'FORBIDDEN'));
-    const result = await commerce.checkout(req.body,await orderCustomer(req));
+    const result = await commerce.checkout(req.body,await orderCustomer(req),undefined,undefined,{ ip: (res.locals.visitorIp as string | undefined) ?? req.ip, userAgent: (res.locals.visitorAgent as string | undefined) ?? req.get('user-agent') });
     res.status(result.replayed ? 200 : 201);
     send(res, checkoutDtoSchema, result);
     if (!result.replayed) onOrderCreated?.({ id: result.id, orderId: result.orderId });

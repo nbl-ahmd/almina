@@ -92,6 +92,8 @@ export function createApp(options: {
     next();
   });
   const quota = createCallerQuota({ secret: options.webApiSecret, logger: options.logger, serverLimit: options.webServerRateLimit });
+  // The shopper's address as vouched for by the storefront server; absent for direct callers. Used only for the server-side Meta purchase.
+  app.use('/api/v1', (req, res, next) => { const address = quota.visitorAddress(req); if (address) { res.locals.visitorIp = address; const agent = quota.visitorAgent(req); if (agent) res.locals.visitorAgent = agent; } next(); });
   const limited = (name: 'api' | 'search', limit: number) => rateLimit({ windowMs: 60000, standardHeaders: 'draft-8', legacyHeaders: false,
     ...quota(name, limit, (_req, _res, next) => next(new HttpError(429, 'RATE_LIMITED'))) });
   app.use('/api/v1', limited('api', options.rateLimit ?? 120));
