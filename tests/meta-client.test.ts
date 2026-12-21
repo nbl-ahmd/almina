@@ -40,3 +40,23 @@ test('a privacy signal blocks Meta even with permission', async () => {
   track('checkout_started', { item_count: 1 });
   assert.deepEqual(names(), []);
 });
+
+test('the server-side block exists only with both switches on, permission, and no privacy signal', async () => {
+  const { configureAnalytics, metaSignalForOrder } = await import('../apps/web/src/lib/analytics/client');
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+  configureAnalytics({ ...settings, metaServer: true }, 'full', 'granted');
+  (globalThis as unknown as { document: { cookie: string } }).document.cookie = '_fbp=fb.1.2.3'; // the pixel sets this once it runs
+  const block = metaSignalForOrder()!;
+  assert.match(block.eventId, uuid); assert.equal(block.fbp, 'fb.1.2.3'); assert.equal(block.fbc, undefined);
+  assert.notEqual(metaSignalForOrder()!.eventId, block.eventId, 'each order gets its own ID');
+  configureAnalytics(settings, 'full', 'granted');
+  assert.equal(metaSignalForOrder(), undefined, 'the server switch is off');
+  configureAnalytics({ ...settings, metaServer: true }, 'anonymous', 'off');
+  assert.equal(metaSignalForOrder(), undefined, 'no permission');
+  configureAnalytics({ ...settings, metaServer: true, meta: undefined }, 'full', 'granted');
+  assert.equal(metaSignalForOrder(), undefined, 'no pixel');
+  configureAnalytics({ ...settings, metaServer: true }, 'full', 'granted');
+  Object.defineProperty(globalThis, 'navigator', { value: { globalPrivacyControl: true }, configurable: true });
+  assert.equal(metaSignalForOrder(), undefined, 'privacy signal');
+});

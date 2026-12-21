@@ -109,3 +109,12 @@ test('the Google tag starts with everything denied, sends reduced pings, and is 
   stopGa4();
   assert.equal((globalThis as unknown as { window: Record<string, unknown> }).window['ga-disable-G-TEST1234'], true, 'off stops the tag');
 });
+
+test('the browser Purchase reuses the ID handed to the server, once, and ignores a malformed one', () => {
+  const store = new Map<string, string>(); const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+  const given = '12345678-1234-4234-8234-123456789abc';
+  assert.equal(purchaseId('ALM-9', storage, given), given);
+  assert.equal(purchaseId('ALM-9', storage, '87654321-4321-4234-8234-123456789abc'), given, 'the first stored ID wins');
+  const other = purchaseId('ALM-10', storage, 'not-a-uuid');
+  assert.notEqual(other, 'not-a-uuid'); assert.match(other, /^[0-9a-f-]{36}$/);
+});

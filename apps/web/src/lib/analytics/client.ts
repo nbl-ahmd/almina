@@ -86,6 +86,17 @@ function sendToMeta(event: string, properties: Properties) {
   } catch { /* Measurement is optional. */ }
 }
 
+/** The block that lets the API send this order's purchase to Meta. Present only when the pixel would also be allowed to send: the shopper
+ *  allowed analytics, no privacy signal, not a staff device (those set the mode to off), and both switches on. Otherwise nothing leaves. */
+export function metaSignalForOrder(): { eventId: string; fbp?: string; fbc?: string } | undefined {
+  try {
+    if (typeof window === 'undefined' || !config?.meta || !config.metaServer || mode !== 'full' || privacySignal()) return undefined;
+    const cookie = (name: string) => document.cookie.split(';').map(part => part.trim()).find(part => part.startsWith(`${name}=`))?.slice(name.length + 1);
+    const fbp = cookie('_fbp'), fbc = cookie('_fbc');
+    return { eventId: crypto.randomUUID(), ...(fbp ? { fbp } : {}), ...(fbc ? { fbc } : {}) };
+  } catch { return undefined; }
+}
+
 export function track(event: string, properties: Properties = {}) {
   try {
     if (typeof window === 'undefined') return;

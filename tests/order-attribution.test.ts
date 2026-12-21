@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkoutInputSchema, campaignTag, growthMetricsResponseSchema, marketingAttribution, referringDomain } from '../packages/contracts/src';
 import { readWebEnvironment } from '../packages/config/src/env';
-import { orderSourcePermitted, sendCheckout } from '../apps/web/src/lib/attribution/gateway';
+import { metaSignalPermitted, orderSourcePermitted, sendCheckout } from '../apps/web/src/lib/attribution/gateway';
 import { chooseOrderSource, landingSource, orderSource, orderSourceAllowed, orderSourceConsentKey, orderSourceKey, rememberLanding, syncOrderSource } from '../apps/web/src/lib/attribution/order-source';
 import { consentKey } from '../apps/web/src/lib/telemetry/reporter';
 
@@ -138,4 +138,15 @@ test('recording is off unless switched on, and an older report response still pa
   assert.equal(readWebEnvironment(base).ORDER_ATTRIBUTION_ENABLED, false);
   assert.equal(readWebEnvironment({ ...base, ORDER_ATTRIBUTION_ENABLED: 'true' }).ORDER_ATTRIBUTION_ENABLED, true);
   assert.equal(growthMetricsResponseSchema.shape.orderSources.safeParse(undefined).success, true);
+});
+
+test('the Meta block is forwarded only with the switch on and no privacy signal, and an older API gets the order without it', async () => {
+  assert.equal(metaSignalPermitted(new Headers(), true), true);
+  assert.equal(metaSignalPermitted(new Headers(), false), false);
+  assert.equal(metaSignalPermitted(new Headers({ 'sec-gpc': '1' }), true), false);
+  assert.equal(metaSignalPermitted(new Headers({ dnt: '1' }), true), false);
+  const order = { ...intent, metaSignal: { eventId: 'x' }, marketingAttribution: { source: 'google' } };
+  const sent: object[] = [];
+  const response = await sendCheckout(order, async data => { sent.push(data); return new Response('{}', { status: sent.length === 1 ? 400 : 201 }); });
+  assert.equal(response.status, 201); assert.deepEqual(sent[1], intent);
 });
