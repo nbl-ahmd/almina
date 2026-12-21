@@ -252,16 +252,24 @@ Exit (one device verified, the second brand still to test): both test devices sh
 
 PR touches `apps/api` (sender, worker), docs. Behind `FCM_ENABLED`.
 
-- [ ] FCM sender module: obtain a Google OAuth access token from the service account (sign a JWT with `node:crypto`, or a small, audited
+Built as a **separate worker** (`modules/notifications/fcm-outbox.ts`, started by `backend/integrations/fcm.cjs`) that reads the same order jobs as Web Push
+but owns its own `fcm*` job fields, its own activation record (`notification_controls` `staff-order-fcm-v1`: orders from before activation are never alerted)
+and its own receipts (`staff_device_deliveries`). It does not run inside the Web Push worker, so nothing it does can touch a Web Push job. Differences from
+the checklist below: `INVALID_ARGUMENT` disables a phone only when FCM says the registration token is invalid (a rejected request or a permissions
+problem would otherwise switch every phone off); a 500 answer counts as unknown (never resent), 429 and 503 are retried up to 4 times with a delay.
+**Owner step before enabling: run `scripts/migrations/api-indexes.ts` again** (new indexes `staff_fcm_job_claim` on `order_outbox` and
+`staff_device_deliveries`).
+
+- [x] FCM sender module: obtain a Google OAuth access token from the service account (sign a JWT with `node:crypto`, or a small, audited
       dependency; justify any new dependency per the repo's dependency rules), cache it until near expiry, call the FCM HTTP v1 send API.
       Timeouts of a few seconds; never retry in a way that can double-send an alarm.
-- [ ] Hook into the existing staff order push flow: after recipients are resolved (`routingRecipients`), look up their enabled
+- [x] Hook into the existing staff order push flow: after recipients are resolved (`routingRecipients`), look up their enabled
       `staff_devices` and send one FCM message per device. Use a **separate receipt** per device (like `pushReceiptId`) so an unknown
       outcome never resends. **A failure here must not alter the Web Push job's state.**
-- [ ] Handle FCM errors: `UNREGISTERED` / `NOT_FOUND` -> mark device `disabled`; `INVALID_ARGUMENT` -> log and disable; transient errors ->
+- [x] Handle FCM errors: `UNREGISTERED` / `NOT_FOUND` -> mark device `disabled`; `INVALID_ARGUMENT` -> log and disable; transient errors ->
       count and move on (the repeat rule covers a missed first alert).
-- [ ] Privacy: generic title/body, `visibility: PRIVATE`, no customer data.
-- [ ] Tests: unit tests with a fake FCM endpoint (success, 404 unregistered, 429, timeout); integration test that a Web Push job still
+- [x] Privacy: generic title/body, `visibility: PRIVATE`, no customer data.
+- [x] Tests: unit tests with a fake FCM endpoint (success, 404 unregistered, 429, timeout); integration test that a Web Push job still
       completes when FCM fails; flag off -> nothing is sent; missing credentials -> no-op with one log line.
 - [ ] Owner sets the Render env, then tests with the real devices: app closed, screen off, phone locked, do-not-disturb on and off, low
       battery mode, Wi-Fi vs mobile data.
@@ -391,3 +399,5 @@ Exit: pilot signed off by the owner.
 | 2026-12-21 | 3 (push registration) | `@capacitor/push-notifications` and `@capacitor/device` 9.0.2 added; bridge in `apps/web/src/lib/admin/android-shell.ts` (loaded only when the `AlminaAndroid` token is present), mounted in the protected admin layout, sign-out removes the device first. Alarm sound is an original synthesised tone (`order_alarm.wav`). Verified on a Samsung S23 (Android 17) against the local demo stack with the device routes on: permission prompt, `new-orders` channel (importance 5, sound `order_alarm`), real FCM token registered with correct app/Android version, model and permissions, sign-out removed the record. Tests: `tests/android-shell.test.ts` (8) and `tests/e2e/android-shell.spec.ts` (ordinary browsers: zero device requests; in the app with the server flag off: one POST, 404, quiet). Dev-only `ALMINA_SHELL_DEV_URL` option added to the Capacitor config (read at sync time, loopback only). Full-screen and battery-exempt flags are reported off until Phase 7. Production install not done: needs PR 246/247 merged, the index script run and `ANDROID_APP_ENABLED` set. | Merge, enable, then install the production-config build on both phones and repeat the registration check |
 | 2026-12-21 | 3 (alarm check) | Alarm sound replaced with a 12 s high warble. Tested on the S23: app swiped from recents (process gone, not force-stopped) and screen locked, a Firebase console notification to channel `new-orders` arrived in about 40 s at importance 5 and the sound played for the full 12 s. This proves the channel and device side only; the server-sent order push and the repeat until acknowledged are Phase 4. Channel sound is fixed at first creation, so installs made before this change keep the old sound until reinstalled. | Phase 4 |
 | 2026-12-21 | 3 (sound) | Owner reviewed the 12 s warble and asked for a ringing style like food-delivery order alarms; replaced `order_alarm.wav` with an original 15 s bell-like ring (approved by the owner on the Mac before the change). Installs that already created the `new-orders` channel keep the old sound until reinstalled. | Phase 4 |
+| 2026-12-21 | 4 (FCM sender) | `fcm.ts` (service-account sign-in with `node:crypto`, no new dependency; token cached until near expiry; one send per call, no internal retry), `fcm-outbox.ts` (per-phone receipts, isolated from Web Push), `backend/integrations/fcm.cjs`, wired in `backend/server.js` (off unless `FCM_ENABLED=true`; missing or unusable credentials: no worker and one log line). Tests: `tests/fcm.test.ts` (7), `tests/fcm-startup.test.ts` (3), `tests/fcm-integration.test.ts` (9, real MongoDB: once per phone, Web Push unaffected by an FCM failure, unknown outcome never resent, unregistered phone disabled, retries capped, two racing workers send once, deadline). Not done: the real-device test of a server-sent alert (needs the owner's service account in Render). | Owner: create the service account, set Render env, run the index script; then device test |
+| 2026-12-21 | 4 (open items) | (1) Nothing has yet touched the real FCM service: every test uses a fake endpoint, so the OAuth exchange and the v1 field names are unproven until a server-sent alert is tested with the owner's service account. (2) **App in the foreground shows no alert**: the push plugin's Android code posts nothing for a notification message unless `presentationOptions` is configured (it is not), so a phone with the admin open on screen gets no OS alarm from this feature; only the web alarm (needs a tap to arm) covers it. Fix belongs to the shell (`capacitor.config.ts` `PushNotifications.presentationOptions`, or play the web alarm on `pushNotificationReceived`), not to the server. | Owner: service account; then a shell PR for the foreground case |
