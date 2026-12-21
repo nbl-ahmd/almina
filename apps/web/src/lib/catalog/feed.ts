@@ -9,12 +9,11 @@ export const feedColumns=['id','title','description','availability','condition',
 export function feedIssues(product:Product,channel:FeedChannel,images:string[]) {
   // Staff only fill in the basics. For Google the rest is automatic: the pharmacy sells new goods only, every general-sale product is
   // exported (no approval switch), the manufacturer identifier status follows the GTIN/MPN the product has, and pack size and
-  // description are not required (the feed builds a plain description). Medicines stay excluded below. Meta keeps its own rules.
+  // description are not required (the feed builds a plain description). Medicines stay excluded below. Meta follows the same rule: every general-sale product with a public photo is listed, medicines never are.
   const missing=publicationIssues(product).filter(issue=>channel!=='google'||!['Pack / specification','Description'].includes(issue));
   if(!visibleToRetail(product))missing.push('Retail visibility');
   if(product.product_id.length>(channel==='google'?50:100))missing.push('Channel identifier length');
   if(product.name.length>150)missing.push('Product title exceeds 150 characters');
-  if(channel==='meta'&&!product.metaApproved)missing.push('Channel approval');
   if(channel==='google'&&product.productType!=='general')missing.push('Google UAE healthcare eligibility review (medicines excluded)');
   if(channel==='meta'&&product.identifierStatus==='assigned'&&!product.gtin&&!product.mpn)missing.push('Assigned manufacturer identifier is missing');
   if(channel==='meta'&&product.productType!=='general')missing.push('Meta healthcare eligibility review (medicines excluded)');

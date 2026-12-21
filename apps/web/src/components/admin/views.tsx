@@ -332,15 +332,6 @@ export function ProductForm({
           hint: "On by default. Switch off when this product is not kept at the shop or takes time to bring in; the product page and Google stop showing it as in store.",
         },
         {
-          name: "metaApproved",
-          label: "Approved for Meta catalog export",
-          value: product?.metaApproved === true ? "true" : "false",
-          options: [
-            { value: "false", label: "Not approved" },
-            { value: "true", label: "Approved" },
-          ],
-        },
-        {
           name: "imageSource",
           label: "Image source URL",
           value: display(product?.imageSource ?? ""),

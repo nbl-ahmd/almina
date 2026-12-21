@@ -110,6 +110,9 @@ test('draft import validates gross VAT, source identity, replay, stale edits, pu
     await toggleCatalogVisibility(db,'products',String(product._id),actor);
     product=(await db.collection('products').findOne())!;assert.equal(product.disabled,false);assert.equal(product.published,true);
     assert.equal((await catalogExportPage(db,{channel:'google'})).products.length,1);
+    // Meta needs no approval switch: a published general product goes out even with the old flag off, like Google.
+    await db.collection('products').updateOne({_id:product._id},{$set:{metaApproved:false}});
+    assert.equal((await catalogExportPage(db,{channel:'meta'})).products.length,1);
     const live=await previewCatalogImport(db,input([row]),actor);assert.equal(live.errors[0]!.field,'sourceKey');
     const second=await previewCatalogImport(db,input([{...row,sourceKey:'erp-row-2'}]),actor);await commitCatalogImport(db,{previewId:second.previewId},actor);
     await rollbackCatalogImport(db,{previewId:second.previewId},actor);assert.equal(await db.collection('products').countDocuments({archivedAt:{$exists:true}}),1);
