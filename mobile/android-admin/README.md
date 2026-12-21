@@ -26,7 +26,7 @@ npx cap sync android        # copies capacitor.config.ts and www/ into the Andro
 npx cap open android        # opens Android Studio; press Run on a connected phone
 ```
 
-Command line alternative (JDK 21 and `ANDROID_HOME` set):
+Command line alternative (`ANDROID_HOME` set; Android Studio's bundled JDK works: `JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`; the first build downloads Gradle and dependencies and took about 12 minutes):
 
 ```bash
 cd android && ./gradlew assembleDebug
