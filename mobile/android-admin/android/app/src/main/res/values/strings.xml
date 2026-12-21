@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Al Mina Admin</string>
+    <string name="title_activity_main">Al Mina Admin</string>
+    <string name="package_name">com.alminapharmacy.admin</string>
+    <string name="custom_url_scheme">com.alminapharmacy.admin</string>
+</resources>

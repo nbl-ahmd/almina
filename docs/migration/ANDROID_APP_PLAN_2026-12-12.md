@@ -199,17 +199,17 @@ Exit: all [ASK] answers recorded in the Progress log.
 
 PR touches only `mobile/android-admin/**`, `.gitignore`, eslint ignore, and docs.
 
-- [ ] Create `mobile/android-admin/` with its own `package.json`, lockfile, README (build, run, device install).
-- [ ] Capacitor config: app id, app name "Al Mina Admin", `server.url`, `allowNavigation`, `appendUserAgent`, `cleartext: false`,
+- [x] Create `mobile/android-admin/` with its own `package.json`, lockfile, README (build, run, device install).
+- [x] Capacitor config: app id, app name "Al Mina Admin", `server.url`, `allowNavigation`, `appendUserAgent`, `cleartext: false`,
       `webContentsDebuggingEnabled` only for debug builds.
-- [ ] Minimal local `www` placeholder (an "offline / cannot connect" page with a Retry button) because Capacitor requires a web directory.
-- [ ] Offline handling: if the remote URL fails to load, show the offline page, not a blank screen.
-- [ ] Launcher icon and splash from existing brand assets (`apps/web/public/maskable-512x512.png` and the logo); adaptive icon.
-- [ ] Manifest: `android:allowBackup="false"`, only needed permissions, `usesCleartextTraffic="false"`.
-- [ ] Build a **debug APK**, install on both test devices, sign in with a test admin account, open orders, confirm the admin works as in Chrome
+- [x] Minimal local `www` placeholder (an "offline / cannot connect" page with a Retry button) because Capacitor requires a web directory.
+- [x] Offline handling: if the remote URL fails to load, show the offline page, not a blank screen.
+- [x] Launcher icon and splash from existing brand assets (`apps/web/public/maskable-512x512.png` and the logo); adaptive icon.
+- [x] Manifest: `android:allowBackup="false"`, only needed permissions, `usesCleartextTraffic="false"`.
+- [x] Build a **debug APK**, install on both test devices (done on one: Samsung Galaxy S23; second brand still to test), sign in with a test admin account, open orders, confirm the admin works as in Chrome
       (cookies persist across restarts, file inputs work, back button behaviour, text zoom, rotation).
-- [ ] Verify that navigating to another site (a link outside the admin host) does not load inside the app.
-- [ ] Confirm the root `package.json`, root lockfile, `apps/**` and `packages/**` are **unchanged**; run root `npm run lint`, `npm run typecheck`.
+- [x] Verify that navigating to another site (a link outside the admin host) does not load inside the app.
+- [x] Confirm the root `package.json`, root lockfile, `apps/**` and `packages/**` are **unchanged**; run root `npm run lint`, `npm run typecheck`.
 
 Exit: the shell opens the admin on two real devices; root build untouched; no server change.
 
@@ -383,3 +383,6 @@ Exit: pilot signed off by the owner.
 | Date | Phase | What happened | Next |
 |---|---|---|---|
 | 2026-12-12 | - | Plan written; no code yet | Phase 0 questions |
+| 2026-12-20 | 1 (scaffold) | `mobile/android-admin/` created: Capacitor 9.2.0 pinned, own lockfile, app id `com.alminapharmacy.admin`, `server.url` + `allowNavigation` locked to the admin host, UA token `AlminaAndroid/1.0.0`, offline page (`errorPath`), brand icons and splash, backups off, cleartext off, `mobile/**` in the root eslint ignore. **Not done:** debug APK and the two-device checks (no JDK or Android SDK on the dev Mac; the owner builds per `mobile/android-admin/README.md`). Plan app id taken as `com.alminapharmacy.admin` (Phase 0 [ASK] not yet confirmed). | Owner builds and tests the debug APK on two devices, then Phase 2 |
+| 2026-12-21 | 1 (build) | Debug APK builds successfully on the dev Mac (Android Studio's bundled JDK 25, SDK 37, Gradle 9.8.2): `app-debug.apk`, 4.9 MB. Two-device checks still pending (no phone connected). | Install on two phones of different brands and run the Phase 1 checks |
+| 2026-12-21 | 1 (device checks) | Samsung Galaxy S23 (Android 17): sign-in, orders, photo upload, rotation, large text, offline page and external links (open in Chrome) pass. Two fixes found by the tests: `MainActivity` now flushes WebView cookies on pause/stop (sign-in did not survive a swipe-away) and handles the hardware back button itself (Capacitor 9 core has none, so back closed the app). **Open:** the same checks on a second phone of a different brand; Phase 0 [ASK] answers. | Second-device test, then Phase 2 |
