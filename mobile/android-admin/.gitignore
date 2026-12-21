@@ -1,0 +1,6 @@
+# Firebase client config for the real project: kept local, never committed (see README)
+android/app/google-services.json
+*.keystore
+*.jks
+keystore.properties
+local.properties

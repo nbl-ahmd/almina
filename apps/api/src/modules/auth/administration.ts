@@ -4,6 +4,7 @@ import { compare, hash } from 'bcryptjs';
 import { ObjectId, type Db, type Document, type ClientSession } from 'mongodb';
 import { HttpError } from '../../errors.js';
 import { assertOwnerWhenConfigured } from './owners.js';
+import { androidAppEnabled, disableUserDevices } from '../devices/repository.js';
 
 const id = z.string().regex(/^[a-f0-9]{24}$/i);
 const input = z.object({ username: z.string().regex(/^[A-Za-z0-9_.@-]{1,100}$/),
@@ -69,6 +70,7 @@ export async function deactivateStaff(db: Db, userId: string, actor: string) {
     if (target.role === 'admin' && await db.collection('users').countDocuments({ role: 'admin', disabled: { $ne: true } }, { session }) <= 1) throw new HttpError(409, 'INVALID_TRANSITION');
     await db.collection('users').updateOne({ _id: targetId }, { $set: { disabled: true, deactivatedAt: new Date(), deactivatedBy: actorId } }, { session });
     await db.collection('api_sessions').deleteMany({ userId: targetId }, { session });
+    if (androidAppEnabled()) await disableUserDevices(db, targetId, session); // Their phones stop being alert targets (Android app only).
     await db.collection('auth_administration_audit').insertOne({ actorId, targetUserId: targetId, action: 'deactivate',
       previousRole: target.role, reason: 'Administrator deactivated account', createdAt: new Date() }, { session });
   });

@@ -12,7 +12,7 @@ const retentionMs = 730 * 24 * 60 * 60 * 1000;
 const secretName = /pass|secret|token|key|otp|code|signature/i;
 const orderStatuses = new Set(['pending', 'confirmed', 'packed', 'dispatched', 'cancelled', 'refunded']);
 /** Frequent, automatic or personal-to-the-device requests that say nothing about work done. */
-const quiet = /^\/orders\/(?:subscribe|notifications|notification-settings|events|stream)|^\/auth\/(?:me|logout-all)/;
+export const quiet = /^\/orders\/(?:subscribe|notifications|notification-settings|events|stream)|^\/auth\/(?:me|logout-all)|^\/devices(?:\/|$)/;
 
 /** The path without ids, so "PUT /products/:id" is one thing however many products there are. */
 export function activityRoute(url: string) {

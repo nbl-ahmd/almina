@@ -1,5 +1,6 @@
 import { artworkResultSchema, artworkTicketSchema, qualityReportSchema, enrichmentQueueSchema, enrichmentQuerySchema, enrichmentExportQuerySchema, barcodeGtinResultSchema, enrichmentPreviewResultSchema, enrichmentApplyResultSchema } from '@almina/contracts';
 import { staffActivityPageSchema, staffActivityQuerySchema } from '@almina/contracts';
+import { deviceListSchema, deviceSavedSchema, deviceRemovedSchema } from '@almina/contracts';
 import { staffAlertQuerySchema,staffAlertFeedSchema,staffAlertPreferencesSchema,staffAlertRulesSchema } from '@almina/contracts';
 import {searchQuerySchema,searchAdminSchema,searchTestSchema} from '@almina/contracts/search';
 import { catalogueListQuerySchema, catalogueQueueQuerySchema, catalogueListSchema, catalogueQueueSchema, catalogueVisibilityResultSchema, productContentNames, subcategoryAssignResultSchema, productMoveResultSchema, starterPreviewSchema, starterStepSchema, isTaxonomyConflict } from '@almina/contracts';
@@ -61,6 +62,7 @@ export function canVisit(role: Identity["role"], section: string, accountType?: 
   );
 }
 const id = "[a-fA-F0-9]{24}";
+const uuid = "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}";
 const rules: [string, string, "admin" | "staff" | "login"][] = [
   ['GET','orders/notifications','staff'],['POST','orders/notifications/read','staff'],['GET','orders/notifications/preferences','staff'],['PUT','orders/notifications/preferences','staff'],['POST','orders/notifications/test','staff'],['GET','orders/notifications/rules','admin'],['PUT','orders/notifications/rules','admin'],
   ['POST','auth/delivery-place-search','admin'],
@@ -72,6 +74,7 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ['POST', `orders/${id}/confirm`, 'staff'], ['POST', `orders/${id}/pack`, 'staff'], ['POST', `orders/${id}/adjust`, 'staff'],
   ['GET', 'orders/notification-settings', 'staff'], ['GET', 'orders/receiving', 'staff'], ['GET', 'orders/counts', 'staff'], ['PUT', `orders/${id}/routing`, 'admin'],
   ['GET','activity','admin'],
+  ['GET','devices','admin'],['POST','devices','staff'],['PUT',`devices/${uuid}`,'staff'],['DELETE',`devices/${uuid}`,'staff'],
   ['GET','tax-issuers','admin'],['PUT','tax-issuers','admin'],['GET','review-requests','admin'],['PUT','review-requests','admin'],
   ['GET','search','admin'],['GET','search/test','admin'],...['synonyms','rules','enrichment','query'].map(kind=>['POST','search/'+kind,'admin'] as [string,string,'admin']),
   ['GET', 'products/needs-action', 'admin'],
@@ -167,6 +170,7 @@ export function upstreamQuery(path: string, input: URLSearchParams): string {
     throw new Error("Invalid query");
   const values = Object.fromEntries(input);
   if(path==='taxonomy')return new URLSearchParams(z.object({counts:z.literal('1').optional()}).strict().parse(values) as Record<string,string>).toString();
+  if(path==='devices'||path.startsWith('devices/')){z.object({}).strict().parse(values);return '';}
   if(path==='activity')return new URLSearchParams(staffActivityQuerySchema.partial().parse(values) as Record<string,string>).toString();
   if(path==='orders/notifications')return new URLSearchParams(Object.entries(staffAlertQuerySchema.parse(values)).filter((entry):entry is [string,string]=>typeof entry[1]==='string')).toString();
   if(path==='auth/branch-login-availability')return new URLSearchParams(branchLoginAvailabilityQuerySchema.parse(values)).toString();
@@ -409,6 +413,7 @@ export function projectAdminResponse(path: string, value: unknown): unknown {
   if(/^media\/products\/[a-fA-F0-9]{24}\/sign$/.test(path))return z.object({cloudName:z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),apiKey:z.string().regex(/^[0-9]{1,100}$/),
     uploads:z.array(z.object({publicId:z.string().regex(/^almina\/products\/[a-f0-9-]{36}-[0-4]$/),fields:z.object({allowed_formats:z.literal('webp'),overwrite:z.literal('false'),public_id:z.string().regex(/^almina\/products\/[a-f0-9-]{36}-[0-4]$/),
       timestamp:z.string().regex(/^[0-9]{10}$/),type:z.literal('upload'),api_key:z.string().regex(/^[0-9]{1,100}$/),signature:z.string().regex(/^[a-f0-9]{64}$/)}).strict()}).strict()).min(1).max(5)}).strict().parse(value);
+  if(path==='devices'||path.startsWith('devices/'))return z.object({data:z.union([deviceListSchema,deviceSavedSchema,deviceRemovedSchema]),requestId:z.uuid()}).strict().parse(value).data;
   if(path==='activity')return z.object({data:staffActivityPageSchema,requestId:z.uuid()}).strict().parse(value).data;
   if(path==='products/quality')return qualityReportSchema.parse(value);
   if(path==='products/enrichment')return enrichmentQueueSchema.parse(value);
@@ -453,5 +458,5 @@ export function canAccessAdminRoute(user: Identity, method: string, path: string
 /** Which admin paths the new commerce API serves (the rest go to the retained API). A query string never changes the answer. */
 export function usesCommerceApi(path: string): boolean {
   const base = path.split("?")[0]!;
-  return ["search", "tax-issuers", "review-requests", "activity"].includes(base) || base.startsWith("search/");
+  return ["search", "tax-issuers", "review-requests", "activity", "devices"].includes(base) || base.startsWith("search/") || base.startsWith("devices/");
 }

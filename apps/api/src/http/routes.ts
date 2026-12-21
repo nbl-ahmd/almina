@@ -18,6 +18,8 @@ import type {StripePayments} from '../modules/payments/stripe.js';
 import { installSearchRoutes } from '../modules/search/routes.js';
 import type { SearchDiagnostic } from '../modules/search/search-types.js';
 import {installMarketingRoutes} from '../modules/marketing/routes.js';
+import { installDeviceRoutes } from '../modules/devices/routes.js';
+import { androidAppEnabled, disableUserDevices } from '../modules/devices/repository.js';
 import { resolveLegacyMapping,legacyPath } from '../modules/media/legacy-migration.js';
 import { installWholesaleRoutes } from '../modules/wholesale/routes.js';
 import { homepageCampaigns, reviewCampaign } from '../modules/growth/campaigns.js';
@@ -182,6 +184,7 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
     verifyBrowserMutation(req, origins, () => new HttpError(403, 'FORBIDDEN'));
     noBody(req); validate(emptyQuerySchema, req.query);
     await auth.revokeUser(new ObjectId(user.id));
+    if (androidAppEnabled()) await disableUserDevices(await getDb(), new ObjectId(user.id)).catch(() => undefined); // Phones of a revoked session stop ringing; best effort, never fails the sign-out.
     const { maxAge: _maxAge, ...options } = cookieOptions(development);
     void _maxAge;
     res.clearCookie(cookieName(development), options).status(204).end();
@@ -414,6 +417,7 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
   read('/growth/brands',async(req,res)=>{validate(emptyQuerySchema,req.query);res.set('Cache-Control','public, max-age=60, stale-while-revalidate=120');send(res,growthZ.array(growthZ.string()).max(2000),await publicBrandNames(await getDb()));});
   read('/admin/growth/brands',async(req,res)=>{await identity(req,true);validate(emptyQuerySchema,req.query);send(res,growthZ.array(growthZ.string()).max(2000),await catalogueBrandNames(await getDb()));});
   installMarketingRoutes(router,getDb,origins,identity);
+  installDeviceRoutes(router,getDb,origins,identity);
   installWholesaleRoutes(router,getDb,origins,req=>identity(req,true),req=>limitedCustomer(req),onOrderCreated);
   return router;
 }
