@@ -1,7 +1,8 @@
 import {readProduct,type Product} from './model';
 import {feedProduct,feedXml,feedCsv,type FeedChannel,type FeedShipping} from './feed';
-export async function catalogFeedResponse(channel:string,config:{production:boolean;enabled:boolean;checkoutEnabled:boolean;origin:string;shipping?:FeedShipping},readPage:(channel:FeedChannel,cursor?:string)=>Promise<unknown>,images:(product:Product)=>string[]){
-  if(!config.production||!config.enabled||!config.checkoutEnabled||!['google.xml','meta.csv'].includes(channel))return new Response('Not found',{status:404});
+export async function catalogFeedResponse(channel:string,config:{production:boolean;enabled:boolean;metaEnabled?:boolean|undefined;checkoutEnabled:boolean;origin:string;shipping?:FeedShipping},readPage:(channel:FeedChannel,cursor?:string)=>Promise<unknown>,images:(product:Product)=>string[]){
+  const open=channel==='google.xml'?config.enabled:channel==='meta.csv'?config.metaEnabled===true:false;
+  if(!config.production||!open||!config.checkoutEnabled)return new Response('Not found',{status:404});
   const seen=new Set<string>();
   const kind=channel==='google.xml'?'google':'meta',rows:Record<string,string>[]=[];let cursor:string|undefined;let scanned=0;
   try{do{

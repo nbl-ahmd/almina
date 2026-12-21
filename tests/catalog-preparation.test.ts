@@ -52,9 +52,9 @@ test('channel feeds use SKU IDs, exact images, gross prices and platform-specifi
   assert.ok(shippingXml.includes('<g:max_transit_time>5</g:max_transit_time>'));
   assert.ok(!feedXml('https://shop.example.invalid',[google]).includes('<g:shipping>'));
   assert.ok(feedCsv([{...meta,description:'=HYPERLINK("bad")'}]).includes("'=HYPERLINK"));
-  // Google needs no approval switch, condition or identifier review: they are automatic. Meta still needs its approval.
+  // Google needs no approval switch, condition or identifier review: they are automatic. Meta is the same: no approval switch.
   for(const patch of [{googleApproved:false},{condition:undefined},{identifierStatus:'unknown' as const}])assert.equal(feedProduct('https://shop.example.invalid',{...item,...patch},item.cloudinaryImages,'google')?.condition,'new');
-  assert.equal(feedProduct('https://shop.example.invalid',{...item,metaApproved:false},item.cloudinaryImages,'meta'),null);
+  assert.equal(feedProduct('https://shop.example.invalid',{...item,metaApproved:false},item.cloudinaryImages,'meta')?.id,'PD1');
   assert.equal(feedProduct('https://shop.example.invalid',{...item,productType:'otc'},item.cloudinaryImages,'meta'),null);
   assert.ok(feedIssues(item,'google',[]).includes('Public HTTPS product image'));
 });
@@ -71,12 +71,16 @@ test('pagination is self-canonical while search/filter and invalid pagination re
 
 test('production feed response is gated, paginated and fails closed on outages, duplicate IDs and invalid cursors',async()=>{
   const {catalogFeedResponse}=await import('../apps/web/src/lib/catalog/feed-response');
-  const config={production:true,enabled:true,checkoutEnabled:true,origin:'https://shop.example.invalid'};
+  const config={production:true,enabled:true,metaEnabled:true,checkoutEnabled:true,origin:'https://shop.example.invalid'};
   const image=()=>item.cloudinaryImages;
   const page=async()=>({products:[item],nextCursor:null,storeOpen:true,policyReady:true});
   const google=await catalogFeedResponse('google.xml',config,page,image);assert.equal(google.status,200);assert.ok((await google.text()).includes('<g:price>10.50 AED</g:price>'));
   const meta=await catalogFeedResponse('meta.csv',config,page,image);assert.equal(meta.status,200);assert.ok((await meta.text()).includes('"in stock"'));assert.equal(meta.headers.get('Cache-Control'),'no-store');
   for(const patch of [{production:false},{enabled:false},{checkoutEnabled:false}])assert.equal((await catalogFeedResponse('google.xml',{...config,...patch},page,image)).status,404);
+  // Meta has its own switch: the Google one does not open it, and closing Meta leaves Google open.
+  for(const patch of [{production:false},{metaEnabled:false},{checkoutEnabled:false},{enabled:true,metaEnabled:undefined}])assert.equal((await catalogFeedResponse('meta.csv',{...config,...patch},page,image)).status,404);
+  assert.equal((await catalogFeedResponse('google.xml',{...config,metaEnabled:false},page,image)).status,200);
+  assert.equal((await catalogFeedResponse('meta.csv',{...config,enabled:false},page,image)).status,200);
   assert.equal((await catalogFeedResponse('other.xml',config,page,image)).status,404);
   assert.equal((await catalogFeedResponse('google.xml',config,async()=>{throw new Error('Private upstream detail');},image)).status,503);
   assert.equal((await catalogFeedResponse('google.xml',config,async()=>({...await page(),storeOpen:false}),image)).status,503);

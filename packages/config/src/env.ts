@@ -72,6 +72,8 @@ export function readWebEnvironment(source: EnvironmentSource) {
     // Anything else, including a mistyped value, keeps the basic mode: nothing reaches Google without permission.
     GA4_CONSENT_MODE: z.enum(['basic', 'advanced']).catch('basic'),
     CATALOG_FEEDS_ENABLED: z.enum(['true','false']).default('false').transform(value=>value==='true'),
+    // The Meta (Facebook and Instagram) catalogue feed has its own switch, so it can be opened without re-opening the Google one.
+    META_FEED_ENABLED: z.enum(['true','false']).default('false').transform(value=>value==='true'),
     STRIPE_TEST_ENABLED: z.enum(['true','false']).default('false').transform(value=>value==='true'),
     CHECKOUT_ENABLED: z.enum(['true', 'false']).default('false').transform(value => value === 'true'),
     // Switch on only after the API that accepts the field is deployed.
@@ -96,6 +98,7 @@ export function readWebEnvironment(source: EnvironmentSource) {
     API_ORIGIN: source.API_ORIGIN ?? (shared.APP_ENV === 'development' ? 'http://127.0.0.1:4000' : undefined),
     GOOGLE_SITE_VERIFICATION: source.GOOGLE_SITE_VERIFICATION,
     CATALOG_FEEDS_ENABLED: source.CATALOG_FEEDS_ENABLED,
+    META_FEED_ENABLED: source.META_FEED_ENABLED,
     STRIPE_TEST_ENABLED: shared.APP_ENV === 'production' ? 'false' : source.STRIPE_TEST_ENABLED,
     CHECKOUT_ENABLED: source.CHECKOUT_ENABLED,
     ORDER_ATTRIBUTION_ENABLED: source.ORDER_ATTRIBUTION_ENABLED,
