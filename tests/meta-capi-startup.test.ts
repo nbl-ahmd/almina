@@ -10,7 +10,7 @@ const env = { META_CAPI_ENABLED: 'true', META_PIXEL_ID: '1211709261204777', META
 test('start-up does nothing while off, and unusable settings log one line without revealing a value', async () => {
   const never = async () => { assert.fail('The database must not be touched'); };
   assert.equal(await startMetaCapi(never, {}), undefined);
-  assert.equal(await startMetaCapi(never, { META_CAPI_ENABLED: 'false', ...env }), undefined);
+  assert.equal(await startMetaCapi(never, { ...env, META_CAPI_ENABLED: 'false' }), undefined);
   const lines: string[] = [], original = console.error; console.error = (value: unknown) => { lines.push(String(value)); };
   try { assert.equal(await startMetaCapi(never, { ...env, META_CAPI_ACCESS_TOKEN: 'short' }), undefined); } finally { console.error = original; }
   assert.equal(lines.length, 1); assert.doesNotMatch(lines[0]!, /SYNTHETIC|short/);
