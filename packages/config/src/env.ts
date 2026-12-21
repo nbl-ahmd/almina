@@ -71,6 +71,8 @@ export function readWebEnvironment(source: EnvironmentSource) {
     // `advanced`: before permission (and after a refusal) Google gets cookieless, permission-free pings instead of nothing.
     // Anything else, including a mistyped value, keeps the basic mode: nothing reaches Google without permission.
     GA4_CONSENT_MODE: z.enum(['basic', 'advanced']).catch('basic'),
+    // Meta Pixel (dataset) ID. Unset keeps the pixel off. It loads only beside PostHog and only with the shopper's permission.
+    META_PIXEL_ID: z.string().regex(/^\d{8,20}$/).optional().catch(undefined),
     CATALOG_FEEDS_ENABLED: z.enum(['true','false']).default('false').transform(value=>value==='true'),
     // The Meta (Facebook and Instagram) catalogue feed has its own switch, so it can be opened without re-opening the Google one.
     META_FEED_ENABLED: z.enum(['true','false']).default('false').transform(value=>value==='true'),
@@ -109,6 +111,7 @@ export function readWebEnvironment(source: EnvironmentSource) {
     POSTHOG_COOKIELESS_ENABLED: source.POSTHOG_COOKIELESS_ENABLED,
     GA4_MEASUREMENT_ID: source.GA4_MEASUREMENT_ID,
     GA4_CONSENT_MODE: source.GA4_CONSENT_MODE,
+    META_PIXEL_ID: source.META_PIXEL_ID,
     LEGACY_MEDIA_FALLBACK_ENABLED: source.LEGACY_MEDIA_FALLBACK_ENABLED,
     STOREFRONT_REDIRECTS_VERIFIED: source.STOREFRONT_REDIRECTS_VERIFIED,
     STOREFRONT_PRODUCT_REPLACEMENTS: source.STOREFRONT_PRODUCT_REPLACEMENTS,
