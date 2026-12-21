@@ -5,10 +5,10 @@ import { z } from 'zod';
 import { checkoutInputSchema, quoteInputSchema, quoteDtoSchema, checkoutDtoSchema, apiErrorSchema, stripeCheckoutDtoSchema, stripeStatusInputSchema } from '@almina/contracts';
 import { reverseLocationInputSchema, reverseLocationDtoSchema, deliveryCoverageDtoSchema } from '@almina/contracts';
 import { getWebEnvironment } from './env';
-import { orderSourcePermitted, sendCheckout } from '../attribution/gateway';
+import { metaSignalPermitted, orderSourcePermitted, sendCheckout } from '../attribution/gateway';
 import { revalidateTag } from 'next/cache';
 import { catalogContentTags } from '../catalog/cache-policy';
-import { serverIdentity, visitorIdentity } from '@almina/config/web-identity';
+import { serverIdentity, visitorAgentHeader, visitorIdentity } from '@almina/config/web-identity';
 
 const headers = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' };
 const checkout = checkoutInputSchema.extend({ acceptedQuoteHash: z.string().regex(/^[a-f0-9]{64}$/) });
@@ -42,13 +42,17 @@ export async function checkoutRequest(request: Request, quoteOnly: boolean | 'lo
     if(!quoteOnly&&'searchAttribution' in parsed.data&&(request.headers.get('x-search-consent')!=='1'||request.headers.get('sec-gpc')==='1'||request.headers.get('dnt')==='1'))delete parsed.data.searchAttribution;
     // Applies to cash/card-on-delivery and card checkout alike; quote and location requests never carry the field.
     if('marketingAttribution' in parsed.data&&!orderSourcePermitted(request.headers,env.ORDER_ATTRIBUTION_ENABLED))delete parsed.data.marketingAttribution;
+    // Server-side Meta purchase: the block is dropped unless the switch is on and the request shows no privacy signal; a quote or location call never carries it.
+    const metaForwarded = 'metaSignal' in parsed.data && !!parsed.data.metaSignal && metaSignalPermitted(request.headers, env.META_SERVER_EVENTS_ENABLED && !!env.META_PIXEL_ID);
+    if ('metaSignal' in parsed.data && !metaForwarded) delete parsed.data.metaSignal;
+    const shopperAgent = metaForwarded ? request.headers.get('user-agent')?.slice(0, 400) : undefined;
     const customerName=env.APP_ENV==='development'?'almina_customer':'__Host-almina_customer';
     const customerCookies=(await cookies()).getAll(customerName);
     const customerToken=customerCookies.length===1&&/^[A-Za-z0-9_-]{43}$/.test(customerCookies[0]!.value)?customerCookies[0]!.value:null;
     const target = new URL(stripeAction ? '/api/v1/payments/stripe/'+stripeAction : locationOnly ? (coverageOnly ? '/api/v1/checkout/coverage' : '/api/v1/checkout/location') : quoteRequest ? '/api/v1/checkout/quote' : '/api/v1/checkout', env.API_ORIGIN);
     const result = await sendCheckout(parsed.data, data => fetch(target, {
       method: 'POST', cache: 'no-store', redirect: 'error', credentials: 'omit',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Origin: env.WEB_ORIGIN, 'X-CSRF-Protection': '1', ...(customerToken?{Cookie:customerName+'='+customerToken}:{}), ...visitorIdentity(request.headers) },
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Origin: env.WEB_ORIGIN, 'X-CSRF-Protection': '1', ...(customerToken?{Cookie:customerName+'='+customerToken}:{}), ...visitorIdentity(request.headers), ...(shopperAgent ? { [visitorAgentHeader]: shopperAgent } : {}) },
       body: JSON.stringify(data), signal: AbortSignal.timeout(15000),
     }));
     const body: unknown = await result.json();

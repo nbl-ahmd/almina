@@ -42,7 +42,7 @@ export function StripeReturn({locale,cancelled,returned=false,testMode=true,goog
     const confirmed=stripeCheckoutDtoSchema.parse(await sendCheckoutRequest('/api/checkout/stripe/'+(cancel?'cancel':'status'),{idempotencyKey:pending.idempotencyKey}));
     if(!confirmed.testMode&&confirmed.paymentReceived){try{await reconcilePaidCart(confirmed.orderId,confirmed.totals.lines);}catch{/* Payment success is durable even if browser cart storage fails. */}}
     if (!confirmed.testMode && confirmed.paymentReceived && confirmed.totals.coupon?.code === readCoupon()) saveCoupon('');
-    if (!confirmed.testMode && confirmed.state === 'paid' && confirmed.paymentReceived) trackCardPurchase(confirmed.orderId, confirmed.totals);
+    if (!confirmed.testMode && confirmed.state === 'paid' && confirmed.paymentReceived) trackCardPurchase(confirmed.orderId, confirmed.totals, pending.metaSignal?.eventId);
     if (!confirmed.testMode && confirmed.state==='paid' && confirmed.paymentReceived && confirmed.createdAt) setReviewReceipt({orderId:confirmed.orderId,email:pending.customer.email,createdAt:confirmed.createdAt,deliveryCountry:'AE'}); else setReviewReceipt(null);
     if(confirmed.paymentReceived)markPaid(pending);
     setPayment(confirmed);setProblem(null);

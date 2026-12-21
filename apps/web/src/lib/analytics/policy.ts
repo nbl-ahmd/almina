@@ -2,7 +2,7 @@
  *  The sanitizer denies by default: a property or event that is not listed here is never sent. */
 import { validCampaignTag as campaignTag } from '@almina/contracts/marketing-attribution';
 
-export type AnalyticsConfig = { key: string; host: string; cookieless: boolean; ga4?: string | undefined; ga4Advanced?: boolean | undefined; meta?: string | undefined };
+export type AnalyticsConfig = { key: string; host: string; cookieless: boolean; ga4?: string | undefined; ga4Advanced?: boolean | undefined; meta?: string | undefined; metaServer?: boolean | undefined };
 /** What Google may receive: `granted` with permission; `denied` is consent mode's cookieless ping (no cookies, no names);
  *  `off` sends nothing. */
 export type GoogleMode = 'granted' | 'denied' | 'off';

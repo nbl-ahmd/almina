@@ -7,7 +7,7 @@ import { DeliveryPinPicker } from './delivery-pin-picker';
 import type { DeliveryPoint } from '@almina/contracts';
 import {searchAttributions,reportSearchEvent} from '../lib/search/attribution';
 import { orderSource } from '../lib/attribution/order-source';
-import { track } from '../lib/analytics/client';
+import { track, metaSignalForOrder } from '../lib/analytics/client';
 import { clearPending, readPending, saveDraft, savePending, takeDraft, wasPaid } from '../lib/checkout/pending';
 import { CheckoutFailure, sendCheckoutRequest as send } from '../lib/checkout/send';
 import { Input } from './ui/input';
@@ -398,8 +398,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
           setReviewed(null); throw new InputError('CART_CHANGED');
         }
         const attribution=searchAttributions().filter(row=>current.items.some(item=>item.productId===row.productId));
-        const marketingAttribution = orderSource();
-        input = { ...current,...(attribution.length?{searchAttribution:attribution}:{}),...(marketingAttribution?{marketingAttribution}:{}), ...(optIn.email||optIn.whatsapp?{marketingConsent:optIn}:{}), acceptedQuoteHash: reviewed!.quoteHash, idempotencyKey: crypto.randomUUID() };
+        const marketingAttribution = orderSource(), metaSignal = metaSignalForOrder();
+        input = { ...current,...(attribution.length?{searchAttribution:attribution}:{}),...(marketingAttribution?{marketingAttribution}:{}),...(metaSignal?{metaSignal}:{}), ...(optIn.email||optIn.whatsapp?{marketingConsent:optIn}:{}), acceptedQuoteHash: reviewed!.quoteHash, idempotencyKey: crypto.randomUUID() };
         // Persist exact intent before any submission. Failed storage means no order request.
         savePending(input);
         setAttempt(input);
@@ -418,7 +418,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       setReceipt({ lines: (reviewed?.quote.lines ?? []).map(line => ({ productId: line.productId, name: line.name, variantLabel: line.variantLabel, quantity: line.quantity, lineTotalMinor: line.lineTotalMinor, image: basket.find(item => item.id === line.productId)?.image ?? '/product-placeholder.svg' })),
         address: `${input.customer.address}, ${input.customer.city}`, payment: input.customer.payment, minutes: reviewed?.quote.delivery?.estimatedMinutes, customerName: input.customer.name });
       setResult(committed); setCelebrating(true); setAttempt(null); setReviewed(null);
-      recordCommerceEvent('checkout_confirmed',undefined,purchaseDetails(committed.totals,input.customer.payment,committed.orderId));
+      recordCommerceEvent('checkout_confirmed',undefined,purchaseDetails(committed.totals,input.customer.payment,committed.orderId,input.metaSignal?.eventId));
       clearPending();
       try {
         const purchased = new Map(input.items.map(item => [item.productId, item.quantity]));
