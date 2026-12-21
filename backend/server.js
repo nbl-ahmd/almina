@@ -22,7 +22,7 @@ const io = require('socket.io')(server, { cors: { origin: origins, credentials: 
   allowRequest: (req, callback) => callback(null, origins.includes(req.headers.origin)) });
 app.locals.localWrites = localWrites;
 app.locals.io = secureRealtime(io, app.locals.auth, origins, development);
-let stripeWorker, worker, staffEmailWorker, pushWorker, reminderWorker, reviewWorker, campaignWorker, searchWorker, merchantWorker, alertWorker, wake;
+let stripeWorker, worker, staffEmailWorker, pushWorker, fcmWorker, reminderWorker, reviewWorker, campaignWorker, searchWorker, merchantWorker, alertWorker, wake;
 let shutdown;
 database.connect().then(async () => {
   if (app.locals.draining) return database.close();
@@ -37,7 +37,8 @@ database.connect().then(async () => {
   wake = domain.createOutboxWake(() => database.getDb(), { log: message => console.warn(message), local: localWrites });
   alertWorker=domain.staffAlertWorker(()=>database.getDb(),()=>console.error(JSON.stringify({level:'error',service:'api',event:'staff_alert_failed'})),{ wake, local: localWrites });
   pushWorker = await require('./integrations/push.cjs').startStaffPush(async () => database.getDb(), process.env, { wake });
-  if (app.locals.draining) { await alertWorker?.stop(); await pushWorker?.stop(); await wake?.shutdown(); return database.close(); }
+  fcmWorker = await require('./integrations/fcm.cjs').startFcmPush(async () => database.getDb(), process.env, { wake }); // Android app alerts; never throws, off by default
+  if (app.locals.draining) { await alertWorker?.stop(); await pushWorker?.stop(); await fcmWorker?.stop(); await wake?.shutdown(); return database.close(); }
   if (process.env.EMAIL_PROVIDER === 'resend') await domain.prepareEmailStorage(database.getDb());
   worker = require('./commerce/outbox.cjs').startOrderOutbox(async () => database.getDb(), { wake });
   // Safety net: the shop inbox hears about every new order even if push, WhatsApp or the console are down.
@@ -56,7 +57,7 @@ database.connect().then(async () => {
   server.listen(runtime.port, development ? '127.0.0.1' : undefined, () => console.log('Express API listening'));
 }).catch(async () => {
   if (!app.locals.draining) { console.error('API initialization failed'); process.exitCode = 1; }
-  await alertWorker?.stop(); await reviewWorker?.stop(); await merchantWorker?.stop(); await stripeWorker?.stop(); await searchWorker?.stop(); await pushWorker?.stop(); await wake?.shutdown(); await database.close();
+  await alertWorker?.stop(); await reviewWorker?.stop(); await merchantWorker?.stop(); await stripeWorker?.stop(); await searchWorker?.stop(); await pushWorker?.stop(); await fcmWorker?.stop(); await wake?.shutdown(); await database.close();
 });
 server.requestTimeout = 15000;
 server.headersTimeout = 10000;
@@ -73,7 +74,7 @@ function stop() {
       io.close(() => resolve());
       server.closeIdleConnections();
     }),
-    stopWorkers: async () => { await Promise.all([staffEmailWorker?.stop(), alertWorker?.stop(),merchantWorker?.stop(), stripeWorker?.stop(), worker?.stop(), pushWorker?.stop(), wake?.shutdown(), reminderWorker?.stop(), reviewWorker?.stop(), campaignWorker?.stop(), searchWorker?.stop()]); },
+    stopWorkers: async () => { await Promise.all([staffEmailWorker?.stop(), alertWorker?.stop(),merchantWorker?.stop(), stripeWorker?.stop(), worker?.stop(), pushWorker?.stop(), fcmWorker?.stop(), wake?.shutdown(), reminderWorker?.stop(), reviewWorker?.stop(), campaignWorker?.stop(), searchWorker?.stop()]); },
     closeDatabase: async () => { await database.close(); },
     forceConnections: () => { io.disconnectSockets(true); server.closeAllConnections(); },
   }).catch(() => { console.error('Retained shutdown deadline failed'); process.exit(1); });

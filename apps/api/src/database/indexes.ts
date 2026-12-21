@@ -72,8 +72,10 @@ export const indexPlan: Readonly<Record<string, readonly IndexDescription[]>> = 
   branch_inventory:[{name:'branch_product_unique_v1',key:{branchId:1,productId:1},unique:true}],
   delivery_audit:[{name:'delivery_history_v1',key:{at:-1}}],
   order_outbox: [{name:'staff_alert_job_claim',key:{inAppState:1,createdAt:1,_id:1}},{ name: 'commerce_outbox_claim', key: { state: 1, leaseUntil: 1, createdAt: 1 } },
-    { name: 'staff_push_job_claim', key: { createdAt: 1, pushState: 1, pushLeaseUntil: 1, pushNextAttemptAt: 1 } }],
+    { name: 'staff_push_job_claim', key: { createdAt: 1, pushState: 1, pushLeaseUntil: 1, pushNextAttemptAt: 1 } },
+    { name: 'staff_fcm_job_claim', key: { createdAt: 1, fcmState: 1, fcmLeaseUntil: 1, fcmNextAttemptAt: 1 } }],
   staff_push_deliveries: [{ name: 'staff_push_review', key: { state: 1, createdAt: 1 } }],
+  staff_device_deliveries: [{ name: 'staff_device_delivery_review', key: { state: 1, createdAt: 1 } }],
   catalog_search_terms:[{name:'search_token_prefix',key:{terms:1}}],
   product_reviews:[{name:'product_approved_reviews',key:{productId:1,moderation:1,createdAt:-1}},{name:'review_moderation_queue',key:{moderation:1,createdAt:1}}],
   // Post-dispatch Google review requests: the due queue, the stop-link lookup and the 90-day repeat check.
