@@ -103,15 +103,18 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const google4 = Boolean(analyticsOrigin && environment.GA4_MEASUREMENT_ID);
   const ga4Connections = google4 ? ' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com' : '';
   const ga4Images = google4 ? ' https://*.google-analytics.com https://www.googletagmanager.com' : '';
+  const metaPixel = Boolean(analyticsOrigin && environment.META_PIXEL_ID);
+  const metaConnections = metaPixel ? ' https://www.facebook.com https://connect.facebook.net' : '';
+  const metaImages = metaPixel ? ' https://www.facebook.com' : '';
   const frameOrigins = [...(signInPage ? ['https://accounts.google.com'] : []), ...(googlePage ? ['https://www.google.com', 'https://apis.google.com'] : [])];
   const policy = [
     "default-src 'self'",
     // A nonce or 'strict-dynamic' makes browsers ignore 'unsafe-inline', so the cacheable policy has neither.
-    scriptPolicy(nonce, development, [...(google4 ? ['https://www.googletagmanager.com'] : []), ...(googlePage ? ['https://apis.google.com', 'https://www.google.com', 'https://www.gstatic.com'] : [])]),
+    scriptPolicy(nonce, development, [...(google4 ? ['https://www.googletagmanager.com'] : []), ...(metaPixel ? ['https://connect.facebook.net'] : []), ...(googlePage ? ['https://apis.google.com', 'https://www.google.com', 'https://www.gstatic.com'] : [])]),
     stylesheetPolicy(nonce, environment.APP_ENV, process.env.NODE_ENV, pathname === '/admin/marketing', true)+(signInPage?' https://accounts.google.com/gsi/style':''),
     "style-src-attr 'unsafe-inline'", // next/image uses generated style attributes; scripts retain strict nonces.
-    `img-src 'self' data: blob: https://tile.openstreetmap.org https://cdn.alminapharmacy.com ${apiMediaOrigin}${environment.CLOUDINARY_CLOUD_NAME ? ` https://res.cloudinary.com/${environment.CLOUDINARY_CLOUD_NAME}/image/upload/` : ''}${ga4Images}`,
-    "font-src 'self'", ...(adminPage ? ["worker-src 'self'"] : []), ...(frameOrigins.length ? [`frame-src ${frameOrigins.join(' ')}`] : []), `connect-src 'self'${adminPage ? ` ${apiMediaOrigin}${environment.CLOUDINARY_CLOUD_NAME ? ' https://api.cloudinary.com' : ''}` : ''}${googleConnections}${analyticsOrigin}${ga4Connections}${signInPage?' https://accounts.google.com':''}${development ? ' ws://localhost:* ws://127.0.0.1:*' : ''}`,
+    `img-src 'self' data: blob: https://tile.openstreetmap.org https://cdn.alminapharmacy.com ${apiMediaOrigin}${environment.CLOUDINARY_CLOUD_NAME ? ` https://res.cloudinary.com/${environment.CLOUDINARY_CLOUD_NAME}/image/upload/` : ''}${ga4Images}${metaImages}`,
+    "font-src 'self'", ...(adminPage ? ["worker-src 'self'"] : []), ...(frameOrigins.length ? [`frame-src ${frameOrigins.join(' ')}`] : []), `connect-src 'self'${adminPage ? ` ${apiMediaOrigin}${environment.CLOUDINARY_CLOUD_NAME ? ' https://api.cloudinary.com' : ''}` : ''}${googleConnections}${analyticsOrigin}${ga4Connections}${metaConnections}${signInPage?' https://accounts.google.com':''}${development ? ' ws://localhost:* ws://127.0.0.1:*' : ''}`,
     "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
     ...(process.env.APP_ENV === 'production' || process.env.APP_ENV === 'staging' ? ['upgrade-insecure-requests'] : []),
   ].join('; ');

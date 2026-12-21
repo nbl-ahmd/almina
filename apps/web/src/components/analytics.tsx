@@ -25,13 +25,13 @@ export function Analytics({ config, locale = 'en', orderSource = false, searchRe
   // Optional cookies start off: nothing is chosen for the shopper.
   const [wanted, setWanted] = useState(false);
   const counted = useRef<string | null>(null);
-  const { key, host, cookieless, ga4, ga4Advanced = false } = config;
+  const { key, host, cookieless, ga4, ga4Advanced = false, meta } = config;
   useReportWebVitals(reportVital);
   useEffect(() => {
     const synchronize = () => {
       // Staff and test devices count as a privacy block: nothing is sent and no question is asked.
       const choice = usageChoice(), blocked = privacyBlocked() || internalDevice();
-      configureAnalytics({ key, host, cookieless, ga4, ga4Advanced }, analyticsMode(choice, blocked, cookieless), googleMode(choice, blocked, ga4Advanced));
+      configureAnalytics({ key, host, cookieless, ga4, ga4Advanced, meta }, analyticsMode(choice, blocked, cookieless), googleMode(choice, blocked, ga4Advanced));
       setAsk(!blocked && shownChoice(orderSource) === 'unset');
     };
     const storage = (event: StorageEvent) => { if (event.key === consentKey || event.key === orderSourceConsentKey || event.key === null) synchronize(); };
@@ -39,7 +39,7 @@ export function Analytics({ config, locale = 'en', orderSource = false, searchRe
     window.addEventListener('storage', storage);
     window.addEventListener('almina-usage-change', synchronize);
     return () => { window.removeEventListener('storage', storage); window.removeEventListener('almina-usage-change', synchronize); };
-  }, [key, host, cookieless, ga4, ga4Advanced, orderSource]);
+  }, [key, host, cookieless, ga4, ga4Advanced, meta, orderSource]);
   useEffect(() => {
     if (counted.current === pathname) return;
     counted.current = pathname;

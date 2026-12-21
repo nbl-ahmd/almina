@@ -2,7 +2,7 @@
  *  The sanitizer denies by default: a property or event that is not listed here is never sent. */
 import { validCampaignTag as campaignTag } from '@almina/contracts/marketing-attribution';
 
-export type AnalyticsConfig = { key: string; host: string; cookieless: boolean; ga4?: string | undefined; ga4Advanced?: boolean | undefined };
+export type AnalyticsConfig = { key: string; host: string; cookieless: boolean; ga4?: string | undefined; ga4Advanced?: boolean | undefined; meta?: string | undefined };
 /** What Google may receive: `granted` with permission; `denied` is consent mode's cookieless ping (no cookies, no names);
  *  `off` sends nothing. */
 export type GoogleMode = 'granted' | 'denied' | 'off';
@@ -99,7 +99,7 @@ const flag = (value: unknown) => typeof value === 'boolean' ? value : undefined;
 /** The shop's own event properties. */
 const shopKeys: Record<string, (value: unknown) => unknown> = {
   product_id: matching(/^[a-fA-F0-9]{24}$/), product_name: text(200), product_category: text(100), product_brand: text(100),
-  price_aed: amount, quantity: amount, value_aed: amount, item_count: amount, position: amount,
+  catalog_id: matching(/^[A-Za-z0-9_-]{1,80}$/), price_aed: amount, quantity: amount, value_aed: amount, item_count: amount, position: amount,
   payment_method: matching(/^[a-z_]{1,20}$/), error_code: matching(/^[A-Z_]{1,40}$/), campaign: matching(/^[a-z0-9-]{1,100}$/),
   channel: matching(/^(phone|whatsapp|email)$/),
   // Where the shopper was stopped and the words of the address they came to (letters, digits and spaces, 60 at most): the owner sees which
@@ -154,7 +154,7 @@ export function sanitizeCapture<T extends Capture>(capture: T | null, origin: st
   return result as T;
 }
 
-export type ProductSignal = { product_id: string; product_name: string; product_category: string; product_brand?: string; price_aed: number; product_otc?: boolean };
+export type ProductSignal = { product_id: string; catalog_id?: string; product_name: string; product_category: string; product_brand?: string; price_aed: number; product_otc?: boolean };
 
 /** The shopper's search words, or nothing when they could hold a phone, email or ID number. Medicine names are kept (owner decision, 6 Dec 2026). */
 export function searchTerm(value: unknown): string | undefined {
@@ -166,9 +166,9 @@ export function searchTerm(value: unknown): string | undefined {
 
 /** Every product is named (owner decision, 6 Dec 2026), prescription medicines included. `product_otc` marks the ones that are not plain
  *  general-sale goods: they are named only with permission, never in anonymous counts. */
-export function productSignal(product: { _id: string; name: string; productType?: string | undefined; brand?: string | undefined; familyBrand?: string | undefined; category: { name: string } }, price: number): ProductSignal | undefined {
+export function productSignal(product: { _id: string; product_id?: string | undefined; name: string; productType?: string | undefined; brand?: string | undefined; familyBrand?: string | undefined; category: { name: string } }, price: number): ProductSignal | undefined {
   const brand = (product.brand || product.familyBrand)?.slice(0, 100);
-  return { product_id: product._id, product_name: product.name.slice(0, 200), product_category: product.category.name.slice(0, 100),
+  return { product_id: product._id, ...(product.product_id ? { catalog_id: product.product_id } : {}), product_name: product.name.slice(0, 200), product_category: product.category.name.slice(0, 100),
     ...(brand ? { product_brand: brand } : {}), price_aed: price, ...(product.productType !== 'general' ? { product_otc: true } : {}) };
 }
 
@@ -183,7 +183,7 @@ export function withoutPermission<T extends Capture>(capture: T | null): T | nul
   const properties = { ...capture.properties };
   delete properties.search_term;
   for (const [key, value] of Object.entries(properties)) if (addressKey.test(key) && typeof value === 'string') properties[key] = withoutProductAddress(value);
-  if (properties.product_otc) for (const key of ['product_otc', 'product_id', 'product_name', 'product_category', 'product_brand', 'price_aed']) delete properties[key];
+  if (properties.product_otc) for (const key of ['product_otc', 'product_id', 'catalog_id', 'product_name', 'product_category', 'product_brand', 'price_aed']) delete properties[key];
   return { ...capture, properties };
 }
 

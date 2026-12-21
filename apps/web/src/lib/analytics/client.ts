@@ -1,5 +1,6 @@
 import type { PostHog, PostHogConfig } from 'posthog-js/dist/module.full.no-external';
 import { denyGa4, sendGa4, stopGa4 } from './ga4';
+import { sendMeta, stopMeta } from './meta';
 import { sanitizeCapture, withoutPermission, type AnalyticsConfig, type AnalyticsMode, type GoogleMode } from './policy';
 
 /** The only module that touches the analytics SDK. It is downloaded after the page is idle, and only when something may be sent.
@@ -60,6 +61,7 @@ function load(kind: Active, settings: AnalyticsConfig) {
 
 function send(event: string, properties: Properties) {
   sendToGoogle(event, properties);
+  sendToMeta(event, properties);
   sendToPostHog(event, properties);
 }
 
@@ -73,6 +75,15 @@ function sendToPostHog(event: string, properties: Properties) {
 function sendToGoogle(event: string, properties: Properties) {
   if (!config?.ga4 || google === 'off' || privacySignal()) return;
   try { sendGa4(config.ga4, event, properties, google === 'granted'); } catch { /* Measurement is optional. */ }
+}
+
+/** Meta gets events only with the shopper's permission, never as an anonymous or cookieless ping. */
+function sendToMeta(event: string, properties: Properties) {
+  if (!config?.meta || mode !== 'full' || privacySignal()) return;
+  try {
+    const safe = sanitizeCapture({ event, properties }, window.location.origin);
+    if (safe) sendMeta(config.meta, event, safe.properties, window.location.pathname);
+  } catch { /* Measurement is optional. */ }
 }
 
 export function track(event: string, properties: Properties = {}) {
@@ -102,6 +113,7 @@ export function configureAnalytics(settings: AnalyticsConfig, next: AnalyticsMod
     }
     // A visitor who declined earlier must not keep identifiers from an earlier permission.
     if (next !== 'full' && !clients.full) forgetDevice();
+    if (next !== 'full' || privacySignal()) stopMeta();
     if (nextGoogle === 'off') stopGa4();
     else if (nextGoogle === 'denied') denyGa4();
   } catch { /* Storage may be unavailable. */ }
@@ -114,6 +126,7 @@ export function configureAnalytics(settings: AnalyticsConfig, next: AnalyticsMod
   const here = { $current_url: window.location.href, $pathname: window.location.pathname };
   if (previous === 'off' && next === 'full') sendToPostHog('$pageview', here);
   if (previousGoogle === 'off' && nextGoogle === 'granted') sendToGoogle('$pageview', here);
+  if (previous !== 'full' && next === 'full') sendToMeta('$pageview', here);
 }
 
 /** Screens that show a person's own details are never replayed; everything else is, with inputs masked, once permission is given. */
