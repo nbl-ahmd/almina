@@ -25,6 +25,7 @@ import { adjustOrder } from './adjustment.js';
 import { effectiveOrder } from './effective.js';
 import { queueCustomerUpdate } from './customer-updates.js';
 import { requestCancellation, declineCancellation } from './cancellation.js';
+import { metaCapiEnabled } from '../notifications/meta-purchase.js';
 
 const options = { maxTimeMS: 3000 };
 export function quoteHash(quote: Quote) {
@@ -179,7 +180,7 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
       const db = await getDb(), build = () => quoteFrom(db, input,undefined,customerId,wholesale);
       return input.couponCode && customerId && !wholesale ? guardCouponAttempts(db, customerId, build) : build();
     },
-    async checkout(raw: unknown,customerId?:string,wholesale?:WholesaleCustomer, stripeReservation?: {sessionId:string; attemptId:string; expiresAt:Date; testMode?:boolean}) {
+    async checkout(raw: unknown,customerId?:string,wholesale?:WholesaleCustomer, stripeReservation?: {sessionId:string; attemptId:string; expiresAt:Date; testMode?:boolean}, requestContext?: { ip?: string | undefined; userAgent?: string | undefined }) {
       const input = parse(checkoutInputSchema, raw);
       if (input.couponCode && !input.acceptedQuoteHash) throw new HttpError(400, 'INVALID_REQUEST');
       if (input.customer.payment === 'stripe' && (!stripeReservation || wholesale || input.voucherCode)) throw new HttpError(400, 'INVALID_REQUEST');
@@ -267,6 +268,17 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
           outcome = checkoutResult(order, false);
         }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' }, readPreference: 'primary', maxCommitTimeMS: 5000 });
         if (!outcome) throw new HttpError(503, 'COMMERCE_UNAVAILABLE');
+        // Server-side Meta purchase: only for a shopper who allowed analytics (the browser attaches the block), only retail, only while switched on.
+        // After the commit and best-effort, in its own collection, so it can never fail or alter an order. A card order waits there until paid.
+        if (!outcome.replayed && !wholesale && input.metaSignal && metaCapiEnabled()) {
+          try {
+            const created = new Date();
+            await db.collection<Document & { _id: string }>('meta_purchase_jobs').insertOne({ _id: `meta:${outcome.id}`, orderId: new ObjectId(outcome.id),
+              eventId: input.metaSignal.eventId, ...(input.metaSignal.fbp ? { fbp: input.metaSignal.fbp } : {}), ...(input.metaSignal.fbc ? { fbc: input.metaSignal.fbc } : {}),
+              ...(requestContext?.ip ? { ip: requestContext.ip } : {}), ...(requestContext?.userAgent ? { userAgent: requestContext.userAgent.slice(0, 400) } : {}),
+              state: 'pending', attempts: 0, createdAt: created, expiresAt: new Date(created.getTime() + 8 * 86400000) });
+          } catch { /* Reporting only: the order stands without it. */ }
+        }
         // Opt-ins ticked at checkout. After the commit and best-effort: a consent write can never fail or undo a placed order,
         // and a replay records nothing twice.
         if (!outcome.replayed && !wholesale && input.marketingConsent && (input.marketingConsent.email || input.marketingConsent.whatsapp)) {
