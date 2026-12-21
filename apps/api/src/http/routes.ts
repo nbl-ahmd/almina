@@ -19,6 +19,7 @@ import { installSearchRoutes } from '../modules/search/routes.js';
 import type { SearchDiagnostic } from '../modules/search/search-types.js';
 import {installMarketingRoutes} from '../modules/marketing/routes.js';
 import { installDeviceRoutes } from '../modules/devices/routes.js';
+import { androidAppEnabled, disableUserDevices } from '../modules/devices/repository.js';
 import { resolveLegacyMapping,legacyPath } from '../modules/media/legacy-migration.js';
 import { installWholesaleRoutes } from '../modules/wholesale/routes.js';
 import { homepageCampaigns, reviewCampaign } from '../modules/growth/campaigns.js';
@@ -183,6 +184,7 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
     verifyBrowserMutation(req, origins, () => new HttpError(403, 'FORBIDDEN'));
     noBody(req); validate(emptyQuerySchema, req.query);
     await auth.revokeUser(new ObjectId(user.id));
+    if (androidAppEnabled()) await disableUserDevices(await getDb(), new ObjectId(user.id)).catch(() => undefined); // Phones of a revoked session stop ringing; best effort, never fails the sign-out.
     const { maxAge: _maxAge, ...options } = cookieOptions(development);
     void _maxAge;
     res.clearCookie(cookieName(development), options).status(204).end();

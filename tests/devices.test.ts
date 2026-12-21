@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import express from 'express';
+import { createServer } from 'node:http';
+import { createApp } from '../apps/api/src/app';
+import { createLogger } from '@almina/config/logger';
 import { deviceRegisterSchema, deviceHeartbeatSchema, deviceListSchema, storeAccountRouteAllowed } from '@almina/contracts';
 import { accessPolicy, canAccessAdminRoute, projectAdminResponse, upstreamQuery, usesCommerceApi, type Identity } from '../apps/web/src/lib/admin/policy';
 import { installDeviceRoutes } from '../apps/api/src/modules/devices/routes';
@@ -80,4 +83,28 @@ test('flag off: the routes are not installed at all', () => {
   assert.equal(router.stack.length, before);
   installDeviceRoutes(router, async () => { throw new Error('x'); }, [], async () => { throw new Error('x'); }, { ANDROID_APP_ENABLED: 'true' });
   assert.equal(router.stack.length, before + 4);
+});
+
+async function appStatus(enabled: boolean, method: string, path: string, headers: Record<string, string> = {}, payload?: unknown) {
+  const previous = process.env.ANDROID_APP_ENABLED;
+  if (enabled) process.env.ANDROID_APP_ENABLED = 'true'; else delete process.env.ANDROID_APP_ENABLED;
+  const server = createServer(createApp({ database: { mode: 'disabled', checkReadiness: async () => true }, logger: createLogger({ service: 'api', environment: 'development', write: () => undefined }),
+    webOrigin: 'http://localhost:3000' }));
+  if (previous === undefined) delete process.env.ANDROID_APP_ENABLED; else process.env.ANDROID_APP_ENABLED = previous;
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const address = server.address(); assert.ok(address && typeof address !== 'string');
+    const response = await fetch(`http://127.0.0.1:${address.port}${path}`, { method, headers: { ...(payload ? { 'content-type': 'application/json' } : {}), ...headers }, ...(payload ? { body: JSON.stringify(payload) } : {}) });
+    return response.status;
+  } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
+}
+
+test('through the real application: flag off is a 404, flag on is reached and asks for a session', async () => {
+  const headers = { origin: 'http://localhost:3000', 'x-csrf-protection': '1' };
+  for (const [method, path, payload] of [['POST', '/api/v1/admin/devices', good], ['PUT', `/api/v1/admin/devices/${installId}`, { appVersion: '1.0.0', androidVersion: '17', permissions }],
+    ['DELETE', `/api/v1/admin/devices/${installId}`, undefined], ['GET', '/api/v1/admin/devices', undefined]] as const) {
+    assert.equal(await appStatus(false, method, path, headers, payload), 404, 'off ' + method);
+    const on = await appStatus(true, method, path, headers, payload);
+    assert.ok(on === 401 || on === 403, `on ${method} gave ${on}`);
+  }
 });
