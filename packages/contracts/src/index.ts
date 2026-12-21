@@ -44,6 +44,7 @@ export const mongoIdSchema = z.string().regex(/^[a-fA-F0-9]{24}$/);
 
 export * from './api';
 export * from './activity';
+export * from './devices';
 
 export * from './commerce';
 export * from './customer-orders';

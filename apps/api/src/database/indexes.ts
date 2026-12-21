@@ -10,6 +10,7 @@ export const indexPlan: Readonly<Record<string, readonly IndexDescription[]>> = 
     {name:'staff_alert_resolution',key:{kind:1,resolved:1,_id:1}},
     {name:'staff_alert_expiry',key:{expiresAt:1},expireAfterSeconds:0}
   ],
+  staff_devices:[{name:'staff_device_install_unique',key:{installId:1},unique:true},{name:'staff_device_owner',key:{userId:1,disabled:1}},{name:'staff_device_seen',key:{lastSeenAt:1}},{name:'staff_device_token',key:{token:1}}],
   staff_alert_reads:[{name:'staff_alert_read_owner',key:{userId:1,alertId:1},unique:true},{name:'staff_alert_read_expiry',key:{expiresAt:1},expireAfterSeconds:0}],
   growth_activity: [{name:'growth_activity_expiry',key:{expiresAt:1},expireAfterSeconds:0},{name:'growth_activity_period',key:{day:1,event:1}}],
   order_cost_history: [{name:'order_cost_audit',key:{orderId:1,revision:1}}],

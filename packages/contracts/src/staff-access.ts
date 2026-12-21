@@ -8,5 +8,8 @@ export function storeAccountRouteAllowed(method: string, path: string): boolean 
   if (verb === 'GET' && /^(auth\/me|orders(?:\/(?:receiving|events|notification-settings)|\/[a-f0-9]{24})?)$/i.test(route)) return true;
   if (verb === 'POST' && /^(auth\/(logout|logout-all)|orders\/subscribe|orders\/events\/ticket|orders\/[a-f0-9]{24}\/(confirm|pack|adjust))$/i.test(route)) return true;
   if (verb === 'DELETE' && route === 'orders/subscribe') return true;
+  // The Android app registers its phone under the store login too (the alarm is for the people at the counter). Listing stays administrators'.
+  if (/^devices$/.test(route) && verb === 'POST') return true;
+  if (/^devices\/[a-f0-9-]{36}$/.test(route) && (verb === 'PUT' || verb === 'DELETE')) return true;
   return verb === 'PUT' && /^orders\/(?:cancel\/)?[a-f0-9]{24}$/i.test(route);
 }

@@ -217,17 +217,17 @@ Exit: the shell opens the admin on two real devices; root build untouched; no se
 
 PR touches `apps/api`, `packages/contracts`, `apps/web/src/lib/admin/policy.ts`, docs. Nothing user-visible happens with flags unset.
 
-- [ ] Contracts: device registration, heartbeat, release, and device-list schemas (strict) in `packages/contracts`.
-- [ ] `staff_devices` module in `apps/api/src/modules/notifications/` (or a new `devices/` module): register (upsert), heartbeat, remove, list.
-- [ ] Indexes added in `apps/api/src/database/indexes.ts`.
-- [ ] Routes added with the session identity, owner/administrator rules for the list, and the flag check (`ANDROID_APP_ENABLED` off -> `404`).
-- [ ] Gateway policy: rules in `accessPolicy`, `usesCommerceApi`, envelope unwrap in `projectAdminResponse`, and a unit test for each
+- [x] Contracts: device registration, heartbeat and device-list schemas (strict; the release schema comes with Phase 6) in `packages/contracts`.
+- [x] `staff_devices` module in `apps/api/src/modules/notifications/` (or a new `devices/` module): register (upsert), heartbeat, remove, list.
+- [x] Indexes added in `apps/api/src/database/indexes.ts`.
+- [x] Routes added with the session identity, owner/administrator rules for the list, and the flag check (`ANDROID_APP_ENABLED` off -> `404`).
+- [x] Gateway policy: rules in `accessPolicy`, `usesCommerceApi`, envelope unwrap in `projectAdminResponse`, and a unit test for each
       (see 3.5).
-- [ ] When a user is deactivated or signs out everywhere, mark their devices `disabled` (extend the existing deactivation path
+- [x] When a user is deactivated or signs out everywhere, mark their devices `disabled` (extend the existing deactivation path
       carefully; add a test).
-- [ ] Tests: unit tests for schemas; **real-database integration test** for register, refresh, heartbeat, list (no tokens leaked), cap of
+- [x] Tests: unit tests for schemas; **real-database integration test** for register, refresh, heartbeat, list (no tokens leaked), cap of
       15 devices, flag off -> 404; gateway-policy tests. Register new test files in `package.json` (`test:unit` or `test:api`).
-- [ ] `npm run build:commerce`, `npm run test:api`, `npm run test:unit`, lint, typecheck, relevant Playwright admin specs pass.
+- [x] `npm run build:commerce`, `npm run test:api`, `npm run test:unit`, lint, typecheck pass (Playwright admin specs not run: no UI change; run them in CI or before release).
 
 Exit: PR merged with flags unset; production behaviour unchanged (verify the storefront, admin login, orders list, Staff activity).
 
@@ -386,3 +386,4 @@ Exit: pilot signed off by the owner.
 | 2026-12-20 | 1 (scaffold) | `mobile/android-admin/` created: Capacitor 9.2.0 pinned, own lockfile, app id `com.alminapharmacy.admin`, `server.url` + `allowNavigation` locked to the admin host, UA token `AlminaAndroid/1.0.0`, offline page (`errorPath`), brand icons and splash, backups off, cleartext off, `mobile/**` in the root eslint ignore. **Not done:** debug APK and the two-device checks (no JDK or Android SDK on the dev Mac; the owner builds per `mobile/android-admin/README.md`). Plan app id taken as `com.alminapharmacy.admin` (Phase 0 [ASK] not yet confirmed). | Owner builds and tests the debug APK on two devices, then Phase 2 |
 | 2026-12-21 | 1 (build) | Debug APK builds successfully on the dev Mac (Android Studio's bundled JDK 25, SDK 37, Gradle 9.8.2): `app-debug.apk`, 4.9 MB. Two-device checks still pending (no phone connected). | Install on two phones of different brands and run the Phase 1 checks |
 | 2026-12-21 | 1 (device checks) | Samsung Galaxy S23 (Android 17): sign-in, orders, photo upload, rotation, large text, offline page and external links (open in Chrome) pass. Two fixes found by the tests: `MainActivity` now flushes WebView cookies on pause/stop (sign-in did not survive a swipe-away) and handles the hardware back button itself (Capacitor 9 core has none, so back closed the app). **Open:** the same checks on a second phone of a different brand; Phase 0 [ASK] answers. | Second-device test, then Phase 2 |
+| 2026-12-21 | 2 (server groundwork) | Flag-gated device registry added: strict contracts (`packages/contracts/src/devices.ts`), `apps/api/src/modules/devices/` (register upsert, heartbeat, remove, admin list with no tokens), `staff_devices` + 4 additive indexes, gateway rules/unwrap/`usesCommerceApi`, store logins allowed to register their own phone (list stays admin-only), device calls kept out of Staff activity, deactivation disables the person's devices (flag on only). With `ANDROID_APP_ENABLED` unset the routes are not installed (404) and nothing else changes. Tests: `tests/devices.test.ts` (unit/policy) and `tests/devices-integration.test.ts` (real MongoDB). Decisions: password reset does not disable devices (same person, same phone); the app-release route stays in Phase 6; the per-device cap keeps the newest 15 by `lastSeenAt`. Playwright admin specs not run (no UI change). | Owner reviews and merges (flags stay unset), then verifies storefront, admin login, orders list, Staff activity |
