@@ -55,7 +55,7 @@ Sign-out calls `DELETE` first. The code is `apps/web/src/lib/admin/android-shell
 
 - **`google-services.json`** is required for push and is not in git. Download it from the Firebase console (project settings, the Android
   app `com.alminapharmacy.admin`) into `android/app/google-services.json`. Without it the app still builds and runs; push just does nothing.
-- **Alarm sound**: `android/app/src/main/res/raw/order_alarm.wav` is a 12-second high-pitched warble (2.0 to 2.6 kHz, beeping with a short gap) synthesised for this project (no licensing issue). To change
+- **Alarm sound**: `android/app/src/main/res/raw/order_alarm.wav` is a 15-second bell-like ring with a fast flutter (1.8 s on, 0.35 s off, seven times) synthesised for this project; it imitates the style of food-delivery order alarms but copies no existing recording (no licensing issue). To change
   it keep the file name, but note that Android fixes a channel's sound when it is first created: an already-installed app keeps the old
   sound until its channel id changes (a new release) or the app is reinstalled.
 - The shell reports full-screen and battery-exemption state as off until the device health page (Phase 7) measures them.
