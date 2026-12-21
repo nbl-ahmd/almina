@@ -26,3 +26,7 @@ export async function currentAndroidRelease(): Promise<AndroidRelease | null> {
 export async function androidDownload(signedIn: boolean) {
   return androidDownloadDecision({ enabled: androidAppEnabled(), signedIn, source: source() });
 }
+
+import { createReleaseCache } from '../admin/android-release';
+/** The same answer as `currentAndroidRelease`, remembered for a few minutes: for the banner shown on every admin page. */
+export const cachedAndroidRelease = createReleaseCache(currentAndroidRelease);

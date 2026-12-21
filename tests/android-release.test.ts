@@ -77,3 +77,21 @@ test('anything unexpected from GitHub is "not available", never a redirect elsew
   assert.deepEqual(await androidDownloadDecision({ enabled: true, signedIn: true, source, fetchImpl: failing }), { kind: 'unavailable' });
   assert.equal(await latestAndroidRelease({ repository: 'not a repo', token: 'x' }, github().fetchImpl), null);
 });
+
+test('an update is offered only to the app, only when the published version is newer', async () => {
+  const { updateOffer, createReleaseCache } = await import('../apps/web/src/lib/admin/android-release');
+  const newest = { version: '1.1.0', assetId: 1, size: 1, sha256: null, publishedAt: null };
+  assert.equal(updateOffer('1.0.0', newest), '1.1.0');
+  assert.equal(updateOffer('1.1.0', newest), null);
+  assert.equal(updateOffer('1.2.0', newest), null);
+  assert.equal(updateOffer(null, newest), null, 'an ordinary browser never gets the banner');
+  assert.equal(updateOffer('1.0.0', null), null);
+  let clock = 0, calls = 0, fail = false;
+  const cached = createReleaseCache(async () => { calls++; if (fail) throw new Error('down'); return newest; }, () => clock);
+  await Promise.all([cached(), cached(), cached()]);
+  assert.equal(calls, 1, 'simultaneous pages share one lookup');
+  clock = 9 * 60_000; await cached(); assert.equal(calls, 1);
+  clock = 11 * 60_000; fail = true; assert.equal(await cached(), null); assert.equal(calls, 2, 'a failed lookup yields no banner');
+  clock += 30_000; await cached(); assert.equal(calls, 2, 'and is not retried on every page');
+  clock += 40_000; fail = false; assert.equal((await cached())!.version, '1.1.0'); assert.equal(calls, 3);
+});

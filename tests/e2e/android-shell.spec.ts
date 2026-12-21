@@ -26,6 +26,7 @@ test('an ordinary browser makes no device requests and never touches native plug
   await page.waitForTimeout(1500);
   expect(seen).toEqual([]);
   expect(await page.evaluate(() => (window as unknown as { __native: string[] }).__native)).toEqual([]);
+  await expect(page.getByText(/new version of the app/i)).toHaveCount(0);
 });
 
 test('with the app switched off the app page and the download do not exist, even when signed in', async ({ page }) => {
@@ -61,5 +62,6 @@ test.describe('inside the Android app', () => {
     expect(errors).toEqual([]);
     await page.goto(adminOrigin + '/admin/orders');
     await expect(page).toHaveURL(/\/admin\/orders/);
+    await expect(page.getByText(/new version of the app/i)).toHaveCount(0); // No newer release is known here, so no banner.
   });
 });
