@@ -102,3 +102,19 @@ export async function androidDownloadDecision(input: { enabled: boolean; signedI
     return { kind: 'unavailable' };
   }
 }
+
+/** The newer version to offer a phone running the app, or null (ordinary browser, same or newer version, no release known). */
+export function updateOffer(installed: string | null, release: Pick<AndroidRelease, 'version'> | null) {
+  return installed && release && compareVersions(release.version, installed) > 0 ? release.version : null;
+}
+
+/** Remembers the newest release for a few minutes, so the banner does not ask GitHub on every admin page. A failed lookup is
+ *  remembered for a shorter time, so a GitHub hiccup neither hides a real update for long nor makes every page wait. */
+export function createReleaseCache(load: () => Promise<AndroidRelease | null>, now: () => number = Date.now, hitMs = 10 * 60_000, missMs = 60_000) {
+  let value: AndroidRelease | null = null, until = 0, pending: Promise<AndroidRelease | null> | null = null;
+  return () => {
+    if (now() < until) return Promise.resolve(value);
+    pending ??= load().catch(() => null).then(found => { value = found; until = now() + (found ? hitMs : missMs); return found; }).finally(() => { pending = null; });
+    return pending;
+  };
+}
