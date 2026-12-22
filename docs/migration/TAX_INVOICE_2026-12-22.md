@@ -63,7 +63,7 @@ the FTA e-commerce guide (VATGEC1) and clarification VATP040, which were not rea
 | b | Seller name, address, TRN | `vat_receipts.issuer`, frozen from Admin → Branches → VAT details | Done; values are entered by an admin |
 | c | Recipient name, address, TRN if registered | `order.customer`, `order.wholesale` | Done |
 | d | Sequential or unique number | `order.billno` (till bill, 5–30 digits) | **Gap:** uniqueness is not enforced by the website |
-| e | Date of issue | Time of the `dispatched` status entry | Done; if an order has none, the page says "As on the branch bill" |
+| e | Date of issue | Time of the `dispatched` status entry | Done. **Gap:** an order with no dispatch time shows "As on the branch bill", not a date |
 | f | Date of supply if different | `payment.paidAt` when paid online before dispatch, else dispatch | Done |
 | g | Description | `totals.lines[].name` | Done |
 | h | Unit price, quantity, rate, amount in AED | `unitPriceMinor`, `quantity`, `taxRateBps`, `lineTotalMinor`, `taxMinor` | Done; unit price is labelled incl. or excl. VAT by `vatMode` |
@@ -91,8 +91,8 @@ existing check that lines, VAT and delivery add up still refuses to print a mism
 
 ## Deploy and rollback
 
-The new API fields (`unitPriceMinor`, `discountMinor`, `suppliedAt`) are optional, but the schema is
-strict, so **deploy the web first, then the API**. A new web with the old API renders without the unit price
-and discount columns. An old web with the new API would show invoices as unavailable. Roll back in the
-reverse order (API first). No data changes; routes, collection names, error codes and emailed links are
-unchanged.
+Merging deploys the web and the API separately, in either order. The web rejects unknown fields, so the API
+sends the new ones (`unitPriceMinor`, `discountMinor`, `suppliedAt`) only when the request carries
+`x-invoice-version: 2`. An old web keeps receiving the old shape, and a new web with the old API shows the
+invoice without the unit price and discount columns. Either side can be rolled back alone. No data changes;
+routes, collection names, error codes and emailed links are unchanged.

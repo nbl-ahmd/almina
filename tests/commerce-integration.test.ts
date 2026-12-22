@@ -418,6 +418,10 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
         assert.equal(reviewPut.status, 200); assert.equal((await reviewPut.json()).data.enabled, false);
         assert.equal((await fetch(`${origin}/api/v1/admin/review-requests`, { headers: { ...browserHeaders, Cookie: adminCookie } })).status, 200);
         const own = await fetch(`${origin}/api/v1/admin/orders/${order.id}/receipt`, { headers: { ...browserHeaders, Cookie: northCookie } });
+        const versioned = await fetch(`${origin}/api/v1/admin/orders/${order.id}/receipt`, { headers: { ...browserHeaders, Cookie: northCookie, 'x-invoice-version': '2' } });
+        // An older web sends no version and must not be given fields its strict schema refuses.
+        assert.equal((await versioned.json() as { data: { lines: Document[] } }).data.lines.every(line => 'unitPriceMinor' in line), true);
+        assert.equal((await own.clone().json() as { data: { lines: Document[] } }).data.lines.some(line => 'unitPriceMinor' in line), false);
         assert.equal(own.status, 200); assert.equal((await own.json()).data.issuer.trn, '100000000000001');
         assert.equal((await fetch(`${origin}/api/v1/admin/orders/${order.id}/receipt`, { headers: { ...browserHeaders, Cookie: southCookie } })).status, 404);
         assert.equal((await fetch(`${origin}/api/v1/admin/orders/${order.id}/receipt`, { headers: browserHeaders })).status, 401);
@@ -548,6 +552,8 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       await saveTaxIssuers(db, { revision: issuers?.revision ?? 0, defaultIssuer: { legalName: 'Synthetic Default Pharmacy LLC', address: 'Unit 3, Synthetic Street, Ras Al Khaimah', trn: '100000000000003' }, branches: [] }, admin.id);
       const receipt = await vatReceipt(db, { _id });
       assert.equal(receipt.totalMinor, 2000);
+      // Supplying less recomputes the lines: the invoice's unit price and discount must still reconcile.
+      assert.ok(receipt.lines.every(line => line.unitPriceMinor !== undefined && line.discountMinor !== undefined && line.unitPriceMinor * line.quantity - line.discountMinor === (receipt.vatMode === 'inclusive' ? line.grossMinor : line.netMinor)));
       await assert.rejects(commerce.adjust(created.id, change(0, 1), admin), { code: 'INVALID_TRANSITION' });
 
       const cancelled = (await commerce.checkout(intent(await product(5), 2)))!;

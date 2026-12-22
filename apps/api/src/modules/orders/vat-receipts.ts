@@ -111,6 +111,14 @@ export async function vatReceipt(db: Db, filter: Filter<Document>): Promise<VatR
   });
 }
 
+/** The web rejects fields it does not know, and web and API deploy separately on merge. So the invoice fields go only to a web
+ *  that says it reads them; an older one keeps getting the shape it knows. */
+export function receiptForClient(receipt: VatReceipt, version: string | undefined): VatReceipt {
+  if (version === '2') return receipt;
+  const { suppliedAt: _supplied, discountMinor: _discount, lines, ...rest } = receipt; void _supplied; void _discount;
+  return { ...rest, lines: lines.map(({ unitPriceMinor: _unit, discountMinor: _line, ...line }) => { void _unit; void _line; return line; }) };
+}
+
 /** Guests have no account, so the order email links to the receipt with a keyed token. It reveals nothing about the order and
  *  cannot be guessed or altered; it is derived from the order id, so nothing extra is stored. */
 function receiptKey() {
