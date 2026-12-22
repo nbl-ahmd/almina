@@ -80,6 +80,22 @@ test('shopper consent: terms stamp, opt-in ledger, number binding and re-opt-in'
       assert.deepEqual(await whatsappAudience(db), []);
     });
 
+    await t.test('a separate WhatsApp number is what consent binds to, and can be cleared again', async () => {
+      const profile = { name: 'Synthetic Shopper', mobile: '0559876543' };
+      assert.deepEqual(await saveCustomerProfile(db, login.customer.id, { ...profile, whatsapp: '+91 98765 43210' }), { name: 'Synthetic Shopper', mobile: '+971559876543', whatsapp: '+919876543210' });
+      assert.equal((await customerIdentity(db, login.token)).whatsapp, '+919876543210');
+      await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: true });
+      assert.equal((await db.collection('customers').findOne({ _id: customerId }))!.marketingWhatsappMobile, '919876543210');
+      // Changing only the phone leaves consent on the WhatsApp number.
+      await saveCustomerProfile(db, login.customer.id, { ...profile, mobile: '0551112222', whatsapp: '+919876543210' });
+      assert.equal((await db.collection('customers').findOne({ _id: customerId }))!.marketingWhatsapp, true);
+      // Back to "same as phone": the field is removed and the new WhatsApp number has agreed to nothing.
+      await saveCustomerProfile(db, login.customer.id, profile);
+      const row = await db.collection('customers').findOne({ _id: customerId });
+      assert.equal('whatsapp' in row!, false); assert.equal(row!.marketingWhatsapp, false);
+      assert.equal('whatsapp' in await customerIdentity(db, login.token), false);
+    });
+
     await t.test('a WhatsApp stop reply withdraws consent for that number only', async () => {
       await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: true });
       await withdrawWhatsappByAddress(db, '971500000000');

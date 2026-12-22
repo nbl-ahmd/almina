@@ -80,6 +80,8 @@ export const orderDetailDtoSchema = orderSummaryDtoSchema.extend({
     address: z.string().nullable(), maplink: z.string().nullable(), totalprice: z.string().nullable(),
     totalSalePrice: z.number().finite().nullable(), totalVat: z.number().finite().nullable(),
     totalAmount: z.number().finite().nullable(), deliveryFee: z.number().finite().nullable(),
+    /** Present only when the order has a separate WhatsApp number. */
+    whatsapp: z.string().optional(),
   }).strict(),
   items: z.array(z.object({ productId: id.nullable(), quantity: z.number().finite().nullable() }).strict()),
   snapshotAvailable: z.boolean(),

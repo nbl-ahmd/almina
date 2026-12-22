@@ -1,3 +1,24 @@
+## 2026-12-22 — Contact numbers and delivery details: server half (not yet deployed)
+
+An order arrived with a number staff could not identify (any 9 to 15 digits were accepted, with or without a country code)
+and an address too thin to deliver to. This half changes the API and shared contracts only; the website follows.
+
+- Numbers are stored as E.164 where the country is known (`packages/contracts/src/phone.ts`). WhatsApp is a separate,
+  optional number from any country (additive field `whatsapp`, stored only when it differs). WhatsApp marketing consent
+  binds to it. A new order stores a map link built from the pin when none was sent.
+- With `CHECKOUT_REQUIRE_DETAILS=true`, the phone on a new order, account or saved address must be a **UAE mobile**
+  (+971 5x), a new retail order needs a **map pin inside the UAE**, and retail orders and saved addresses need a
+  **building name or villa number**. Unset, nothing the current website sends is refused.
+- No backfill. Older records are shown as stored. Retries and card payments started earlier still complete.
+- Not done: the order search matches the phone number only, not the separate WhatsApp number (that needs an index).
+
+### Release order
+
+1. Merge this, and confirm the production API is running it.
+2. Then merge the website half.
+3. Then set `CHECKOUT_REQUIRE_DETAILS=true` on the API. Setting it earlier would refuse orders from the old website.
+   Unset it to roll the website back.
+
 ## 2026-12-18 — Search traffic audit and fixes (not yet deployed)
 
 [Audit](SEARCH_TRAFFIC_AUDIT_2026-12-18.md): the shop gets about 250 sessions a month, so the fixes target visibility: product title rule,
