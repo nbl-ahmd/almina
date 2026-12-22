@@ -102,7 +102,7 @@ export async function sendOrderEmail(db: Db, order: unknown, signal?: AbortSigna
   // The confirmation is rendered here (photos, prices, delivery) rather than by a hosted template, so it is versioned and tested with the code.
   const images = await productImages(db, order as Record<string, unknown>).catch(() => new Map<string, string>());
   const origin = process.env.GROWTH_WEB_ORIGIN, support = process.env.EMAIL_REPLY_TO;
-  // Guests have no account page, so the email carries a keyed link to the VAT receipt. It works once the order is dispatched.
+  // Guests have no account page, so the email carries a keyed link to the tax invoice. It works once the order is dispatched.
   const record = order as Record<string, unknown>, token = record.schemaVersion === 2 && record._id ? receiptToken(String(record._id)) : null;
   const receiptUrl = origin && token ? `${origin.replace(/\/$/, '')}/receipt/${token}` : undefined;
   const shared = { ...(origin ? { origin } : {}), ...(support ? { supportEmail: support } : {}), ...(receiptUrl ? { receiptUrl } : {}) };

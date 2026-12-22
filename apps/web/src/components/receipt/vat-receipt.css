@@ -3,6 +3,7 @@
 .vat-receipt h2 { margin: 0 0 6px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #5b665f; }
 .vat-receipt p { margin: 0; }
 .vat-receipt__muted { color: #5b665f; }
+.vat-receipt__ar { display: inline-block; margin-left: 10px; }
 .vat-receipt__head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; padding-bottom: 20px; border-bottom: 1px solid #e3e7e4; }
 .vat-receipt__print { min-height: 44px; padding: 0 18px; border: 1px solid #17211b; border-radius: 999px; background: #fff; color: #17211b; font: inherit; font-weight: 600; cursor: pointer; }
 .vat-receipt__print:focus-visible { outline: 3px solid #0b6b3a; outline-offset: 2px; }
@@ -15,7 +16,8 @@
 .vat-receipt__table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .vat-receipt__table th, .vat-receipt__table td { padding: 10px 8px; border-bottom: 1px solid #e3e7e4; text-align: end; vertical-align: top; }
 .vat-receipt__table th:first-child, .vat-receipt__table td:first-child { text-align: start; }
-.vat-receipt__table th { font-size: 12px; color: #5b665f; font-weight: 600; white-space: nowrap; }
+.vat-receipt__table th { font-size: 12px; color: #5b665f; font-weight: 600; vertical-align: bottom; overflow-wrap: normal; word-break: keep-all; }
+.vat-receipt__table caption { padding: 0 0 4px; font-size: 12px; color: #5b665f; text-align: end; }
 .vat-receipt__totals { max-width: 360px; margin: 16px 0 0 auto; }
 .vat-receipt__grand { padding-top: 8px; border-top: 1px solid #17211b; font-size: 16px; }
 .vat-receipt__grand dt { color: #17211b; font-weight: 700; }
@@ -42,4 +44,6 @@
   body *:has(.vat-receipt) { margin: 0 !important; padding: 0 !important; min-height: 0 !important; height: auto !important; border: 0 !important; box-shadow: none !important; }
   .vat-receipt { width: 100%; max-width: none; margin: 0; border: 0; padding: 0; }
   .vat-receipt__print { display: none !important; }
+  .vat-receipt__table { font-size: 12px; }
+  .vat-receipt__table th, .vat-receipt__table td { padding-inline: 5px; }
 }

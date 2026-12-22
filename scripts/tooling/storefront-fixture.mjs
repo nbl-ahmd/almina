@@ -114,8 +114,8 @@ export function createStorefrontFixture(tls, { includeRecovered = false, include
       res.end(JSON.stringify({ requestId, data: { orderId: 'OD5001', placedAt: '2026-12-01T08:00:00.000Z', dispatchedAt: '2026-12-02T10:00:00.000Z', taxInvoiceNumber: 'POS-1001',
         issuer: { legalName: 'Synthetic North Pharmacy LLC', address: 'Unit 1, Synthetic Street, Ras Al Khaimah', trn: '100000000000001' },
         customer: { name: 'Synthetic Shopper', address: 'Villa 9, Al Hamra, Ras Al Khaimah' }, vatMode: 'inclusive', paymentMethod: 'cash',
-        lines: [{ name: 'Synthetic cream', quantity: 2, taxRateBps: 500, netMinor: 3810, taxMinor: 190, grossMinor: 4000 }, { name: 'Synthetic zero-rated item', quantity: 1, taxRateBps: 0, netMinor: 1250, taxMinor: 0, grossMinor: 1250 }],
-        netMinor: 5060, taxMinor: 190, deliveryFeeMinor: 1000, totalMinor: 6250, currency: 'AED' } }));
+        lines: [{ name: 'Synthetic cream', quantity: 2, taxRateBps: 500, netMinor: 3810, taxMinor: 190, grossMinor: 4000, unitPriceMinor: 2250, discountMinor: 500 }, { name: 'Synthetic zero-rated item', quantity: 1, taxRateBps: 0, netMinor: 1250, taxMinor: 0, grossMinor: 1250, unitPriceMinor: 1250, discountMinor: 0 }],
+        netMinor: 5060, taxMinor: 190, deliveryFeeMinor: 1000, totalMinor: 6250, discountMinor: 500, currency: 'AED' } }));
       return;
     }
     if (url.pathname === '/api/v1/catalog/sitemap') {

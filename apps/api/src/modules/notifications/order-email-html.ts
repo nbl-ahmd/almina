@@ -165,7 +165,7 @@ export function customerOrderEmail(order: EmailOrder, options: { origin?: string
   const body = section('Order details', panel(meta)) + section('Your items', itemsTable(order) + summaryTable(order))
     + (delivery ? section('Delivering to', panel(delivery)) : '')
     + `<tr><td style="padding:18px 28px 0;font:14px/22px ${FONT};color:${MUTED}">${escapeHtml(payment)}</td></tr>`
-    + (safeUrl(options.receiptUrl) ? `<tr><td style="padding:12px 28px 0;font:14px/22px ${FONT};color:${MUTED}">Need a VAT receipt? <a href="${escapeHtml(safeUrl(options.receiptUrl)!)}" style="color:${ACTION};font-weight:600">View your VAT receipt</a>. It is ready once your order is on its way.</td></tr>` : '')
+    + (safeUrl(options.receiptUrl) ? `<tr><td style="padding:12px 28px 0;font:14px/22px ${FONT};color:${MUTED}">Need a tax invoice? <a href="${escapeHtml(safeUrl(options.receiptUrl)!)}" style="color:${ACTION};font-weight:600">View your tax invoice</a>. It is ready once your order is on its way.</td></tr>` : '')
     + (isOrigin(options.origin) ? `<tr><td style="padding:22px 28px 0">${button(`${options.origin}/account/orders`, 'View your order')}</td></tr><tr><td style="padding:12px 28px 22px;font:13px/20px ${FONT};color:${MUTED}">Sign in with this e-mail address to see it. <a href="${escapeHtml(options.origin)}/products" style="color:${ACTION};font-weight:600">Continue shopping</a></td></tr>` : '');
   const help = options.supportEmail ? `Questions about your order? Reply to this email or write to ${escapeHtml(options.supportEmail)} and quote ${escapeHtml(order.orderId)}.` : `Questions about your order? Reply to this email and quote ${escapeHtml(order.orderId)}.`;
   const footer = `<div style="padding-bottom:8px;color:${INK};font-weight:600">${help}</div>Al Mina Pharmacy &middot; Ras Al Khaimah, United Arab Emirates<br>You are receiving this because an order was placed with this e-mail address at Al Mina Pharmacy.`;
@@ -174,7 +174,7 @@ export function customerOrderEmail(order: EmailOrder, options: { origin?: string
     '', ...(order.subtotalMinor !== undefined ? [`Subtotal: ${aed(order.subtotalMinor)}`] : []),
     ...(order.deliveryFeeMinor !== undefined ? [`Delivery: ${order.deliveryFeeMinor === 0 ? 'Free' : aed(order.deliveryFeeMinor)}`] : []),
     `Total: ${aed(order.totalMinor) || 'see your order'}`, `Payment: ${order.paymentLabel}`, ...(order.address ? ['', `Delivering to: ${order.address}`] : []), '', payment,
-    ...(safeUrl(options.receiptUrl) ? ['', `VAT receipt (ready once your order is on its way): ${safeUrl(options.receiptUrl)}`] : []),
+    ...(safeUrl(options.receiptUrl) ? ['', `Tax invoice (ready once your order is on its way): ${safeUrl(options.receiptUrl)}`] : []),
     '', `Questions? Reply to this email and quote ${order.orderId}.`].join('\n');
   return { subject: `We received your Al Mina order ${order.orderId}`, html: shell({ preheader: `Order ${order.orderId} received — ${aed(order.totalMinor)}`, ...(options.origin ? { origin: options.origin } : {}), header, body, footer, markup: orderMarkup(order, { ...(options.origin ? { origin: options.origin } : {}), status: 'OrderProcessing' }) }), text };
 }
@@ -199,11 +199,11 @@ export function customerUpdateEmail(order: EmailOrder, options: { kind: 'adjustm
     + section(dispatched ? 'In this delivery' : 'You will receive', itemsTable(order) + summaryTable(order))
     + [money, pay].filter(Boolean).map(line => `<tr><td style="padding:14px 28px 0;font:14px/22px ${FONT};color:${MUTED}">${escapeHtml(line)}</td></tr>`).join('')
     + (isOrigin(options.origin) ? `<tr><td style="padding:22px 28px 0">${button(`${options.origin}/account/orders`, 'View your order')}</td></tr>` : '')
-    + (receipt ? `<tr><td style="padding:14px 28px 0;font:14px/22px ${FONT};color:${MUTED}">Need a VAT receipt? <a href="${escapeHtml(receipt)}" style="color:${ACTION};font-weight:600">View your VAT receipt</a></td></tr>` : '');
+    + (receipt ? `<tr><td style="padding:14px 28px 0;font:14px/22px ${FONT};color:${MUTED}">Need a tax invoice? <a href="${escapeHtml(receipt)}" style="color:${ACTION};font-weight:600">View your tax invoice</a></td></tr>` : '');
   const help = `Questions about your order? Reply to this email${options.supportEmail ? ` or write to ${escapeHtml(options.supportEmail)}` : ''} and quote ${escapeHtml(order.orderId)}.`;
   const footer = `<div style="padding-bottom:8px;color:${INK};font-weight:600">${help}</div>Al Mina Pharmacy &middot; Ras Al Khaimah, United Arab Emirates<br>You are receiving this because an order was placed with this e-mail address at Al Mina Pharmacy.`;
   const text = [intro, ...(changed.length ? ['', ...changed] : []), '', ...order.lines.map(line => `${line.quantity} x ${line.name}`), '', `Total: ${aed(order.totalMinor)}`,
-    ...[money, pay].filter(Boolean), ...(receipt ? ['', `VAT receipt: ${receipt}`] : [])].join('\n');
+    ...[money, pay].filter(Boolean), ...(receipt ? ['', `Tax invoice: ${receipt}`] : [])].join('\n');
   return { subject: `${title} (${order.orderId})`, html: shell({ preheader: intro, ...(options.origin ? { origin: options.origin } : {}), header, body, footer, markup: orderMarkup(order, { ...(options.origin ? { origin: options.origin } : {}), status: dispatched ? 'OrderInTransit' : 'OrderProcessing' }) }), text };
 }
 

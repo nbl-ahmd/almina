@@ -5,9 +5,10 @@ import { HttpError } from '../../errors.js';
 import { readOrderRouting } from './routing.js';
 import { effectiveOrder } from './effective.js';
 
-/** VAT receipts for online orders.
- *  The branch till prints the legal tax invoice; staff enter its number at dispatch. This receipt restates the order with the
- *  issuing branch's legal name and TRN and cites that number, so the shopper has a VAT breakdown without a second invoice.
+/** Tax invoices for online orders (the "receipt" names in code and URLs predate the title; links already emailed keep them).
+ *  The branch till prints a bill; staff enter its number at dispatch. This invoice carries that number and the issuing
+ *  branch's legal name and TRN, so it is the same supply under the same number, never a second sequence.
+ *  See docs/migration/TAX_INVOICE_2026-12-22.md.
  *  Amounts are copied from the order's frozen totals, never recomputed. The issuer is frozen on first issue, so later edits to
  *  a branch's VAT details never change a receipt already given out. */
 const query = { maxTimeMS: 3000 };
@@ -82,7 +83,10 @@ export async function vatReceipt(db: Db, filter: Filter<Document>): Promise<VatR
     const gross = Number(line.lineTotalMinor), tax = Number(line.taxMinor);
     if (!Number.isSafeInteger(gross) || !Number.isSafeInteger(tax) || tax > gross) throw new HttpError(503, 'SERVICE_UNAVAILABLE');
     // Inclusive: the line total already contains its VAT. Exclusive: the stored line total is net plus VAT as well.
-    return { name: String(line.name), quantity: Number(line.quantity), taxRateBps: Number(line.taxRateBps) || 0, netMinor: gross - tax, taxMinor: tax, grossMinor: gross };
+    return { name: String(line.name), quantity: Number(line.quantity), taxRateBps: Number(line.taxRateBps) || 0, netMinor: gross - tax, taxMinor: tax, grossMinor: gross,
+      // Copied only where the order stored them; never derived.
+      ...(Number.isSafeInteger(line.unitPriceMinor) ? { unitPriceMinor: Number(line.unitPriceMinor) } : {}),
+      ...(Number.isSafeInteger(line.discountMinor) ? { discountMinor: Number(line.discountMinor) } : {}) };
   });
   const sum = (field: 'netMinor' | 'taxMinor' | 'grossMinor') => lines.reduce((total, line) => total + line[field], 0);
   const deliveryFeeMinor = Number(totals.deliveryFeeMinor) || 0, totalMinor = Number(totals.totalMinor);
@@ -92,8 +96,12 @@ export async function vatReceipt(db: Db, filter: Filter<Document>): Promise<VatR
   const address = [customer?.flatno, customer?.buildingname, customer?.address, customer?.city, customer?.emirate].filter(part => typeof part === 'string' && part.trim()).join(', ');
   const placed = order.createdAt instanceof Date ? order.createdAt : null;
   const dispatched = (Array.isArray(order.statusHistory) ? order.statusHistory as Document[] : []).filter(entry => entry?.status === 'dispatched' && entry.at instanceof Date).at(-1)?.at as Date | undefined;
+  // Money received before dispatch (online card payment) makes that the earlier date of supply.
+  const paidAt = order.payment?.paidAt instanceof Date && dispatched && order.payment.paidAt < dispatched ? order.payment.paidAt as Date : null;
+  const discountMinor = lines.every(line => line.discountMinor !== undefined) ? lines.reduce((total, line) => total + line.discountMinor!, 0) : undefined;
   return vatReceiptSchema.parse({
     orderId: String(order.orderId), placedAt: placed?.toISOString() ?? null, dispatchedAt: dispatched?.toISOString() ?? null,
+    ...(paidAt ? { suppliedAt: paidAt.toISOString() } : {}), ...(discountMinor === undefined ? {} : { discountMinor }),
     taxInvoiceNumber: order.billno, issuer: frozen.issuer,
     customer: { name: typeof customer?.name === 'string' ? customer.name : '', address,
       ...(typeof wholesale?.businessName === 'string' && wholesale.businessName ? { businessName: wholesale.businessName } : {}),

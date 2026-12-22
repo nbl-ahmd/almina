@@ -353,6 +353,8 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       const receipt = await vatReceipt(db, { _id: new ObjectId(dispatched.id) });
       assert.equal(receipt.taxInvoiceNumber, '12345'); assert.equal(receipt.issuer.trn, '100000000000003'); assert.equal(receipt.totalMinor, 1000);
       assert.ok(receipt.dispatchedAt); assert.equal(receipt.netMinor + receipt.taxMinor + receipt.deliveryFeeMinor, receipt.totalMinor);
+      // The invoice fields exist on what a real checkout stores.
+      assert.ok(receipt.lines.every(line => line.unitPriceMinor !== undefined && line.discountMinor !== undefined && line.unitPriceMinor * line.quantity - line.discountMinor === (receipt.vatMode === 'inclusive' ? line.grossMinor : line.netMinor)));
       await assert.rejects(commerce.transition(dispatched.id, { status: 'cancelled', cancelReason: 'other' }, admin), { code: 'INVALID_TRANSITION' });
       await assert.rejects(commerce.transition(dispatched.id, { status: 'refunded' }, { ...admin, role: 'user', cities: ['City A'] }), { status: 403 });
       await commerce.transition(dispatched.id, { status: 'refunded' }, admin);
