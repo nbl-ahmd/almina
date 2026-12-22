@@ -130,7 +130,8 @@
     },
     "@typescript-eslint/typescript-estree": {
       "minimatch": "11.0.10"
-    }
+    },
+    "parse5": "8.1.1"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
