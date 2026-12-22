@@ -138,6 +138,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   const [contact,setContact]=useState({name:'',email:''});
   const [numbers,setNumbers]=useState<ContactNumbersValue>({mobile:'',whatsapp:null});
   const [manualOpen,setManualOpen]=useState(false);
+  /** True when the pin and the emirate were filled together (location lookup, saved place), so another emirate means another place. */
+  const pinFilledEmirate=useRef(false);
   const [addressDetails,setAddressDetails]=useState('');
   const [recoveryBlocked,setRecoveryBlocked]=useState(false);
   const [ready, setReady] = useState(false);
@@ -155,8 +157,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   useEffect(() => {
     // Errors sit under their own fields (Talabat/1mg); the first invalid field takes focus so its message is read out.
     if(!validationAttempt)return;
-    const first=detailFields.find(name=>fieldErrors[name]);
-    if(first)focusDetails(first);
+    const invalid=detailFields.filter(name=>fieldErrors[name]);
+    if(invalid.length)focusDetails(invalid);
   },[validationAttempt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{function update(){const target=document.activeElement;setKeyboardOpen(!!(target instanceof HTMLInputElement&&target.type!=='radio'&&form.current?.contains(target)&&window.visualViewport&&window.visualViewport.height<window.innerHeight*.8));}window.visualViewport?.addEventListener('resize',update);document.addEventListener('focusin',update);document.addEventListener('focusout',update);return()=>{window.visualViewport?.removeEventListener('resize',update);document.removeEventListener('focusin',update);document.removeEventListener('focusout',update);};},[]);
   useEffect(()=>{
@@ -200,6 +202,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
     setManualOpen(false);
     setDelivery({ address: saved.address, emirate: saved.emirate, city: saved.city });
     setCoordinates({ latitude: saved.latitude, longitude: saved.longitude });
+    pinFilledEmirate.current=true;
     setMaplink(`https://www.google.com/maps/search/?api=1&query=${saved.latitude},${saved.longitude}`);
     setReviewed(null);
     fillPointDetails(saved, announce);
@@ -258,7 +261,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   },[ready,accountChecked,account,guest,attempt,draft,recoveryBlocked]);
   function setField(name:string,value:string,onlyIfEmpty=false){const field=form.current?.elements.namedItem(name);if(field instanceof HTMLInputElement&&(!onlyIfEmpty||!field.value))field.value=value;}
   function readContact(){const f=form.current;const get=(name:string)=>{const field=f?.elements.namedItem(name);return field instanceof HTMLInputElement?field.value.trim():'';};setContact({name:get('name'),email:get('email')});}
-  function applySavedAddress(id:string,quiet=false){const saved=savedAddresses.find(item=>item.id===id);if(!saved||!form.current)return;setSelectedSaved(id);setDelivery({address:saved.address,emirate:saved.emirate,city:saved.city});setMaplink(saved.coordinates?`https://www.google.com/maps/search/?api=1&query=${saved.coordinates.latitude},${saved.coordinates.longitude}`:saved.maplink);setCoordinates(saved.coordinates??null);if(!quiet)say(t(locale, 'checkoutSavedApplied'), 'success');for(const [name,value] of Object.entries({name:saved.name,buildingname:saved.buildingname,flatno:saved.flatno,note:saved.note}))setField(name,value);setNumbers(contactNumbers(saved));setReviewed(null);readContact();setAddressDetails([saved.buildingname,saved.flatno,saved.note].filter(Boolean).join(', '));setManualOpen(false);}
+  function applySavedAddress(id:string,quiet=false){const saved=savedAddresses.find(item=>item.id===id);if(!saved||!form.current)return;setSelectedSaved(id);setDelivery({address:saved.address,emirate:saved.emirate,city:saved.city});setMaplink(saved.coordinates?`https://www.google.com/maps/search/?api=1&query=${saved.coordinates.latitude},${saved.coordinates.longitude}`:saved.maplink);setCoordinates(saved.coordinates??null);pinFilledEmirate.current=true;if(!quiet)say(t(locale, 'checkoutSavedApplied'), 'success');for(const [name,value] of Object.entries({name:saved.name,buildingname:saved.buildingname,flatno:saved.flatno,note:saved.note}))setField(name,value);setNumbers(contactNumbers(saved));setReviewed(null);readContact();setAddressDetails([saved.buildingname,saved.flatno,saved.note].filter(Boolean).join(', '));setManualOpen(false);}
   // A signed-in customer is not asked again for what we already hold: their e-mail comes from the account, name and mobile from their default
   // saved address, and that address is used unless they picked a different spot on this device.
   useEffect(()=>{
@@ -308,13 +311,13 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       // The pin is what the rider follows, so keep it even if the address lookup fails; the customer then types the address.
       const link = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${latitude},${longitude}`)}`;
       const pinned = !deliveryDetailsMissing({ coordinates: { latitude, longitude } }).includes('coordinates');
-      if (pinned) { setCoordinates({ latitude, longitude }); setMaplink(link); }
+      if (pinned) { setCoordinates({ latitude, longitude }); setMaplink(link); pinFilledEmirate.current=false; }
       void send('/api/checkout/location', { latitude, longitude }).then(raw => {
         const result = reverseLocationDtoSchema.parse(raw);
         const lowAccuracy = accuracy > 100;
         if (!finish(t(locale, lowAccuracy ? 'checkoutLocationFilledLowAccuracy' : 'checkoutLocationFilled'), lowAccuracy ? 'warning' : 'success')) return;
         setDelivery({ address: result.address, emirate: result.emirate, city: result.city });
-        setMaplink(result.maplink);setCoordinates({latitude,longitude});
+        setMaplink(result.maplink);setCoordinates({latitude,longitude});pinFilledEmirate.current=true;
         const get=(name:string)=>{const field=form.current?.elements.namedItem(name);return field instanceof HTMLInputElement?field.value:'';};
         try{savePoint({latitude,longitude,address:result.address,emirate:result.emirate,city:result.city,building:get('buildingname'),flat:get('flatno'),note:get('note')});}catch{/* Checkout still works if device storage is unavailable. */}
         setMaplink(result.maplink);say(t(locale, lowAccuracy ? 'checkoutLocationFilledLowAccuracy' : 'checkoutLocationFilled'),lowAccuracy?'warning':'success');
@@ -332,7 +335,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   function editDelivery(field: keyof typeof delivery, value: string) {
     setDelivery(previous => ({ ...previous, [field]: value }));
     // Correcting the written street or area keeps the pin, which is what the rider follows. Another emirate is another place.
-    if (field !== 'emirate' || value === delivery.emirate) return;
+    if (field !== 'emirate' || value === delivery.emirate || !pinFilledEmirate.current) return;
+    pinFilledEmirate.current = false;
     if (coordinates) setCoordinates(null);
     if (maplink) { setMaplink(''); say(t(locale, 'checkoutAddressChanged')); }
   }
@@ -354,10 +358,12 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
     if (!items.length) throw new InputError('CART_EMPTY');
     return { customer, items, ...(voucherCode.trim()?{voucherCode:voucherCode.trim().toUpperCase()}:{} ), ...(code && !couponNeedsSignIn ? { couponCode: code } : {}) };
   }
-  function focusDetails(name?:string) {
+  function focusDetails(names?:readonly string[]) {
     setStage('details');
     if(history.state?.alminaCheckoutStage==='payment')history.back();
-    requestAnimationFrame(()=>{const target=name==='coordinates'?form.current?.querySelector('[data-location-action]'):name?form.current?.querySelector(`[data-phone-for="${name}"]`)??form.current?.elements.namedItem(name):stepHeading.current;if(target instanceof HTMLElement){target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'instant'});}});
+    const control=(name:string)=>name==='coordinates'?form.current?.querySelector('[data-location-action]'):form.current?.querySelector(`[data-phone-for="${name}"]`)??form.current?.elements.namedItem(name);
+    // The first problem as the page reads, not as the fields are listed.
+    requestAnimationFrame(()=>{const target=names?names.map(control).filter(node=>node instanceof HTMLElement).sort((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1)[0]:stepHeading.current;if(target instanceof HTMLElement){target.focus({preventScroll:true});target.scrollIntoView({block:'start',behavior:'instant'});}});
   }
   // The map pin is not a form control, so it joins the typed values here.
   function values() { return {...Object.fromEntries(new FormData(form.current!)),coordinates}; }
@@ -531,7 +537,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   // Address fields: open under a divider until a place is chosen, then behind "Edit address details".
   const manualFields=<>
                 <div className="grid gap-5 py-3">
-                  {manualVisible?<DeliveryPinPicker value={coordinates} geolocate={false} locale={locale} disabled={working||locating||!!attempt} onChange={point=>{setManualOpen(true);setCoordinates(point);setMaplink(point?`https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}`:'');setReviewed(null);}} onAddress={address=>{setDelivery({address:address.address,emirate:address.emirate,city:address.city});setReviewed(null);}} />:null}
+                  {manualVisible?<DeliveryPinPicker value={coordinates} geolocate={false} locale={locale} disabled={working||locating||!!attempt} onChange={point=>{pinFilledEmirate.current=false;setManualOpen(true);setCoordinates(point);setMaplink(point?`https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}`:'');setReviewed(null);}} onAddress={address=>{pinFilledEmirate.current=true;setDelivery({address:address.address,emirate:address.emirate,city:address.city});setReviewed(null);}} />:null}
                   {maplink?<div className="checkout-pin-meta"><a href={maplink} target="_blank" rel="noopener noreferrer" aria-label={t(locale,'checkoutCheckPinAria')}>{t(locale,'checkoutViewPin')}</a>{!coordinates?<button type="button" onClick={()=>{setMaplink('');setCoordinates(null);say(t(locale,'checkoutPinRemoved'));setReviewed(null);}}>{t(locale,'checkoutRemovePin')}</button>:null}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">{t(locale,'checkoutOsmCredit')}</a></div>:null}
                   <div className="checkout-address-grid grid gap-5 sm:grid-cols-2"><Field><FieldLabel htmlFor={fieldIds.emirate}>{labels.emirate}</FieldLabel><NativeSelect id={fieldIds.emirate} name="emirate" value={delivery.emirate} disabled={locating} onChange={event=>editDelivery('emirate',event.target.value)} required autoComplete="address-level1" {...fieldState('emirate')}>{emirates.map(value=><option key={value} value={value}>{emirateLabel(locale,value)}</option>)}</NativeSelect>{fieldIssue('emirate')}</Field>
                     <Field><FieldLabel htmlFor={fieldIds.city}>{labels.city}</FieldLabel><Input id={fieldIds.city} name="city" value={delivery.city} disabled={locating} onChange={event=>editDelivery('city',event.target.value)} required maxLength={200} autoComplete="address-level2" list={delivery.emirate==='Ras al-Khaimah'?'checkout-rak-areas':undefined} placeholder={t(locale,'checkoutCityPlaceholder')} {...fieldState('city')}/>{delivery.emirate==='Ras al-Khaimah'?<datalist id="checkout-rak-areas">{rakDeliveryAreas.map(area=><option key={area.id} value={area.name}/>)}</datalist>:null}{fieldIssue('city')}</Field>
@@ -558,12 +564,12 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
               {savedAddresses.length&&!hasPlace?<div className="pf-saved mb-3" role="group" aria-label={t(locale,'checkoutSavedAddress')}>{savedAddresses.map(address=><button key={address.id} type="button" className="pf-saved-item" aria-pressed={selectedSaved===address.id} disabled={working||locating||!!attempt} onClick={()=>applySavedAddress(address.id)}><strong>{address.label}{address.isDefault?` · ${t(locale,'checkoutDefault')}`:''}</strong><span>{address.city}, {address.address}</span></button>)}</div>:null}
               {hasPlace?<div className="qc-place mb-2"><MapPinIcon className="qc-place-icon" aria-hidden="true"/><div className="qc-place-text"><p className="qc-place-title"><span>{ar?'التوصيل إلى':'Delivering to'}</span> <strong>{pointLabel?labelNames[pointLabel]:delivery.city}</strong></p><p className="qc-place-address">{addressDetails?`${addressDetails} · `:''}{pointLabel?`${delivery.city} · `:''}{delivery.address}</p></div><button type="button" className="pf-link-button" disabled={working||locating||!!attempt} onClick={()=>window.dispatchEvent(new Event(openDeliveryEvent))}>{ar?'تغيير':'Change'}</button></div>
               :<div className="qc-choices mb-2">
-                <button data-location-action type="button" className="qc-choice" disabled={locating} onClick={locate} aria-busy={locating} aria-label={locating?t(locale,'checkoutLocating'):t(locale,'checkoutUseLocation')}>{locating?<ArrowPathIcon className="qc-choice-icon motion-safe:animate-spin" aria-hidden="true"/>:<CrosshairIcon className="qc-choice-icon" aria-hidden="true"/>}<span className="qc-choice-text"><strong>{locating?t(locale,'checkoutLocating'):t(locale,'checkoutUseLocation')}</strong><small>{ar?'نستخدمه فقط لتعبئة العنوان.':'Only used to fill in your address.'}</small></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true"/></button>
+                <button data-location-action type="button" className="qc-choice" disabled={locating} onClick={locate} aria-busy={locating} aria-label={locating?t(locale,'checkoutLocating'):t(locale,'checkoutUseLocation')}>{locating?<ArrowPathIcon className="qc-choice-icon motion-safe:animate-spin" aria-hidden="true"/>:<CrosshairIcon className="qc-choice-icon" aria-hidden="true"/>}<span className="qc-choice-text"><strong>{locating?t(locale,'checkoutLocating'):t(locale,'checkoutUseLocation')}</strong><small>{ar?'يُشارك مع فريقنا ليصلك طلبك.':'Shared with our team so your order reaches you.'}</small></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true"/></button>
                 <button type="button" className="qc-choice" disabled={locating||working} onClick={()=>window.dispatchEvent(new Event(openDeliveryEvent))}><MapIcon className="qc-choice-icon" aria-hidden="true"/><span className="qc-choice-text"><strong>{ar?'اختيار على الخريطة':'Choose on map'}</strong><small>{ar?'ابحث عن منطقتك أو حرّك الدبوس.':'Search your area or move the pin.'}</small></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true"/></button></div>}
               {pinIssue?<p id="checkout-error-coordinates" role="alert" className="field-error mb-2">{pinIssue}</p>:null}
-              {locationMessage?<div role="status" data-tone={locationTone} className="checkout-location-status">{locationTone==='success'?<CheckCircleIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true"/>:locationTone==='info'?(locating?<ArrowPathIcon className="mt-0.5 size-5 shrink-0 motion-safe:animate-spin" aria-hidden="true"/>:<Icon name="pin"/>):<ExclamationTriangleIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true"/>}<span className="min-w-0">{locationMessage}{locationTone==='error'?<span className="mt-1 block text-xs">{ar?'يمكنك أيضاً تحديد دبوس على الخريطة أدناه أو كتابة عنوانك.':'You can also drop a pin on the map below or type your address.'}</span>:null}{locationGuidance?<ol className="m-0 mt-2 grid list-decimal gap-1 ps-5 text-[13px] leading-5">{locationGuidance.steps.map(step=><li key={step}>{step}</li>)}</ol>:null}</span></div>:null}
+              {locationMessage?<div role="status" data-tone={locationTone} className="checkout-location-status">{locationTone==='success'?<CheckCircleIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true"/>:locationTone==='info'?(locating?<ArrowPathIcon className="mt-0.5 size-5 shrink-0 motion-safe:animate-spin" aria-hidden="true"/>:<Icon name="pin"/>):<ExclamationTriangleIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true"/>}<span className="min-w-0">{locationMessage}{locationTone==='error'?<span className="mt-1 block text-xs">{ar?'حدّد موقعك على الخريطة بدلاً من ذلك.':'Choose your location on the map instead.'}</span>:null}{locationGuidance?<ol className="m-0 mt-2 grid list-decimal gap-1 ps-5 text-[13px] leading-5">{locationGuidance.steps.map(step=><li key={step}>{step}</li>)}</ol>:null}</span></div>:null}
               <input type="hidden" name="maplink" value={maplink}/>
-              {manualOnTop?<div className="checkout-manual mb-5">{!hasPlace?<p className="checkout-or" aria-hidden="true"><span />{ar?'أو اكتب العنوان':'or type the address'}<span /></p>:null}{manualFields}</div>:null}
+              {manualOnTop?<div className="checkout-manual mb-5">{!hasPlace?<p className="checkout-or" aria-hidden="true"><span />{ar?'ثم أضف عنوانك':'and add your address'}<span /></p>:null}{manualFields}</div>:null}
               <div className="grid grid-cols-2 gap-4">
                 <Field className="col-span-2 sm:col-span-1"><FieldLabel htmlFor="checkout-form-field-8">{t(locale,'checkoutBuilding')}</FieldLabel><Input id="checkout-form-field-8" name="buildingname" defaultValue={attempt?.customer.buildingname??draft?.buildingname} required maxLength={200} autoComplete="address-line2" placeholder={t(locale,'checkoutBuildingPlaceholder')} {...fieldState('buildingname')}/>{fieldIssue('buildingname')}</Field>
                 <Field className="col-span-2 sm:col-span-1"><FieldLabel htmlFor="checkout-form-field-9">{t(locale,'checkoutFlat')}</FieldLabel><Input id="checkout-form-field-9" name="flatno" defaultValue={attempt?.customer.flatno??draft?.flatno} maxLength={200} placeholder={t(locale,'checkoutFlatPlaceholder')}/></Field>

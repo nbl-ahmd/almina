@@ -1,4 +1,4 @@
-import { test, expect, reset, state, customer, productId, commerceOrigin, nextCheckoutPage, checkoutOrigin, dropPin } from './fixtures';
+import { test, expect, reset, state, customer, productId, commerceOrigin, nextCheckoutPage, checkoutOrigin, dropPin, login, adminOrigin } from './fixtures';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const localRequire = createRequire(process.cwd() + '/apps/web/package.json');
@@ -372,4 +372,31 @@ test('a signed-in customer is not asked again for details we hold, and can place
   await expect(page.getByRole('heading', { name: 'Order received' })).toBeVisible();
   await expect(page.getByText('Order placed', { exact: true })).toBeVisible();
   expect((await state(request)).orders).toHaveLength(1);
+});
+
+test('a pin dropped before choosing the emirate stays on the order', async ({ page }) => {
+  await unpinned(page);
+  await dropPin(page);
+  await page.getByRole('combobox', { name: 'Emirate', exact: true }).selectOption('Dubai');
+  await expect(page.locator('input[name="maplink"]')).toHaveValue(/25\.789,55\.943/);
+  await review(page);
+  await expect(page.getByRole('button', { name: /^Place order/ })).toBeVisible();
+});
+
+test('a separate WhatsApp number from another country reaches the staff order page', async ({ page }) => {
+  await unpinned(page);
+  await page.getByRole('checkbox', { name: 'WhatsApp is the same number', exact: true }).uncheck();
+  await page.getByRole('combobox', { name: 'Country code for WhatsApp number', exact: true }).selectOption('GB');
+  await page.locator('[data-phone-for="whatsapp"]').fill('07911 123456');
+  await dropPin(page);
+  await review(page);
+  await page.getByRole('button', { name: 'Place order — AED 40.00', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Order received' })).toBeVisible();
+  await login(page, 'synthetic-admin', 'dashboard');
+  await page.goto(adminOrigin + '/admin/orders?status=pending');
+  await page.locator('a[href^="/admin/orders/"]').first().click();
+  const summary = page.getByRole('region', { name: 'Order summary', exact: true });
+  await expect(summary).toContainText('WhatsApp: +44 791 112 3456');
+  await expect(summary.getByRole('link', { name: 'WhatsApp', exact: true })).toHaveAttribute('href', 'https://wa.me/447911123456');
+  await expect(summary.getByRole('link', { name: 'Call', exact: true })).toHaveAttribute('href', 'tel:+971501234567');
 });
