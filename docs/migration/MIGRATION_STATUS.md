@@ -1,25 +1,32 @@
-## 2026-12-22 — Contact numbers and delivery details (not yet deployed)
+## 2026-12-22 — Contact numbers and delivery details: website half (not yet deployed)
+
+Needs the server half below in production first: the old API refuses an order that carries a separate WhatsApp number.
+
+- Checkout, account, saved addresses and wholesale take a UAE mobile with a country picker and an optional WhatsApp number
+  from any country. A new retail order asks for a map pin and a building or villa. Staff see the full number with call and
+  WhatsApp links.
+- Saved card sessions and retries from before this change still complete.
+
+## 2026-12-22 — Contact numbers and delivery details: server half (not yet deployed)
 
 An order arrived with a number staff could not identify (any 9 to 15 digits were accepted, with or without a country code)
-and an address too thin to deliver to.
+and an address too thin to deliver to. This half changes the API and shared contracts only; the website follows.
 
-- The phone on an order, account or saved address is a **UAE mobile** (+971 5x). Landlines and foreign numbers are not
-  accepted there. WhatsApp is a separate, optional number from any country (additive field `whatsapp`, stored only when it
-  differs). Numbers are stored as E.164 (`packages/contracts/src/phone.ts`). WhatsApp marketing consent binds to it.
-- A new retail order needs a **map pin inside the UAE** and a **building name or villa number**. The web asks for both; a
-  map link is built from the pin when the browser sends none, so staff can always open it. Wholesale orders need neither.
-- No backfill. Older records are shown as stored; where the country cannot be known the staff view says so and offers no
-  WhatsApp link. Retries and card payments started earlier still complete.
+- Numbers are stored as E.164 where the country is known (`packages/contracts/src/phone.ts`). WhatsApp is a separate,
+  optional number from any country (additive field `whatsapp`, stored only when it differs). WhatsApp marketing consent
+  binds to it. A new order stores a map link built from the pin when none was sent.
+- With `CHECKOUT_REQUIRE_DETAILS=true`, the phone on a new order, account or saved address must be a **UAE mobile**
+  (+971 5x), a new retail order needs a **map pin inside the UAE**, and retail orders and saved addresses need a
+  **building name or villa number**. Unset, nothing the current website sends is refused.
+- No backfill. Older records are shown as stored. Retries and card payments started earlier still complete.
 - Not done: the order search matches the phone number only, not the separate WhatsApp number (that needs an index).
 
 ### Release order
 
-1. Merge and let the API and the web deploy, API first. Until the API is live, a shopper who enters a different WhatsApp
-   number is refused by the old API. In the minutes before the web is live, the old account page cannot save an address
-   without a building, or with a non-UAE phone.
-2. Once the new web is live, set `CHECKOUT_REQUIRE_DETAILS=true` on the API. Only then does the server refuse a new order
-   without a UAE mobile, pin and building. Left unset, the web still asks for them but the server does not enforce them.
-   Setting it earlier would refuse orders from the old web. Unset it to roll back the web.
+1. Merge this, and confirm the production API is running it.
+2. Then merge the website half.
+3. Then set `CHECKOUT_REQUIRE_DETAILS=true` on the API. Setting it earlier would refuse orders from the old website.
+   Unset it to roll the website back.
 
 ## 2026-12-18 — Search traffic audit and fixes (not yet deployed)
 

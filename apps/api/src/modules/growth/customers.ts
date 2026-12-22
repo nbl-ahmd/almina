@@ -1,4 +1,4 @@
-import { phoneInputSchema, contactPhoneSchema, parsePhone } from '@almina/contracts';
+import { phoneInputSchema, isPhone, isUaeMobile, parsePhone } from '@almina/contracts';
 import { deliveryPointSchema, orderStatusSchema, stripePaymentStateSchema } from '@almina/contracts';
 import { customerOrderFilter } from './ownership.js';
 import { randomBytes,randomInt,createHash,createHmac,timingSafeEqual } from 'node:crypto';
@@ -79,10 +79,15 @@ export { saveCustomerPreferences } from './consent.js';
 
 /** Accepts what phoneInputSchema accepts and stores it as E.164. */
 const storedPhone=phoneInputSchema.transform(value=>parsePhone(value)!);
-const storedContactPhone=contactPhoneSchema.transform(value=>parsePhone(value)!);
+/** The same switch as new orders. Off, the older web can still save what it always could; on, the phone must be a UAE
+ *  mobile and a saved address needs a building or villa. */
+const requireDetails=()=>process.env.CHECKOUT_REQUIRE_DETAILS==='true';
+const storedContactPhone=z.string().trim().max(32)
+ .refine(value=>requireDetails()?isUaeMobile(value):isPhone(value)||/^\+?[0-9]{9,15}$/.test(value))
+ .transform(value=>parsePhone(value)??value);
 /** A separate WhatsApp number equal to the phone is not kept: absent means "same as phone". */
 function ownWhatsapp<T extends {mobile:string;whatsapp?:string|undefined}>(value:T){const {whatsapp,...rest}=value;return {...rest,...(whatsapp&&whatsapp!==value.mobile?{whatsapp}:{})};}
-const addressSchema=z.object({coordinates:deliveryPointSchema.optional(),label:z.string().trim().min(1).max(40),name:z.string().trim().min(1).max(200),mobile:storedContactPhone,whatsapp:storedPhone.optional(),emirate:z.string().trim().min(1).max(200),city:z.string().trim().min(1).max(200),address:z.string().trim().min(1).max(1000),buildingname:z.string().trim().min(1).max(200),flatno:z.string().trim().max(200).default(''),note:z.string().trim().max(1000).default(''),maplink:z.union([z.literal(''),z.url().max(2048).refine(value=>value.startsWith('https://'))]).default(''),isDefault:z.boolean().default(false)}).strict();
+const addressSchema=z.object({coordinates:deliveryPointSchema.optional(),label:z.string().trim().min(1).max(40),name:z.string().trim().min(1).max(200),mobile:storedContactPhone,whatsapp:storedPhone.optional(),emirate:z.string().trim().min(1).max(200),city:z.string().trim().min(1).max(200),address:z.string().trim().min(1).max(1000),buildingname:z.string().trim().max(200).refine(value=>!requireDetails()||value.length>0).prefault(''),flatno:z.string().trim().max(200).default(''),note:z.string().trim().max(1000).default(''),maplink:z.union([z.literal(''),z.url().max(2048).refine(value=>value.startsWith('https://'))]).default(''),isDefault:z.boolean().default(false)}).strict();
 const addressId=z.string().uuid();
 export async function customerAddresses(db:Db,id:string){const row=await db.collection('customers').findOne({_id:new ObjectId(id)},{maxTimeMS:3000,projection:{addresses:1}});return Array.isArray(row?.addresses)?row.addresses.slice(0,10):[];}
 export async function updateCustomerAddresses(db:Db,id:string,raw:unknown){
