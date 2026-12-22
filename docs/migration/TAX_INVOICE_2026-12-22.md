@@ -4,17 +4,16 @@ The website document formerly titled "VAT receipt" is now titled **Tax Invoice /
 It replaces the wording decision in [VAT_RECEIPTS_2026-12-07.md](VAT_RECEIPTS_2026-12-07.md); access, issuer
 snapshot and availability rules there still apply.
 
-## Before deploying: one decision for the owner and accountant
+## Owner decisions (2026-12-22)
 
-Under the 2026-12-07 decision the branch till (POS) bill is the tax invoice. A second document titled "Tax
-Invoice" must be **the same invoice**, not another one: under Decree-Law Art. 65(4), whoever issues a tax
-invoice for an amount of tax owes that tax. The page therefore uses the till bill number as the invoice
-number and the same branch registration, and creates no sequence of its own. Please confirm that:
+1. **The page and the shop's printed bill are one invoice.** The page is the electronic copy of the bill
+   printed at the branch, and takes the bill number the pharmacist enters when dispatching the order. It
+   creates no sequence of its own. This matters because under Decree-Law Art. 65(4) whoever issues a tax
+   invoice owes the tax on it.
+2. **No VAT on the delivery charge.** VAT applies to the products only, as recorded on the order. The
+   invoice shows delivery as "No VAT charged". No pricing or tax calculation changed.
 
-1. the till bill and this page are treated as one invoice (VAT declared once), and
-2. the till bill's amounts match the order (in particular delivery and discounts).
-
-If they do not match, one of the two should not be called a Tax Invoice.
+Deployed on 2026-12-22 (PR 259).
 
 ## Sources
 
@@ -77,11 +76,8 @@ existing check that lines, VAT and delivery add up still refuses to print a mism
 
 ## Open items
 
-1. **Delivery fee carries no VAT.** The fee is charged separately, so it is not part of a single composite
-   supply (Art. 4(4)(a)) and would normally be its own standard-rated service, with the published fee
-   including 5% VAT. Checkout charges none. The invoice shows "No VAT charged", which records what happened
-   but may not be correct. **Ask the accountant.** Fixing it is a pricing/VAT change with its own tests, not
-   part of this one. Until resolved, orders with a delivery fee should not be assumed compliant.
+1. **Delivery fee:** decided by the owner, above. For the record, this research read Art. 4(4)(a) as making a
+   separately charged fee its own standard-rated supply; revisit if an accountant or the FTA says the same.
 2. **Invoice number uniqueness** (clause d): the till must not repeat numbers per TRN.
 3. **Credit notes** (Art. 60): an order changed or refunded *after* dispatch gets none from the website. An
    order cancelled or refunded no longer shows its invoice; the till's records remain the copy.
