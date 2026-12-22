@@ -1,5 +1,9 @@
 # VAT receipts for online orders (2026-12-07)
 
+> **2026-12-22:** the document is now titled "Tax Invoice" and carries the till bill number as its invoice
+> number. See [TAX_INVOICE_2026-12-22.md](TAX_INVOICE_2026-12-22.md) for the requirements and deploy notes,
+> which replace the wording, contents and deploy-order sections below.
+
 ## Decisions
 
 | Question | Decision | Why |

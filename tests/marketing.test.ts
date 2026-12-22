@@ -97,3 +97,8 @@ test("campaign Resend connection does not switch transactional email away from S
     }
   }
 });
+// parse5 before 8.1.1 threw on two low surrogates in a row (GHSA-wp8c-jm64-5g84). The override in package.json fixes it.
+test("marketing compiler survives a pair of low surrogates", async () => {
+  const result = await renderMarketingEmail(source.replace("Hello Al Mina", "Hello \udc00\udc00 Al Mina"));
+  assert.match(result.html, /Al Mina/);
+});
