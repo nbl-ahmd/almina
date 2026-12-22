@@ -4,7 +4,7 @@ import Link from '../../../../../../components/app-link';
 import { ReceiptMessage, VatReceiptView } from '../../../../../../components/receipt/vat-receipt';
 import { customerReceipt } from '../../../../../../lib/server/receipts';
 
-export const metadata: Metadata = { title: 'VAT receipt', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Tax Invoice', robots: { index: false, follow: false } };
 export default async function AccountReceiptPage({ params }: { params: Promise<{ orderId: string }> }) {
   const { orderId } = await params;
   if (!/^OD\d{1,12}$/.test(orderId)) notFound();

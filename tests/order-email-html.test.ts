@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { vatReceiptSchema } from '../packages/contracts/src/vat-receipt';
 import { customerOrderEmail, customerCancellationEmail, customerUpdateEmail, staffOrderEmail, emailOrder, emailImage, productImages } from '../apps/api/src/modules/notifications/order-email-html';
 import { staffOrderMessage } from '../apps/api/src/modules/notifications/staff-email';
 import { applicationEmailRequest } from '../apps/api/src/modules/notifications/provider';
@@ -49,14 +50,14 @@ test('rendered order content is sent as html and text instead of the hosted temp
   assert.equal(request.subject, 'S'); assert.equal(request.html, '<p>h</p>'); assert.equal('template' in request, false);
 });
 
-test('the confirmation links to the VAT receipt only over https, in both the HTML and the text', () => {
+test('the confirmation links to the tax invoice only over https, in both the HTML and the text', () => {
   const url = 'https://alminapharmacy.com/receipt/0123456789abcdef01234567.' + 'A'.repeat(43);
   const mail = customerOrderEmail(emailOrder(order, images), { origin: 'https://alminapharmacy.com', receiptUrl: url });
-  assert.ok(mail.html.includes(`href="${url}"`) && mail.html.includes('View your VAT receipt'));
+  assert.ok(mail.html.includes(`href="${url}"`) && mail.html.includes('View your tax invoice') && mail.text.includes('Tax invoice (ready once'));
   assert.ok(mail.text.includes(url));
   const plain = customerOrderEmail(emailOrder(order, images), { origin: 'https://alminapharmacy.com', receiptUrl: 'javascript:alert(1)' });
-  assert.ok(!plain.html.includes('javascript:') && !plain.html.includes('VAT receipt') && !plain.text.includes('javascript:'));
-  assert.ok(!customerOrderEmail(emailOrder(order, images)).html.includes('VAT receipt'));
+  assert.ok(!plain.html.includes('javascript:') && !plain.html.includes('tax invoice') && !plain.text.includes('javascript:'));
+  assert.ok(!customerOrderEmail(emailOrder(order, images)).html.includes('tax invoice'));
 });
 
 test('the review request is neutral, escaped, names the Google listing and carries the stop link in both versions', async () => {
@@ -110,4 +111,11 @@ test('the cancellation email says why in plain words, shows the pharmacy note es
   assert.match(mail.text, /out of stock/);
   // No reason given (older callers) and an unknown reason both leave out the "Why" section instead of inventing one.
   for (const reason of [undefined, 'something-new']) assert.ok(!customerCancellationEmail(emailOrder(order, images), reason ? { reason } : {}).html.includes('>Why<'));
+});
+
+test('a payload from before the invoice fields still parses, so web and API can deploy apart', () => {
+  const older = { orderId: 'OD1', placedAt: null, dispatchedAt: null, taxInvoiceNumber: '12345', issuer: { legalName: 'Synthetic LLC', address: 'Unit 1, Synthetic Street', trn: '100000000000001' },
+    customer: { name: 'S', address: 'A' }, vatMode: 'inclusive', paymentMethod: null, lines: [{ name: 'x', quantity: 1, taxRateBps: 500, netMinor: 95, taxMinor: 5, grossMinor: 100 }],
+    netMinor: 95, taxMinor: 5, deliveryFeeMinor: 0, totalMinor: 100, currency: 'AED' };
+  assert.equal(vatReceiptSchema.safeParse(older).success, true);
 });
