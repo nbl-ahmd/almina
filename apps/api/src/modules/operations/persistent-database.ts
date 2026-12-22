@@ -4,6 +4,16 @@ import type { LocalWriteSignal } from '../notifications/wake.js';
 import type { retainedRuntimeConfiguration } from './runtime.js';
 import type { CommandMeter } from './command-meter.js';
 type Connection = { connect: () => Promise<unknown>; db: () => Db; close: () => Promise<void> };
+// Says why a request got no database connection: every one busy, or new ones slow to open. Counts only, no query or address.
+function reportCheckoutFailures(client: MongoClient) {
+  let open = 0, busy = 0;
+  client.on('connectionCreated', () => { open++; });
+  client.on('connectionClosed', () => { open--; });
+  client.on('connectionCheckedOut', () => { busy++; });
+  client.on('connectionCheckedIn', () => { busy--; });
+  client.on('connectionCheckOutFailed', event => console.warn(JSON.stringify({ time: new Date().toISOString(), level: 'warn', service: 'api',
+    event: 'database_checkout_failed', reason: event.reason, waitedMs: Math.round(event.durationMS), open, busy })));
+}
 // Explicit startup owns one pool. Request handlers can neither construct a client nor reopen a closed service.
 export function createPersistentDatabase(config: Pick<ReturnType<typeof retainedRuntimeConfiguration>, 'mongoUri' | 'mongoOptions'>,
   factory: (uri: string, options: MongoClientOptions) => Connection = (uri, options) => new MongoClient(uri, options),
@@ -19,6 +29,7 @@ export function createPersistentDatabase(config: Pick<ReturnType<typeof retained
       if ('on' in connection && typeof connection.on === 'function') {
         hooks.localWrites?.attach(connection as unknown as MongoClient);
         hooks.commandMeter?.attach(connection as unknown as MongoClient);
+        reportCheckoutFailures(connection as unknown as MongoClient);
       }
       pending = Promise.resolve().then(() => {
         if (closed) throw unavailable();
