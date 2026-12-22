@@ -1,8 +1,8 @@
-## 2026-12-22 — Tax Invoice (branch `claude/tax-invoice`, not deployed)
+## 2026-12-22 — Tax Invoice (PR 259, deployed)
 
-The website's VAT receipt is now a **Tax Invoice / فاتورة ضريبية** with the Art. 59(1) fields, numbered with the till
-bill number. Either deploy order is safe. Before deploying: the owner and accountant confirm the till bill and
-this page are one invoice, and decide the VAT on delivery fees. Details: [Tax invoice](TAX_INVOICE_2026-12-22.md).
+The website's VAT receipt is now a **Tax Invoice / فاتورة ضريبية** with the Art. 59(1) fields. Owner decisions: it is
+the electronic copy of the shop's printed bill, numbered with the bill number entered at dispatch, and the delivery
+charge carries no VAT. Details: [Tax invoice](TAX_INVOICE_2026-12-22.md).
 
 ## 2026-12-18 — Search traffic audit and fixes (not yet deployed)
 
