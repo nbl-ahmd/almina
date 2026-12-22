@@ -61,6 +61,28 @@ test('VAT receipts: issuer per branch, frozen snapshot, exact amounts and scoped
       assert.deepEqual(receipt.lines.map(line => [line.netMinor, line.taxMinor, line.grossMinor]), [[3810, 190, 4000], [1250, 0, 1250]]);
       assert.equal(receipt.taxMinor, 190); assert.equal(receipt.netMinor + receipt.taxMinor + receipt.deliveryFeeMinor, receipt.totalMinor);
       assert.equal(receipt.totalMinor, 6250); assert.equal(receipt.dispatchedAt, '2026-12-02T10:00:00.000Z');
+      // A row without stored unit prices (older shape) still renders: the fields are left out, never derived.
+      assert.equal(receipt.lines[0]!.unitPriceMinor, undefined); assert.equal(receipt.discountMinor, undefined); assert.equal(receipt.suppliedAt, undefined);
+    });
+
+    await t.test('unit price and discount are the stored ones, and reconcile with the charged total in both VAT modes', async () => {
+      for (const vatMode of ['inclusive', 'exclusive'] as const) {
+        const row = order({ vatMode, branchRouting: { branchId: northId } });
+        Object.assign(row.totals.lines[0], { unitPriceMinor: 2250, discountMinor: 500 });
+        Object.assign(row.totals.lines[1], { unitPriceMinor: 1250, discountMinor: 0 });
+        await db.collection('orders').insertOne(row);
+        const receipt = await vatReceipt(db, { _id: row._id });
+        assert.equal(receipt.discountMinor, 500);
+        for (const line of receipt.lines) assert.equal(line.unitPriceMinor! * line.quantity - line.discountMinor!, vatMode === 'inclusive' ? line.grossMinor : line.netMinor);
+      }
+    });
+
+    await t.test('an order paid online before dispatch shows that earlier date of supply', async () => {
+      const row = order({ branchRouting: { branchId: northId }, payment: { provider: 'stripe', state: 'paid', paidAt: new Date('2026-12-01T09:00:00Z') },
+        statusHistory: [{ status: 'dispatched', at: new Date('2026-12-02T10:00:00Z') }] });
+      await db.collection('orders').insertOne(row);
+      const receipt = await vatReceipt(db, { _id: row._id });
+      assert.equal(receipt.suppliedAt, '2026-12-01T09:00:00.000Z'); assert.equal(receipt.dispatchedAt, '2026-12-02T10:00:00.000Z');
     });
 
     await t.test('exclusive amounts: net is the charged price, VAT on top, same total', async () => {

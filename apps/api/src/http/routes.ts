@@ -1,4 +1,4 @@
-import { readTaxIssuers, saveTaxIssuers, vatReceipt, receiptTokenOrder } from '../modules/orders/vat-receipts.js';
+import { readTaxIssuers, saveTaxIssuers, vatReceipt, receiptForClient, receiptTokenOrder } from '../modules/orders/vat-receipts.js';
 import { readReviewRequestSettings, saveReviewRequestSettings, stopReviewRequests } from '../modules/growth/review-requests.js';
 import { reviewRequestSettingsSchema, taxIssuersSchema, vatReceiptSchema, staffActivityPageSchema } from '@almina/contracts';
 import { readStaffActivity } from '../modules/audit/activity.js';
@@ -271,7 +271,7 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
     const { id } = validate(resourceParamsSchema, req.params);
     if (!/^[a-f0-9]{24}$/i.test(id)) throw new HttpError(400, 'INVALID_REQUEST');
     const db = await getDb();
-    send(res, vatReceiptSchema, await vatReceipt(db, placedOnly({ ...await branchOrderFilter(db, user, orderFilter({ limit: 1 }, user)), _id: new ObjectId(id) })));
+    send(res, vatReceiptSchema, receiptForClient(await vatReceipt(db, placedOnly({ ...await branchOrderFilter(db, user, orderFilter({ limit: 1 }, user)), _id: new ObjectId(id) })), req.get('x-invoice-version')));
   });
   // PUT first: `read` adds a 405 catch-all for every other method on this path.
   router.put('/admin/tax-issuers', async (req, res) => {
@@ -297,7 +297,7 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
     validate(emptyQuerySchema, req.query);
     const id = receiptTokenOrder(String(req.params.token ?? ''));
     if (!id) throw new HttpError(404, 'NOT_FOUND');
-    send(res, vatReceiptSchema, await vatReceipt(await getDb(), placedOnly({ _id: id })));
+    send(res, vatReceiptSchema, receiptForClient(await vatReceipt(await getDb(), placedOnly({ _id: id })), req.get('x-invoice-version')));
   });
   read('/admin/users', async (req, res) => {
     const user = await identity(req, true);
@@ -334,7 +334,7 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
   read('/catalog/category-artwork',async(req,res)=>{validate(emptyQuerySchema,req.query);send(res,growthZ.array(growthZ.object({_id:growthZ.unknown(),image:growthZ.unknown().optional(),images:growthZ.unknown().optional(),cloudinaryImages:growthZ.unknown().optional()})),await categoryArtwork(await getDb()));});
   read('/customers/options',async(req,res)=>{validate(emptyQuerySchema,req.query);send(res,growthZ.object({googleClientId:growthZ.string().nullable(),emailEnabled:growthZ.boolean()}),customerAuthOptions());});
   read('/customers/me',async(req,res)=>{validate(emptyQuerySchema,req.query);send(res,customerSchema,await sessionCustomer(req));});
-  read('/customers/orders/:orderId/receipt',async(req,res)=>{validate(emptyQuerySchema,req.query);const {orderId}=validate(growthZ.object({orderId:growthZ.string().regex(/^OD\d{1,12}$/)}).strict(),req.params);const customer=await sessionCustomer(req);send(res,vatReceiptSchema,await vatReceipt(await getDb(),placedOnly({...customerOrderFilter(customer.email),orderId})));});
+  read('/customers/orders/:orderId/receipt',async(req,res)=>{validate(emptyQuerySchema,req.query);const {orderId}=validate(growthZ.object({orderId:growthZ.string().regex(/^OD\d{1,12}$/)}).strict(),req.params);const customer=await sessionCustomer(req);send(res,vatReceiptSchema,receiptForClient(await vatReceipt(await getDb(),placedOnly({...customerOrderFilter(customer.email),orderId})), req.get('x-invoice-version')));});
   read('/customers/orders',async(req,res)=>{validate(emptyQuerySchema,req.query);const customer=await sessionCustomer(req);send(res,growthZ.array(customerOrderDtoSchema),await customerOrders(await getDb(),customer));});
   const addressDto=growthZ.object({coordinates:deliveryPointSchema.optional(),id:growthZ.string().uuid(),label:growthZ.string(),name:growthZ.string(),mobile:growthZ.string(),emirate:growthZ.string(),city:growthZ.string(),address:growthZ.string(),buildingname:growthZ.string(),flatno:growthZ.string(),note:growthZ.string(),maplink:growthZ.string(),isDefault:growthZ.boolean(),createdAt:growthZ.coerce.date()});
   router.get('/customers/addresses',(req,_res,next)=>{noBody(req);next();},async(req,res)=>{validate(emptyQuerySchema,req.query);const customer=await sessionCustomer(req);send(res,growthZ.array(addressDto),await customerAddresses(await getDb(),customer.id));});

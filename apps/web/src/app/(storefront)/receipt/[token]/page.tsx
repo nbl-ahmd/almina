@@ -4,7 +4,7 @@ import { ReceiptMessage, VatReceiptView } from '../../../../components/receipt/v
 import { guestReceipt } from '../../../../lib/server/receipts';
 
 // The link in the order email is the only key: keep it out of search engines and out of referrers.
-export const metadata: Metadata = { title: 'VAT receipt', robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export const metadata: Metadata = { title: 'Tax Invoice', robots: { index: false, follow: false }, referrer: 'no-referrer' };
 export default async function GuestReceiptPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!/^[a-f0-9]{24}\.[A-Za-z0-9_-]{43}$/.test(token)) notFound();
