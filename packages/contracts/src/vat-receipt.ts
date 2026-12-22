@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-/** Who sells under which VAT registration. Each branch's till issues the legal tax invoice (the POS bill entered at
- *  dispatch); the website's VAT receipt names that branch and cites the bill number. No TRN is ever hard-coded. */
+/** Who sells under which VAT registration. Each branch's till issues the bill entered at dispatch; the website's tax invoice
+ *  is issued under that branch and carries the bill number as its invoice number. No TRN is ever hard-coded. */
 export const trnSchema = z.string().trim().regex(/^\d{15}$/, 'A TRN has exactly 15 digits.');
 export const taxIssuerSchema = z.object({
   legalName: z.string().trim().min(2).max(200),
@@ -24,15 +24,20 @@ export const vatReceiptSchema = z.object({
   orderId: z.string(),
   placedAt: z.iso.datetime().nullable(),
   dispatchedAt: z.iso.datetime().nullable(),
-  /** The branch POS bill number entered at dispatch: the legal tax invoice this receipt refers to. */
+  /** Only when the date of supply is earlier than the issue (dispatch) date: an order paid online beforehand. */
+  suppliedAt: z.iso.datetime().optional(),
+  /** The branch POS bill number entered at dispatch: the invoice number. */
   taxInvoiceNumber: z.string(),
   issuer: taxIssuerSchema,
   customer: z.object({ name: z.string(), address: z.string(), businessName: z.string().optional(), trn: z.string().optional() }).strict(),
   vatMode: z.enum(['inclusive', 'exclusive']),
   paymentMethod: z.enum(['cash', 'card', 'stripe']).nullable(),
   lines: z.array(z.object({ name: z.string(), quantity: z.number().int().positive(), taxRateBps: z.number().int().nonnegative(),
-    netMinor: minor, taxMinor: minor, grossMinor: minor }).strict()),
+    netMinor: minor, taxMinor: minor, grossMinor: minor,
+    /** Price of one unit before any discount, VAT included or not as `vatMode` says, and the line's total discount. */
+    unitPriceMinor: minor.optional(), discountMinor: minor.optional() }).strict()),
   netMinor: minor, taxMinor: minor, deliveryFeeMinor: minor, totalMinor: minor,
+  discountMinor: minor.optional(),
   currency: z.literal('AED'),
 }).strict();
 export type VatReceipt = z.infer<typeof vatReceiptSchema>;
