@@ -20,7 +20,7 @@ export const arabicAccountCopy: Record<string, string> = {
   'Your session expired. Sign in again to manage saved addresses.':'انتهت جلستك. سجّل الدخول مجدداً لإدارة العناوين المحفوظة.',
   'You can save up to 10 delivery addresses.':'يمكنك حفظ ما يصل إلى 10 عناوين للتوصيل.',
   'Unable to update saved addresses. Please try again.':'تعذّر تحديث العناوين المحفوظة. حاول مرة أخرى.',
-  'Delivery address saved to your account.':'تم حفظ عنوان التوصيل في حسابك.','Address removed.':'تم حذف العنوان.',
+  'Delivery address saved to your account.':'تم حفظ عنوان التوصيل في حسابك.','Address removed.':'تم حذف العنوان.','Check the phone number and building for this address, then save it.':'تحقق من رقم الهاتف والمبنى لهذا العنوان ثم احفظه.','Building name or villa number':'اسم المبنى أو رقم الفيلا',
   'Delivery addresses':'عناوين التوصيل','Saved securely to your account for faster checkout. Up to 10 addresses.':'تُحفظ بأمان في حسابك لتسريع إتمام الطلب. حتى 10 عناوين.',
   'Cancel edit':'إلغاء التعديل','Add address':'إضافة عنوان','Loading addresses…':'جارٍ تحميل العناوين…','Default':'الافتراضي','Edit':'تعديل','Remove':'إزالة','Make default':'تعيين كافتراضي',
   'No saved addresses yet. Add one to make your next checkout quicker.':'لا توجد عناوين محفوظة بعد. أضف عنواناً لتسريع طلبك القادم.',

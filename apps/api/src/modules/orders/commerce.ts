@@ -14,7 +14,7 @@ import { assertServiceable } from '../growth/branches.js';
 import { familyProfile, familyFieldNames, variantLabel } from '@almina/contracts';
 import { createHash } from 'node:crypto';
 import { ObjectId, type Db, type Document, type ClientSession } from 'mongodb';
-import { checkoutInputSchema, quoteInputSchema, commercePolicySchema, statusInputSchema, type CheckoutInput,
+import { checkoutInputSchema, quoteInputSchema, commercePolicySchema, statusInputSchema, parsePhone, isUaeMobile, deliveryDetailsMissing, type CheckoutInput,
   type QuoteInput, type CommercePolicy, type Quote, type OrderStatus, type Staff, quoteDtoSchema } from '@almina/contracts';
 import { HttpError } from '../../errors.js';
 import { historicalStatus } from './status.js';
@@ -158,6 +158,25 @@ function checkoutResult(doc: Document, replayed: boolean) {
   // Public response has no PII or idempotency secret, even on a retry.
   return { id: String(doc._id), orderId: doc.orderId as string, status: doc.status as OrderStatus, ...(doc.createdAt instanceof Date ? { createdAt: doc.createdAt.toISOString() } : {}), totals: doc.totals as Quote, replayed };
 }
+/**
+ * Turned on only after the web that collects these details is live: an older web sends no pin or building, and refusing it would lose orders.
+ */
+const requireDetails = () => process.env.CHECKOUT_REQUIRE_DETAILS === 'true';
+/** A new retail order needs a map pin inside the UAE and a building or villa, so the rider can find the door. */
+function assertDeliverable(customer: CheckoutInput['customer']) {
+  const missing = deliveryDetailsMissing(customer);
+  if (missing.includes('coordinates')) throw new HttpError(422, 'DELIVERY_LOCATION_REQUIRED');
+  if (missing.length) throw new HttpError(400, 'INVALID_REQUEST');
+}
+/** Numbers are stored as E.164. The request itself is left as sent, so retry fingerprints do not change. A separate
+ *  WhatsApp number that turns out to be the same one is not stored. */
+function storedContact(customer: CheckoutInput['customer']) {
+  const { whatsapp: separate, ...rest } = customer;
+  const mobile = parsePhone(rest.mobile) ?? rest.mobile, whatsapp = separate ? parsePhone(separate) ?? separate : undefined;
+  // Staff pages and order emails open the map from this link, so a pin must never be stored without one.
+  const pin = rest.coordinates, maplink = rest.maplink || (pin ? `https://www.google.com/maps/search/?api=1&query=${pin.latitude},${pin.longitude}` : '');
+  return { ...rest, mobile, maplink, ...(whatsapp && whatsapp !== mobile ? { whatsapp } : {}) };
+}
 function requestHash(input: CheckoutInput,customerId?:string,wholesale?:WholesaleCustomer) {
   return createHash('sha256').update(JSON.stringify({ customer: input.customer, items: normalizeItems(input.items), ...(wholesale?{channel:'wholesale',owner:wholesale.id}:{}), ...(input.voucherCode?{voucherCode:input.voucherCode,customerId}:{} ), ...(input.couponCode ? { couponCode: input.couponCode } : {}) })).digest('hex');
 }
@@ -177,6 +196,8 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
     },
     async quote(raw: unknown,customerId?:string,wholesale?:WholesaleCustomer) {
       const input = parse(quoteInputSchema, raw);
+      // Also covers card payments, which are quoted before any money moves.
+      if (!wholesale && requireDetails()) assertDeliverable(input.customer);
       const db = await getDb(), build = () => quoteFrom(db, input,undefined,customerId,wholesale);
       return input.couponCode && customerId && !wholesale ? guardCouponAttempts(db, customerId, build) : build();
     },
@@ -209,6 +230,12 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
           const wholesaleAccess=wholesale?await wholesaleIdentity(db,wholesale.id,wholesale.email,session):null;
           const previous = await prior(session);
           if (previous) { outcome = previous; return; }
+          // New orders need a number staff can actually dial. Checked after the replay test, and never for a card payment
+          // that already reserved (its number was checked when the quote was taken), so nothing placed or paid is lost.
+          if (!stripeReservation && requireDetails()) {
+            if (!isUaeMobile(input.customer.mobile)) throw new HttpError(400, 'INVALID_REQUEST');
+            if (!wholesale) assertDeliverable(input.customer);
+          }
           if (stripeReservation && stripeReservation.expiresAt.getTime() <= Date.now()) throw new HttpError(409, 'INVALID_TRANSITION');
           // After the replay check: a retry of a placed order is never blocked by the code-attempt limit.
           if (input.couponCode && customerId && !wholesale) await assertCouponAttempts(db, customerId);
@@ -247,7 +274,7 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
             cancellationRestocks: (await policyFrom(db, session)).cancellationRestocks,
             // Compatibility values are derived only here, never from the browser.
             dispatched: false, canceled: false,
-            customer: { ...input.customer, totalprice: (totals.subtotalMinor + totals.discountMinor - (totals.voucher?.discountMinor??0) - (totals.coupon?.discountMinor ?? 0)) / 100 + '',
+            customer: { ...storedContact(input.customer), totalprice: (totals.subtotalMinor + totals.discountMinor - (totals.voucher?.discountMinor??0) - (totals.coupon?.discountMinor ?? 0)) / 100 + '',
               totalSalePrice: totals.subtotalMinor / 100, totalVat: totals.taxMinor / 100,
               deliveryFee: totals.deliveryFeeMinor / 100, totalAmount: totals.totalMinor / 100 },
             cartItems: input.items.map(item => ({ _id: new ObjectId(item.productId), quantity: item.quantity })) };
@@ -282,7 +309,7 @@ export function createCommerceService(getDb: () => Promise<Db>, paymentGuard?:{b
         // Opt-ins ticked at checkout. After the commit and best-effort: a consent write can never fail or undo a placed order,
         // and a replay records nothing twice.
         if (!outcome.replayed && !wholesale && input.marketingConsent && (input.marketingConsent.email || input.marketingConsent.whatsapp)) {
-          try { await applyCheckoutConsent(db, { orderId: outcome.orderId, customerId, name: input.customer.name, email: input.customer.email, mobile: input.customer.mobile, consent: input.marketingConsent }); }
+          try { await applyCheckoutConsent(db, { orderId: outcome.orderId, customerId, name: input.customer.name, email: input.customer.email, mobile: input.customer.whatsapp ?? input.customer.mobile, consent: input.marketingConsent }); }
           catch { /* The order stands; the shopper can opt in again from their account or the next order. */ }
         }
         return outcome;

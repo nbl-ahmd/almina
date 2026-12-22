@@ -19,6 +19,7 @@
     "./meta-signal": "./src/meta-signal.ts",
     "./media": "./src/media.ts",
     "./order-adjustment": "./src/order-adjustment.ts",
+    "./phone": "./src/phone.ts",
     "./rich-text": "./src/rich-text.ts",
     "./search": "./src/search.ts"
   }

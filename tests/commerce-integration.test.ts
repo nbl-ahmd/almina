@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { MongoClient, ObjectId, type Document, type Db, type Filter, type UpdateFilter, type UpdateOptions } from 'mongodb';
 import { hash } from 'bcryptjs';
 import { createLogger } from '@almina/config/logger';
+import { checkoutInputSchema } from '@almina/contracts';
 import { createApp } from '../apps/api/src/app.js';
 import { createCommerceService, quoteHash } from '../apps/api/src/modules/orders/commerce.js';
 import { orderDetailDto } from '../apps/api/src/modules/orders/dto.js';
@@ -17,7 +18,7 @@ import { importRecoveryCatalog, parseRecoveryCatalog } from '../scripts/migratio
 const uri = process.env.COMMERCE_TEST_URI;
 assert.ok(uri || process.env.REQUIRE_DATABASE_TESTS !== '1', 'Disposable database is required');
 const require = createRequire(import.meta.url);
-const customer = { name: 'Synthetic', mobile: '0501234567', email: 'synthetic@example.invalid',
+const customer = { name: 'Synthetic', mobile: '0501234567', coordinates: { latitude: 25.78, longitude: 55.97 }, buildingname: 'Villa 1', email: 'synthetic@example.invalid',
   emirate: 'Ras al-Khaimah', city: 'City A', address: 'Synthetic address', payment: 'cash' };
 const admin = { id: String(new ObjectId()), username: 'synthetic', name: 'Synthetic', role: 'admin' as const, cities: [] };
 const browserHeaders = { Origin: 'http://localhost:3000', 'X-CSRF-Protection': '1', 'Content-Type': 'application/json' };
@@ -140,6 +141,56 @@ test('commerce against disposable real MongoDB replica set', { skip: !uri }, asy
       assert.equal(await db.collection('customer_consents').countDocuments(), 2);
       assert.equal((await db.collection('marketing_contacts').findOne({ email: 'synthetic@example.invalid' }))!.active, true);
       // Wholesale orders never carry consent, and a consent failure can never undo an order (covered by the try/catch).
+    });
+
+    await t.test('once switched on, a new retail order needs a UAE mobile, a pin in the UAE and a building', async () => {
+      const productId = await product(10), base = intent(productId);
+      const { coordinates: _pin, buildingname: _building, ...bare } = customer; void _pin; void _building;
+      const stock = async () => (await db.collection('products').findOne({ _id: new ObjectId(productId) }))!.stock;
+      // Switched off, an order from the older web (no pin, no building) is still accepted.
+      await commerce.checkout({ ...intent(productId), customer: bare });
+      const before = await stock();
+      process.env.CHECKOUT_REQUIRE_DETAILS = 'true';
+      try {
+        for (const [change, code] of [[{ coordinates: undefined }, 'DELIVERY_LOCATION_REQUIRED'], [{ coordinates: { latitude: 19.07, longitude: 72.87 } }, 'DELIVERY_LOCATION_REQUIRED'],
+          [{ buildingname: '' }, 'INVALID_REQUEST']] as const) {
+          const refused = { ...base, idempotencyKey: randomUUID(), customer: { ...customer, ...change } };
+          await assert.rejects(commerce.checkout(refused), { code });
+          await assert.rejects(commerce.quote({ customer: refused.customer, items: refused.items }), { code });
+        }
+        await assert.rejects(commerce.checkout({ ...base, customer: { ...customer, mobile: '+919876543210' } }), { code: 'INVALID_REQUEST' });
+        assert.equal(await stock(), before);
+        const placed = await commerce.checkout({ ...intent(productId), customer: { ...customer, whatsapp: '+91 98765 43210' } });
+        const order = (await db.collection('orders').findOne({ orderId: placed.orderId }))!;
+        assert.equal(order.customer.whatsapp, '+919876543210');
+        // Staff open the map from the stored link even when the browser sent only the pin.
+        assert.equal(order.customer.maplink, 'https://www.google.com/maps/search/?api=1&query=25.78,55.97');
+      } finally { delete process.env.CHECKOUT_REQUIRE_DETAILS; }
+    });
+
+    await t.test('orders keep numbers as E.164; unreadable numbers are refused for new orders but never lose a saved retry', async () => {
+      const productId = await product(10);
+      const stored = async (orderId: string) => (await db.collection('orders').findOne({ orderId }))!.customer;
+      const local = { ...intent(productId), customer: { ...customer, mobile: '050 123 4567', whatsapp: '+91 98765 43210' } };
+      const placed = await commerce.checkout(local);
+      assert.equal((await stored(placed.orderId)).mobile, '+971501234567');
+      assert.equal((await stored(placed.orderId)).whatsapp, '+919876543210');
+      // The request is fingerprinted as sent, so the identical retry still replays.
+      assert.equal((await commerce.checkout(local)).replayed, true);
+      const same = await commerce.checkout({ ...intent(productId), customer: { ...customer, whatsapp: '+971 50 123 4567' } });
+      assert.equal('whatsapp' in await stored(same.orderId), false);
+      // No country code: a new order is refused before any stock or receipt changes.
+      const before = (await db.collection('products').findOne({ _id: new ObjectId(productId) }))!.stock;
+      const unclear = { ...intent(productId), customer: { ...customer, mobile: '9876543210' } };
+      process.env.CHECKOUT_REQUIRE_DETAILS = 'true';
+      await assert.rejects(commerce.checkout(unclear), { code: 'INVALID_REQUEST' });
+      assert.equal((await db.collection('products').findOne({ _id: new ObjectId(productId) }))!.stock, before);
+      // The same shape accepted before this rule, already placed, replays instead of failing.
+      await db.collection('checkout_requests').insertOne({ _id: createHash('sha256').update(unclear.idempotencyKey).digest('hex') as never,
+        fingerprint: createHash('sha256').update(JSON.stringify({ customer: checkoutInputSchema.parse(unclear).customer, items: unclear.items })).digest('hex'),
+        orderId: (await db.collection('orders').findOne({ orderId: placed.orderId }))!._id, createdAt: new Date() });
+      assert.equal((await commerce.checkout(unclear)).replayed, true);
+      delete process.env.CHECKOUT_REQUIRE_DETAILS;
     });
 
     await t.test('a consented browser block queues one server-side Meta purchase after the commit, outside the fingerprint, and only while switched on', async () => {

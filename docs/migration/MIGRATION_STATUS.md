@@ -1,3 +1,26 @@
+## 2026-12-22 — Contact numbers and delivery details (not yet deployed)
+
+An order arrived with a number staff could not identify (any 9 to 15 digits were accepted, with or without a country code)
+and an address too thin to deliver to.
+
+- The phone on an order, account or saved address is a **UAE mobile** (+971 5x). Landlines and foreign numbers are not
+  accepted there. WhatsApp is a separate, optional number from any country (additive field `whatsapp`, stored only when it
+  differs). Numbers are stored as E.164 (`packages/contracts/src/phone.ts`). WhatsApp marketing consent binds to it.
+- A new retail order needs a **map pin inside the UAE** and a **building name or villa number**. The web asks for both; a
+  map link is built from the pin when the browser sends none, so staff can always open it. Wholesale orders need neither.
+- No backfill. Older records are shown as stored; where the country cannot be known the staff view says so and offers no
+  WhatsApp link. Retries and card payments started earlier still complete.
+- Not done: the order search matches the phone number only, not the separate WhatsApp number (that needs an index).
+
+### Release order
+
+1. Merge and let the API and the web deploy, API first. Until the API is live, a shopper who enters a different WhatsApp
+   number is refused by the old API. In the minutes before the web is live, the old account page cannot save an address
+   without a building, or with a non-UAE phone.
+2. Once the new web is live, set `CHECKOUT_REQUIRE_DETAILS=true` on the API. Only then does the server refuse a new order
+   without a UAE mobile, pin and building. Left unset, the web still asks for them but the server does not enforce them.
+   Setting it earlier would refuse orders from the old web. Unset it to roll back the web.
+
 ## 2026-12-18 — Search traffic audit and fixes (not yet deployed)
 
 [Audit](SEARCH_TRAFFIC_AUDIT_2026-12-18.md): the shop gets about 250 sessions a month, so the fixes target visibility: product title rule,

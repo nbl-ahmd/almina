@@ -7,7 +7,7 @@ import { resetSavedAccount, loadSavedAccount } from '../../lib/catalog/saved-acc
 import type { AccountOrder } from '../../lib/account/orders';
 import CheckoutLink from '../checkout-link';
 
-export type Customer = { id: string; email: string; name?: string; mobile?: string; marketingEmail?: boolean; marketingWhatsapp?: boolean };
+export type Customer = { id: string; email: string; name?: string; mobile?: string; whatsapp?: string | undefined; marketingEmail?: boolean; marketingWhatsapp?: boolean };
 export type AccountState = {
   user: Customer; setUser: (update: (current: Customer | null) => Customer | null) => void;
   /** null while loading. */

@@ -83,7 +83,7 @@ test('contact validation identifies and focuses the missing field without losing
  await page.goto(checkoutOrigin+'/account');await page.getByLabel('Full name',{exact:true}).fill('   ');await page.getByLabel('Mobile number',{exact:true}).fill('bad');
  await page.getByRole('button',{name:'Save and continue',exact:true}).click();await expect(page.getByLabel('Full name',{exact:true})).toBeFocused();await expect(page.getByText('Enter your full name.',{exact:true})).toBeVisible();
  await page.getByLabel('Full name',{exact:true}).fill('Shopper');await page.getByRole('button',{name:'Save and continue',exact:true}).click();await expect(page.getByLabel('Mobile number',{exact:true})).toBeFocused();
- await page.getByLabel('Mobile number',{exact:true}).fill('050 123 4567');await page.getByRole('button',{name:'Save and continue',exact:true}).click();await expect(page.getByRole('heading',{name:'Your Al Mina account'})).toBeVisible();expect(saved).toEqual({name:'Shopper',mobile:'0501234567'});
+ await page.getByLabel('Mobile number',{exact:true}).fill('050 123 4567');await page.getByRole('button',{name:'Save and continue',exact:true}).click();await expect(page.getByRole('heading',{name:'Your Al Mina account'})).toBeVisible();expect(saved).toEqual({name:'Shopper',mobile:'+971501234567'});
 });
 
 test('a slow account read does not drop saved building and flat details before the form mounts',async({page,request})=>{

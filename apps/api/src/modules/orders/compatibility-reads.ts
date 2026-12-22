@@ -1,7 +1,7 @@
 import { branchOrderFilter, readOrderRouting, presentRouting, addressReviewScope } from './routing.js';
 import { z } from 'zod';
 import { ObjectId, type Db, type Document, type Filter } from 'mongodb';
-import { orderStatusSchema, type Staff } from '@almina/contracts';
+import { orderStatusSchema, phoneSearchVariants, cleanPhone, type Staff } from '@almina/contracts';
 import { HttpError } from '../../errors.js';
 import { queryOptions } from '../../database.js';
 import { orderFilter } from './repository.js';
@@ -32,9 +32,9 @@ export function retainedOrderFilter(raw: unknown, staff: Staff) {
 export function orderSearchFilters(page: { q?: string; branch?: string }, staff: Staff): Filter<Document>[] {
   const extra: Filter<Document>[] = [];
   if (page.q) {
-    const text = page.q.trim(), digits = text.replace(/[^\d+]/g, '');
+    const text = page.q.trim(), digits = cleanPhone(text).replace(/[^\d+]/g, '');
     const number = /^(od)?\d{1,12}$/i.test(text) ? 'OD' + text.replace(/^od/i, '') : null;
-    extra.push({ $or: [...(number ? [{ orderId: number }] : []), ...(digits.length >= 7 ? [{ 'customer.mobile': { $in: [digits, digits.replace(/^\+/, ''), '+' + digits.replace(/^\+/, '')] } }] : []), ...(!number && digits.length < 7 ? [{ _id: { $in: [] } }] : [])] });
+    extra.push({ $or: [...(number ? [{ orderId: number }] : []), ...(digits.length >= 7 ? [{ 'customer.mobile': { $in: phoneSearchVariants(digits) } }] : []), ...(!number && digits.length < 7 ? [{ _id: { $in: [] } }] : [])] });
   }
   if (page.branch) {
     if (staff.role !== 'admin') throw new HttpError(403, 'FORBIDDEN');

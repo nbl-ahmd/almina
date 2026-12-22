@@ -98,7 +98,7 @@ test('email verification uses the real gateway, HttpOnly session, reload and log
  const email=page.getByRole('checkbox',{name:'Email me offers and health tips',exact:true}),whatsapp=page.getByRole('checkbox',{name:'Send me offers on WhatsApp',exact:true});
  await expect(email).not.toBeChecked();await expect(whatsapp).not.toBeChecked();
  await page.getByLabel('Full name',{exact:true}).fill('Synthetic Shopper');await page.getByLabel('Mobile number',{exact:true}).fill('0501234567');
- await expect(page.getByText('Flash deals and restock alerts to 0501234567.',{exact:false})).toBeVisible();
+ await expect(page.getByText('Flash deals and restock alerts to +971 50 123 4567.',{exact:false})).toBeVisible();
  await whatsapp.check();await page.getByRole('button',{name:'Save and continue',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Your Al Mina account',exact:true})).toBeVisible();
  // Settings show the saved choices and change them.

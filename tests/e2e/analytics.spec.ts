@@ -1,4 +1,4 @@
-import { test, expect, customer, reset, productId, commerceOrigin } from './fixtures';
+import { fillDetails, test, expect, customer, reset, productId, commerceOrigin } from './fixtures';
 import type { Page } from '@playwright/test';
 import { gunzipSync } from 'node:zlib';
 
@@ -260,11 +260,7 @@ test('a confirmed order reports value and size without customer or order details
   await page.goto(origin + '/checkout?guest=1');
   await page.evaluate(id => localStorage.setItem('almina.cart.v1', JSON.stringify([{ id, quantity: 2 }])), productId);
   await page.reload();
-  for (const [name, value] of Object.entries(customer)) {
-    if (name === 'payment') continue;
-    const field = page.locator(`[name="${name}"]`);
-    if (name === 'emirate') await field.selectOption(value); else await field.fill(value);
-  }
+  await fillDetails(page);
   const review = page.getByRole('button', { name: 'Review order', exact: true });
   if (await review.isVisible()) await review.click(); else await page.getByRole('button', { name: 'Continue to payment', exact: true }).click();
   await page.getByRole('button', { name: 'Place order — AED 40.00', exact: true }).click();
@@ -272,7 +268,7 @@ test('a confirmed order reports value and size without customer or order details
   await sent.arrives('checkout_confirmed');
   expect(sent.named('checkout_confirmed')[0]!.properties).toMatchObject({ value_aed: 40, item_count: 2, payment_method: 'cash' });
   const wire = sent.bodies.join('\n');
-  for (const secret of [customer.email, customer.mobile, customer.address, 'Synthetic care product', 'OD']) {
+  for (const secret of [customer.email, customer.mobile, customer.mobile.slice(1), customer.address, 'Synthetic care product', 'OD']) {
     if (secret === 'OD') expect(wire).not.toMatch(/OD\d+/); else expect(wire).not.toContain(secret);
   }
 });
