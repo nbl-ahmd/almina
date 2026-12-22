@@ -1,4 +1,5 @@
 import type { VatReceipt } from '@almina/contracts';
+import Image from 'next/image';
 import type { ReceiptResult } from '../../lib/server/receipts';
 import { PrintButton } from './print-button';
 import './vat-receipt.css';
@@ -15,28 +16,31 @@ export function VatReceiptView({ receipt }: { receipt: VatReceipt }) {
   const priced = receipt.lines.every(line => line.unitPriceMinor !== undefined && line.discountMinor !== undefined);
   const unit = `Unit price (${receipt.vatMode === 'inclusive' ? 'incl.' : 'excl.'} VAT)`;
   return <article className="vat-receipt" aria-labelledby="vat-receipt-title">
+    <div className="vat-receipt__toolbar"><PrintButton /></div>
     <header className="vat-receipt__head">
-      <div>
-        <h1 id="vat-receipt-title">Tax Invoice <span className="vat-receipt__ar" lang="ar" dir="rtl">فاتورة ضريبية</span></h1>
-        <p className="vat-receipt__muted">Invoice no. <strong>{receipt.taxInvoiceNumber}</strong> · Order {receipt.orderId}</p>
-      </div>
-      <PrintButton />
+      {/* Eager so it is already there when the page is printed. */}
+      <Image className="vat-receipt__logo" src="/logo.png" alt="Al Mina Pharmacy" width={2789} height={910} sizes="180px" loading="eager" />
+      <h1 id="vat-receipt-title"><span className="vat-receipt__ar" lang="ar" dir="rtl">فاتورة ضريبية</span><span>Tax Invoice</span></h1>
     </header>
+    <dl className="vat-receipt__meta">
+      <div><dt>Invoice no.</dt><dd>{receipt.taxInvoiceNumber}</dd></div>
+      <div><dt>Date of issue</dt><dd>{receipt.dispatchedAt ? date(receipt.dispatchedAt) : 'As on the branch bill'}</dd></div>
+      <div><dt>Date of supply</dt><dd>{receipt.suppliedAt ?? receipt.dispatchedAt ? date(receipt.suppliedAt ?? receipt.dispatchedAt) : 'As on the branch bill'}</dd></div>
+      <div><dt>Order no.</dt><dd>{receipt.orderId}</dd></div>
+      {receipt.placedAt ? <div><dt>Order placed</dt><dd>{date(receipt.placedAt)}</dd></div> : null}
+      {receipt.paymentMethod ? <div><dt>Payment</dt><dd>{payment[receipt.paymentMethod]}</dd></div> : null}
+    </dl>
     <section className="vat-receipt__parties">
       <div>
-        <h2>Seller</h2>
-        <p><strong>{receipt.issuer.legalName}</strong><br />{receipt.issuer.address}<br />TRN {receipt.issuer.trn}</p>
+        <h2>Sold by</h2>
+        <p><strong>{receipt.issuer.legalName}</strong><br />{receipt.issuer.address}</p>
+        <p className="vat-receipt__trn">TRN {receipt.issuer.trn}</p>
       </div>
       <div>
-        <h2>Customer</h2>
-        <p>{receipt.customer.businessName ? <><strong>{receipt.customer.businessName}</strong><br /></> : null}{receipt.customer.name}{receipt.customer.address ? <><br />{receipt.customer.address}</> : null}{receipt.customer.trn ? <><br />TRN {receipt.customer.trn}</> : null}</p>
+        <h2>Billed to</h2>
+        <p>{receipt.customer.businessName ? <><strong>{receipt.customer.businessName}</strong><br />{receipt.customer.name}</> : <strong>{receipt.customer.name}</strong>}{receipt.customer.address ? <><br />{receipt.customer.address}</> : null}</p>
+        {receipt.customer.trn ? <p className="vat-receipt__trn">TRN {receipt.customer.trn}</p> : null}
       </div>
-      <dl>
-        <div><dt>Date of issue</dt><dd>{receipt.dispatchedAt ? date(receipt.dispatchedAt) : 'As on the branch bill'}</dd></div>
-        <div><dt>Date of supply</dt><dd>{receipt.suppliedAt ?? receipt.dispatchedAt ? date(receipt.suppliedAt ?? receipt.dispatchedAt) : 'As on the branch bill'}</dd></div>
-        {receipt.placedAt ? <div><dt>Order placed</dt><dd>{date(receipt.placedAt)}</dd></div> : null}
-        {receipt.paymentMethod ? <div><dt>Payment</dt><dd>{payment[receipt.paymentMethod]}</dd></div> : null}
-      </dl>
     </section>
     <div className="vat-receipt__table-wrap">
       <table className="vat-receipt__table">

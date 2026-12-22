@@ -10,9 +10,13 @@ test('a guest invoice link renders the title in both languages, seller, VAT brea
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Tax Invoice');
   await expect(page.locator('h1 [lang="ar"]')).toHaveText('فاتورة ضريبية');
   await expect(page).toHaveTitle(/Tax Invoice/);
+  // The Arabic title sits above the English one, and the logo has loaded before anyone prints.
+  const [arabic, english] = await Promise.all([page.locator('h1 [lang="ar"]').boundingBox(), page.getByText('Tax Invoice', { exact: true }).boundingBox()]);
+  expect(arabic!.y).toBeLessThan(english!.y);
+  await expect.poll(() => page.locator('.vat-receipt__logo').evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
   const receipt = page.locator('.vat-receipt');
-  for (const text of ['Synthetic North Pharmacy LLC', 'TRN 100000000000001', 'Invoice no. POS-1001', 'Date of issue', 'Date of supply', 'Unit price (incl. VAT)', '22.50', '5.00', '38.10', '1.90', '5%', 'No VAT charged', 'AED 62.50']) await expect(receipt).toContainText(text);
+  for (const text of ['Synthetic North Pharmacy LLC', 'TRN 100000000000001', 'Invoice no.', 'POS-1001', 'Date of issue', 'Date of supply', 'Unit price (incl. VAT)', '22.50', '5.00', '38.10', '1.90', '5%', 'No VAT charged', 'AED 62.50']) await expect(receipt).toContainText(text);
   await expect(page.getByRole('button', { name: 'Download PDF / Print' })).toBeVisible();
   await page.emulateMedia({ media: 'print' });
   // "Save as PDF" must give the receipt alone on one page, with no blank pages left by the hidden site chrome.
