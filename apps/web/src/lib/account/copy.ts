@@ -125,7 +125,7 @@ export const arabicAccountCopy: Record<string, string> = {
   "Thank you. Your review is awaiting moderation before it appears on the product page.":"شكراً لك. تقييمك بانتظار المراجعة قبل ظهوره في صفحة المنتج.",
   "Rate this product":"قيّم هذا المنتج",
   "Bill summary":"ملخص الفاتورة",
-  "View VAT receipt":"عرض إيصال ضريبة القيمة المضافة",
+  "View tax invoice":"عرض الفاتورة الضريبية",
   "Stop review requests":"إيقاف طلبات التقييم",
   "We will not ask this email address for Google reviews again. Your orders, receipts and other email preferences are not affected.":"لن نطلب من عنوان البريد هذا تقييماً على Google مرة أخرى. لا يؤثر ذلك على طلباتك أو إيصالاتك أو تفضيلات البريد الأخرى.",
   "Stopping…":"جارٍ الإيقاف…",

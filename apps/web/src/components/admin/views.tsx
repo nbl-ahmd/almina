@@ -628,7 +628,7 @@ export function OrderDetail({
               </div>
             ))}
           </dl>
-          {status === 'dispatched' && order.schemaVersion === 2 ? <p className="mt-3 mb-0 text-sm"><Link href={`/admin/receipts/${id}`} prefetch={false} className="font-semibold underline">View VAT receipt</Link></p> : null}
+          {status === 'dispatched' && order.schemaVersion === 2 ? <p className="mt-3 mb-0 text-sm"><Link href={`/admin/receipts/${id}`} prefetch={false} className="font-semibold underline">View tax invoice</Link></p> : null}
         </Card>
       </div>
       {rows(order.history).length ? <Card title="Order history" description="Each step of this order and who took it.">
