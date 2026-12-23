@@ -5,6 +5,7 @@ import { composePhone, describePhone, formatPhone, parsePhone, phoneCountries, p
 import { checkoutInputSchema, customerInputSchema, deliveryDetailsMissing, quoteInputSchema, orderDetailDtoSchema } from '@almina/contracts';
 import { orderDetailDto } from '../apps/api/src/modules/orders/dto';
 import { orderSearchFilters } from '../apps/api/src/modules/orders/compatibility-reads';
+import { detailError, detailErrors, normalizeContactNumbers } from '../apps/web/src/lib/checkout/validation';
 
 // Every number here is synthetic.
 test('UAE forms all become one international number', () => {
@@ -49,10 +50,15 @@ const items = [{ productId: 'a'.repeat(24), quantity: 1 }];
 test('quotes and new details require a real number; WhatsApp is optional and checked when given', () => {
   assert.ok(customerInputSchema.safeParse(customer).success);
   assert.ok(customerInputSchema.safeParse({ ...customer, mobile: '0501234567', whatsapp: '+919876543210' }).success);
+  // The contact number is a UAE mobile: a foreign number or a landline belongs in the WhatsApp field or nowhere.
+  for (const mobile of ['9876543210', '+919876543210', '+97141234567']) assert.equal(customerInputSchema.safeParse({ ...customer, mobile }).success, false, mobile);
   // Quotes and placed orders stay lenient here; the server applies the rule to new orders once it is switched on.
   assert.ok(quoteInputSchema.safeParse({ customer: { ...customer, mobile: '+919876543210' }, items }).success);
   assert.equal(customerInputSchema.safeParse({ ...customer, whatsapp: '' }).success, false);
   assert.equal(customerInputSchema.safeParse({ ...customer, whatsapp: '12345' }).success, false);
+  assert.equal(detailError('mobile', '9876543210', 'en') !== undefined, true);
+  assert.equal(detailErrors({ ...customer }, 'en').whatsapp, undefined);
+  assert.ok(detailErrors({ ...customer, whatsapp: '' }, 'en').whatsapp);
 });
 test('a submission saved before this rule still loads, unchanged, so a retry keeps its fingerprint', () => {
   const saved = { customer: { ...customer, mobile: '9876543210' }, items, idempotencyKey: '00000000-0000-4000-8000-000000000000' };
@@ -61,6 +67,11 @@ test('a submission saved before this rule still loads, unchanged, so a retry kee
   assert.equal(local.mobile, '0501234567');
   assert.equal(checkoutInputSchema.safeParse({ ...saved, customer: { ...customer, mobile: 'call me' } }).success, false);
 });
+test('the same number is not kept twice', () => {
+  assert.deepEqual(normalizeContactNumbers({ mobile: '050 123 4567', whatsapp: '+971501234567' }), { mobile: '+971501234567' });
+  assert.deepEqual(normalizeContactNumbers({ mobile: '0501234567', whatsapp: '+91 98765 43210' }), { mobile: '+971501234567', whatsapp: '+919876543210' });
+});
+
 const oldOrder = { _id: new ObjectId('0123456789abcdef01234567'), orderId: 'OD1', customer: { name: 'Synthetic', mobile: '0501234567', city: 'Dubai', totalAmount: 1 }, cartItems: [], dispatched: false, canceled: false };
 test('old orders without a WhatsApp number read as before', () => {
   const read = orderDetailDto(oldOrder);
@@ -83,5 +94,6 @@ test('a new delivery needs a building and a pin inside the UAE', () => {
   assert.deepEqual(deliveryDetailsMissing({ buildingname: 'Villa 9', coordinates: pin }), []);
   assert.deepEqual(deliveryDetailsMissing({ buildingname: ' - ', coordinates: { latitude: 19.07, longitude: 72.87 } }), ['buildingname', 'coordinates']);
   assert.deepEqual(deliveryDetailsMissing({}), ['buildingname', 'coordinates']);
-  assert.deepEqual(deliveryDetailsMissing({ buildingname: 'برج ١', coordinates: pin }), []);
+  assert.ok(detailErrors(customer, 'en').buildingname && detailErrors(customer, 'en').coordinates);
+  assert.equal(detailErrors({ ...customer, buildingname: 'برج ١', coordinates: pin }, 'ar').buildingname, undefined);
 });

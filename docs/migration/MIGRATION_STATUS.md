@@ -1,3 +1,12 @@
+## 2026-12-22 — Contact numbers and delivery details: website half (not yet deployed)
+
+Needs the server half below in production first: the old API refuses an order that carries a separate WhatsApp number.
+
+- Checkout, account, saved addresses and wholesale take a UAE mobile with a country picker and an optional WhatsApp number
+  from any country. A new retail order asks for a map pin and a building or villa. Staff see the full number with call and
+  WhatsApp links.
+- Saved card sessions and retries from before this change still complete.
+
 ## 2026-12-22 — Contact numbers and delivery details: server half (not yet deployed)
 
 An order arrived with a number staff could not identify (any 9 to 15 digits were accepted, with or without a country code)

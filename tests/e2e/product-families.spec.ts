@@ -1,4 +1,4 @@
-import { adminOrigin, test, expect, reset, commerceOrigin, checkoutOrigin, customer, login, openMoreDetails, saveProductButton, savedToast, chooseBrand } from './fixtures';
+import { fillDetails, adminOrigin, test, expect, reset, commerceOrigin, checkoutOrigin, login, openMoreDetails, saveProductButton, savedToast, chooseBrand } from './fixtures';
 test.beforeEach(async({request})=>{await reset(request);expect((await request.post(commerceOrigin+'/__fixture/families')).ok()).toBeTruthy();});
 for(const width of [360,390,768,1280]) {
   test(`family selection is responsive and each SKU is directly accessible at ${width}px`,async({page})=>{
@@ -42,11 +42,7 @@ test('selected SKU survives cart, server checkout and immutable staff order deta
   await page.goto(checkoutOrigin+'/cart');
   await expect(page.getByText('Size: Large · Flavour: Chocolate',{exact:true})).toBeVisible();
   await page.goto(checkoutOrigin+'/checkout?guest=1');
-  for(const[name,value]of Object.entries(customer)) {
-    const field=page.locator(`[name="${name}"]`);
-    if(name==='payment')continue;
-    if(name==='emirate') await field.selectOption(value);else await field.fill(value);
-  }
+  await fillDetails(page);
   await page.getByRole('button',{name:'Review order',exact:true}).click();
   await expect(page.locator('#checkout-order-items').getByText('Size: Large · Flavour: Chocolate',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Place order — AED 35.00',exact:true}).click();

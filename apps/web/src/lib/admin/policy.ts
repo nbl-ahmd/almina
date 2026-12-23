@@ -336,6 +336,7 @@ const fields = new Set([
   "taxMinor",
   "customer",
   "mobile",
+  "whatsapp",
   "email",
   "address",
   "city",

@@ -1,4 +1,5 @@
 'use client';
+import { formatPhone } from '@almina/contracts/phone';
 import { CustomerContactForm } from './customer-contact';
 import { useState, useEffect } from 'react';
 import { useAccountCopy } from './account-locale';
@@ -29,7 +30,7 @@ function MarketingPreferences({ user, setUser, setMessage }: Pick<AccountState, 
       .catch(() => { setUser(value => value?.id === user.id ? { ...value, ...previous } : value); setMessage(consent.saveFailed); }).finally(() => setSaving(false));
   }
   const current = { marketingEmail: user.marketingEmail === true, marketingWhatsapp: user.marketingWhatsapp === true };
-  const mobile = user.mobile?.trim() ?? '';
+  const mobile = formatPhone((user.whatsapp ?? user.mobile)?.trim() ?? '');
   return <section className="account-card" aria-labelledby="account-preferences"><h2 id="account-preferences" className="account-heading">{a('Your communication preferences')}</h2><p className="m-0 text-sm">{consent.settingsLead}</p>
     <Field orientation="horizontal" className="min-h-11 items-start"><Checkbox id="account-marketing-email" className="mt-0.5 w-5" checked={current.marketingEmail} disabled={saving} aria-describedby="account-marketing-email-help" onCheckedChange={value => save({ ...current, marketingEmail: value === true })} /><div className="grid flex-1 gap-0.5"><FieldLabel htmlFor="account-marketing-email" className="cursor-pointer">{consent.emailLabel}</FieldLabel><FieldDescription id="account-marketing-email-help" className="text-xs">{consent.settingsEmailHelp(user.email)}</FieldDescription></div></Field>
     <Field orientation="horizontal" className="min-h-11 items-start"><Checkbox id="account-marketing-whatsapp" className="mt-0.5 w-5" checked={current.marketingWhatsapp} disabled={saving || (!mobile && !current.marketingWhatsapp)} aria-describedby="account-marketing-whatsapp-help" onCheckedChange={value => save({ ...current, marketingWhatsapp: value === true })} /><div className="grid flex-1 gap-0.5"><FieldLabel htmlFor="account-marketing-whatsapp" className="cursor-pointer">{consent.whatsappLabel}</FieldLabel><FieldDescription id="account-marketing-whatsapp-help" className="text-xs">{mobile ? <>{consent.settingsWhatsappHelp(mobile)} {consent.whatsappRebind}</> : consent.whatsappNeedsMobile}</FieldDescription></div></Field>
@@ -52,7 +53,7 @@ function AccountHome({ user, setUser, orders, ordersFailed, signOut, busy, messa
   return <div className="account-column">
     <header className="account-card account-profile">
       <span className="account-avatar" aria-hidden="true">{(user.name||user.email).slice(0, 1).toUpperCase()}</span>
-      <div className="min-w-0"><h1 className="account-title">{a('Your Al Mina account')}</h1><p className="m-0 text-sm">{user.name} · <bdi>{user.mobile}</bdi></p><p className="m-0 break-all text-sm">{a('Signed in as ')}<bdi>{user.email}</bdi></p></div>
+      <div className="min-w-0"><h1 className="account-title">{a('Your Al Mina account')}</h1><p className="m-0 text-sm">{user.name} · <bdi dir="ltr">{formatPhone(user.mobile??'')}</bdi>{user.whatsapp?<> · WhatsApp <bdi dir="ltr">{formatPhone(user.whatsapp)}</bdi></>:null}</p><p className="m-0 break-all text-sm">{a('Signed in as ')}<bdi>{user.email}</bdi></p></div>
       <Button type="button" variant="ghost" className="col-start-2 justify-self-start" onClick={()=>setEditingContact(true)}>{locale==='ar'?'تعديل تفاصيل التواصل':'Edit contact details'}</Button>
     </header>
     {message ? <p role="status" className="account-card text-sm">{a(message)}</p> : null}

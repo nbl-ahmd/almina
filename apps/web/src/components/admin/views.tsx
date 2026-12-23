@@ -1,4 +1,5 @@
 import { OrderOverview } from './order-overview';
+import { describePhone } from '@almina/contracts/phone';
 import { OrderSupply } from './order-supply';
 import { dispatchConfirmation } from '../../lib/admin/supply-copy';
 import { ZoneOrderReassignment } from './delivery-management';
@@ -576,6 +577,7 @@ export function OrderDetail({
               [
                 ["name", "Customer"],
                 ["mobile", "Mobile"],
+                ...(customer.whatsapp ? [["whatsapp", "WhatsApp"] as const] : []),
                 ["email", "Email"],
                 ["buildingname", "Building"],
                 ["flatno", "Flat / unit"],
@@ -588,7 +590,8 @@ export function OrderDetail({
             ).map(([key, label]) => (
               <div key={key}>
                 <dt>{label}</dt>
-                <dd>{display(customer[key])}</dd>
+                <dd>{(key === "mobile" || key === "whatsapp") && typeof customer[key] === "string"
+                  ? <bdi dir="ltr" data-ph-mask>{describePhone(customer[key]).display}</bdi> : display(customer[key])}</dd>
               </div>
             ))}
           </dl>

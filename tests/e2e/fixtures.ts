@@ -6,7 +6,30 @@ export const commerceOrigin = 'http://127.0.0.1:4730';
 export const adminShopOrigin = 'http://127.0.0.1:4720';
 export const adminOrigin = process.env.E2E_ADMIN_HOST === 'second' ? 'http://localhost:4720' : adminShopOrigin;
 export const customer = { name: 'Synthetic', mobile: '0501234567', email: 'synthetic@example.invalid',
-  emirate: 'Ras al-Khaimah', city: 'City A', address: 'Synthetic address', payment: 'cash' };
+  emirate: 'Ras al-Khaimah', city: 'City A', address: 'Synthetic address', buildingname: 'Synthetic building', payment: 'cash' };
+/** Drops the delivery pin through the map picker's own coordinate boxes, which need no browser location. */
+export async function dropPin(page: Page, latitude = 25.789, longitude = 55.943) {
+  const open = page.getByRole('button', { name: /^(Set or adjust pin|تحديد أو تعديل الدبوس)$/ });
+  const arabic = /[\u0600-\u06FF]/.test(await open.innerText());
+  await open.click();
+  for (const [name, value] of [[arabic ? 'خط عرض التوصيل' : 'Delivery latitude', latitude], [arabic ? 'خط طول التوصيل' : 'Delivery longitude', longitude]] as const) {
+    const box = page.getByLabel(name, { exact: true });
+    await box.fill(String(value));
+    await box.blur();
+  }
+  await page.getByRole('button', { name: arabic ? 'إغلاق الخريطة' : 'Close map', exact: true }).click();
+}
+/** Fills the checkout contact and address fields, then pins the delivery spot. */
+export async function fillDetails(page: Page, values: Partial<typeof customer> & Record<string, string> = customer, { pin = true } = {}) {
+  for (const [name, value] of Object.entries(values)) {
+    if (name === 'payment') continue;
+    // The number boxes keep what was typed; a hidden field of the same name carries the joined value.
+    const field = page.locator(name === 'mobile' || name === 'whatsapp' ? `[data-phone-for="${name}"]` : `[name="${name}"]`);
+    if (name === 'emirate') await field.selectOption(value as string); else await field.fill(value as string);
+  }
+  // Last, because choosing another emirate afterwards would clear it.
+  if (pin) await dropPin(page);
+}
 export const productId = 'bbbbbbbbbbbbbbbbbbbbbbbb';
 export const test = base.extend<{ isolatedNetwork: void; expectedReactBoundaryFailure: boolean }>({
   expectedReactBoundaryFailure: [false, { option: true }],
@@ -49,16 +72,13 @@ export async function state(request: APIRequestContext): Promise<{
   stock: number; receipts: number; orders: { _id: string; orderId: string; status: string; totals: { totalMinor: number } }[];
 }> { return (await request.get(commerceOrigin + '/__fixture/state')).json(); }
 export const checkoutOrigin = 'http://127.0.0.1:4740';
-export async function nextCheckoutPage(page: Page) {
+/** A guest checkout with the details filled and reviewed. `pin: false` stops before review, for tests of the location buttons. */
+export async function nextCheckoutPage(page: Page, { pin = true } = {}) {
   await page.goto(checkoutOrigin + '/checkout?guest=1');
   await page.evaluate(id => localStorage.setItem('almina.cart.v1', JSON.stringify([{ id, quantity: 2 }])), productId);
   await page.reload();
-  for (const [name, value] of Object.entries(customer)) {
-    const field = page.locator(`[name="${name}"]`);
-    if(name==='payment')continue;
-    if (name === 'emirate') await field.selectOption(value);
-    else await field.fill(value);
-  }
+  await fillDetails(page, customer, { pin });
+  if (!pin) return;
   const review=page.getByRole('button',{name:'Review order',exact:true});
   if(await review.isVisible())await review.click();else await page.getByRole('button',{name:'Continue to payment',exact:true}).click();
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();

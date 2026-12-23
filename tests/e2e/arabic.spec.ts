@@ -1,4 +1,4 @@
-import { test, expect, productId, reset, checkoutOrigin, customer } from './fixtures';
+import { fillDetails, test, expect, productId, reset, checkoutOrigin } from './fixtures';
 
 for (const locale of ['en', 'ar'] as const) {
   test(`delivery progress uses ${locale} copy without changing stored area or cart`, async ({ page, context }) => {
@@ -93,12 +93,8 @@ test('Arabic checkout displays translated emirates while submitting canonical co
   await page.goto(checkoutOrigin + '/checkout?guest=1');
   await page.evaluate(id => localStorage.setItem('almina.cart.v1', JSON.stringify([{ id, quantity: 2 }])), productId);
   await page.reload();
-  for (const [name, value] of Object.entries(customer)) {
-    const field = page.locator(`[name="${name}"]`);
-    if (name === 'payment') { await page.getByRole('radio', { name: /نقداً عند الاستلام/ }).check(); continue; }
-    if (name === 'emirate') await field.selectOption(value);
-    else await field.fill(value);
-  }
+  await fillDetails(page);
+  await page.getByRole('radio', { name: /نقداً عند الاستلام/ }).check();
   await expect(page.locator('select[name="emirate"] option:checked')).toHaveText('رأس الخيمة');
   await expect(page.locator('select[name="emirate"]')).toHaveValue('Ras al-Khaimah');
   await page.getByRole('button', { name: 'مراجعة الطلب', exact: true }).click();

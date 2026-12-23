@@ -99,3 +99,12 @@ test('the activity page is read out of the API envelope, and a bare page is refu
   assert.deepEqual(projectAdminResponse('activity', { data: page, requestId: '3d40d35e-310b-4e13-bbfc-32d15b1e0ce9' }), page);
   assert.throws(() => projectAdminResponse('activity', page));
 });
+
+test('staff screens receive the separate WhatsApp number of an order', () => {
+  const customer = { mobile: '+971501234567', whatsapp: '+447911123456' };
+  const id = 'a'.repeat(24);
+  for (const [path, body] of [['orders', [{ customer }]], [`orders/${id}`, { customer }]] as const) {
+    const projected = [projectAdminResponse(path, body)].flat()[0] as { customer: unknown };
+    assert.deepEqual(projected.customer, customer);
+  }
+});

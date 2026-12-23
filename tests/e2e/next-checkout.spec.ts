@@ -1,10 +1,12 @@
-import { test, expect, reset, state, customer, productId, commerceOrigin, nextCheckoutPage, checkoutOrigin } from './fixtures';
+import { test, expect, reset, state, customer, productId, commerceOrigin, nextCheckoutPage, checkoutOrigin, dropPin, login, adminOrigin } from './fixtures';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const localRequire = createRequire(process.cwd() + '/apps/web/package.json');
 const axe = readFileSync(localRequire.resolve('axe-core/axe.min.js'), 'utf8');
 const origin = checkoutOrigin;
 const prepare = nextCheckoutPage;
+const unpinned = (page: Parameters<typeof nextCheckoutPage>[0]) => nextCheckoutPage(page, { pin: false });
+const review = (page: Parameters<typeof nextCheckoutPage>[0]) => page.getByRole('button', { name: 'Review order', exact: true }).click();
 test.beforeEach(async ({ request }) => { await reset(request); });
 for (const width of [360, 390, 768, 1280]) test(`Next checkout at ${width}px confirms current totals without overflow`, async ({ page, request }) => {
   await page.setViewportSize({ width, height: 900 });
@@ -40,7 +42,7 @@ test('checkout offers email and WhatsApp opt-ins unticked, and sends them only w
   await prepare(page);
   const email = page.getByRole('checkbox', { name: 'Email me offers and health tips', exact: true }), whatsapp = page.getByRole('checkbox', { name: 'Send me offers on WhatsApp', exact: true });
   await expect(email).not.toBeChecked(); await expect(whatsapp).not.toBeChecked();
-  await expect(page.getByText(`Flash deals and restock alerts to ${customer.mobile}.`, { exact: false })).toBeVisible();
+  await expect(page.getByText('Flash deals and restock alerts to +971 50 123 4567.', { exact: false })).toBeVisible();
   await whatsapp.check();
   const submitted = page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname === '/api/checkout');
   await page.getByRole('button', { name: 'Place order — AED 40.00', exact: true }).click();
@@ -66,7 +68,8 @@ test('Next checkout reload retries the saved intent after the server has committ
   await expect.poll(async () => (await state(request)).orders.length).toBe(1);
   const key = await page.evaluate(() => JSON.parse(sessionStorage.getItem('almina.checkout.pending.v1')!).idempotencyKey);
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Use my current location', exact: true })).toBeDisabled();
+  // The pinned place shows instead of the location buttons, and cannot be changed while the order is pending.
+  await expect(page.getByRole('button', { name: 'Change', exact: true }).first()).toBeDisabled();
   const submitted = page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname === '/api/checkout');
   await page.getByRole('button', { name: 'Retry pending order', exact: true }).click();
   expect((await submitted).postDataJSON().idempotencyKey).toBe(key);
@@ -85,7 +88,7 @@ test('checkout adds an opt-in GPS pin, invalidates review and saves the pin with
   await context.setGeolocation({ latitude: 25.789, longitude: 55.943, accuracy: 10 });
   const response = await page.goto(origin + '/checkout?guest=1');
   expect(response!.headers()['permissions-policy']).toContain('geolocation=(self)');
-  await prepare(page);
+  await unpinned(page);
   await expect(page.locator('input[name="maplink"]')).toHaveValue('');
   await page.getByRole('button', { name: 'Use my current location', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toHaveCount(0);
@@ -113,7 +116,7 @@ test('checkout adds an opt-in GPS pin, invalidates review and saves the pin with
 test('removing the delivery pin requires a new review', async ({ page, context }) => {
   await context.grantPermissions(['geolocation'], { origin });
   await context.setGeolocation({ latitude: 25.789, longitude: 55.943, accuracy: 300 });
-  await prepare(page);
+  await unpinned(page);
   await page.getByRole('button', { name: 'Use my current location', exact: true }).click();
   await expect(page.getByText('GPS accuracy is low', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Review order', exact: true }).click();
@@ -125,20 +128,24 @@ test('removing the delivery pin requires a new review', async ({ page, context }
   await expect(page.locator('input[name="maplink"]')).toHaveValue('');
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toHaveCount(0);
 });
-for (const code of [1, 2, 3]) test(`GPS failure ${code} leaves manual checkout available`, async ({ page }) => {
+for (const code of [1, 2, 3]) test(`GPS failure ${code} leaves the map picker available`, async ({ page }) => {
   await page.addInitScript(code => {
     Object.defineProperty(navigator, 'geolocation', { value: {
       getCurrentPosition: (_success: unknown, failure: (error: { code: number }) => void) => failure({ code }),
     } });
   }, code);
-  await prepare(page);
+  await unpinned(page);
   await page.getByRole('button', { name: 'Use my current location', exact: true }).click();
   await expect(page.getByText(code === 1 ? 'Location permission was denied.' : code === 3 ? 'Location timed out.' : 'Unable to find your location.', { exact: false })).toBeVisible();
   // The browser reports a refusal but the site is not blocked (permission state is not 'denied'), so the fix is to try again.
   if (code === 1) await expect(page.locator('.checkout-location-status')).toContainText('choose Allow when asked');
   await expect(page.locator('input[name="maplink"]')).toHaveValue('');
   await expect(page.locator('.qc-choices + .checkout-location-status')).toHaveAttribute('data-tone', 'error');
-  await page.getByRole('button', { name: 'Review order', exact: true }).click();
+  await review(page);
+  // Without a pin the order cannot be reviewed; the map picker is the way through when the device gives no location.
+  await expect(page.locator('#checkout-error-coordinates')).toBeVisible();
+  await dropPin(page);
+  await review(page);
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
 });
 test('GPS permission prompt timeout ignores late results and lets the customer review manually', async ({ page }) => {
@@ -149,16 +156,20 @@ test('GPS permission prompt timeout ignores late results and lets the customer r
       },
     } });
   });
-  await prepare(page);
+  await unpinned(page);
   await page.clock.install();
   await page.getByRole('button', { name: 'Use my current location', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Review order', exact: true })).toBeDisabled();
   await page.clock.runFor(21000);
   await expect(page.getByText('Location timed out.', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Review order', exact: true }).click();
+  await review(page);
+  // Without a pin the order cannot be reviewed; the map picker is the way through when the device gives no location.
+  await expect(page.locator('#checkout-error-coordinates')).toBeVisible();
+  await dropPin(page, 25.5, 55.5);
+  await review(page);
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
   await page.evaluate(() => (window as unknown as { lateGps: () => void }).lateGps());
-  await expect(page.locator('input[name="maplink"]')).toHaveValue('');
+  await expect(page.locator('input[name="maplink"]')).toHaveValue(/25\.5,55\.5/);
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
 });
 test('checkout works without browser geolocation support', async ({ page, request }) => {
@@ -167,16 +178,20 @@ test('checkout works without browser geolocation support', async ({ page, reques
   const adminResponse = await request.get(origin + '/admin/login');
   expect(adminResponse.headers()['permissions-policy']).toContain('geolocation=()');
   await page.addInitScript(() => Object.defineProperty(navigator, 'geolocation', { value: undefined }));
-  await prepare(page);
+  await unpinned(page);
   await page.getByRole('button', { name: 'Use my current location', exact: true }).click();
   await expect(page.getByText('Location is unavailable in this browser.', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Review order', exact: true }).click();
+  await review(page);
+  // Without a pin the order cannot be reviewed; the map picker is the way through when the device gives no location.
+  await expect(page.locator('#checkout-error-coordinates')).toBeVisible();
+  await dropPin(page);
+  await review(page);
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
 });
 test('editing a detected delivery address clears its pin and requires review', async ({ page, context }) => {
   await context.grantPermissions(['geolocation'], { origin });
   await context.setGeolocation({ latitude: 25.789, longitude: 55.943, accuracy: 10 });
-  await prepare(page);
+  await unpinned(page);
   await page.getByRole('button', { name: 'Use my current location', exact: true }).click();
   await expect(page.getByLabel('City / area', { exact: true })).toHaveValue('Synthetic area');
   await page.getByRole('button', { name: 'Review order', exact: true }).click();
@@ -193,12 +208,14 @@ for (const [status, code] of [[422, 'LOCATION_OUTSIDE_UAE'], [503, 'SERVICE_UNAV
   await context.grantPermissions(['geolocation'], { origin });
   await context.setGeolocation({ latitude: 25.789, longitude: 55.943, accuracy: 10 });
   await page.route('**/api/checkout/location', route => route.fulfill({ status, json: { error: { code } } }));
-  await prepare(page);
+  await unpinned(page);
   await page.getByRole('button', { name: 'Use my current location', exact: true }).click();
-  await expect(page.getByText(code === 'LOCATION_OUTSIDE_UAE' ? 'We deliver only within the UAE.' : code === 'RATE_LIMITED' ? 'Address lookup is busy.' : 'Unable to find a complete address.', { exact: false })).toBeVisible();
+  await expect(page.getByText(code === 'LOCATION_OUTSIDE_UAE' ? 'We deliver only within the UAE.' : code === 'RATE_LIMITED' ? 'address lookup is busy.' : 'we could not fill in the address.', { exact: false })).toBeVisible();
   await expect(page.getByLabel('Street address', { exact: true })).toHaveValue(customer.address);
   await expect(page.getByLabel('City / area', { exact: true })).toHaveValue(customer.city);
-  await expect(page.locator('input[name="maplink"]')).toHaveValue('');
+  const outside = code === 'LOCATION_OUTSIDE_UAE';
+  await expect(page.locator('input[name="maplink"]')).toHaveValue(outside ? '' : /query=25\.789%2C55\.943/);
+  if (outside) await dropPin(page);
   await page.getByRole('button', { name: 'Review order', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
 });
@@ -304,7 +321,7 @@ test('the confirmed spot pre-fills checkout, shows a Delivering-to card, and can
   await details.getByRole('button',{name:'Save address',exact:true}).click();
   await expect(details).not.toBeVisible();
   await expect(page.locator('.qc-place-address').first()).toContainText('Villa 9');
-  await expect(page.locator('input[name="buildingname"]')).toBeHidden();
+  await expect(page.locator('input[name="buildingname"]')).toHaveValue('Villa 9');
   await expect(page.locator('input[name="flatno"]')).toHaveValue('');
 });
 
@@ -351,8 +368,35 @@ test('a signed-in customer is not asked again for details we hold, and can place
   await page.getByRole('button', { name: 'Review order', exact: true }).click();
   const submitted = page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname === '/api/checkout');
   await page.getByRole('button', { name: 'Place order — AED 40.00', exact: true }).click();
-  expect((await submitted).postDataJSON().customer).toMatchObject({ name: 'Member Name', email: 'member@example.test', mobile: '0501234567', city: 'Al Ghubb' });
+  expect((await submitted).postDataJSON().customer).toMatchObject({ name: 'Member Name', email: 'member@example.test', mobile: '+971501234567', city: 'Al Ghubb' });
   await expect(page.getByRole('heading', { name: 'Order received' })).toBeVisible();
   await expect(page.getByText('Order placed', { exact: true })).toBeVisible();
   expect((await state(request)).orders).toHaveLength(1);
+});
+
+test('a pin dropped before choosing the emirate stays on the order', async ({ page }) => {
+  await unpinned(page);
+  await dropPin(page);
+  await page.getByRole('combobox', { name: 'Emirate', exact: true }).selectOption('Dubai');
+  await expect(page.locator('input[name="maplink"]')).toHaveValue(/25\.789,55\.943/);
+  await review(page);
+  await expect(page.getByRole('button', { name: /^Place order/ })).toBeVisible();
+});
+
+test('a separate WhatsApp number from another country reaches the staff order page', async ({ page }) => {
+  await unpinned(page);
+  await page.getByRole('checkbox', { name: 'WhatsApp is the same number', exact: true }).uncheck();
+  await page.getByRole('combobox', { name: 'Country code for WhatsApp number', exact: true }).selectOption('GB');
+  await page.locator('[data-phone-for="whatsapp"]').fill('07911 123456');
+  await dropPin(page);
+  await review(page);
+  await page.getByRole('button', { name: 'Place order — AED 40.00', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Order received' })).toBeVisible();
+  await login(page, 'synthetic-admin', 'dashboard');
+  await page.goto(adminOrigin + '/admin/orders?status=pending');
+  await page.locator('a[href^="/admin/orders/"]').first().click();
+  const summary = page.getByRole('region', { name: 'Order summary', exact: true });
+  await expect(summary).toContainText('WhatsApp: +44 791 112 3456');
+  await expect(summary.getByRole('link', { name: 'WhatsApp', exact: true })).toHaveAttribute('href', 'https://wa.me/447911123456');
+  await expect(summary.getByRole('link', { name: 'Call', exact: true })).toHaveAttribute('href', 'tel:+971501234567');
 });

@@ -24,7 +24,7 @@ export function deliveryDetailsMissing(customer: { buildingname?: string | undef
 }
 export const customerInputSchema = z.object({
   coordinates: deliveryPointSchema.optional(),
-  name: shortText.min(1), mobile: z.string().regex(/^\+?[0-9]{9,15}$/), email: z.email().max(254),
+  name: shortText.min(1), mobile: contactPhoneSchema, email: z.email().max(254),
   emirate: shortText.min(1), city: shortText.min(1), address: z.string().trim().min(1).max(1000),
   buildingname: shortText.default(''), flatno: shortText.default(''), note: z.string().max(1000).default(''),
   maplink: z.union([z.literal(''), z.url().max(2048).refine(value => value.startsWith('https://'))]).default(''),

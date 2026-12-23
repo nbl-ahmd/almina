@@ -1,4 +1,4 @@
-import { test, expect, reset, login, checkoutOrigin, commerceOrigin, adminOrigin, productId, state, customer } from './fixtures';
+import { fillDetails, test, expect, reset, login, checkoutOrigin, commerceOrigin, adminOrigin, productId, state, customer } from './fixtures';
 
 test('admin configures a coupon, a guest signs in to use it in cart and checkout, and the order records it', async ({ page, request }) => {
   await reset(request);
@@ -62,12 +62,7 @@ test('admin configures a coupon, a guest signs in to use it in cart and checkout
 
   // Typed delivery details, the cart and the code survive signing in from checkout.
   await page.goto(checkoutOrigin+'/checkout?guest=1');
-  for (const [name, value] of Object.entries(customer)) {
-    if (name === 'payment') continue;
-    const field = page.locator(`[name="${name}"]`);
-    if (name === 'emirate') await field.selectOption(value);
-    else await field.fill(value);
-  }
+  await fillDetails(page);
   let deliveredCode = '';
   await page.route('**/api/customer/options', route => route.fulfill({ json: { data: { googleClientId: null, emailEnabled: true } } }));
   await page.route('**/api/customer/email', async route => {
@@ -86,12 +81,7 @@ test('admin configures a coupon, a guest signs in to use it in cart and checkout
   await page.context().addCookies([{ name: 'almina_lang', value: 'en', url: checkoutOrigin }]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
-  for (const [name, value] of Object.entries(customer)) {
-    if (name === 'payment') continue;
-    const field = page.locator(`[name="${name}"]`);
-    if (name === 'emirate') await field.selectOption(value);
-    else await field.fill(value);
-  }
+  await fillDetails(page, customer, { pin: false });
   await page.getByRole('link', { name: 'Sign in to use your code' }).click();
   await page.getByLabel('Email address', { exact: true }).fill('shopper@example.invalid');
   await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
@@ -124,12 +114,8 @@ test('admin configures a coupon, a guest signs in to use it in cart and checkout
   await page.context().addCookies([{ name: 'almina_lang', value: 'en', url: checkoutOrigin }]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(checkoutOrigin+'/checkout');
-  for (const [name, value] of Object.entries(customer)) {
-    if (name === 'payment' || name === 'name' || name === 'mobile' || name === 'email') continue;
-    const field = page.locator(`[name="${name}"]`);
-    if (name === 'emirate') await field.selectOption(value);
-    else await field.fill(value);
-  }
+  const { emirate, city, address, buildingname } = customer, place = { emirate, city, address, buildingname };
+  await fillDetails(page, place);
   await page.getByRole('button', { name: /^(Review order|Continue to payment)$/ }).click();
   await expect(page.getByRole('button', { name: 'Place order — AED 36.00' })).toBeVisible();
   await page.getByRole('button', { name: 'Remove coupon' }).click();

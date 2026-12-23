@@ -1,3 +1,4 @@
+import { describePhone } from '@almina/contracts/phone';
 import { Badge } from './ui';
 import { cn } from './cn';
 
@@ -23,7 +24,7 @@ export function deliveryExplanation(order: Rec): { amount: string; why: string }
 export function OrderOverview({ order }: { order: Rec }) {
   const customer = rec(order.customer), status = text(order.status), index = steps.findIndex(([id]) => id === status);
   const closed = status === 'cancelled' || status === 'refunded';
-  const phone = text(customer.mobile).replace(/[^\d+]/g, ''), whatsapp = phone.replace(/^\+/, '').replace(/^00/, '').replace(/^0/, '971');
+  const phone = describePhone(text(customer.mobile)), separate = text(customer.whatsapp), chat = separate ? describePhone(separate) : phone;
   const map = text(customer.maplink), delivery = deliveryExplanation(order), area = text(rec(order.routing).areaLabel);
   return <section aria-label="Order summary" className="mb-4 grid gap-4 rounded-xl border border-line bg-surface p-5">
     {closed ? <p role="status" className="m-0 rounded-lg bg-fill px-4 py-3 text-sm font-medium">This order is {status}. No further fulfilment steps are available.</p>
@@ -36,7 +37,11 @@ export function OrderOverview({ order }: { order: Rec }) {
         <p className="m-0 mt-0.5 text-[13px] text-ink-2">{[text(customer.city), text(customer.emirate)].filter(Boolean).join(', ')}{area && area !== text(customer.city) ? <> · <Badge tone={area === 'Unrecognized delivery area' ? 'warning' : 'neutral'}>{area}</Badge></> : null}</p>
         {text(customer.note) ? <p className="m-0 mt-1 rounded-md bg-soft px-2 py-1 text-[13px]"><strong>Note:</strong> {text(customer.note)}</p> : null}</div>
       <div className="min-w-0"><p className="m-0 text-xs text-mute">Contact</p>
-        <div className="mt-1 flex flex-wrap gap-2">{phone.length >= 7 ? <a className={link} href={`tel:${phone}`}>Call {text(customer.mobile)}</a> : null}{whatsapp.length >= 9 ? <a className={link} href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer">WhatsApp</a> : null}{/^https:\/\//.test(map) ? <a className={link} href={map} target="_blank" rel="noreferrer">Open map</a> : null}</div></div>
+        {/* The whole number, country code first, so it can be read aloud or typed into another phone. */}
+        {phone.display ? <p className="m-0 mt-0.5 text-sm font-semibold tabular-nums" data-ph-mask><bdi dir="ltr">{phone.display}</bdi>{phone.country ? <span className="font-normal text-mute"> · {phone.country}</span> : null}</p> : null}
+        {separate ? <p className="m-0 mt-0.5 text-[13px] text-ink-2" data-ph-mask>WhatsApp: <bdi dir="ltr">{chat.display}</bdi>{chat.country ? ` · ${chat.country}` : ''}</p> : null}
+        {phone.display && !phone.known ? <p className="m-0 mt-1 text-[13px]"><Badge tone="warning">Country code not recorded</Badge> Confirm the number before messaging.</p> : null}
+        <div className="mt-1 flex flex-wrap gap-2">{phone.tel.length >= 7 ? <a className={link} href={`tel:${phone.tel}`}>Call</a> : null}{chat.whatsapp ? <a className={link} href={`https://wa.me/${chat.whatsapp}`} target="_blank" rel="noreferrer">WhatsApp</a> : null}{/^https:\/\//.test(map) ? <a className={link} href={map} target="_blank" rel="noreferrer">Open map</a> : null}</div></div>
       <div className="min-w-0"><p className="m-0 text-xs text-mute">Delivery fee</p>
         {delivery ? <><p className="m-0 mt-0.5 text-sm font-semibold tabular-nums">{delivery.amount}</p><p className="m-0 mt-0.5 text-[13px] text-ink-2">{delivery.why}</p></> : <p className="m-0 mt-0.5 text-sm">{typeof customer.deliveryFee === 'number' ? `AED ${customer.deliveryFee.toFixed(2)}` : '—'}</p>}</div>
     </div>
