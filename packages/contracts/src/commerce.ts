@@ -5,10 +5,23 @@ import { metaSignal } from './meta-signal';
 import { z } from 'zod';
 import { couponCodeSchema, appliedCouponSchema } from './coupons';
 import { rakDeliveryAreas } from './rak-delivery-areas';
+import { isPhone, isUaeMobile } from './phone';
 
 const id = z.string().regex(/^[a-fA-F0-9]{24}$/).transform(value => value.toLowerCase());
 const shortText = z.string().trim().max(200);
 export const orderStatusSchema = z.enum(['pending', 'confirmed', 'packed', 'dispatched', 'cancelled', 'refunded']);
+/** A number that says which country it belongs to (or has a UAE local shape). The server stores it as E.164. */
+export const phoneInputSchema = z.string().trim().max(32).refine(isPhone);
+/** The phone on an account, saved address or order is a UAE mobile. WhatsApp may be any country. */
+export const contactPhoneSchema = z.string().trim().max(32).refine(isUaeMobile);
+/** What a rider needs to find a new retail delivery, beyond the written address. */
+export function deliveryDetailsMissing(customer: { buildingname?: string | undefined; coordinates?: { latitude: number; longitude: number } | undefined }) {
+  const point = customer.coordinates, missing: ('buildingname' | 'coordinates')[] = [];
+  if (!/[\p{L}\p{N}]/u.test(customer.buildingname ?? '')) missing.push('buildingname');
+  // A generous box around the UAE: it catches a pin left in another country, not one near a border.
+  if (!point || point.latitude < 22.4 || point.latitude > 26.4 || point.longitude < 51 || point.longitude > 56.7) missing.push('coordinates');
+  return missing;
+}
 export const customerInputSchema = z.object({
   coordinates: deliveryPointSchema.optional(),
   name: shortText.min(1), mobile: z.string().regex(/^\+?[0-9]{9,15}$/), email: z.email().max(254),
@@ -16,10 +29,17 @@ export const customerInputSchema = z.object({
   buildingname: shortText.default(''), flatno: shortText.default(''), note: z.string().max(1000).default(''),
   maplink: z.union([z.literal(''), z.url().max(2048).refine(value => value.startsWith('https://'))]).default(''),
   payment: z.enum(['cash', 'card', 'stripe']),
+  /** Only when WhatsApp is on a different number; absent means the same as `mobile`. */
+  whatsapp: phoneInputSchema.optional(),
 }).strict();
+/** Order submissions also accept the older loose shape, so a retry or a paid card session saved before numbers were
+ *  validated still completes. A NEW order is checked against `phoneInputSchema` by the order service. */
+const submittedCustomerSchema = customerInputSchema.extend({
+  mobile: z.string().max(32).refine(value => isPhone(value) || /^\+?[0-9]{9,15}$/.test(value)),
+});
 const items = z.array(z.object({ productId: id, quantity: z.number().int().min(1).max(1000) }).strict()).min(1).max(100);
 export const couponPreviewInputSchema = z.object({ items, couponCode: couponCodeSchema }).strict();
-export const quoteInputSchema = z.object({ customer: customerInputSchema, items, couponCode: couponCodeSchema.optional(), voucherCode:z.string().regex(/^AM-[A-F0-9]{24}$/).optional() }).strict();
+export const quoteInputSchema = z.object({ customer: submittedCustomerSchema, items, couponCode: couponCodeSchema.optional(), voucherCode:z.string().regex(/^AM-[A-F0-9]{24}$/).optional() }).strict();
 // Optional only for retained legacy clients; the Next gateway requires acknowledgment.
 // Opt-ins ticked at checkout. Grants only: an unticked box never withdraws an earlier choice. Outside the order fingerprint.
 export const checkoutMarketingConsentSchema = z.object({ email: z.boolean(), whatsapp: z.boolean() }).strict();

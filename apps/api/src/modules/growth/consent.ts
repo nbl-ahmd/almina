@@ -32,9 +32,10 @@ export async function saveCustomerPreferences(db: Db, id: string, raw: unknown, 
   const input = preferencesSchema.safeParse(raw);
   if (!input.success) throw new HttpError(400, 'INVALID_REQUEST');
   const customerId = new ObjectId(id), customers = db.collection('customers');
-  const current = await customers.findOne({ _id: customerId, disabled: { $ne: true } }, { projection: { email: 1, mobile: 1, createdAt: 1, consentUpdatedAt: 1, marketingEmail: 1, marketingWhatsapp: 1 }, maxTimeMS: 3000 });
+  const current = await customers.findOne({ _id: customerId, disabled: { $ne: true } }, { projection: { email: 1, mobile: 1, whatsapp: 1, createdAt: 1, consentUpdatedAt: 1, marketingEmail: 1, marketingWhatsapp: 1 }, maxTimeMS: 3000 });
   if (!current) throw new HttpError(401, 'UNAUTHORIZED');
-  const address = typeof current.mobile === 'string' ? whatsappAddress(current.mobile) : null;
+  const number = typeof current.whatsapp === 'string' ? current.whatsapp : current.mobile;
+  const address = typeof number === 'string' ? whatsappAddress(number) : null;
   if (input.data.marketingWhatsapp && !address) throw new HttpError(400, 'INVALID_REQUEST');
   const source: ConsentSource = !current.consentUpdatedAt && current.createdAt instanceof Date && now.getTime() - current.createdAt.getTime() < signupWindowMs ? 'signup' : 'account';
   const set: Document = { ...input.data, consentUpdatedAt: now, consentVersion: marketingConsentVersion };

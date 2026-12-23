@@ -1,3 +1,4 @@
+import { phoneInputSchema, isPhone, isUaeMobile, parsePhone } from '@almina/contracts';
 import { deliveryPointSchema, orderStatusSchema, stripePaymentStateSchema } from '@almina/contracts';
 import { customerOrderFilter } from './ownership.js';
 import { randomBytes,randomInt,createHash,createHmac,timingSafeEqual } from 'node:crypto';
@@ -50,7 +51,7 @@ async function startSession(db:Db,email:string,provider:'email'|'google',googleS
 }
 export async function verifyEmailCode(db:Db,raw:unknown){const parsed=z.object({challenge:tokenSchema,code:z.string().regex(/^\d{6}$/)}).strict().safeParse(raw);if(!parsed.success)throw new HttpError(400,'INVALID_REQUEST');const value=parsed.data,id=hash(value.challenge);const record=await db.collection<Document&{_id:string}>('customer_auth_codes').findOneAndUpdate({_id:id,expiresAt:{$gt:new Date()},attempts:{$lt:5}},{$inc:{attempts:1}},{returnDocument:'after'});if(!record||!timingSafeEqual(Buffer.from(record.codeHash,'hex'),Buffer.from(codeHash(value.challenge,value.code),'hex')))throw new HttpError(401,'UNAUTHORIZED');const consumed=await db.collection<Document&{_id:string}>('customer_auth_codes').deleteOne({_id:id,codeHash:record.codeHash});if(consumed.deletedCount!==1)throw new HttpError(401,'UNAUTHORIZED');return startSession(db,record.email,'email');}
 export async function googleSignIn(db:Db,raw:unknown,keySet:JWTVerifyGetKey=jwks){const parsed=z.object({idToken:z.string().min(100).max(10000)}).strict().safeParse(raw);const clientId=customerAuthOptions().googleClientId;if(!parsed.success)throw new HttpError(400,'INVALID_REQUEST');if(!clientId)throw new HttpError(503,'SERVICE_UNAVAILABLE');const payload=await verifyGoogleCredential(parsed.data.idToken,clientId,keySet);if(!googleEmailIsAuthoritative(payload))throw new HttpError(403,'FORBIDDEN');return startSession(db,emailSchema.parse(payload.email),'google',payload.sub);}
-export async function customerIdentity(db:Db,token:string|undefined){if(!token)throw new HttpError(401,'UNAUTHORIZED');const session=await db.collection<Document&{_id:string}>('customer_sessions').findOne({_id:hash(token),expiresAt:{$gt:new Date()}},{maxTimeMS:3000});if(!session)throw new HttpError(401,'UNAUTHORIZED');const user=await db.collection('customers').findOne({_id:session.customerId,disabled:{$ne:true}},{maxTimeMS:3000});if(!user)throw new HttpError(401,'UNAUTHORIZED');const preferred=Array.isArray(user.addresses)?user.addresses.find((address:Document)=>address.isDefault)??user.addresses[0]:undefined;return {id:String(user._id),email:String(user.email),name:typeof user.name==='string'?user.name:String(preferred?.name??''),mobile:typeof user.mobile==='string'?user.mobile:String(preferred?.mobile??''),marketingEmail:user.marketingEmail===true,marketingWhatsapp:user.marketingWhatsapp===true};}
+export async function customerIdentity(db:Db,token:string|undefined){if(!token)throw new HttpError(401,'UNAUTHORIZED');const session=await db.collection<Document&{_id:string}>('customer_sessions').findOne({_id:hash(token),expiresAt:{$gt:new Date()}},{maxTimeMS:3000});if(!session)throw new HttpError(401,'UNAUTHORIZED');const user=await db.collection('customers').findOne({_id:session.customerId,disabled:{$ne:true}},{maxTimeMS:3000});if(!user)throw new HttpError(401,'UNAUTHORIZED');const preferred=Array.isArray(user.addresses)?user.addresses.find((address:Document)=>address.isDefault)??user.addresses[0]:undefined;return {id:String(user._id),email:String(user.email),name:typeof user.name==='string'?user.name:String(preferred?.name??''),mobile:typeof user.mobile==='string'?user.mobile:String(preferred?.mobile??''),...(typeof user.mobile==='string'?typeof user.whatsapp==='string'?{whatsapp:user.whatsapp}:{}:typeof preferred?.whatsapp==='string'?{whatsapp:String(preferred.whatsapp)}:{}),marketingEmail:user.marketingEmail===true,marketingWhatsapp:user.marketingWhatsapp===true};}
 export async function customerLogout(db:Db,token:string|undefined){if(token)await db.collection<Document&{_id:string}>('customer_sessions').deleteOne({_id:hash(token)});}
 /** What the shopper is actually getting when staff could not supply everything: the same bill fields, plus what changed. */
 function suppliedView(ordered:Document|undefined,adjustment:Document|undefined){
@@ -76,12 +77,23 @@ export async function customerOrders(db:Db,customer:{email:string;id?:string}):P
 }
 export { saveCustomerPreferences } from './consent.js';
 
-const addressSchema=z.object({coordinates:deliveryPointSchema.optional(),label:z.string().trim().min(1).max(40),name:z.string().trim().min(1).max(200),mobile:z.string().regex(/^\+?[0-9]{9,15}$/),emirate:z.string().trim().min(1).max(200),city:z.string().trim().min(1).max(200),address:z.string().trim().min(1).max(1000),buildingname:z.string().trim().max(200).default(''),flatno:z.string().trim().max(200).default(''),note:z.string().trim().max(1000).default(''),maplink:z.union([z.literal(''),z.url().max(2048).refine(value=>value.startsWith('https://'))]).default(''),isDefault:z.boolean().default(false)}).strict();
+/** Accepts what phoneInputSchema accepts and stores it as E.164. */
+const storedPhone=phoneInputSchema.transform(value=>parsePhone(value)!);
+/** The same switch as new orders. Off, the older web can still save what it always could; on, the phone must be a UAE
+ *  mobile and a saved address needs a building or villa. */
+const requireDetails=()=>process.env.CHECKOUT_REQUIRE_DETAILS==='true';
+const storedContactPhone=z.string().trim().max(32)
+ .refine(value=>requireDetails()?isUaeMobile(value):isPhone(value)||/^\+?[0-9]{9,15}$/.test(value))
+ .transform(value=>parsePhone(value)??value);
+/** A separate WhatsApp number equal to the phone is not kept: absent means "same as phone". */
+function ownWhatsapp<T extends {mobile:string;whatsapp?:string|undefined}>(value:T){const {whatsapp,...rest}=value;return {...rest,...(whatsapp&&whatsapp!==value.mobile?{whatsapp}:{})};}
+const addressSchema=z.object({coordinates:deliveryPointSchema.optional(),label:z.string().trim().min(1).max(40),name:z.string().trim().min(1).max(200),mobile:storedContactPhone,whatsapp:storedPhone.optional(),emirate:z.string().trim().min(1).max(200),city:z.string().trim().min(1).max(200),address:z.string().trim().min(1).max(1000),buildingname:z.string().trim().max(200).refine(value=>!requireDetails()||value.length>0).prefault(''),flatno:z.string().trim().max(200).default(''),note:z.string().trim().max(1000).default(''),maplink:z.union([z.literal(''),z.url().max(2048).refine(value=>value.startsWith('https://'))]).default(''),isDefault:z.boolean().default(false)}).strict();
 const addressId=z.string().uuid();
 export async function customerAddresses(db:Db,id:string){const row=await db.collection('customers').findOne({_id:new ObjectId(id)},{maxTimeMS:3000,projection:{addresses:1}});return Array.isArray(row?.addresses)?row.addresses.slice(0,10):[];}
 export async function updateCustomerAddresses(db:Db,id:string,raw:unknown){
  const input=z.discriminatedUnion('operation',[z.object({operation:z.literal('add'),addressId,address:addressSchema}).strict(),z.object({operation:z.literal('update'),addressId,address:addressSchema}).strict(),z.object({operation:z.literal('delete'),addressId}).strict()]).safeParse(raw);
  if(!input.success)throw new HttpError(400,'INVALID_REQUEST');const customerId=new ObjectId(id),addresses=db.collection('customers');
+ if(input.data.operation!=='delete')input.data.address=ownWhatsapp(input.data.address);
  if(input.data.operation==='add'){
   const row=await addresses.findOneAndUpdate({_id:customerId,$expr:{$lt:[{$size:{$ifNull:['$addresses',[]]}},10]},addresses:{$not:{$elemMatch:{id:input.data.addressId}}}},[{$set:{addresses:{$concatArrays:[{$map:{input:{$ifNull:['$addresses',[]]},as:'address',in:input.data.address.isDefault?{$mergeObjects:['$$address',{isDefault:false}]}:'$$address'}},[{id:input.data.addressId,...input.data.address,createdAt:new Date()}]]},updatedAt:'$$NOW'}}],{returnDocument:'after',projection:{addresses:1}});
   if(!row){const current=await addresses.findOne({_id:customerId},{projection:{addresses:1}});if(current?.addresses?.some((address:Document)=>address.id===input.data.addressId))return customerAddresses(db,id);throw new HttpError(409,'IDEMPOTENCY_CONFLICT');}
@@ -104,10 +116,13 @@ export function googleEmailIsAuthoritative(payload:{email:string;hd?:unknown}){r
 
 /** Contact details belong to the authenticated customer; email remains provider-verified. */
 export async function saveCustomerProfile(db:Db,id:string,raw:unknown){
- const input=z.object({name:z.string().trim().min(1).max(200),mobile:z.string().trim().regex(/^\+?[0-9]{9,15}$/)}).strict().safeParse(raw);
+ const input=z.object({name:z.string().trim().min(1).max(200),mobile:storedContactPhone,whatsapp:storedPhone.optional()}).strict().safeParse(raw);
  if(!input.success)throw new HttpError(400,'INVALID_REQUEST');
- const previous=await db.collection('customers').findOneAndUpdate({_id:new ObjectId(id),disabled:{$ne:true}},{$set:{...input.data,updatedAt:new Date()}},{projection:{mobile:1}});
+ const profile=ownWhatsapp(input.data);
+ const previous=await db.collection('customers').findOneAndUpdate({_id:new ObjectId(id),disabled:{$ne:true}},{$set:{...profile,updatedAt:new Date()},...(profile.whatsapp?{}:{$unset:{whatsapp:''}})},{projection:{mobile:1,whatsapp:1}});
  if(!previous)throw new HttpError(401,'UNAUTHORIZED');
- if(previous.mobile!==input.data.mobile)await revokeWhatsappOnMobileChange(db,previous._id,input.data.mobile);
- return input.data;
+ // WhatsApp consent belongs to the number messages go to, which may not be the phone.
+ const number=profile.whatsapp??profile.mobile;
+ if((previous.whatsapp??previous.mobile)!==number)await revokeWhatsappOnMobileChange(db,previous._id,number);
+ return profile;
 }

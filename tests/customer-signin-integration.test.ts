@@ -51,8 +51,14 @@ test('customer Google and email identity safeguards',{skip:!uri},async t=>{
    await saveCustomerProfile(db,owner.customer.id,{name:' Shopper ',mobile:'0501234567'});
    const returning=await googleSignIn(db,{idToken:await sign()},keySet);
    assert.equal((await customerIdentity(db,returning.token)).name,'Shopper');
-   assert.equal((await customerIdentity(db,returning.token)).mobile,'0501234567');
+   assert.equal((await customerIdentity(db,returning.token)).mobile,'+971501234567');
    await assert.rejects(saveCustomerProfile(db,owner.customer.id,{name:'Changed',mobile:'bad'}),{code:'INVALID_REQUEST'});
+   // A number with no country code is what the older web could save; it is refused once the switch is on.
+   assert.equal((await saveCustomerProfile(db,owner.customer.id,{name:'Shopper',mobile:'9876543210'})).mobile,'9876543210');
+   process.env.CHECKOUT_REQUIRE_DETAILS='true';
+   try{await assert.rejects(saveCustomerProfile(db,owner.customer.id,{name:'Shopper',mobile:'9876543210'}),{code:'INVALID_REQUEST'});}
+   finally{delete process.env.CHECKOUT_REQUIRE_DETAILS;}
+   await saveCustomerProfile(db,owner.customer.id,{name:'Shopper',mobile:'0501234567'});
    await assert.rejects(saveCustomerProfile(db,owner.customer.id,{name:'Changed',mobile:'0501234567',email:'other@example.invalid'}),{code:'INVALID_REQUEST'});
    await assert.rejects(customerIdentity(db,undefined),{code:'UNAUTHORIZED'});
   });

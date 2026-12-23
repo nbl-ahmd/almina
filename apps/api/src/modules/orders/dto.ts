@@ -8,7 +8,7 @@ export const orderSummaryProjection = { adjustment:1, 'payment.provider':1,'paym
 export const orderDetailProjection = { adjustment:1, 'payment.partialRefund':1, deliveryAssignment:1, routing: 1, branchRouting: 1, 'payment.provider':1,'payment.testMode':1,'payment.state':1,'payment.refundIssue':1,'payment.paymentIntentId':1,'payment.sessionId':1, ...Object.fromEntries(Object.keys(wholesaleBusinessFields).map(key=>['wholesale.'+key,1])), channel:1,'wholesale.businessName':1,'wholesale.typeId':1, _id: 1, orderId: 1, status: 1, schemaVersion: 1, totals: 1, createdAt: 1, dispatched: 1, canceled: 1,
   billno: 1, billamount: 1, cartItems: 1, lines: 1,
   ...Object.fromEntries(['name', 'mobile', 'email', 'emirate', 'city', 'buildingname', 'flatno', 'note', 'payment', 'address',
-    'maplink', 'totalprice', 'totalSalePrice', 'totalVat', 'totalAmount', 'deliveryFee'].map(field => [`customer.${field}`, 1])) };
+    'maplink', 'totalprice', 'totalSalePrice', 'totalVat', 'totalAmount', 'deliveryFee', 'whatsapp'].map(field => [`customer.${field}`, 1])) };
 
 export function orderSummaryDto(raw: Document) {
   const doc = effectiveOrder(raw);
@@ -26,6 +26,7 @@ export function orderDetailDto(raw: Document) {
     customer[field] = text(doc.customer?.[field]);
   }
   for (const field of ['totalSalePrice', 'totalVat', 'totalAmount', 'deliveryFee']) customer[field] = number(doc.customer?.[field]);
+  if (typeof doc.customer?.whatsapp === 'string') customer.whatsapp = doc.customer.whatsapp;
   return orderDetailDtoSchema.parse({ ...orderSummaryDto(raw), ...(doc.channel==='wholesale'?{wholesale:{businessName:doc.wholesale?.businessName,typeId:doc.wholesale?.typeId,...Object.fromEntries(Object.keys(wholesaleBusinessFields).map(key=>[key,doc.wholesale?.[key]]))}}:{}), customer,
     items: Array.isArray(doc.cartItems) ? doc.cartItems.map((item: Document) => ({ productId: /^[a-f0-9]{24}$/i.test(String(item._id)) ? String(item._id) : null, quantity: number(item.quantity) })) : [],
     snapshotAvailable: doc.schemaVersion === 2 && Array.isArray(doc.lines),
