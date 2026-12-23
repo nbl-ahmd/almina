@@ -7,6 +7,7 @@ import { ArrowLeftIcon, MagnifyingGlassIcon } from '../storefront-icons';
 import { filterOrders, orderFilterLabels, orderFilters, type OrderFilter } from '../../lib/account/orders';
 import { AccountGate, useAccountSession, type AccountState } from './account-session';
 import { OrderCard } from './order-card';
+import { OrdersSkeleton } from './account-skeleton';
 import { useOrderProducts } from './use-order-products';
 
 function Orders({ orders, ordersFailed, user, cloudName }: AccountState & { cloudName?: string | undefined }) {
@@ -18,7 +19,7 @@ function Orders({ orders, ordersFailed, user, cloudName }: AccountState & { clou
     <Link href="/account" className="account-back"><ArrowLeftIcon className="size-4 rtl:rotate-180" aria-hidden="true" />{a('Your account')}</Link>
     <h1 className="account-title">{a('My orders')}</h1>
     {ordersFailed ? <div role="alert" className="account-card"><p className="m-0 text-sm">{a('Your purchase history is temporarily unavailable. Your account is still signed in.')}</p><Button variant="outline" type="button" className="mt-3" onClick={() => window.location.reload()}>{a('Try again')}</Button></div>
-      : orders === null ? <div role="status" className="account-card text-sm">{a('Loading your orders…')}</div>
+      : orders === null ? <OrdersSkeleton label={a('Loading your orders…')} />
         : !orders.length ? <div className="account-card"><p className="text-sm">{a('No matching online orders yet. Purchases made using your verified email will appear here.')}</p><Link className="button text-sm" href="/products">{a('Keep shopping')}</Link></div>
           : <>
             <label className="order-search"><MagnifyingGlassIcon aria-hidden="true" /><span className="sr-only">{a('Search your orders')}</span><input type="search" value={query} maxLength={80} placeholder={a('Search by product or order number')} onChange={event => setQuery(event.target.value)} /></label>
@@ -29,7 +30,7 @@ function Orders({ orders, ordersFailed, user, cloudName }: AccountState & { clou
           </>}
   </div>;
 }
-export function OrdersScreen({ nonce, cloudName }: { nonce?: string | undefined; cloudName?: string | undefined }) {
-  const { account, ...session } = useAccountSession();
+export function OrdersScreen({ nonce, cloudName, guest }: { guest?: boolean | undefined; nonce?: string | undefined; cloudName?: string | undefined }) {
+  const { account, ...session } = useAccountSession({guest});
   return account ? <Orders {...account} cloudName={cloudName} /> : <AccountGate {...session} nonce={nonce} />;
 }

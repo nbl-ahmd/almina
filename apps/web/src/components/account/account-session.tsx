@@ -6,6 +6,7 @@ import { CustomerSignIn, accountRequest, AccountRequestError } from '../customer
 import { resetSavedAccount, loadSavedAccount } from '../../lib/catalog/saved-account';
 import type { AccountOrder } from '../../lib/account/orders';
 import CheckoutLink from '../checkout-link';
+import { AccountSkeleton } from './account-skeleton';
 
 export type Customer = { id: string; email: string; name?: string; mobile?: string; whatsapp?: string | undefined; marketingEmail?: boolean; marketingWhatsapp?: boolean };
 export type AccountState = {
@@ -18,9 +19,9 @@ export type AccountState = {
 
 /** Shared by every account screen: reads the session and loads the shopper's orders. An order outage never signs the shopper
  *  out, and a late response never repopulates a signed-out screen. Render AccountGate while `account` is null. */
-export function useAccountSession({history=true}:{history?:boolean}={}) {
+export function useAccountSession({history=true,guest=false}:{history?:boolean;/** The page came without a session cookie: show sign-in at once instead of a loading state. */guest?:boolean|undefined}={}) {
   const [user, setUser] = useState<Customer | null>(null), [orders, setOrders] = useState<AccountOrder[] | null>(null);
-  const [loading, setLoading] = useState(true), [loadFailed, setLoadFailed] = useState(false), [ordersFailed, setOrdersFailed] = useState(false);
+  const [loading, setLoading] = useState(!guest), [loadFailed, setLoadFailed] = useState(false), [ordersFailed, setOrdersFailed] = useState(false);
   const [message, setMessage] = useState(''), [busy, setBusy] = useState(false);
   const generation = useRef(0);
 
@@ -42,10 +43,10 @@ export function useAccountSession({history=true}:{history?:boolean}={}) {
       if (!active || current !== generation.current) return;
       setUser(value as Customer); setLoading(false);
       await loadOrders(current);
-    }).catch(error => { if (active && current === generation.current && !(error instanceof AccountRequestError && error.status === 401)) setLoadFailed(true); })
+    }).catch(error => { if (active && !guest && current === generation.current && !(error instanceof AccountRequestError && error.status === 401)) setLoadFailed(true); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [loadOrders]);
+  }, [loadOrders, guest]);
 
   function signOut() {
     generation.current++; setBusy(true);
@@ -58,9 +59,9 @@ export function useAccountSession({history=true}:{history?:boolean}={}) {
 }
 
 /** Loading, outage and sign-in states shown before an account screen. */
-export function AccountGate({ loading, loadFailed, signedIn, nonce }: Pick<ReturnType<typeof useAccountSession>, 'loading' | 'loadFailed' | 'signedIn'> & { nonce?: string | undefined }) {
+export function AccountGate({ loading, loadFailed, signedIn, nonce, checkout = false }: Pick<ReturnType<typeof useAccountSession>, 'loading' | 'loadFailed' | 'signedIn'> & { nonce?: string | undefined; checkout?: boolean }) {
   const { a } = useAccountCopy();
-  if (loading) return <div role="status" className="account-card mx-auto max-w-3xl text-sm">{a('Loading your account…')}</div>;
+  if (loading) return <AccountSkeleton label={a('Loading your account…')} />;
   if (loadFailed) return <div className="account-card mx-auto max-w-xl"><h1 className="text-2xl">{a('We could not load your account')}</h1><p className="text-sm">{a('Your connection may have been interrupted. Please try again.')}</p><Button variant="outline" size="default" type="button" onClick={() => window.location.reload()}>{a('Try again')}</Button><CheckoutLink guest className="ms-4 text-sm">{a('Guest checkout')}</CheckoutLink></div>;
-  return <CustomerSignIn nonce={nonce} onSignedIn={signedIn} />;
+  return <div className="purchase-body"><CustomerSignIn nonce={nonce} onSignedIn={signedIn} checkout={checkout} /></div>;
 }

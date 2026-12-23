@@ -1,7 +1,7 @@
 # Storefront polish, 2026-12-23
 
 Phased work: (1) advert landing path, (2) consent and measurement, (3) cart, checkout and account, (4) storefront visuals,
-(5) admin. Phase 1 is live (23 Dec 2026, `a81a9454`). Phase 2 is built and not deployed.
+(5) admin. Phase 1 is live (23 Dec 2026, `a81a9454`). Phase 2 is live (23 Dec 2026, `5ac6a72a`). Phase 3 is built and not deployed.
 
 ## Phase 1: the page an advert opens
 
@@ -140,3 +140,58 @@ opens the login page while the orders page is itself redirecting there. It passe
 
 Clobex Shampoo is stored as a general product. It normally contains clobetasol, a prescription-strength steroid: a pharmacist should check its product
 type. It is withheld from Meta by name meanwhile.
+
+
+## Phase 3: cart, checkout and account
+
+### Behaviour
+- **Checkout opens for everyone.** The "sign in or continue as guest" step added on 30 Nov (`MOBILE_SHOPPING_2026-11-30.md`)
+  is gone, and so is the detour that sent members without a saved name or mobile to `/account` first. Signing in is one
+  optional row at the top of checkout; it keeps completed delivery details and offers the way back. In the last 30 days
+  three shoppers met the old step and none continued as a guest: a small number, so a reason to look, not proof.
+  `/checkout?guest=1` still works.
+- **Cart.** Removing a product is immediate, with Undo. A line above the stock says "Only N left" with one button that
+  fixes it, and checkout waits until it is fixed (before, the shopper only found out after filling in the address). The
+  "+" stops at the stock.
+- **Checkout on phones.** The product list folds to one row. Building, flat and note fold away when the chosen address
+  already has them. Stock and minimum-order errors link to the cart. An answer we cannot read is reported as our fault;
+  it used to say "Check your contact details".
+- **After ordering.** Members get "Track your order" first; guests are offered sign-in to follow the order. Card on
+  delivery read "Paid by card" on the receipt; it now says "Pay by card on delivery". The card-payment result page lists
+  the products.
+- **Account.** The address form opens only when asked for, removing asks first, and an emirate outside today's list is
+  kept. A first saved address starts ticked as the default. "Buy again" checks all products in one request and names the ones that are not available.
+- Loading states have the shape of the page they replace, and every state reserves the first screen.
+
+### What did not change
+Prices, stock rules, totals, the review (`quote`) and order requests, idempotency, pending-order recovery, payment and the
+API. Stock on the cart page is guidance; the server still decides at checkout. No migration.
+
+### Measurement
+`checkout_signin_required` stops firing and `checkout_guest_continued` now fires once for each signed-out shopper who
+opens checkout with products. Funnels that compare either event across this release will show a break.
+
+### Lighthouse
+Phone profile, throttling applied, old and new builds alternating on the same recorded catalogue, with two products in the
+cart (earlier phases measured an empty cart, and their "checkout" was really the sign-in page). Medians, three pairs; one
+pair for account.
+
+| Page | Performance before / after | Layout shift before / after |
+|---|---|---|
+| Cart | 92 / 94 | 0.088 / 0 |
+| Checkout | 68 / 69 | 0.012 / 0 |
+| Account (signed out) | 81 / 91 | 0.211 / 0.018 |
+| Product | 91 / 91 | 0 / 0 |
+| Home | 69 / 69 | 0.007 / 0.007 |
+| Category | 90 / 90 | 0.007 / 0.007 |
+
+Accessibility, best practices and SEO are unchanged on every page. Signed-out account pages
+now send the sign-in card with the page instead of after a session request.
+
+### Browser suite
+353 tests: 350 passed on the full run. Two of the other three were tests that needed updating (the address form opens on
+request; the cart bar was still sliding in) and one was a sign-in timeout while a build ran alongside. All three, and every checkout, card-payment and delivery-zone
+test, pass on the final build (56 of 56).
+
+### Rollback
+Revert the release. Nothing is stored in a new form, so no data step is needed.

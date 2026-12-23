@@ -33,7 +33,7 @@ for (const width of [360, 390, 768, 1280]) test(`one responsive pharmacy navigat
   const link = width < 900 ? navigation.getByRole('link', { name: 'Cart', exact: true }) : page.getByRole('banner').getByRole('link', { name: 'Your cart', exact: true });
   expect(await link.evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(width < 900 ? 48 : 44);
   await link.focus(); await page.keyboard.press('Enter'); await expect(page).toHaveURL(/\/cart$/);
-  await expect(page.getByRole('heading', { name: 'A little room for your everyday essentials.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your cart is empty' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.evaluate(axe);
   const violations = await page.evaluate(async () => {

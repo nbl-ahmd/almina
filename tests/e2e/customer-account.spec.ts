@@ -132,11 +132,13 @@ test('shared controls keep keyboard focus, required fields and checkbox labels u
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button',{name:'Continue with email',exact:true})).toBeFocused();
   await page.getByRole('button',{name:'Continue with Google',exact:true}).click();
+  await page.getByRole('button',{name:'Add address',exact:true}).click();
   const checkbox=page.getByRole('checkbox',{name:'Set as my default delivery address',exact:true});
-  await expect(checkbox).not.toBeChecked();
-  await page.getByText('Set as my default delivery address',{exact:true}).click();
+  // The first saved address starts as the default one.
   await expect(checkbox).toBeChecked();
-  await checkbox.focus();await page.keyboard.press('Space');await expect(checkbox).not.toBeChecked();
+  await page.getByText('Set as my default delivery address',{exact:true}).click();
+  await expect(checkbox).not.toBeChecked();
+  await checkbox.focus();await page.keyboard.press('Space');await expect(checkbox).toBeChecked();
   await expect(page.getByLabel('Recipient name',{exact:true})).toHaveAttribute('required','');
   await expect(page.getByLabel('Street address',{exact:true})).toHaveAttribute('autocomplete','street-address');
   await page.screenshot({path:test.info().outputPath('account-desktop.png'),fullPage:true});
@@ -184,8 +186,8 @@ test('retail purchase history labels wholesale orders and does not send them to 
  await page.goto(adminShopOrigin+'/account');await page.getByRole('button',{name:'Continue with Google',exact:true}).click();
  const trade=page.getByRole('article').filter({hasText:'OD-TRADE'}),retail=page.getByRole('article').filter({hasText:'OD-RETAIL'});
  await expect(trade).toContainText('Wholesale');await expect(trade).toContainText('Confirmed');
- await expect(trade.getByRole('button',{name:'Buy available items again'})).toHaveCount(0);
- await expect(retail.getByRole('button',{name:'Buy available items again'})).toBeVisible();
+ await expect(trade.getByRole('button',{name:'Buy again'})).toHaveCount(0);
+ await expect(retail.getByRole('button',{name:'Buy again'})).toBeVisible();
 });
 
 for(const width of [360,390,768,1280])test(`Arabic account sign-in and reload at ${width}px`,async({page,context})=>{

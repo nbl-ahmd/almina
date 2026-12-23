@@ -18,7 +18,7 @@ test('redesigned purchase stepper clamps stock and the header reflects the saved
   await page.getByRole('link',{name:'Your cart, 4 items',exact:true}).locator('visible=true').first().click();
   await expect(page.locator('.quantity')).toHaveText('4');
   await page.getByRole('button', { name: 'Remove Daily Care from cart' }).click();
-  await expect(page.getByRole('heading', { name: 'A little room for your everyday essentials.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your cart is empty' })).toBeVisible();
   await expect(page.getByRole('link',{name:'Cart',exact:true}).and(page.locator('.mobile-tab'))).toBeVisible();
   await expect(page.getByRole('navigation',{name:'Main navigation',exact:true}).getByRole('link',{name:'Cart',exact:true})).toBeVisible();
 });
@@ -159,8 +159,8 @@ test('add to cart, authoritative price, stock limit and persistence work on desk
     await page.getByRole('button', { name: 'Increase Daily Care quantity' }).click();
     await expect(page.locator('.quantity')).toHaveText(String(quantity));
   }
-  await page.getByRole('button', { name: 'Increase Daily Care quantity' }).click();
-  await expect(page.locator('[data-sonner-toast]')).toContainText('Stock is low.');
+  // The cart stops at the stock instead of letting the shopper ask for more and refusing.
+  await expect(page.getByRole('button', { name: 'Increase Daily Care quantity' })).toBeDisabled();
   await expect(page.locator('.quantity')).toHaveText('4');
   await page.reload();
   await expect(page.locator('.quantity')).toHaveText('4');

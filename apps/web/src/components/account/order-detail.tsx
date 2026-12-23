@@ -7,6 +7,7 @@ import { CurrencyAmount } from '../currency-amount';
 import { ArrowLeftIcon, ChatBubbleLeftRightIcon, ChevronRightIcon, StarIcon } from '../storefront-icons';
 import { canReorder, canReview, itemCount, orderDate, orderState, orderSteps, paymentLabels, ratingLabels, reviewStateLabels } from '../../lib/account/orders';
 import { AccountGate, useAccountSession, type AccountState } from './account-session';
+import { OrdersSkeleton } from './account-skeleton';
 import { BuyAgain, OrderStatusBadge, OrderThumb } from './order-parts';
 import { ReviewDialog, type ReviewTarget } from './review-dialog';
 import { useOrderProducts } from './use-order-products';
@@ -18,7 +19,7 @@ function Detail({ orderId, orders, ordersFailed, setOrders, user, cloudName }: A
   const products = useOrderProducts(order ? [order] : []);
   const back = <Link href="/account/orders" className="account-back"><ArrowLeftIcon className="size-4 rtl:rotate-180" aria-hidden="true" />{a('My orders')}</Link>;
   if (ordersFailed) return <div className="account-column">{back}<div role="alert" className="account-card"><p className="m-0 text-sm">{a('Your purchase history is temporarily unavailable. Your account is still signed in.')}</p><Button variant="outline" type="button" className="mt-3" onClick={() => window.location.reload()}>{a('Try again')}</Button></div></div>;
-  if (orders === null) return <div className="account-column">{back}<div role="status" className="account-card text-sm">{a('Loading your orders…')}</div></div>;
+  if (orders === null) return <div className="account-column">{back}<OrdersSkeleton label={a('Loading your orders…')} /></div>;
   if (!order) return <div className="account-column">{back}<div className="account-card"><h1 className="account-title">{a('Order not found')}</h1><p className="text-sm">{a('We could not find this order among the recent online orders for ')}<bdi>{user.email}</bdi></p><Link className="button text-sm" href="/contact">{a('Contact the pharmacy')}</Link></div></div>;
   const state = orderState(order), steps = orderSteps(order), reviewable = canReview(order);
   const items = order.totals.lines.every(line => line.lineTotalMinor !== undefined) ? order.totals.lines.reduce((sum, line) => sum + line.lineTotalMinor!, 0) : null;
@@ -78,7 +79,7 @@ function Detail({ orderId, orders, ordersFailed, setOrders, user, cloudName }: A
           <div><dt>{a('Items')}</dt><dd><CurrencyAmount value={items / 100} locale={locale} /></dd></div>
           <div><dt>{a('Delivery')}</dt><dd><CurrencyAmount value={order.totals.deliveryFeeMinor / 100} locale={locale} /></dd></div>
         </> : null}
-        <div className="order-bill-total"><dt>{order.changes ? (locale === 'ar' ? 'الإجمالي الجديد' : 'New total') : a('Original order total')}</dt><dd><CurrencyAmount value={order.totals.totalMinor / 100} locale={locale} /></dd></div>
+        <div className="order-bill-total"><dt>{order.changes ? (locale === 'ar' ? 'الإجمالي الجديد' : 'New total') : a('Order total')}</dt><dd><CurrencyAmount value={order.totals.totalMinor / 100} locale={locale} /></dd></div>
         {order.totals.discountMinor ? <div className="order-bill-saving"><dt>{a('You saved')}</dt><dd><CurrencyAmount value={order.totals.discountMinor / 100} locale={locale} /></dd></div> : null}
         {order.paymentMethod ? <div><dt>{a('Payment')}</dt><dd>{a(paymentLabels[order.paymentMethod])}</dd></div> : null}
       </dl>
@@ -100,7 +101,7 @@ function Detail({ orderId, orders, ordersFailed, setOrders, user, cloudName }: A
     }} /> : null}
   </div>;
 }
-export function OrderDetailScreen({ orderId, nonce, cloudName }: { orderId: string; nonce?: string | undefined; cloudName?: string | undefined }) {
-  const { account, ...session } = useAccountSession();
+export function OrderDetailScreen({ orderId, nonce, cloudName, guest }: { guest?: boolean | undefined; orderId: string; nonce?: string | undefined; cloudName?: string | undefined }) {
+  const { account, ...session } = useAccountSession({guest});
   return account ? <Detail key={orderId} {...account} orderId={orderId} cloudName={cloudName} /> : <AccountGate {...session} nonce={nonce} />;
 }
