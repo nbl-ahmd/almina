@@ -29,7 +29,7 @@ test('medicines, health categories and products named for a condition are never 
 });
 
 test('Meta may see only addresses that say nothing about health', () => {
-  const page = '/products/vitamin-c-booster-shot--PD0009', ad = '?utm_source=facebook&utm_medium=paid_social&utm_campaign=arencia&utm_content=a&fbclid=x';
+  const page = '/products/vitamin-c-booster-shot--PD0009', ad = '?utm_source=facebook&utm_medium=paid_social&utm_campaign=arencia&utm_content=a&fbclid=x&brid=y&waaem=z';
   assert.equal(metaAddressAllowed(page, ad, page), true, 'the advert address of the reported product');
   assert.equal(metaAddressAllowed(page, ad), false); assert.equal(metaAddressAllowed('/products/other', '', page), false);
   for (const path of ['/', '/cart', '/offers', '/checkout', '/categories/skincare', `/categories/hair-care--${'a'.repeat(24)}`, '/collections/baby-care']) assert.equal(metaAddressAllowed(path), true, path);

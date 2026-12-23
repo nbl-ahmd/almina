@@ -90,7 +90,8 @@ source category; the category name itself can only be read in Events Manager.
 `lib/analytics/meta.ts`: categories are allowed by name and anything unknown is withheld. On 23 Dec 793 of 1,803 products qualified. The pixel reads the
 address when it sends, and queues events until its settings file has loaded, so events wait in memory until the settings are in and the shopper
 is on a page whose address may be seen. An address with an unlisted query key (`q`, `brand`, `utm_term`, `token`) is never seen; **an advert must
-use only `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_id`**. `Referrer-Policy` is now `strict-origin`, so Meta and Google no longer
+use only `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_id`** (Meta's click IDs `fbclid`, `brid`, `waaem` are allowed). The name
+list is a filter, not a guarantee; the privacy page says so. `Referrer-Policy` is now `strict-origin`, so Meta and Google no longer
 see the previous page's address.
 
 ### What no longer waits for consent
