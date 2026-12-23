@@ -13,8 +13,10 @@ import { CustomerAddressBook } from './customer-address-book';
 import { CustomerReminders } from './customer-reminders';
 import { accountRequest } from './customer-sign-in';
 import { ChatBubbleLeftRightIcon, HeartIcon, MapPinIcon, ShoppingBagIcon, ChevronRightIcon } from './storefront-icons';
+import { CheckoutSkeleton } from './purchase-states';
 import { AccountGate, useAccountSession, type AccountState } from './account/account-session';
 import { OrderCard } from './account/order-card';
+import { OrdersSkeleton } from './account/account-skeleton';
 import { useOrderProducts } from './account/use-order-products';
 
 /** Offer opt-ins. Each toggle saves both channels, as the API expects; a failed save puts the box back as the server has it. */
@@ -62,7 +64,7 @@ function AccountHome({ user, setUser, orders, ordersFailed, signOut, busy, messa
     <section aria-labelledby="account-orders" className="account-orders">
       <div className="account-section-head"><h2 id="account-orders" className="account-heading">{a('Recent orders')}</h2>{recent.length ? <Link href="/account/orders">{a('View all orders')}<ChevronRightIcon className="size-4 rtl:rotate-180" aria-hidden="true" /></Link> : null}</div>
       {ordersFailed ? <p role="alert" className="account-card m-0 text-sm">{a('Your account is signed in, but orders could not load. Please refresh to try again.')}</p>
-        : orders === null ? <p role="status" className="account-card m-0 text-sm">{a('Loading your orders…')}</p>
+        : orders === null ? <OrdersSkeleton label={a('Loading your orders…')} />
           : recent.length ? <div className="order-list">{recent.map(order => <OrderCard key={order.orderId} order={order} products={products} cloudName={cloudName} />)}</div>
             : <p className="account-card m-0 text-sm">{a('No matching online orders yet. Purchases made using your verified email will appear here.')}</p>}
     </section>
@@ -75,12 +77,12 @@ function AccountHome({ user, setUser, orders, ordersFailed, signOut, busy, messa
     <Button variant="outline" size="default" type="button" className="account-signout" disabled={busy} onClick={signOut}>{a('Sign out')}</Button>
   </div>;
 }
-export function CustomerAccount({ nonce, cloudName, checkout = false }: { checkout?: boolean; nonce?: string | undefined; cloudName?: string | undefined }) {
+export function CustomerAccount({ nonce, cloudName, checkout = false, guest }: { guest?: boolean | undefined; checkout?: boolean; nonce?: string | undefined; cloudName?: string | undefined }) {
   const { locale } = useAccountCopy();
-  const { account, ...session } = useAccountSession({history:!checkout});
+  const { account, ...session } = useAccountSession({history:!checkout,guest});
   const canCheckout=!!account?.user.name?.trim()&&!!account?.user.mobile?.trim();
   useEffect(()=>{if(checkout&&canCheckout)window.location.replace('/checkout');},[checkout,canCheckout]);
-  if(checkout&&canCheckout)return <p role="status">{locale==='ar'?'جارٍ فتح إتمام الطلب…':'Opening checkout…'}</p>;
+  if(checkout&&canCheckout)return <CheckoutSkeleton locale={locale}/>;
   if(account&&(!account.user.name?.trim()||!account.user.mobile?.trim()))return <CustomerContactForm customer={account.user} onSaved={async contact=>{account.setUser(current=>current?{...current,...contact}:current);}}/>;
-  return account ? <AccountHome key={account.user.id} {...account} cloudName={cloudName} /> : <AccountGate {...session} nonce={nonce} />;
+  return account ? <AccountHome key={account.user.id} {...account} cloudName={cloudName} /> : <AccountGate {...session} nonce={nonce} checkout={checkout} />;
 }

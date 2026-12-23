@@ -69,7 +69,7 @@ function GoogleSignIn({ clientId, nonce, onCredential, onUnavailable, busy }: { 
   </div>;
 }
 
-export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?: string | undefined; onSignedIn: (customer?: Customer) => Promise<void>; purpose?:'retail'|'wholesale' }) {
+export function CustomerSignIn({ nonce, onSignedIn, purpose='retail', checkout=false }: { /** Opened from checkout: the way back is checkout, and ordering without an account stays one tap away. */ checkout?: boolean; nonce?: string | undefined; onSignedIn: (customer?: Customer) => Promise<void>; purpose?:'retail'|'wholesale' }) {
  const {a,locale}=useAccountCopy(),consent=consentCopy(locale);
 
   const [profile, setProfile] = useState<CustomerContact | null>(null);
@@ -121,14 +121,13 @@ export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?
   }
   if(profile)return <CustomerContactForm customer={profile} onSaved={async()=>{await onSignedIn();}} />;
   return <div className="customer-sign-in mx-auto w-full max-w-[440px] pb-3 sm:pt-2">
-    <Link href="/products" className="mb-4 inline-flex min-h-11 items-center gap-2 text-sm transition-colors"><ArrowLeftIcon className="size-4" />{a("Back to shopping")}</Link>
+    {checkout ? <CheckoutLink className="signin-back"><ArrowLeftIcon className="size-4 rtl:rotate-180" aria-hidden="true" />{a("Back to checkout")}</CheckoutLink> : <Link href="/products" className="signin-back"><ArrowLeftIcon className="size-4 rtl:rotate-180" aria-hidden="true" />{a("Back to shopping")}</Link>}
     <section aria-labelledby="sign-in-heading" className="m-0 overflow-hidden rounded-2xl border bg-white ">
       <div className="px-5 pt-6 pb-5 sm:px-8 sm:pt-8">
         <div className="mb-6 text-center">
           <h1 id="sign-in-heading" className="mb-2 text-[28px] font-semibold leading-tight tracking-[-0.025em]">{challenge ? a("Check your email") : purpose === 'wholesale' ? a("Business sign-in") : a("Welcome to Al Mina")}</h1>
           <p className="m-0 text-sm leading-6">{challenge ? a("Enter your six-digit sign-in code.") : purpose === 'wholesale' ? a("Use the email address on your pharmacy invitation.") : optionsFailed || (options && !options.emailEnabled && !options.googleClientId) ? a("Continue as a guest") : a("Sign in or create your account.")}</p>
         </div>
-      {purpose==='retail'?<div className="mb-5 text-center"><CheckoutLink guest className="button-secondary w-full rounded-full">{a("Checkout as a guest, no account needed")}<ArrowRightIcon className="size-4" /></CheckoutLink></div>:null}
         {!challenge && purpose === 'retail' && (options?.emailEnabled || options?.googleClientId) ? <ul className="signin-benefits" aria-label={a("With an account")}>
           <li><TruckIcon aria-hidden="true" /><span>{a("Follow every order")}</span></li>
           <li><StarIcon aria-hidden="true" /><span>{a("Rate what you bought")}</span></li>
@@ -146,9 +145,10 @@ export function CustomerSignIn({ nonce, onSignedIn, purpose='retail' }: { nonce?
         {options?.emailEnabled ? <form onSubmit={submit} aria-label={a("Email sign-in")} aria-busy={busy}><FieldGroup className="grid gap-4">
           {challenge ? <Field data-invalid={!!error}><FieldLabel htmlFor="account-sign-in-code">{a("Six-digit code")}</FieldLabel><Input variant="code" id="account-sign-in-code" ref={codeInput} type="text" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required value={code} disabled={busy} aria-invalid={!!error} aria-describedby={error?'sign-in-error':'code-help'} onChange={event => { setCode(event.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }} placeholder="000000" /><FieldDescription id="code-help" className="text-center">{a("Your code expires in 10 minutes.")}</FieldDescription></Field> : <Field><FieldLabel htmlFor="customer-sign-in-field-1">{a("Email address")}</FieldLabel><Input id="customer-sign-in-field-1" ref={emailInput} type="email" autoComplete="email" placeholder={a("you@example.com")} maxLength={254} required value={email} disabled={busy} onChange={event => { setEmail(event.target.value); setError(''); }} /></Field>}
           {error ? <p id="sign-in-error" role="alert" className="m-0 rounded-xl p-3 text-sm leading-6">{a(error)}</p> : null}
-          <Button type="submit" disabled={busy || (!!challenge && code.length !== 6)}><span>{busy ? a("Please wait…") : challenge ? a("Verify & sign in") : a("Continue with email")}</span>{busy ? <ArrowPathIcon className="size-4 motion-safe:animate-spin" /> : <ArrowRightIcon className="size-4" />}</Button>
+          <Button type="submit" disabled={busy || (!!challenge && code.length !== 6)}><span>{busy ? a("Please wait…") : challenge ? a("Verify & sign in") : a("Continue with email")}</span>{busy ? <ArrowPathIcon className="size-4 motion-safe:animate-spin" /> : <ArrowRightIcon className="size-4 rtl:rotate-180" />}</Button>
           {challenge ? <div className="flex flex-wrap items-center justify-center gap-x-1 text-xs"><span>{a("Didn’t receive it?")}</span><Button variant="outline" size="sm" type="button" disabled={busy || cooldown > 0} onClick={() => void perform(sendCode)}>{cooldown > 0 ? a(`Resend code in ${cooldown}s`) : a("Resend code")}</Button></div> : <p className="m-0 text-center text-xs leading-5">{a("New here? We’ll create your account when you verify.")}</p>}
         </FieldGroup></form> : options && !(options.googleClientId && googleFailed) ? <p className="mt-4 rounded-xl border p-4 text-sm leading-6">{options.googleClientId ? purpose === 'wholesale' ? a("Continue with Google using your invited email. Business access requires pharmacy approval.") : a("Email sign-in is temporarily unavailable. Use Google, or continue as a guest.") : purpose === 'wholesale' ? a("Business sign-in is not available. Please contact the pharmacy; wholesale access requires verified sign-in.") : a("Account sign-in is not connected yet. You can still browse, save products on this device and check out as a guest.")}</p> : null}
+        {purpose === 'retail' && !challenge && (checkout || optionsFailed || (options && !options.emailEnabled && !options.googleClientId)) ? <CheckoutLink guest className="signin-guest">{a("Checkout as a guest, no account needed")}</CheckoutLink> : null}
         {!options?.emailEnabled && error ? <p role="alert" className="mb-0 mt-4 rounded-xl p-3 text-sm leading-6">{a(error)}</p> : null}
         {notice ? <p role="status" className="mb-0 mt-3 flex items-start justify-center gap-1.5 text-xs leading-5"><CheckCircleIcon className="mt-0.5 size-4 shrink-0" />{a(notice)}</p> : null}
         {options?.emailEnabled || options?.googleClientId ? <p className="mb-0 mt-5 text-center text-xs leading-5">{consent.clickwrapLead}<Link className="underline underline-offset-2" href={policyPaths.terms}>{consent.terms}</Link>{consent.clickwrapMiddle}<Link className="underline underline-offset-2" href={policyPaths.privacy}>{consent.privacy}</Link>{consent.clickwrapEnd}</p>

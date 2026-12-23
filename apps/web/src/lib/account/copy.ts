@@ -3,7 +3,9 @@ import type { Locale } from '../i18n';
 
 // Interface copy only: never translate product, business, address or policy data.
 export const arabicAccountCopy: Record<string, string> = {
-  'Checking stock…':'جارٍ التحقق من المخزون…', 'Buy available items again':'شراء المنتجات المتوفرة مجدداً',
+  'Checking stock…':'جارٍ التحقق من المخزون…', 'Added to your cart.':'أُضيفت إلى سلتك.', 'None of these products are available right now.':'لا يتوفر أي من هذه المنتجات الآن.',
+  'The products still available were added to your cart.':'أُضيفت المنتجات المتوفرة إلى سلتك.', 'Back to checkout':'العودة إلى إتمام الطلب', 'Address saved.':'تم حفظ العنوان.', 'Default address updated.':'تم تحديث العنوان الافتراضي.',
+  'Saved to your account so checkout is quicker.':'محفوظة في حسابك لإتمام الطلب أسرع.', 'Remove this address?':'هل تريد إزالة هذا العنوان؟', 'Yes, remove':'نعم، إزالة', 'Keep it':'إبقاء العنوان',
   'Unable to add these items. Please try again.':'تعذّر إضافة هذه المنتجات. حاول مرة أخرى.',
   'Your account is signed in, but orders could not load. Please refresh to try again.':'تم تسجيل دخولك، لكن تعذّر تحميل الطلبات. حدّث الصفحة للمحاولة مجدداً.',
   'Orders could not load. Please refresh to try again.':'تعذّر تحميل الطلبات. حدّث الصفحة للمحاولة مجدداً.',
@@ -195,8 +197,6 @@ export function accountText(locale: Locale, text: string): string {
   if (direct) return text.replace(text.trim(), direct.trim());
   const resend = /^Resend code in (\d+)s$/.exec(text);
   if (resend) return `إعادة إرسال الرمز بعد ${resend[1]} ثانية`;
-  const added = /^(\d+) available items added\. Unavailable products were skipped\. Current prices apply at checkout\.$/.exec(text);
-  if (added) return `تمت إضافة ${added[1]} من المنتجات المتوفرة. تم تجاوز المنتجات غير المتاحة. تُطبّق الأسعار الحالية عند إتمام الطلب.`;
   const reward = /^(.+) points · Earn (.+) per AED on eligible delivered purchases\.$/.exec(text);
   if (reward) return `${reward[1]} نقطة · اكسب ${reward[2]} لكل درهم في المشتريات المؤهلة التي تم توصيلها.`;
   for (const [prefix, translated] of [['Quantity for ', 'الكمية لـ '], ['Add minimum quantity for ', 'إضافة الحد الأدنى للكمية لـ '], ['Remove ', 'إزالة ']] as const) {

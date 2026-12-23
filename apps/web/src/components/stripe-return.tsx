@@ -16,6 +16,7 @@ import Link from './app-link';
 import {Button} from './ui/button';
 import type {Locale} from '../lib/i18n';
 import CheckoutLink from './checkout-link';
+import {renderedAsGuest} from '../lib/account/session-hint';
 type Payment=z.infer<typeof stripeCheckoutDtoSchema>;
 /** `missing`: this tab holds no payment. `unverified`: the outcome is unknown. `not_started`: no payment was ever opened. */
 type Problem='missing'|'unverified'|'not_started';
@@ -131,7 +132,8 @@ export function StripeReturn({locale,cancelled,returned=false,testMode=true,goog
     {explanation?<p className="text-sm" role={problem?'alert':undefined}>{explanation}</p>:null}
     {isTest&&payment?<p className="text-sm">{ar?'لا تُحصّل أموال حقيقية ولا يتم توصيل طلب تجريبي.':'No real money is collected and no test order will be delivered.'}</p>:null}
     {orderPlaced?<p className="text-sm">{isTest?(ar?'مرجع الاختبار: ':'Test reference: '):(ar?'رقم الطلب: ':'Order number: ')}<strong>{payment.orderId}</strong></p>:null}
-    {payment&&!isTest?<p className="text-sm font-semibold">{money(payment.totals.totalMinor)}</p>:null}
+    {paid&&!isTest?<ul className="payment-result-lines" aria-label={ar?'المنتجات':'Items'}>{payment.totals.lines.map(line=><li key={line.productId}><span><bdi>{line.name}</bdi> <small>× {line.quantity}</small></span><strong>{money(line.lineTotalMinor)}</strong></li>)}</ul>:null}
+    {payment&&!isTest?<p className="text-sm font-semibold">{ar?'الإجمالي: ':'Total: '}{money(payment.totals.totalMinor)}</p>:null}
     {payment?.totals.coupon && <p className="text-sm">{ar ? 'خصم الرمز' : 'Coupon discount'} <bdi dir="ltr">({payment.totals.coupon.code})</bdi>{' '}−{money(payment.totals.coupon.discountMinor)}</p>}
     {working?<p role="status" className="text-sm">{ar?'جارٍ التحقق من الدفع…':'Verifying your payment…'}</p>:null}
     {notice?<p role="alert" className="text-sm text-danger">{notice}</p>:null}
@@ -146,7 +148,8 @@ export function StripeReturn({locale,cancelled,returned=false,testMode=true,goog
         <Button disabled={working} onClick={()=>{void refresh();}}>{ar?'التحقق من حالة الدفع':'Check payment status'}</Button>
         {confirming&&payment.checkoutUrl?<a className="button button-secondary" href={payment.checkoutUrl}>{ar?'العودة إلى صفحة الدفع':'Return to the payment page'}</a>:null}
       </>:null}
-      {payment&&!unpaid&&!problem?<Button onClick={()=>{clearPending();router.push(isTest?'/checkout':'/products');}}>{isTest?(ar?'العودة للدفع':'Back to checkout'):(ar?'متابعة التسوق':'Continue shopping')}</Button>:null}
+      {paid&&!isTest?<Link className="button" href={`/account/orders/${payment.orderId}`}>{renderedAsGuest()?(ar?'تسجيل الدخول والمتابعة':'Sign in to track'):(ar?'تتبع طلبك':'Track your order')}</Link>:null}
+      {payment&&!unpaid&&!problem?<Button variant={paid&&!isTest?'outline':'default'} onClick={()=>{clearPending();router.push(isTest?'/checkout':'/products');}}>{isTest?(ar?'العودة للدفع':'Back to checkout'):(ar?'متابعة التسوق':'Continue shopping')}</Button>:null}
       {problem==='missing'?<CheckoutLink className="button button-secondary">{ar?'العودة للدفع':'Back to checkout'}</CheckoutLink>:null}
       {!isTest?<Link className="button button-secondary" href="/contact">{ar?'تواصل مع الصيدلية':'Contact pharmacy'}</Link>:null}
     </div>

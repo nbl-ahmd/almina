@@ -1,4 +1,9 @@
-## 2026-12-23 — Consent and measurement, phase 2 (not yet deployed)
+## 2026-12-23 — Cart, checkout and account, phase 3 (not yet deployed)
+
+Checkout no longer asks for sign-in first (replaces the 30 Nov step). Cart stock problems are fixed in the cart, addresses
+and reorder are simpler. Order, pricing, stock and payment requests are unchanged. Details: `STOREFRONT_POLISH_2026-12-23.md`, phase 3.
+
+## 2026-12-23 — Consent and measurement, phase 2 (live, `5ac6a72a`)
 
 General-sale product pages can report to Meta after consent; health categories no longer can; the shop's own daily totals need no consent.
 Meta itself blocks purchase events for alminapharmacy.com: owner action needed. Details: `STOREFRONT_POLISH_2026-12-23.md`, phase 2.

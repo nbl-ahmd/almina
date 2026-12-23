@@ -32,13 +32,15 @@ test('category directory uses catalogue artwork when the category has no uploade
  await expect(tile.locator('img')).toBeVisible();await expect(tile.locator('svg')).toHaveCount(0);
 });
 
-test('guest is offered sign-in before checkout and can explicitly continue without an account',async({page,request})=>{
+test('checkout opens straight away for a guest, with sign-in offered and never required',async({page,request})=>{
  await reset(request);await page.goto(checkoutOrigin+'/cart');
  await page.evaluate(id=>localStorage.setItem('almina.cart.v1',JSON.stringify([{id,quantity:1}])),productId);
- await page.goto(checkoutOrigin+'/checkout');await expect(page).toHaveURL(/\/account\?checkout=1$/);
- await expect(page.getByRole('heading',{name:'Welcome to Al Mina'})).toBeVisible();
+ await page.goto(checkoutOrigin+'/checkout');
+ await expect(page.getByLabel('Name',{exact:true})).toBeVisible();await expect(page).toHaveURL(checkoutOrigin+'/checkout');
+ await expect(page.getByLabel('Mobile number',{exact:true})).toBeVisible();await expect(page.getByLabel('Email',{exact:true})).toBeVisible();
+ // The optional way to sign in comes back to checkout, and still offers ordering without an account.
+ await page.locator('.checkout-signin').getByRole('link',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/\/account\?checkout=1$/);
+ await expect(page.getByRole('link',{name:'Back to checkout'})).toBeVisible();
  await page.getByRole('link',{name:'Checkout as a guest, no account needed'}).click();await expect(page).toHaveURL(checkoutOrigin+'/checkout?guest=1');
- await expect(page.getByLabel('Name',{exact:true})).toBeVisible();await expect(page.getByLabel('Mobile number',{exact:true})).toBeVisible();
- await expect(page.getByLabel('Email',{exact:true})).toBeVisible();await page.reload();
  await expect(page.getByLabel('Name',{exact:true})).toBeVisible();
 });
