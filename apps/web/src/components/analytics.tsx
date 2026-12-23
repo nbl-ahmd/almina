@@ -58,15 +58,18 @@ export function Analytics({ config, locale = 'en', orderSource = false, searchRe
   }, []);
   // The question never interrupts a purchase; the same controls stay in the footer.
   if (!ask || pathname.startsWith('/checkout')) return null;
-  const copy = consentCopy(locale, cookieless, searchReports, Boolean(ga4) && ga4Advanced);
+  const copy = consentCopy(locale, cookieless, searchReports, Boolean(ga4) && ga4Advanced, Boolean(meta));
   const choose = (value: 'allowed' | 'declined') => {
     if (!chooseUsage(value)) { setFailed(true); setAsk(false); return; }
     if (orderSource) chooseOrderSource(value === 'allowed');
   };
-  const allCopy = [copy.body, orderSource ? orderSourceCopy(locale) : ''].filter(Boolean).join(' ');
   return <section className="consent-banner" aria-label={copy.region}>
     <div className="consent-banner-text">
-      <h2>{copy.title}</h2>
+      <div className="consent-banner-heading">
+        <h2>{copy.title}</h2>
+        {/* The popup keeps its place; only what it shows changes. */}
+        {customizing ? null : <button type="button" className="consent-banner-more" onClick={() => setCustomizing(true)}>{copy.customize}</button>}
+      </div>
       {customizing ? <>
         <div className="consent-category">
           <p><strong>{copy.essential}</strong><span>{copy.always}</span></p>
@@ -74,10 +77,10 @@ export function Analytics({ config, locale = 'en', orderSource = false, searchRe
         </div>
         <div className="consent-category">
           <label><strong>{copy.analytics}</strong><input type="checkbox" role="switch" checked={wanted} aria-describedby="consent-analytics" onChange={event => setWanted(event.target.checked)} /></label>
-          <p id="consent-analytics">{[copy.analyticsDetail, orderSource ? orderSourceCopy(locale) : '', copy.anonymous].filter(Boolean).join(' ')}</p>
+          <div id="consent-analytics">{[copy.analyticsDetail, copy.ads, orderSource ? orderSourceCopy(locale) : '', copy.anonymous].filter(Boolean).map(text => <p key={text}>{text}</p>)}</div>
         </div>
-      </> : <p>{allCopy}</p>}
-      <p>{customizing ? '' : `${[copy.never, copy.anonymous, copy.change].filter(Boolean).join(' ')} `}<Link href="/privacy">{copy.privacy}</Link></p>
+      </> : null}
+      <p>{customizing ? `${copy.never} ${copy.change}` : copy.short} <Link href="/privacy">{copy.privacy}</Link></p>
       {failed ? <p role="alert">{copy.failed}</p> : null}
     </div>
     <div className="consent-banner-actions">
@@ -87,8 +90,6 @@ export function Analytics({ config, locale = 'en', orderSource = false, searchRe
       </> : <>
         <button type="button" onClick={() => choose('allowed')}>{copy.accept}</button>
         <button type="button" onClick={() => choose('declined')}>{copy.reject}</button>
-        {/* The popup keeps its place; only what it shows changes. */}
-        <button type="button" className="consent-banner-more" onClick={() => setCustomizing(true)}>{copy.customize}</button>
       </>}
     </div>
   </section>;

@@ -118,3 +118,13 @@ test('the browser Purchase reuses the ID handed to the server, once, and ignores
   const other = purchaseId('ALM-10', storage, 'not-a-uuid');
   assert.notEqual(other, 'not-a-uuid'); assert.match(other, /^[0-9a-f-]{36}$/);
 });
+
+test('the cookie question names advertising exactly when the Meta Pixel is configured, in both languages', () => {
+  for (const locale of ['en', 'ar'] as const) {
+    const plain = consentCopy(locale, true), ads = consentCopy(locale, true, false, false, true);
+    assert.equal(plain.ads, ''); assert.match(ads.ads, /Meta/);
+    assert.notEqual(plain.short, ads.short); assert.notEqual(plain.analytics, ads.analytics);
+    assert.match(ads.short, locale === 'en' ? /ads/ : /إعلانات/);
+    assert.ok(ads.short.length <= 110, 'the popup stays compact; detail belongs under Customize');
+  }
+});

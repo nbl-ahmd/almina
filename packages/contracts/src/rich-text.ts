@@ -16,8 +16,11 @@ export type RichBlock =
   | { type: 'heading'; level: 3 | 4; text: RichInline[] }
   | { type: 'list'; ordered: boolean; items: RichInline[][] };
 
-/** Lines that older descriptions used as section headings without any marker. */
-const legacyHeadings = new Set(['Key benefits', 'Suitable for', 'Pack details']);
+/** Lines that older descriptions used as section headings without any marker. Only a whole line counts, with or without a final colon. */
+const legacyHeadings = new Set(['key benefits', 'benefits', 'key features', 'suitable for', 'pack details', 'product details', 'overview', 'description',
+  'how to use', 'directions', 'ingredients', 'key ingredients', 'precautions', 'warnings', 'storage', 'choosing your product', 'before ordering', 'frequently asked questions', 'faqs']);
+const legacyHeading = (line: string) => { const text = line.trim().replace(/\s*:$/, ''); return legacyHeadings.has(text.toLowerCase()) ? text : null; };
+const questionsHeading = /^(?:frequently asked questions|faqs?)$/i;
 const bold = /\*\*(?=\S)(.+?)(?<=\S)\*\*/g;
 const heading = /^#{1,3}(?=\s)/;
 const bullet = /^\s{0,3}[•*-]\s+(\S.*)$/;
@@ -39,6 +42,8 @@ export function parseRichText(source: string): RichBlock[] {
   const blocks: RichBlock[] = [];
   let paragraph: string[] = [];
   let list: { ordered: boolean; items: RichInline[][] } | null = null;
+  /** Under an unmarked "Frequently Asked Questions" line, each line ending in a question mark is a question and the lines after it the answer. */
+  let questions = false;
   const closeParagraph = () => {
     if (paragraph.length) blocks.push({ type: 'paragraph', lines: paragraph.map(parseInline) });
     paragraph = [];
@@ -54,14 +59,23 @@ export function parseRichText(source: string): RichBlock[] {
     if (!line.trim()) { close(); continue; }
     const mark = heading.exec(line.trim());
     if (mark && line.trim().slice(mark[0].length).trim()) {
-      close();
+      close(); questions = false;
       blocks.push({ type: 'heading', level: mark[0].length === 3 ? 4 : 3, text: parseInline(line.trim().slice(mark[0].length).trim()) });
       continue;
     }
-    if (!paragraph.length && !list && legacyHeadings.has(line.trim())) {
-      blocks.push({ type: 'heading', level: 3, text: [{ bold: false, text: line.trim() }] });
+    const legacy = legacyHeading(line);
+    if (legacy) {
+      close(); questions = questionsHeading.test(legacy);
+      blocks.push({ type: 'heading', level: 3, text: [{ bold: false, text: legacy }] });
       continue;
     }
+    if (questions && /\?$/.test(line)) {
+      close();
+      blocks.push({ type: 'heading', level: 4, text: parseInline(line.trim()) });
+      continue;
+    }
+    // A closing "Note:" belongs to the product, not to the last answer.
+    if (questions && /^note:/i.test(line.trim())) { close(); questions = false; }
     const item = bullet.exec(line), count = item ? null : numbered.exec(line);
     if (item || count) {
       closeParagraph();

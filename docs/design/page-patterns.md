@@ -26,10 +26,15 @@ of sections without subcategories. Section and subcategory lists carry a row of 
 nothing on sale is not offered. Structure follows the reference; none of its artwork or branding is used.
 
 ## Product detail (1mg)
-Grey canvas. White section: gallery in a `well` with save and share circles at its top end, brand/category, name (h1), price + former price + lime save sticker, stock, quantity
-stepper pill + coral "Add to cart" pill (no price inside it; "Go to cart" once added, no icon), then two info rows: delivery in
-Ras Al Khaimah and returns. No SKU line, no extra cart or contact links. Further white sections: overview/specifications tabs, help, reviews, related
-tiles. Phones: sections edge to edge between grey bands; a pay-bar style purchase dock appears when the inline action scrolls away.
+Adverts land here, so on a 412x839 phone the price and **Add to cart** sit above the cookie banner in both languages, and nothing opens by itself.
+Grey canvas. White section: gallery in a `well` (phones: `clamp(208px, 32svh, 340px)` high) with save and share circles at its top end, zoom at the
+bottom end and a "1 / 4" pill with arrows at the bottom start; thumbnails from 900px only. Then brand · category, name (h1), one price row (price, former
+price, lime save sticker, stock at the end), quantity stepper pill + coral "Add to cart" pill (no price inside it; "Go to cart" once added, no icon),
+and one quiet payment line that names only methods checkout really offers. Then two info rows: delivery in Ras Al Khaimah and returns.
+Pack or summary text that only repeats the name is hidden. No SKU line, no extra cart or contact links. Further white sections: overview/specifications
+tabs, help, reviews, up to 6 related tiles. Descriptions: 16/700 section headings, 15px body, bullets, questions as smaller headings.
+Latin product names stay left-to-right but align with the Arabic page. Phones: sections edge to edge between grey bands; a pay-bar style purchase dock
+appears when the inline action scrolls away.
 
 ## Cart (Talabat)
 Back circle · "Your cart" + count · "Add items" pill. Delivery row (yellow when no area yet). Lines with steppers. "Order summary":

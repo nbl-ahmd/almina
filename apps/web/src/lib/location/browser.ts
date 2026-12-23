@@ -5,6 +5,9 @@ const parsePoint = (value: unknown) => { const point = savedPointFrom(value); if
 const key = 'almina.delivery-area.v1';
 export const areaEvent = 'almina-delivery-area-change';
 export const openDeliveryEvent = 'almina-open-delivery-area';
+/** Pages where the delivery question may open by itself. Never on a product page, where shoppers arrive from an advert or a search
+ *  to look at one thing, nor on the way to paying: the header asks when they want it and checkout always confirms the address. */
+export const deliveryPromptAllowed = (pathname: string) => !/^(?:\/ar)?\/(?:products\/[^/]|(?:checkout|cart|admin|account)(?:\/|$))/.test(pathname);
 export function savedArea(): DeliveryArea | null {
   try { const raw = localStorage.getItem(key); return raw ? parseArea(JSON.parse(raw)) : null; } catch { return null; }
 }

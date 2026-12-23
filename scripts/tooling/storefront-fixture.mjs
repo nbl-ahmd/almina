@@ -28,6 +28,11 @@ const cardSamples = [
 // Long skincare names, as on the live shop, for the homepage routine layout.
 const routineSamples = ['CeraVe Hydrating Cleanser 473 ml', 'CeraVe Moisturising Cream 454 g', 'CeraVe Hydrating Sunscreen SPF 50 75 ml']
   .map((name, index) => ({ ...product, _id: `eeeeeeeeeeeeeeeeeeeeeee${index}`, product_id: `ROUTINE_${index}`, name, brand: 'CeraVe', images: ['fixture.svg'] }));
+/** Shaped like the product a paid advert lands on: long name with an imported unit, several photos, a sale, and a summary that
+ *  repeats the name. Reached by its address only, so listings and their counts are unchanged. */
+const landingProduct = { ...product, _id: 'ffffffffffffffffffffff01', product_id: 'LANDING_1', name: 'Synthetic Vitamin C Booster Shot 30Ml', brand: 'Synthetic', price: 110.25, salePrice: 57,
+  summary: 'Synthetic Vitamin C Booster Shot 30ml', packLabel: '30ml', saleUnit: 'Each', images: ['fixture.svg', 'fixture-back.svg'],
+  description: 'A synthetic cream.\nProduct Details\n\n• Size: 30ml\n\nFrequently Asked Questions\nWhen should I apply it?\nAfter toning.' };
 export function createStorefrontFixture(tls, { includeRecovered = false, includePagination = false, includeEmptyCategory = false } = {}) {
   const products = includeRecovered ? [product, ...recoveredProducts] : [product];
   if (includePagination) products.push(...Array.from({ length: 35 }, (_, index) => ({ ...product,
@@ -202,6 +207,7 @@ export function createStorefrontFixture(tls, { includeRecovered = false, include
     if (routineProduct) { res.end(JSON.stringify({ ...routineProduct, category: category._id })); return; }
     const byMongoId = products.find(value => url.pathname === `/api/products/${value._id}`);
     if (byMongoId) { res.end(JSON.stringify({ ...byMongoId, category: category._id })); return; }
+    if (includePagination && url.pathname === `/api/products/details/${landingProduct.product_id}`) { res.end(JSON.stringify({ product: landingProduct, relatedProducts: products.slice(3, 9) })); return; }
     const byBusinessId = products.find(value => url.pathname === `/api/products/details/${value.product_id}`);
     if (byBusinessId) {
       const relatedProducts = ['SYNTHETIC_0', 'SYNTHETIC_1'].includes(byBusinessId.product_id) ? products.slice(3, 7) : [];

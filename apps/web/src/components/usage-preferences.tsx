@@ -12,9 +12,9 @@ const reportsCopy = {
   ar: 'نستخدم ملفات تعريف الارتباط الأساسية ليعمل موقع صيدلية المينة بشكل صحيح. وبإذنك نحصي أيضاً التصفح وعمليات البحث وخطوات الشراء، ونحتفظ بكلمات بحثك سبعة أيام مع النتائج التي تفتحها وتشتريها، لتحسين تجربة التسوق. لا تتضمن هذه التقارير اسمك أو بيانات الاتصال بك أو رقم طلبك. قد تُضمَّن أسماء الحملات المنشورة.',
 };
 
-export function UsagePreferences({locale='en',reporting=true,analytics,orderSource=false}:{locale?:'en'|'ar';reporting?:boolean;analytics?:{cookieless:boolean;ga4?:string|undefined;ga4Advanced?:boolean|undefined}|undefined;orderSource?:boolean}) {
+export function UsagePreferences({locale='en',reporting=true,analytics,orderSource=false}:{locale?:'en'|'ar';reporting?:boolean;analytics?:{cookieless:boolean;ga4?:string|undefined;ga4Advanced?:boolean|undefined;ads?:boolean|undefined}|undefined;orderSource?:boolean}) {
   const pathname=usePathname();
-  const copy=consentCopy(locale,analytics?.cookieless??false,reporting,Boolean(analytics?.ga4)&&analytics?.ga4Advanced===true),ar=locale==='ar';
+  const copy=consentCopy(locale,analytics?.cookieless??false,reporting,Boolean(analytics?.ga4)&&analytics?.ga4Advanced===true,analytics?.ads===true),ar=locale==='ar';
   useEffect(()=>{const timer=setTimeout(()=>recordCommerceEvent('page_viewed'),0);return()=>clearTimeout(timer);},[pathname]);
   const [choice, setChoice] = useState<Choice>('unset');
   const [blocked, setBlocked] = useState(true);
@@ -49,7 +49,7 @@ export function UsagePreferences({locale='en',reporting=true,analytics,orderSour
     enableUsageReports(reporting && value === 'allowed'); setChoice(value); setEditing(false); setError('');
   }
   const stops = ar ? 'تغيير اختيارك يوقف التقارير اللاحقة وفق اختيارك السابق.' : 'Changing your choice stops future reports under your earlier choice.';
-  const about = [analytics ? `${copy.body} ${copy.never}` : reporting ? reportsCopy[locale] : '', orderSource ? orderSourceCopy(locale) : '', analytics ? copy.anonymous : '', stops].filter(Boolean).join(' ');
+  const about = [analytics ? `${[copy.body,copy.ads,copy.never].filter(Boolean).join(' ')}` : reporting ? reportsCopy[locale] : '', orderSource ? orderSourceCopy(locale) : '', analytics ? copy.anonymous : '', stops].filter(Boolean).join(' ');
   // Where the first-visit popup asks, the footer only needs a way back in. Without it, this panel is where we ask.
   const open = editing || (choice === 'unset' && !analytics);
   const off = blocked || choice !== 'allowed';
