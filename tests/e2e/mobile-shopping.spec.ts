@@ -37,7 +37,7 @@ test('guest is offered sign-in before checkout and can explicitly continue witho
  await page.evaluate(id=>localStorage.setItem('almina.cart.v1',JSON.stringify([{id,quantity:1}])),productId);
  await page.goto(checkoutOrigin+'/checkout');await expect(page).toHaveURL(/\/account\?checkout=1$/);
  await expect(page.getByRole('heading',{name:'Welcome to Al Mina'})).toBeVisible();
- await page.getByRole('link',{name:'Continue as a guest'}).click();await expect(page).toHaveURL(checkoutOrigin+'/checkout?guest=1');
+ await page.getByRole('link',{name:'Checkout as a guest, no account needed'}).click();await expect(page).toHaveURL(checkoutOrigin+'/checkout?guest=1');
  await expect(page.getByLabel('Name',{exact:true})).toBeVisible();await expect(page.getByLabel('Mobile number',{exact:true})).toBeVisible();
  await expect(page.getByLabel('Email',{exact:true})).toBeVisible();await page.reload();
  await expect(page.getByLabel('Name',{exact:true})).toBeVisible();

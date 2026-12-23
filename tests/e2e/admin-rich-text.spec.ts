@@ -5,19 +5,21 @@ test.beforeEach(async ({ request }) => { await reset(request); });
 test('staff format product text with buttons and a preview, and it saves as plain text', async ({ page }) => {
   await login(page); await page.goto(`${adminOrigin}/admin/products/${productId}`); await streamSettled(page); await chooseBrand(page);
   const description = page.getByRole('textbox', { name: 'Description', exact: true });
+  // The End key does not move the caret on macOS, so place it directly.
+  const caretToEnd = () => description.evaluate((area: HTMLTextAreaElement) => { area.focus(); area.setSelectionRange(area.value.length, area.value.length); });
 
   await description.fill('Gentle daily care');
   await description.selectText();
   await page.getByRole('button', { name: 'Heading', exact: true }).click();
   await expect(description).toHaveValue('## Gentle daily care');
 
-  await description.press('End');
+  await caretToEnd();
   await description.pressSequentially('\n\nUse one pump');
   for (let index = 0; index < 4; index++) await description.press('Shift+ArrowLeft');
   await page.getByRole('button', { name: 'Bold (Ctrl+B)' }).first().click();
   await expect(description).toHaveValue(/Use one \*\*pump\*\*$/);
 
-  await description.press('End');
+  await caretToEnd();
   await description.pressSequentially('\n\nSoft on skin\nFragrance free');
   await description.press('Shift+ArrowUp');
   await page.getByRole('button', { name: 'Bulleted list' }).first().click();

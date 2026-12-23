@@ -60,7 +60,7 @@ test('database work is traced to the route that asked for it, through the real a
   const runtime = domain.retainedRuntimeConfiguration({ APP_ENV: 'development', MONGODB_URI: target.toString(), AUTH_ALLOWED_ORIGINS: 'http://localhost:3000' });
   const meter = domain.createCommandMeter();
   // One pooled connection, so concurrent requests queue for it and must still be told apart.
-  const database = domain.createPersistentDatabase({ ...runtime, mongoOptions: { ...runtime.mongoOptions, maxPoolSize: 1, waitQueueTimeoutMS: 5000 } }, undefined, { commandMeter: meter });
+  const database = domain.createPersistentDatabase({ ...runtime, mongoOptions: { ...runtime.mongoOptions, minPoolSize: 0, maxPoolSize: 1, waitQueueTimeoutMS: 5000 } }, undefined, { commandMeter: meter });
   await database.connect();
   const db = database.getDb(), category = new ObjectId(), product = new ObjectId();
   const app = createLegacyApp({ getCommerceDb: () => database.getDb(), origins: ['http://localhost:3000'], development: true });

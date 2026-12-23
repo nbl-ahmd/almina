@@ -78,7 +78,7 @@ test('provider failure keeps email available; missing setup offers honest guest 
   await expect(page.getByText('Account sign-in is not connected yet.', { exact: false })).toBeVisible();
   // Account benefits are not advertised when nobody can sign in.
   await expect(page.getByRole('list', { name: 'With an account' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Continue as a guest', exact: false })).toHaveAttribute('href', '/checkout?guest=1');
+  await expect(page.getByRole('link', { name: 'Checkout as a guest', exact: false })).toHaveAttribute('href', '/checkout?guest=1');
   await page.getByRole('link', { name: 'account privacy notice', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Privacy policy', exact: true })).toBeVisible();
 });
@@ -158,7 +158,7 @@ test('Google-only wholesale sign-in keeps the invitation and never offers retail
  await expect(page.getByRole('heading',{name:'Business sign-in',exact:true})).toBeVisible();
  await expect(page.getByText('or continue with email',{exact:true})).toHaveCount(0);
  await expect(page.getByText('Business sign-in is not available.',{exact:false})).toHaveCount(0);
- await expect(page.getByRole('link',{name:'Continue as a guest',exact:false})).toHaveCount(0);
+ await expect(page.getByRole('link',{name:'Checkout as a guest',exact:false})).toHaveCount(0);
  await page.getByRole('button',{name:'Continue with Google',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Pharmacy approval required',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Accept business invitation',exact:true}).click();
