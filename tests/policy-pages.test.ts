@@ -63,6 +63,9 @@ test('terms, returns and delivery policies say the same things in both languages
   }
   const table = words(render('ar', shipping[1]!(policy)));
   assert.match(table, /رأس الخيمة/); assert.match(table, /دبي/); assert.doesNotMatch(table, /Dubai|Khaimah/);
+  // Ras Al Khaimah delivery costs nothing, and says so instead of "AED 0.00" beside "Not available".
+  const english = words(render('en', shipping[0]!(policy)));
+  assert.match(english, /Free\s*On every order/); assert.match(table, /مجاني\s*على كل الطلبات/); assert.doesNotMatch(english + table, /AED 0\.00/);
 });
 
 test('phone numbers and email addresses keep their direction in Arabic', async () => {

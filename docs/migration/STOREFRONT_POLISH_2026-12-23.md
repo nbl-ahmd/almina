@@ -234,11 +234,12 @@ The fee table and its keyboard access changed after these runs; that stylesheet 
 | Checkout | 69 / 70 | 0 / 0 |
 | Account (signed out) | 91 / 91 | 0.018 / 0.018 |
 
-One point is within the spread between runs (home ranged 67 to 75). Total main-thread work on home over 13 loads each was
+One point is within the spread between runs (home ranged 67 to 75). An earlier run of 3 pairs read home 74 / 72 and product 96 / 94. Total main-thread work on home over 13 loads each was
 942 ms before and 934 ms after. Accessibility, best practices and SEO are unchanged.
 
 ### Rollback
 Revert the release. Website only; nothing is stored.
 
 ### Browser suite
-All 357 tests pass on the final build, including four new ones in `tests/e2e/content-pages.spec.ts`.
+All 357 tests passed. Afterwards the delivery table began to say "Free" where the fee is zero and one saved-list test was added;
+the content and public page specs were run again on that build and pass.

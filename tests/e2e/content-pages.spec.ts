@@ -45,3 +45,15 @@ test('an empty saved list asks the server for nothing and shows no error', async
   await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
   expect(calls).toBe(0);
 });
+
+test('removing the last saved product leaves the empty state, not an old card or error', async ({ page }) => {
+  const id = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+  await page.route('**/api/saved-products', route => route.fulfill({ json: { items: [{ id, name: 'Saved test product', href: '/products', price: 10, stock: 5, image: '' }] } }));
+  await page.addInitScript(value => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('almina.saved-products.v1', JSON.stringify([value])); sessionStorage.setItem('seeded', '1'); } }, id);
+  await page.goto('/saved');
+  await expect(page.getByRole('heading', { name: 'Saved test product' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove from saved' }).click();
+  await expect(page.getByRole('heading', { name: 'Keep your favourites close.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Saved test product' })).toHaveCount(0);
+  await expect(page.locator('main').getByRole('alert')).toHaveCount(0);
+});
