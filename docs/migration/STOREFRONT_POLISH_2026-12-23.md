@@ -239,3 +239,6 @@ One point is within the spread between runs (home ranged 67 to 75). Total main-t
 
 ### Rollback
 Revert the release. Website only; nothing is stored.
+
+### Browser suite
+All 357 tests pass on the final build, including four new ones in `tests/e2e/content-pages.spec.ts`.
