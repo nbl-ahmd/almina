@@ -160,7 +160,7 @@ type. It is withheld from Meta by name meanwhile.
   delivery read "Paid by card" on the receipt; it now says "Pay by card on delivery". The card-payment result page lists
   the products.
 - **Account.** The address form opens only when asked for, removing asks first, and an emirate outside today's list is
-  kept. "Buy again" checks all products in one request and names the ones that are not available.
+  kept. A first saved address starts ticked as the default. "Buy again" checks all products in one request and names the ones that are not available.
 - Loading states have the shape of the page they replace, and every state reserves the first screen.
 
 ### What did not change

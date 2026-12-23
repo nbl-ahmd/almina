@@ -79,6 +79,10 @@ test('address book opens the form on request and asks before removing', async ({
   await page.getByRole('button', { name: 'Edit: Home', exact: true }).click();
   // An emirate outside today's list is kept, never silently replaced.
   await expect(page.getByLabel('Emirate', { exact: true })).toHaveValue('Al Dhafra');
+  // A refused save explains itself inside the form, next to the button.
+  await page.route('**/api/customer/addresses', route => route.request().method() === 'POST' ? route.fulfill({ status: 503, json: {} }) : route.fallback(), { times: 1 });
+  await page.getByRole('button', { name: 'Save address', exact: true }).click();
+  await expect(page.locator('.address-form').getByRole('alert')).toHaveText('Unable to update saved addresses. Please try again.');
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.getByRole('button', { name: 'Remove: Home', exact: true }).click();
   expect(sent).toEqual([]);

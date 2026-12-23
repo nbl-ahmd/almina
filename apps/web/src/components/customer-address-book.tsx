@@ -50,11 +50,11 @@ export function CustomerAddressBook() {
   useEffect(() => { if (editing !== null) form.current?.querySelector<HTMLInputElement>('input')?.focus(); }, [editing]);
 
   function open(item?: Address) {
-    setPhoneErrors({}); setRemoving(''); setMessage('');
+    setPhoneErrors({}); setRemoving(''); setMessage(''); setFailed(false);
     setDraft(item ? draftOf(item) : { ...empty, isDefault: !items.length });
     setEditing(item?.id ?? '');
   }
-  function close() { setEditing(null); setPhoneErrors({}); title.current?.focus(); }
+  function close() { setEditing(null); setMessage(''); setFailed(false); setPhoneErrors({}); title.current?.focus(); }
   function setNumbers(next: { mobile: string; whatsapp: string | null }) {
     const { whatsapp: _old, ...rest } = draft; void _old;
     setPhoneErrors({}); setDraft({ ...rest, mobile: next.mobile, ...(next.whatsapp === null ? {} : { whatsapp: next.whatsapp }) });
@@ -78,12 +78,12 @@ export function CustomerAddressBook() {
       event.currentTarget.querySelector<HTMLInputElement>(`[data-phone-for="${mobile ? 'mobile' : 'whatsapp'}"]`)?.focus();
       return;
     }
-    if (await run({ operation: editing ? 'update' : 'add', addressId: editing || crypto.randomUUID(), address }, 'Address saved.')) close();
+    if (await run({ operation: editing ? 'update' : 'add', addressId: editing || crypto.randomUUID(), address }, 'Address saved.')) { close(); setMessage('Address saved.'); }
   }
-  async function remove(id: string) { if (await run({ operation: 'delete', addressId: id }, 'Address removed.')) { setRemoving(''); title.current?.focus(); } }
+  async function remove(id: string) { if (await run({ operation: 'delete', addressId: id }, 'Address removed.')) { setRemoving(''); if (editing === id) setEditing(null); title.current?.focus(); } }
   function makeDefault(item: Address) {
     const address = draftOf(item);
-    if (needsCorrection(address)) { open(item); setMessage('Check the phone number and building for this address, then save it.'); return; }
+    if (needsCorrection(address)) { open(item); setFailed(true); setMessage('Check the phone number and building for this address, then save it.'); return; }
     void run({ operation: 'update', addressId: item.id, address: { ...address, isDefault: true } }, 'Default address updated.');
   }
 
@@ -94,10 +94,13 @@ export function CustomerAddressBook() {
   // A saved address may name an emirate outside the current list; it stays selectable so opening the form never changes it.
   const emirates = (deliveryEmirates as readonly string[]).includes(draft.emirate) ? deliveryEmirates : [draft.emirate, ...deliveryEmirates];
 
+  // While the form is open its messages sit beside the Save button, where the shopper is looking.
+  const feedback = message ? <p role={failed ? 'alert' : 'status'} className="account-message" data-tone={failed ? 'error' : 'success'}>{a(message)}</p> : null;
+
   return <section className="account-card address-book" aria-labelledby="address-book-title">
     <div className="address-book-head"><div><h2 id="address-book-title" ref={title} tabIndex={-1} className="account-heading outline-none">{a('Delivery addresses')}</h2><p className="account-note">{a('Saved to your account so checkout is quicker.')}</p></div>
       {editing === null && !loading && items.length < limit ? <Button variant="outline" size="sm" type="button" disabled={busy} onClick={() => open()}>{a('Add address')}</Button> : null}</div>
-    {message ? <p role={failed ? 'alert' : 'status'} className="account-message" data-tone={failed ? 'error' : 'success'}>{a(message)}</p> : null}
+    {editing === null ? feedback : null}
     {loading ? <AddressSkeleton label={a('Loading addresses…')} /> : items.length ? <ul className="address-list">{items.map(item => <li key={item.id} data-default={item.isDefault || undefined}>
       <MapPinIcon className="address-icon" aria-hidden="true" />
       <div className="address-text"><h3>{item.label}{item.isDefault ? <span className="address-default">{a('Default')}</span> : null}</h3>
@@ -120,6 +123,7 @@ export function CustomerAddressBook() {
       {field('note', 9, 'Delivery note (optional)', { max: 1000, optional: true, wide: true })}
       <div className="sm:col-span-2"><DeliveryPinPicker locale={locale} value={draft.coordinates ?? null} disabled={busy} onChange={point => { const { coordinates: _previous, ...rest } = draft; void _previous; setDraft({ ...rest, maplink: point ? `https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}` : '', ...(point ? { coordinates: point } : {}) }); }} onAddress={address => setDraft({ ...draft, address: address.address, city: address.city, emirate: address.emirate })} /></div>
       <Field orientation="horizontal" className="min-h-11 sm:col-span-2"><Checkbox id="customer-address-book-field-10" className="w-5" checked={draft.isDefault} onCheckedChange={value => setDraft({ ...draft, isDefault: value === true })} /><FieldLabel htmlFor="customer-address-book-field-10" className="min-h-11 flex-1 cursor-pointer">{a('Set as my default delivery address')}</FieldLabel></Field>
+      {feedback ? <div className="sm:col-span-2">{feedback}</div> : null}
       <div className="flex gap-2 sm:col-span-2"><Button type="submit" disabled={busy}>{busy ? a('Saving…') : a('Save address')}</Button><Button variant="ghost" type="button" disabled={busy} onClick={close}>{a('Cancel')}</Button></div>
     </FieldGroup></form> : null}
   </section>;
