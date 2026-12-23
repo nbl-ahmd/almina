@@ -1,7 +1,7 @@
 # Storefront polish, 2026-12-23
 
 Phased work: (1) advert landing path, (2) consent and measurement, (3) cart, checkout and account, (4) storefront visuals,
-(5) admin. Only phase 1 is written here. Nothing in it is deployed yet.
+(5) admin. Phase 1 is live (23 Dec 2026, `a81a9454`). Phase 2 is built and not deployed.
 
 ## Phase 1: the page an advert opens
 
@@ -59,3 +59,84 @@ shift while loading (0.17 to 0.21, as before): phase 3.
 ### Rollback
 
 Redeploy the previous website build. There is no data to undo.
+
+## Phase 2: consent and measurement
+
+### Meta blocks this shop's purchase events (needs the owner)
+
+Meta's public settings file for the pixel (`connect.facebook.net/signals/config/1211709261204777?v=…&domain=alminapharmacy.com`, read
+23 Dec 2026) lists `restrictedEventNames: AddToCart, InitiateCheckout, Purchase` and turns on `ProtectedDataMode`. With another domain in
+the same address both are absent, so the restriction belongs to the domain. Run with that file, Meta's script drops those three events in the
+browser and cuts every page address to the bare domain. `PageView` and `ViewContent` pass. The likely reason is Meta's "health and wellness" data
+source category; the category name itself can only be read in Events Manager.
+
+- A campaign optimised for purchases gets no purchases to learn from. Landing page views or `ViewContent` are the usable goals for now.
+- The Conversions API is unlikely to help: third-party guides agree the category limits cover server events too. Meta's own help page could not be
+  read, so this is not confirmed. Sending purchases under another event name would be evading the restriction and is not done.
+- Owner: Events Manager -> dataset "Al Mina Storefront" -> Settings -> Manage data source categories. Read the category, and request a review if
+  offered (a general retail pharmacy, most of the range is skincare, hair, baby and personal care).
+
+### What Meta receives now (only after Accept, no privacy signal)
+
+| | Before | Now |
+|---|---|---|
+| General-sale product page, ordinary retail category | `ViewContent` only | `PageView` and `ViewContent` |
+| Accept pressed on a product page | nothing at all | that page and product, once |
+| Condoms, sexual wellness, first aid, devices, vitamins, unknown categories | `ViewContent`, `AddToCart` | nothing |
+| Products named for a condition or dose form (minoxidil, lice, acne, eczema, tablets) | `ViewContent`, `AddToCart` | nothing |
+| Medicines, search, account | nothing | nothing |
+| Category pages for a health matter, brand pages, guides | `PageView` | nothing |
+
+`lib/analytics/meta.ts`: categories are allowed by name and anything unknown is withheld. On 23 Dec 791 of 1,803 products qualified. The pixel reads the
+address when it sends, and queues events until its settings file has loaded, so events wait in memory until the settings are in and the shopper
+is on a page whose address may be seen. An address with an unlisted query key (`q`, `brand`, `utm_term`, `token`) is never seen; **an advert must
+use only `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_id`** (Meta's click IDs `fbclid`, `brid`, `waaem` are allowed). The name
+list is a filter, not a guarantee; the privacy page says so. `Referrer-Policy` is now `strict-origin`, so Meta and Google no longer
+see the previous page's address.
+
+### What no longer waits for consent
+
+The shop's own daily totals (`/api/commerce-events`): a count per event per day, no identifier, product, search words or device storage, deleted after 90
+days. They still stop for Do Not Track, Global Privacy Control and staff devices, and skip robots. The report says `consent: false` when there is none.
+**Daily counts will jump on release day and are not comparable with earlier ones.** Cart, language, delivery area, saved items and recently viewed
+never waited. GA4 is told about Accept at once, not with the next action.
+
+### What still waits, and why
+
+- **Pixel and advertising cookies.** Unchanged.
+- **Search words** (seven days, linked to results opened and bought).
+- **Campaign tags saved with an order.** They attach to a named customer's order. Most secondary sources (Stephenson Harwood, CMS, Chambers) say the
+  UAE data protection law has no general "legitimate interests" ground; Baker McKenzie lists one. The statute's text could not be read. Anonymous
+  counts already carry the campaign through to a completed checkout, so little is lost.
+
+### Asked again
+
+The permission key moved to `almina.optional-usage.v4`. The pixel went live on 21 Dec but the question named Meta only from 23 Dec, so an earlier Accept
+did not cover it. Earlier refusals stand.
+
+### Release
+
+Merge deploys both halves. The API must be live for `consent: false` to be accepted; until then those counts are refused silently and nothing else is
+affected. No database change. Roll back by redeploying the previous website build; the API may stay.
+
+### Checked
+
+Meta's real script and both real settings files (restricted and unrestricted), with every request to Meta caught on this computer: nothing before a choice;
+one `PageView` and one `ViewContent` on Accept and again after a reload; nothing from a medicine, search or account page; events held over a medicine page left
+only from the next safe page; Meta's automatic collectors sent nothing.
+
+### Lighthouse
+
+Phone profile, throttling applied, old and new builds alternating on the same recorded catalogue. Performance before / after: product 91 / 91,
+home 67 / 67, category 82 / 82 (6 pairs), cart 66 / 66 (6 pairs), checkout 83 / 83; three pairs where not stated. Only performance was measured
+this time. Not comparable with phase 1's product, cart and checkout figures, which used simulated throttling.
+
+### Browser suite
+
+345 of 346 passed. `branch-accounts.spec.ts:4` is a timing flaw in the test, not in this change: it signs out behind an open orders page and
+opens the login page while the orders page is itself redirecting there. It passed two of three reruns.
+
+### Follow-up found
+
+Clobex Shampoo is stored as a general product. It normally contains clobetasol, a prescription-strength steroid: a pharmacist should check its product
+type. It is withheld from Meta by name meanwhile.

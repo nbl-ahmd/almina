@@ -27,7 +27,7 @@ test('HTTP telemetry enforces origin, CSRF, privacy, bounded strict input and no
       { method: 'POST', headers: { Origin: webOrigin, 'X-CSRF-Protection': '1', 'Content-Type': 'application/json', ...extra }, body: JSON.stringify(body) });
     const valid = { event: 'client_error', consent: true };
     for (const headers of [{ Origin: 'https://other.invalid' }, { 'X-CSRF-Protection': '0' }, { DNT: '1' }, { 'Sec-GPC': '1' }]) assert.equal((await post(valid, headers)).status, 403);
-    for (const body of [{ ...valid, email: 'synthetic-sensitive-marker' }, { ...valid, consent: false }, { ...valid, event: 'other' }]) assert.equal((await post(body)).status, 400);
+    for (const body of [{ ...valid, email: 'synthetic-sensitive-marker' }, { ...valid, consent: 'no' }, { ...valid, event: 'other' }]) assert.equal((await post(body)).status, 400);
     assert.equal((await post({ ...valid, text: 'x'.repeat(200) })).status, 413);
     assert.equal((await post(valid, {}, '?identity=synthetic-sensitive-marker')).status, 400);
     assert.equal(metrics.snapshot().clientJavaScriptErrors, 0);

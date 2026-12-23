@@ -13,7 +13,7 @@ const request = (body: unknown = valid, headers: Record<string, string> = {}, pa
 test('telemetry strictly excludes identities, product/order details, prices, URLs and error messages', () => {
   assert.equal(commerceEventSchema.safeParse(valid).success, true);
   for (const field of ['productId', 'orderId', 'email', 'url', 'stack', 'amount', 'userId']) assert.equal(commerceEventSchema.safeParse({ ...valid, [field]: 'synthetic' }).success, false);
-  for (const body of [{ ...valid, consent: false }, { ...valid, event: 'unknown' }, { event: 'client_error' }]) assert.equal(commerceEventSchema.safeParse(body).success, false);
+  for (const body of [{ ...valid, consent: 'no' }, { ...valid, event: 'unknown' }, { event: 'client_error' }]) assert.equal(commerceEventSchema.safeParse(body).success, false);
 });
 test('reporter defaults off, checks privacy again before dispatch and cancels pending reports on withdrawal', async () => {
   const sent: unknown[] = []; let allowed = true;
@@ -23,6 +23,11 @@ test('reporter defaults off, checks privacy again before dispatch and cancels pe
   allowed = true; reporter.record('cart_updated'); reporter.enable(false); await delay(0); assert.deepEqual(sent, []);
   reporter.enable(true); reporter.record('cart_updated'); await delay(0); assert.deepEqual(sent, [{ event: 'cart_updated', consent: true }]);
   reporter.enable(false);
+});
+test('daily totals do not need permission, and say so', async () => {
+  const sent: unknown[] = []; const reporter = createCommerceReporter({ allowed: () => true, consented: () => false, send: async body => { sent.push(body); } });
+  reporter.enable(true); reporter.record('product_viewed'); await delay(0);
+  assert.deepEqual(sent, [{ event: 'product_viewed', consent: false }]); assert.equal(commerceEventSchema.safeParse(sent[0]).success, true);
 });
 test('reporter bounds concurrent sends/rate, aborts active work and never throws provider/storage errors', async () => {
   let calls = 0, clock = 0; const signals: AbortSignal[] = [];
@@ -47,7 +52,7 @@ test('collector validates before effects and forwards only the fixed anonymous c
   }) as typeof fetch };
   assert.equal((await commerceEventRequest(request(), { ...options, enabled: false })).status, 404);
   for (const headers of [{ Origin: 'https://other.invalid' }, { 'X-CSRF-Protection': '0' }, { DNT: '1' }, { 'Sec-GPC': '1' }]) assert.equal((await commerceEventRequest(request(valid, headers), options)).status, 403);
-  for (const body of [{ ...valid, email: 'synthetic@example.invalid' }, { ...valid, consent: false }, { ...valid, text: 'x'.repeat(129) }]) assert.equal((await commerceEventRequest(request(body), options)).status, 400);
+  for (const body of [{ ...valid, email: 'synthetic@example.invalid' }, { ...valid, consent: 'no' }, { ...valid, text: 'x'.repeat(129) }]) assert.equal((await commerceEventRequest(request(body), options)).status, 400);
   assert.equal((await commerceEventRequest(request(valid, {}, '?product=one'), options)).status, 400);
   assert.equal(calls, 0);
   const response = await commerceEventRequest(request(valid, { Cookie: 'synthetic', Authorization: 'synthetic', Referer: origin + '/products/private' }), options);
