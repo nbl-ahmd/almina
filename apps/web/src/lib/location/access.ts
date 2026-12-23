@@ -78,17 +78,17 @@ export function guidanceFor(failure: LocationFailure, env: LocationEnvironment, 
     return { title, steps: env.installed ? [
       ar ? 'اضغط مطولاً على أيقونة التطبيق ← معلومات التطبيق ← الأذونات ← الموقع ← «السماح أثناء استخدام التطبيق».' : 'Long-press the app icon, then App info, Permissions, Location, and choose Allow while using the app.',
       ar ? 'إن كان الخيار مقفلاً: Chrome ← الإعدادات ← إعدادات الموقع ← الموقع ← اسمح لـ alminapharmacy.com.' : 'If it is locked: open Chrome, Settings, Site settings, Location, and allow alminapharmacy.com.',
-      ar ? 'ارجع إلى هنا واضغط «استخدام موقعي الحالي».' : 'Come back here and tap Use my current location.'] : [
+      ar ? 'ارجع إلى هنا واضغط «استخدم موقعي الحالي».' : 'Come back here and tap Use my current location.'] : [
       ar ? 'اضغط على أيقونة القفل بجانب العنوان ← الأذونات ← الموقع ← السماح.' : 'Tap the lock icon next to the address, then Permissions, Location, and choose Allow.',
       ar ? 'إن لم يظهر ذلك: Chrome ← الإعدادات ← إعدادات الموقع ← الموقع ← اسمح لـ alminapharmacy.com.' : 'If that is missing: Chrome, Settings, Site settings, Location, and allow alminapharmacy.com.',
       ar ? 'تأكد أيضاً أن Chrome مسموح له بالموقع في الإعدادات ← التطبيقات ← Chrome ← الأذونات ← الموقع.' : 'Also check that Chrome itself is allowed to use location: Settings, Apps, Chrome, Permissions, Location.',
-      ar ? 'ارجع إلى هنا واضغط «استخدام موقعي الحالي».' : 'Come back here and tap Use my current location.'] };
+      ar ? 'ارجع إلى هنا واضغط «استخدم موقعي الحالي».' : 'Come back here and tap Use my current location.'] };
   }
   if (env.platform === 'ios') {
     return { title, steps: [
       ar ? 'الإعدادات ← الخصوصية والأمان ← خدمات الموقع ← شغّلها.' : 'Settings, Privacy & Security, Location Services, and switch it on.',
       env.installed ? (ar ? 'ثم اختر هذا التطبيق واختر «أثناء استخدام التطبيق».' : 'Then find this app in the list and choose While Using the App.') : (ar ? 'ثم Safari Websites ← «أثناء استخدام التطبيق».' : 'Then Safari Websites, and choose While Using the App.'),
-      ar ? 'ارجع إلى هنا واضغط «استخدام موقعي الحالي».' : 'Come back here and tap Use my current location.'] };
+      ar ? 'ارجع إلى هنا واضغط «استخدم موقعي الحالي».' : 'Come back here and tap Use my current location.'] };
   }
   return { title, steps: [
     ar ? 'اضغط على أيقونة القفل في شريط العنوان ← الموقع ← السماح، ثم أعد تحميل الصفحة.' : 'Click the lock icon in the address bar, set Location to Allow, then reload the page.',

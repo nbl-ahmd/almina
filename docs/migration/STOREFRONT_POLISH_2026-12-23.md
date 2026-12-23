@@ -1,7 +1,8 @@
 # Storefront polish, 2026-12-23
 
 Phased work: (1) advert landing path, (2) consent and measurement, (3) cart, checkout and account, (4) storefront visuals,
-(5) admin. Phase 1 is live (23 Dec 2026, `a81a9454`). Phase 2 is live (23 Dec 2026, `5ac6a72a`). Phase 3 is built and not deployed.
+(5) admin. Phase 1 is live (23 Dec 2026, `a81a9454`). Phase 2 is live (23 Dec 2026, `5ac6a72a`). Phase 3 is live (24 Dec 2026, `37b4bb6a`).
+Phase 4 is built and not deployed.
 
 ## Phase 1: the page an advert opens
 
@@ -195,3 +196,50 @@ test, pass on the final build (56 of 56).
 
 ### Rollback
 Revert the release. Nothing is stored in a new form, so no data step is needed.
+
+## Phase 4: storefront visuals and Arabic
+
+### Behaviour
+
+| Area | Now | Where |
+|---|---|---|
+| Policies | Privacy, terms, returns and delivery are in Arabic when the site is. English wording is unchanged. Each has a contents list and one layout | `components/policies/` |
+| Privacy date | Says 23 December 2026, the day its text last changed. The other three keep 25 October 2026 | `lib/policies.ts` |
+| Contact, about, guides, saved | Arabic, one card style, saved list no longer calls the server when it is empty (that failure showed as an error) | `contact-page.tsx`, `about-page.tsx`, `saved-products.tsx` |
+| Product text in Arabic | English descriptions read left to right with their full stops in the right place. The category in the specification table is the translated one | `product-information.tsx` |
+| Brands | A to Z jump row and letter groups; two per row on a phone | `brands-page.tsx` |
+| Arabic type | Taller lines where marks were clipped or crowded, no letter spacing, correct plurals after numbers | `storefront-system.css`, `lib/i18n.ts` `arabicCount` |
+| Pharmacy name | One Arabic spelling, «الميناء», where three were in use. The owner is to confirm it | `lib/i18n.ts` and page copy |
+| Small motion | Home feature cards and arrows respond to a mouse. Transform only; nothing on touch, nothing with reduced motion | `storefront-system.css` |
+
+`content-pages.css` is loaded only by the policy, contact, about, guides and brands pages. When these rules sat in the shared
+file every shop page downloaded them.
+
+### Needs a person
+- The Arabic policies are a translation by Claude. Someone fluent, ideally with legal knowledge, should read them.
+  `tests/policy-pages.test.ts` checks structure, links, numbers and consent button names under every switch combination,
+  not the quality of the language.
+- `lib/policies.ts` holds a separate date for the privacy page. Change it whenever that page's text changes, in both languages.
+
+### Lighthouse
+Mobile, phase 3 and phase 4 builds measured in turn on the same machine and recorded data. Medians of 5 pairs (home) or 3.
+The fee table and its keyboard access changed after these runs; that stylesheet is not loaded on any page below.
+
+| Page | Performance before / after | Layout shift before / after |
+|---|---|---|
+| Home | 71 / 70 | 0.007 / 0.007 |
+| Category | 91 / 90 | 0.007 / 0.007 |
+| Product | 91 / 91 | 0 / 0 |
+| Cart | 92 / 92 | 0 / 0 |
+| Checkout | 69 / 70 | 0 / 0 |
+| Account (signed out) | 91 / 91 | 0.018 / 0.018 |
+
+One point is within the spread between runs (home ranged 67 to 75). An earlier run of 3 pairs read home 74 / 72 and product 96 / 94. Total main-thread work on home over 13 loads each was
+942 ms before and 934 ms after. Accessibility, best practices and SEO are unchanged.
+
+### Rollback
+Revert the release. Website only; nothing is stored.
+
+### Browser suite
+All 357 tests passed. Afterwards the delivery table began to say "Free" where the fee is zero and one saved-list test was added;
+the content and public page specs were run again on that build and pass.

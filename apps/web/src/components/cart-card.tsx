@@ -80,7 +80,7 @@ export function CartCard({ count, locale = 'en', cloudName }: { count: number; l
         <Link href={row.href}>{row.name}</Link>
         <small>{row.quantity} × <CurrencyAmount value={row.price} locale={locale} />{row.formerPrice ? <> <del><CurrencyAmount value={row.formerPrice} locale={locale} /></del></> : null}</small>
       </li>)}</ul> : null}
-      {more > 0 ? <p>{ar ? `و${more} منتجات أخرى` : `+ ${more} more in your cart`}</p> : null}
+      {more > 0 ? <p>{ar ? `منتجات أخرى في السلة: ${more}` : `+ ${more} more in your cart`}</p> : null}
       <Link href="/cart" className="qc-cart-card-action">{ar ? 'عرض السلة' : 'View cart'}<ChevronRightIcon className="rtl:rotate-180" aria-hidden="true" /></Link>
     </aside>
   </div>;

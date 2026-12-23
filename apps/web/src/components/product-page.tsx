@@ -156,7 +156,7 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
           {product.productType === 'general' && product.contentReviewed === true && <ProductReminder locale={locale} key={product._id} productId={product._id} stock={product.stock} />}
         </div>
       </div>
-      <ProductInformation product={product} />
+      <ProductInformation product={product} place={leaf} />
       <div id="product-reviews" className="scroll-mt-6"><ProductReviews locale={locale} reviews={reviews} /></div>
       {suggested.length > 0 && <section className="pdp-related">
         <div className="section-heading">

@@ -28,7 +28,7 @@ export function consentCopy(locale: Locale, cookieless: boolean, searchReports =
     ads: ads ? t('The same permission lets Meta (Facebook and Instagram) show our ads to people likely to shop with us and count the sales they bring. Meta never receives medicines, search words or contact details.',
       'ويتيح الإذن نفسه لشركة Meta (فيسبوك وإنستغرام) عرض إعلاناتنا لمن يُحتمل أن يتسوقوا لدينا وإحصاء المبيعات الناتجة عنها. لا تتلقى Meta الأدوية أو كلمات البحث أو بيانات الاتصال إطلاقاً.') : '',
     body: [t('We use essential cookies to make Al Mina Pharmacy work properly. With your permission, we also use analytics to understand how visitors use our website and improve your shopping experience.',
-      'نستخدم ملفات تعريف الارتباط الأساسية ليعمل موقع صيدلية المينة بشكل صحيح. وبإذنك نستخدم أيضاً التحليلات لفهم كيفية استخدام الزوار لموقعنا وتحسين تجربة التسوق.'), searches].filter(Boolean).join(' '),
+      'نستخدم ملفات تعريف الارتباط الأساسية ليعمل موقع صيدلية الميناء بشكل صحيح. وبإذنك نستخدم أيضاً التحليلات لفهم كيفية استخدام الزوار لموقعنا وتحسين تجربة التسوق.'), searches].filter(Boolean).join(' '),
     never: t('We don’t use analytics to collect your prescription documents, contact details or card details.', 'لا نستخدم التحليلات لجمع وثائق وصفاتك الطبية أو بيانات الاتصال بك أو بيانات بطاقتك.'),
     /** Only while anonymous counting (PostHog's, Google's cookieless pings or the shop's own daily totals) is on: what happens without permission. */
     anonymous: cookieless || googlePings || searchReports ? t('If you reject or don’t choose, we still count visits and shopping steps anonymously, storing nothing on your device.',

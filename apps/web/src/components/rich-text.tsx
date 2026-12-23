@@ -13,7 +13,7 @@ export function RichText({ text, className = 'product-prose space-y-5 text-sm le
       }
       if (block.type === 'list') {
         const List = block.ordered ? 'ol' : 'ul';
-        return <List key={index} className={`m-0 space-y-1 pl-5 ${block.ordered ? 'list-decimal' : 'list-disc'}`}>
+        return <List key={index} className={`m-0 space-y-1 ps-5 ${block.ordered ? 'list-decimal' : 'list-disc'}`}>
           {block.items.map((item, position) => <li key={position}>{inline(item)}</li>)}
         </List>;
       }

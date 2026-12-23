@@ -17,6 +17,6 @@ export async function assistedPage(address: string): Promise<AssistedPage | null
 export function assistedMetadata(page: AssistedPage, locale: 'en' | 'ar') {
   const name = locale === 'ar' && page.item.nameAr ? page.item.nameAr : page.item.name;
   return locale === 'ar'
-    ? { title: `${name}: اسأل الصيدلي في رأس الخيمة`, description: `${name} يُصرف عن طريق الصيدلي في صيدلية المينا برأس الخيمة بعد مراجعة وصفة طبية سارية. راسل الصيدلي عبر واتساب لمعرفة التوفر.` }
+    ? { title: `${name}: اسأل الصيدلي في رأس الخيمة`, description: `${name} يُصرف عن طريق الصيدلي في صيدلية الميناء برأس الخيمة بعد مراجعة وصفة طبية سارية. راسل الصيدلي عبر واتساب لمعرفة التوفر.` }
     : { title: `${name}: ask our pharmacist in Ras Al Khaimah`, description: `${name} is supplied by the pharmacist at Al Mina Pharmacy in Ras Al Khaimah after a valid prescription is reviewed. Message the pharmacist on WhatsApp to check availability.` };
 }

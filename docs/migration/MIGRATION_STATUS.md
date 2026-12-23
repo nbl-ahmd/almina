@@ -1,4 +1,9 @@
-## 2026-12-23 — Cart, checkout and account, phase 3 (not yet deployed)
+## 2026-12-24 — Storefront visuals and Arabic, phase 4 (not yet deployed)
+
+Policies and information pages are available in Arabic, Arabic type is easier to read, and brands have an A to Z index. Website
+only: no API, database, price, stock or URL change. Details: `STOREFRONT_POLISH_2026-12-23.md`, phase 4.
+
+## 2026-12-23 — Cart, checkout and account, phase 3 (live, `37b4bb6a`)
 
 Checkout no longer asks for sign-in first (replaces the 30 Nov step). Cart stock problems are fixed in the cart, addresses
 and reorder are simpler. Order, pricing, stock and payment requests are unchanged. Details: `STOREFRONT_POLISH_2026-12-23.md`, phase 3.

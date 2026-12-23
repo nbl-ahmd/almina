@@ -1,3 +1,4 @@
+import '../app/(storefront)/content-pages.css';
 import Link from './app-link';
 import { knownGrowthBrands } from './growth-landing';
 import { StorefrontIntro } from './storefront-intro';
@@ -44,20 +45,29 @@ export async function BrandsPage({ strict = false }: { strict?: boolean } = {}){
   const inStock = (allBrands ?? catalogueBrands(catalogue)).filter(name => brandSlug(name) && !listed.has(brandSlug(name))).map(name => ({
     name, product: catalogue.find(product => brandOf(product) === name.toLowerCase() && productImage(product) !== '/product-placeholder.svg'),
   }));
+  // A long list gets letter headings and a row of letters to jump by. Plain anchors: no client code.
+  const letterOf = (name: string) => { const first = name.trim().normalize('NFD').charAt(0).toUpperCase(); return /[A-Z]/.test(first) ? first : '#'; };
+  const groups = new Map<string, typeof inStock>();
+  for (const item of [...inStock].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))) groups.set(letterOf(item.name), [...(groups.get(letterOf(item.name)) ?? []), item]);
+  const letters = [...groups.keys()].sort((a, b) => a === '#' ? 1 : b === '#' ? -1 : a.localeCompare(b));
+  const letterId = (letter: string) => `brands-${letter === '#' ? '0-9' : letter.toLowerCase()}`;
   const origin = getWebEnvironment().WEB_ORIGIN;
   return <>
     <StructuredData data={collectionData(origin, { name: 'Shop pharmacy brands', description: 'Brands currently available at Al Mina Pharmacy in Ras Al Khaimah.', path: '/brands' }, [...pages.map(item => ({ name: item.name, href: '/brands/' + item.slug })), ...inStock.map(item => ({ name: item.name, href: '/brands/' + brandSlug(item.name) }))])} />
-    <StorefrontIntro title={ar ? 'علامات تجارية تعرفها' : 'Find your familiar brands'} description={ar ? 'تصفح العلامات التجارية المتوفرة في المينا وقارن المنتجات والأحجام والأسعار.' : 'Explore the brands currently available at Al Mina. Compare products, pack sizes and prices.'} />
-    {pages.length ? <section aria-labelledby="brand-pages-heading" className="mb-8">
+    <StorefrontIntro title={ar ? 'علامات تجارية تعرفها' : 'Find your familiar brands'} description={ar ? 'تصفح العلامات التجارية المتوفرة في الميناء وقارن المنتجات والأحجام والأسعار.' : 'Explore the brands currently available at Al Mina. Compare products, pack sizes and prices.'} />
+    {pages.length ? <section aria-labelledby="brand-pages-heading" className="brand-index mb-8">
       <h2 id="brand-pages-heading" className="section-title mb-3">{ar ? 'صفحات العلامات التجارية' : 'Brand pages'}</h2>
-      <div className="brand-grid">{pages.map(item => <Link key={item.slug} href={'/brands/' + item.slug} className="brand-tile"><span className="brand-tile-mark brand-tile-photo" aria-hidden="true">{logos.get(item.slug) ? <Image src={logos.get(item.slug)!} alt="" width={96} height={96} sizes="48px" /> : item.name.slice(0, 1)}</span><span className="brand-tile-name">{item.name}</span><ChevronRightIcon className="size-4 rtl:-scale-x-100" aria-hidden="true" /></Link>)}</div>
+      <div className="brand-grid">{pages.map(item => <Link key={item.slug} href={'/brands/' + item.slug} className="brand-tile"><span className="brand-tile-mark brand-tile-photo" aria-hidden="true">{logos.get(item.slug) ? <Image src={logos.get(item.slug)!} alt="" width={96} height={96} sizes="48px" /> : item.name.slice(0, 1).toUpperCase()}</span><span className="brand-tile-name">{item.name}</span><ChevronRightIcon className="size-4 rtl:-scale-x-100" aria-hidden="true" /></Link>)}</div>
     </section> : null}
-    {inStock.length ? <section aria-labelledby="brands-in-stock-heading">
+    {inStock.length ? <section aria-labelledby="brands-in-stock-heading" className="brand-index">
       <h2 id="brands-in-stock-heading" className="section-title mb-3">{ar ? 'كل العلامات التجارية' : 'More brands'}</h2>
-      <div className="brand-grid">{inStock.map(item => <Link key={item.name} href={`/brands/${brandSlug(item.name)}`} className="brand-tile">
-        <span className="brand-tile-mark brand-tile-photo" aria-hidden="true">{logos.get(brandSlug(item.name)) ? <Image src={logos.get(brandSlug(item.name))!} alt="" width={96} height={96} sizes="48px" /> : item.product ? <ProductPhoto product={item.product} /> : item.name.slice(0, 1)}</span>
+      {letters.length > 3 ? <nav className="brand-letters" aria-label={ar ? 'الانتقال إلى حرف' : 'Jump to a letter'}>{letters.map(letter => <a key={letter} href={`#${letterId(letter)}`}>{letter === '#' ? '0–9' : letter}</a>)}</nav> : null}
+      {letters.map(letter => <section key={letter} className="brand-letter" aria-labelledby={letterId(letter)}>
+        <h3 id={letterId(letter)} dir="ltr">{letter === '#' ? '0–9' : letter}</h3>
+        <div className="brand-grid">{groups.get(letter)!.map(item => <Link key={item.name} href={`/brands/${brandSlug(item.name)}`} className="brand-tile">
+        <span className="brand-tile-mark brand-tile-photo" aria-hidden="true">{logos.get(brandSlug(item.name)) ? <Image src={logos.get(brandSlug(item.name))!} alt="" width={96} height={96} sizes="48px" /> : item.product ? <ProductPhoto product={item.product} /> : item.name.slice(0, 1).toUpperCase()}</span>
         <span className="brand-tile-name">{item.name}</span><ChevronRightIcon className="size-4 rtl:-scale-x-100" aria-hidden="true" />
-      </Link>)}</div>
+      </Link>)}</div></section>)}
     </section> : null}
     {!pages.length && !inStock.length ? <section className="empty-state" aria-labelledby="brands-empty-heading">
       <h2 id="brands-empty-heading" className="section-title">{ar ? 'لا توجد علامات تجارية للعرض الآن' : 'No brands to show right now'}</h2>

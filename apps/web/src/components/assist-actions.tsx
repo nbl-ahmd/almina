@@ -18,14 +18,14 @@ const text = {
     ask: 'Chat with our pharmacist on WhatsApp', call: 'Call the pharmacy', reassure: 'No sign-up needed. Your message goes straight to the pharmacy.',
     missingTitle: 'Can’t find what you need? Ask our pharmacist', missingBody: 'That page has moved or is no longer available, but you don’t have to hunt for it. Tell our pharmacist what you’re looking for on WhatsApp and we’ll check it, suggest an alternative or point you to the right product.',
     assistedNote: 'Prescription medicines are only supplied after the pharmacist has reviewed a valid prescription.',
-    searchTitle: (term: string) => `Can’t find ${term}?`, searchBody: 'Our pharmacist can check availability and suggest an alternative. Send a message on WhatsApp.',
+    searchTitle: (term: string) => `Can’t find “${term}”?`, searchBody: 'Our pharmacist can check availability and suggest an alternative. Send a message on WhatsApp.',
     stockTitle: 'Out of stock online', stockBody: 'Ask our pharmacist whether it is available in store or when it will be back.',
   },
   ar: {
     ask: 'تحدث مع الصيدلي عبر واتساب', call: 'اتصل بالصيدلية', reassure: 'بدون تسجيل. رسالتك تصل مباشرة إلى الصيدلية.',
     missingTitle: 'لم تجد ما تحتاجه؟ اسأل الصيدلي', missingBody: 'هذه الصفحة لم تعد متاحة، لكن لا داعي للبحث وحدك. أخبر الصيدلي عبر واتساب بما تحتاجه وسنتحقق من توفره أو نقترح بديلاً أو نرشدك إلى المنتج المناسب.',
     assistedNote: 'لا تُصرف الأدوية التي تستلزم وصفة طبية إلا بعد أن يراجع الصيدلي وصفة طبية سارية.',
-    searchTitle: (term: string) => `لم تجد ${term}؟`, searchBody: 'يستطيع الصيدلي التحقق من التوفر واقتراح بديل. أرسل رسالة عبر واتساب.',
+    searchTitle: (term: string) => `لم تجد «${term}»؟`, searchBody: 'يستطيع الصيدلي التحقق من التوفر واقتراح بديل. أرسل رسالة عبر واتساب.',
     stockTitle: 'غير متوفر عبر الموقع', stockBody: 'اسأل الصيدلي إن كان متوفراً في الصيدلية أو متى سيعود.',
   },
 } as const;
@@ -47,7 +47,7 @@ export function AssistActions({ locale, source, profile, assisted, term: given, 
     if (source === 'not_found' || source === 'assisted_page') track(source === 'assisted_page' ? 'assist_page_viewed' : 'not_found_viewed', { missing_section: section, ...(known ? { missing_term: known } : {}), assisted: Boolean(item), locale });
   }, [source, section, known, item, locale]);
   const [title, body] = source === 'out_of_stock' ? [t.stockTitle, t.stockBody]
-    : source === 'search_empty' ? [t.searchTitle(shown), t.searchBody]
+    : source === 'search_empty' ? [t.searchTitle(item ? shown : term.trim()), t.searchBody]
     : [t.missingTitle, t.missingBody];
   const Heading = source === 'not_found' || source === 'assisted_page' ? 'h1' : 'h2';
   return <div className="assist-card" data-assisted={item ? 'true' : undefined}>
@@ -60,7 +60,7 @@ export function AssistActions({ locale, source, profile, assisted, term: given, 
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.91 11.91 0 0 0 12.05 0C5.49 0 .15 5.34.15 11.9c0 2.1.55 4.15 1.6 5.96L.05 24l6.28-1.65a11.9 11.9 0 0 0 5.7 1.45h.01C18.6 23.8 23.95 18.46 23.95 11.9c0-3.18-1.24-6.17-3.43-8.42Z" /></svg>
         <span>{t.ask}</span><span className="sr-only">{locale === 'ar' ? ' (يفتح في نافذة جديدة)' : ' (opens in a new tab)'}</span>
       </a>
-      <a className="assist-call" href={`tel:${businessContact.telephone}`} dir="ltr">{t.call}: {businessContact.telephone.replace(/^\+971(\d{2})(\d{3})(\d{4})$/, '+971 $1 $2 $3')}</a>
+      <a className="assist-call" href={`tel:${businessContact.telephone}`} ><span>{t.call}: <bdi dir="ltr">{businessContact.telephone.replace(/^\+971(\d{2})(\d{3})(\d{4})$/, '+971 $1 $2 $3')}</bdi></span></a>
     </div>
     <p className="assist-reassure">{t.reassure}</p>
   </div>;

@@ -4,6 +4,8 @@ import type { CommercePolicy } from '@almina/contracts';
 // rendered on the policy pages and emitted in Product structured data so Google
 // never sees a promise that is missing from the page a shopper reads.
 export const policyLastUpdated = '2026-10-25';
+/** The privacy policy changes with what the site measures, so it carries its own date. */
+export const privacyLastUpdated = '2026-12-23';
 export const policyPaths = {
   returns: '/returns',
   shipping: '/shipping',
@@ -125,3 +127,10 @@ export function shippingDetailsData(policy: ShippingPolicy | null | undefined) {
     },
   };
 }
+
+/** What is switched on, so the policy names only what really happens. Both languages read the same flags. */
+export type PrivacyFlags = {
+  analytics: boolean; cookieless: boolean; google: boolean; consentMode: string; orderSource: boolean; usageReports: boolean; metaPixel: boolean; metaServer: boolean;
+  /** The footer shows Cookie settings only while one of these is on. */
+  preferences: boolean;
+};

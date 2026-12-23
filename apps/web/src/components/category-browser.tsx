@@ -1,3 +1,4 @@
+import { breakable } from './breakable';
 import Link from './app-link';
 import { ProductImage } from './product-image';
 import { ChevronRightIcon, Squares2X2Icon } from './storefront-icons';
@@ -13,7 +14,7 @@ export function CategoryMedia({ src, className }: { src: string | null | undefin
     : <Squares2X2Icon />}</span>;
 }
 function Tile({ href, name, src }: { href: string; name: string; src: string | null | undefined }) {
-  return <li><Link href={href} className="subcategory-tile"><CategoryMedia src={src} className="subcategory-media" /><span className="subcategory-label">{name}</span></Link></li>;
+  return <li><Link href={href} className="subcategory-tile"><CategoryMedia src={src} className="subcategory-media" /><span className="subcategory-label">{breakable(name)}</span></Link></li>;
 }
 
 /** The wide banner staff uploaded for a main category; decorative, because the name is always written as text too. */
@@ -78,7 +79,7 @@ export function SectionChips({ main, photos, locale }: { main: MainNode; photos:
   return <nav className="subcategory-chips" aria-label={locale === 'ar' ? `الأقسام في ${localName(main, locale)}` : `Sections in ${main.name}`}>
     <Link href={nodeHref(main)} className="subcategory-chip" aria-current="page"><CategoryMedia src={mainPicture(main, photos)} className="subcategory-media" /><span className="subcategory-label">{locale === 'ar' ? 'الكل' : 'All'}</span></Link>
     {offered.map(section => <Link key={section._id} href={nodeHref(section)} className="subcategory-chip">
-      <CategoryMedia src={sectionPicture(section, photos)} className="subcategory-media" /><span className="subcategory-label">{localName(section, locale)}</span>
+      <CategoryMedia src={sectionPicture(section, photos)} className="subcategory-media" /><span className="subcategory-label">{breakable(localName(section, locale))}</span>
     </Link>)}
   </nav>;
 }
@@ -91,7 +92,7 @@ export function SubcategoryChips({ section, current, photos, locale }: { section
   return <nav className="subcategory-chips" aria-label={locale === 'ar' ? `الأقسام الفرعية في ${name}` : `Subcategories in ${section.name}`}>
     <Link href={nodeHref(section)} className="subcategory-chip" aria-current={current ? undefined : 'page'}><CategoryMedia src={sectionPicture(section, photos)} className="subcategory-media" /><span className="subcategory-label">{locale === 'ar' ? 'الكل' : 'All'}</span></Link>
     {offered.map(item => <Link key={item._id} href={nodeHref(item)} className="subcategory-chip" aria-current={current === item._id ? 'page' : undefined}>
-      <CategoryMedia src={subcategoryPicture(item, photos)} className="subcategory-media" /><span className="subcategory-label">{localName(item, locale)}</span>
+      <CategoryMedia src={subcategoryPicture(item, photos)} className="subcategory-media" /><span className="subcategory-label">{breakable(localName(item, locale))}</span>
     </Link>)}
   </nav>;
 }

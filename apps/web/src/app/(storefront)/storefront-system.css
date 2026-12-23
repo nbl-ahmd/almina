@@ -1735,3 +1735,46 @@ html:has(.storefront-shell) { scroll-padding-block-start: 84px; }
 @media (prefers-reduced-motion: no-preference) { @scope (.storefront-shell) { .purchase-skeleton .skeleton { animation: qc-pulse 1.4s ease-in-out infinite alternate; } } }
 @keyframes qc-pulse { from { opacity: 1; } to { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { @scope (.storefront-shell) { .cart-page .quantity > span, .cart-fix, .checkout-basket-chevron { animation: none; transition: none; } } }
+
+/* ═══════════════════════════ Storefront polish: labels, sorting, feature cards, Arabic type ═══════════════════════════ */
+@scope (.storefront-shell) {
+  .storefront-intro h1 { text-wrap: balance; }
+  .storefront-intro p { font-size: var(--qc-fs-15); line-height: 1.55; }
+
+  /* Labels wrap between words; a word is only split when it cannot fit at all, and then with a hyphen. */
+  :is(.category-label, .subcategory-label, .category-rail-link) { overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+  .subcategory-chip { flex-basis: 84px; }
+
+  /* The sort control draws its own arrow, on the correct side in both languages and clear of the pill's edge. */
+  .catalog-toolbar select[name="sort"] {
+    appearance: none; padding-block: 8px !important; padding-inline: 14px 34px !important; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%231c1c1e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important; background-position: right 14px center !important; background-size: 12px 12px !important;
+  }
+  :scope[dir="rtl"] .catalog-toolbar select[name="sort"] { background-position: left 14px center !important; }
+
+  /* Feature cards on the home page: the whole card answers to the pointer, quietly. */
+  .home-collection > a img { transition: transform var(--qc-t-base) var(--qc-ease-out); }
+  .home-collection > div a svg, .section-link svg { transition: transform var(--qc-t-fast) var(--qc-ease-out); }
+
+  /* Arabic letters carry marks above and below the line, so tight Latin line heights clip or crowd them. */
+  :scope[dir="rtl"] :is(.delivery-label, .category-label, .subcategory-label, .category-rail-link, .mobile-tab, .button, .save-sticker, .signin-benefits li, .account-tiles a, .qc-popup-copy h2, .coupon-offer-title) { line-height: 1.5 !important; }
+  :scope[dir="rtl"] :is(.home-collection h2, .campaign-copy h2) { line-height: 1.45 !important; }
+  :scope[dir="rtl"] :is(.home-collection p, .section-description, .consent-banner p, .cart-empty p, .storefront-intro p) { line-height: 1.75; }
+  :scope[dir="rtl"] * { letter-spacing: 0 !important; }
+}
+@media (hover: hover) and (pointer: fine) { @scope (.storefront-shell) {
+  .home-collection:hover > a img { transform: scale(1.03); }
+  /* The arrow is already mirrored in Arabic, so the same step moves it towards the reading end. */
+  :is(.home-collection:hover > div a, .section-link:hover) svg { transform: translateX(3px); }
+} }
+@media (min-width: 900px) { @scope (.storefront-shell) {
+  /* Two, three or four cards always fill the row: staff choose how many there are. */
+  .home-collections { grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+  .home-collections:has(> :nth-child(4)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-collections:has(> :nth-child(3)):not(:has(> :nth-child(4))) .home-collection { grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); gap: 16px; padding: 20px; }
+} }
+@media (prefers-reduced-motion: reduce) { @scope (.storefront-shell) {
+  :is(.home-collection > a img, .home-collection > div a svg, .section-link svg) { transition: none !important; }
+  .home-collection:hover > a img, :is(.home-collection:hover > div a, .section-link:hover) svg { transform: none !important; }
+} }
