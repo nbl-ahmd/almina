@@ -6,6 +6,19 @@ pool now keeps 5 warm per server, closes idle ones after 10 minutes instead of 1
 `database_checkout_failed` log line gives the reason and pool counts. After deploying, check that log: `busy` near 20
 would mean the pool is exhausted instead. Rollback is a plain revert; no data changes.
 
+## Temporary dependency audit exception: domutils (2026-12-23)
+
+Six `domutils` advisories were published on 2026-12-22. `sanitize-html` now uses the
+patched 4.1.2. The copies under `mjml` (2.8.0 and 3.2.2) cannot: only 4.x is patched,
+and forcing it stops marketing email from rendering. The owner approved accepting
+those six advisories for those two copies until **2027-01-22**
+(`scripts/tooling/domutils-exception.mjs`). This is not a fix. The known path to them
+is staff-written marketing templates; the worst case is the API process hanging or
+crashing. A new advisory, a new copy or the expiry date fails the gate again.
+
+To do before that date: move to an `mjml` release with a patched chain, then delete
+the exception.
+
 ## 2026-12-22 — Tax Invoice (PR 259, deployed)
 
 The website's VAT receipt is now a **Tax Invoice / فاتورة ضريبية** with the Art. 59(1) fields. Owner decisions: it is
