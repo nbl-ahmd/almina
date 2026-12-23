@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdir, writeFile } from 'node:fs/promises';
 
+import { acceptedDomutils, expires } from './domutils-exception.mjs';
 import { verifyPicomatch, unresolvedFindings } from './picomatch-security.mjs';
 
 const run = promisify(execFile);
@@ -23,7 +24,9 @@ for (const name of ['root', 'backend']) {
     if (!counts || report.error) { failed = true; console.error(`${name}: audit service failed`); }
     else {
       console.log(`${name}: ${counts.high} high, ${counts.critical} critical advisories`);
-      const unresolved = unresolvedFindings(report.vulnerabilities ?? {}, name === 'root');
+      const root = name === 'root';
+      const unresolved = unresolvedFindings(report.vulnerabilities ?? {}, root, root ? acceptedDomutils : undefined);
+      if (root && acceptedDomutils('domutils', report.vulnerabilities?.domutils)) console.log(`Temporarily accepted domutils advisories in the mjml chain until ${expires}; they are not fixed. Raw advisories retained in audit artifact.`);
       if (name === 'root' && report.vulnerabilities?.picomatch) console.log('Verified local mitigation for GHSA-fc5q-39xc-vjpf; raw advisory retained in audit artifact.');
       for (const [dependency, vulnerability] of unresolved) {
         if (!['high', 'critical'].includes(vulnerability.severity)) continue;

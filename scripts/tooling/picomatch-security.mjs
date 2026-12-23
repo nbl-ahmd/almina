@@ -37,13 +37,14 @@ export async function verifyPicomatch({ apply = false, now = Date.now() } = {}) 
 
 // Only this advisory and exclusively derived findings can be mitigated. New
 // advisories on any parent still fail. The raw npm audit report stays unchanged.
-export function unresolvedFindings(vulnerabilities, patched) {
+export function unresolvedFindings(vulnerabilities, patched, accepted = () => false) {
   const item = vulnerabilities.picomatch;
   const mitigated = patched && item?.nodes?.length === 1 && item.nodes[0] === 'node_modules/picomatch' &&
     item.via?.length === 1 && typeof item.via[0] === 'object' && item.via[0].url === advisory;
   function hasUnresolvedHigh(name, seen = new Set()) {
     if (name === 'picomatch' && mitigated) return false;
     const entry = vulnerabilities[name];
+    if (entry && accepted(name, entry)) return false;
     if (!entry || seen.has(name) || !Array.isArray(entry.via) || entry.via.length === 0) return true;
     const next = new Set([...seen, name]);
     return entry.via.some(via => typeof via === 'string'
