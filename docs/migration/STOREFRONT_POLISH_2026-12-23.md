@@ -87,7 +87,7 @@ source category; the category name itself can only be read in Events Manager.
 | Medicines, search, account | nothing | nothing |
 | Category pages for a health matter, brand pages, guides | `PageView` | nothing |
 
-`lib/analytics/meta.ts`: categories are allowed by name and anything unknown is withheld. On 23 Dec 793 of 1,803 products qualified. The pixel reads the
+`lib/analytics/meta.ts`: categories are allowed by name and anything unknown is withheld. On 23 Dec 791 of 1,803 products qualified. The pixel reads the
 address when it sends, and queues events until its settings file has loaded, so events wait in memory until the settings are in and the shopper
 is on a page whose address may be seen. An address with an unlisted query key (`q`, `brand`, `utm_term`, `token`) is never seen; **an advert must
 use only `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_id`** (Meta's click IDs `fbclid`, `brid`, `waaem` are allowed). The name
@@ -124,6 +124,17 @@ affected. No database change. Roll back by redeploying the previous website buil
 Meta's real script and both real settings files (restricted and unrestricted), with every request to Meta caught on this computer: nothing before a choice;
 one `PageView` and one `ViewContent` on Accept and again after a reload; nothing from a medicine, search or account page; events held over a medicine page left
 only from the next safe page; Meta's automatic collectors sent nothing.
+
+### Lighthouse
+
+Phone profile, throttling applied, old and new builds alternating on the same recorded catalogue. Performance before / after: product 91 / 91,
+home 67 / 67, category 82 / 82 (6 pairs), cart 66 / 66 (6 pairs), checkout 83 / 83; three pairs where not stated. Only performance was measured
+this time. Not comparable with phase 1's product, cart and checkout figures, which used simulated throttling.
+
+### Browser suite
+
+345 of 346 passed. `branch-accounts.spec.ts:4` is a timing flaw in the test, not in this change: it signs out behind an open orders page and
+opens the login page while the orders page is itself redirecting there. It passed two of three reruns.
 
 ### Follow-up found
 
