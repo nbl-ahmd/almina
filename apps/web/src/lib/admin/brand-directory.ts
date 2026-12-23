@@ -38,7 +38,7 @@ export function newBrandPage(name: string, locale: BrandLocale = 'en', slug = br
   const ar = locale === 'ar', brand = name.trim().slice(0, 200);
   const defaults = growthPageSchema.parse({ kind: 'brand', slug: 'brand', locale, title: 'Brand', description: '' });
   return { ...defaults, slug: slug.replace(/-+$/, ''), title: brand,
-    description: (ar ? `تسوق منتجات ${brand} من صيدلية المينا في رأس الخيمة. قارن الأسعار الحالية وأحجام العبوات والتوفر.`
+    description: (ar ? `تسوق منتجات ${brand} من صيدلية الميناء في رأس الخيمة. قارن الأسعار الحالية وأحجام العبوات والتوفر.`
       : brandDescription(brand)).slice(0, 320),
     body: ar ? `تصفح منتجات ${brand} المتوفرة أدناه. تعرض صفحة كل منتج سعره الحالي وتفاصيله.` : `Browse the available ${brand} range below. Each product page shows its current price, pack size and availability.`,
   };

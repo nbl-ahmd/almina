@@ -9,7 +9,7 @@ import { chooseOrderSource, orderSourceConsentKey, shownChoice } from '../lib/at
 /** Optional usage reporting controls, shown inside the storefront footer panel. */
 const reportsCopy = {
   en: 'We use essential cookies to make Al Mina Pharmacy work properly. We count browsing, searches and checkout steps as anonymous daily totals, storing nothing on your device. With your permission, we also keep the words you search for seven days, with the results you open and buy, to improve your shopping experience. These reports do not include your name, contact details or order number. Published campaign names may be included.',
-  ar: 'نستخدم ملفات تعريف الارتباط الأساسية ليعمل موقع صيدلية المينة بشكل صحيح. ونحصي التصفح وعمليات البحث وخطوات الشراء كمجاميع يومية مجهولة الهوية دون تخزين أي شيء على جهازك. وبإذنك نحتفظ أيضاً بكلمات بحثك سبعة أيام مع النتائج التي تفتحها وتشتريها، لتحسين تجربة التسوق. لا تتضمن هذه التقارير اسمك أو بيانات الاتصال بك أو رقم طلبك. قد تُضمَّن أسماء الحملات المنشورة.',
+  ar: 'نستخدم ملفات تعريف الارتباط الأساسية ليعمل موقع صيدلية الميناء بشكل صحيح. ونحصي التصفح وعمليات البحث وخطوات الشراء كمجاميع يومية مجهولة الهوية دون تخزين أي شيء على جهازك. وبإذنك نحتفظ أيضاً بكلمات بحثك سبعة أيام مع النتائج التي تفتحها وتشتريها، لتحسين تجربة التسوق. لا تتضمن هذه التقارير اسمك أو بيانات الاتصال بك أو رقم طلبك. قد تُضمَّن أسماء الحملات المنشورة.',
 };
 
 export function UsagePreferences({locale='en',reporting=true,analytics,orderSource=false}:{locale?:'en'|'ar';reporting?:boolean;analytics?:{cookieless:boolean;ga4?:string|undefined;ga4Advanced?:boolean|undefined;ads?:boolean|undefined}|undefined;orderSource?:boolean}) {

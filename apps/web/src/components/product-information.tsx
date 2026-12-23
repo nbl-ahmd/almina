@@ -2,13 +2,15 @@ import { getLocale } from '../lib/server/i18n';
 import { shopText as u } from '../lib/i18n-storefront';
 import Link from './app-link';
 import type { Product } from '../lib/catalog/model';
-import { categoryHref } from '../lib/catalog/model';
 import { Icon } from './storefront-icon';
 import { RichText } from './rich-text';
 
-const Description = ({ text }: { text: string }) => <RichText text={text} />;
+/** Catalogue text is often English inside the Arabic shop. The language of the text itself sets the direction of the whole block,
+ *  so bullets, full stops and units stay on the correct side. */
+const textLanguage = (text: string) => /[\u0600-\u06ff]/.test(text) ? { lang: 'ar', dir: 'rtl' as const } : { lang: 'en', dir: 'ltr' as const };
+const Description = ({ text }: { text: string }) => <div {...textLanguage(text)}><RichText text={text} /></div>;
 
-export async function ProductInformation({ product }: { product: Product }) {
+export async function ProductInformation({ product, place }: { product: Product; place: { name: string; path: string } }) {
   const locale = await getLocale();
   const sections = [
     ['product-usage', 'How to use', product.usage],
@@ -44,8 +46,8 @@ export async function ProductInformation({ product }: { product: Product }) {
         <div id="product-facts" className="scroll-mt-6" aria-labelledby="product-specifications-title">
           <h2 id="product-specifications-title" className="mb-4 text-lg font-bold">{u(locale,"Product specifications")}</h2>
           <dl className="m-0 divide-y border-y text-sm">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-4 py-3"><dt>{u(locale,"Category")}</dt><dd className="m-0 wrap-anywhere"><Link href={categoryHref(product.category)}>{product.category.name}</Link></dd></div>
-            {facts.map(([label, value]) => <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-4 py-3"><dt>{u(locale,label)}</dt><dd className="m-0 font-medium wrap-anywhere">{value}</dd></div>)}
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-4 py-3"><dt>{u(locale,"Category")}</dt><dd className="m-0 wrap-anywhere"><Link href={place.path}><bdi>{place.name}</bdi></Link></dd></div>
+            {facts.map(([label, value]) => <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-4 py-3"><dt>{u(locale,label)}</dt><dd className="m-0 font-medium wrap-anywhere"><bdi>{value}</bdi></dd></div>)}
           </dl>
         </div>
         <div id="product-support" className="border-t pt-5">

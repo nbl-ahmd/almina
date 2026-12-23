@@ -1,0 +1,99 @@
+/* Policies, contact, about, guides and the brands index. Imported by those pages only, so the shop's own pages do not download it. */
+@scope (.storefront-shell) {
+  /* Policies: a readable column, and a contents list beside it on desktop. */
+  .policy-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .policy-head { display: grid; gap: 8px; max-inline-size: 68ch; }
+  .policy-head h1, .policy-head p { margin: 0; }
+  .policy-updated { color: var(--qc-muted); font-size: var(--qc-fs-13); font-weight: 600; }
+  .policy-lead { color: var(--qc-ink-2); font-size: var(--qc-fs-16); line-height: 1.65; }
+  .policy-contents { border: 1px solid var(--qc-line); border-radius: var(--qc-r-lg); background: var(--qc-surface); }
+  .policy-contents summary { display: flex; align-items: center; justify-content: space-between; min-block-size: 48px; padding-inline: 16px; font-size: var(--qc-fs-14); font-weight: 700; list-style: none; cursor: pointer; }
+  .policy-contents summary::-webkit-details-marker { display: none; }
+  .policy-contents summary::after { content: ""; inline-size: 8px; block-size: 8px; margin-block-start: -4px; border: solid var(--qc-muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--qc-t-fast) var(--qc-ease-out); }
+  .policy-contents[open] summary::after { margin-block-start: 4px; transform: rotate(225deg); }
+  .policy-contents ol { display: grid; margin: 0; padding: 0 0 8px; list-style: none; }
+  .policy-contents a { display: flex; align-items: center; min-block-size: 44px; padding: 6px 16px; color: var(--qc-ink-2); font-size: var(--qc-fs-14); line-height: 1.4; text-decoration: none; transition: color var(--qc-t-fast) var(--qc-ease-out), background-color var(--qc-t-fast) var(--qc-ease-out); }
+  .policy-body { padding: 4px 20px 24px; border: 1px solid var(--qc-line); border-radius: var(--qc-r-lg); background: var(--qc-surface); }
+  .policy-body > section { max-inline-size: 72ch; margin: 0; padding-block: 20px; border-block-end: 1px solid var(--qc-line); }
+  .policy-body > section:last-of-type { border-block-end: 0; }
+  .policy-body h2 { margin: 0 0 8px; font-size: var(--qc-fs-18); font-weight: 800; line-height: 1.4; }
+  .policy-body h2:target { text-decoration: underline; text-decoration-color: var(--qc-action); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+  .policy-body :is(p, li) { color: var(--qc-ink-2); font-size: var(--qc-fs-15); line-height: 1.7; }
+  .policy-body p { margin: 0; }
+  .policy-body p + p, .policy-body :is(ul, ol) + p, .policy-table + p { margin-block-start: 12px; }
+  .policy-body :is(ul, ol) { display: grid; gap: 8px; margin: 0; padding-inline-start: 20px; }
+  .policy-body ul { list-style: disc; }
+  .policy-body ol { list-style: decimal; }
+  .policy-body li::marker { color: var(--qc-muted); }
+  .policy-body strong { color: var(--qc-ink); }
+  .policy-page :is(.policy-body section, .policy-lead) a { color: var(--qc-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .policy-code { unicode-bidi: isolate; }
+  .policy-table { margin-block-start: 12px; overflow-x: auto; border: 1px solid var(--qc-line); border-radius: var(--qc-r-md); }
+  .policy-table table { inline-size: 100%; min-inline-size: 420px; border-collapse: collapse; font-size: var(--qc-fs-14); }
+  .policy-table :is(th, td) { padding: 12px; text-align: start; }
+  .policy-table th { color: var(--qc-muted); background: var(--qc-well); font-size: var(--qc-fs-13); font-weight: 700; }
+  .policy-table tbody tr { border-block-start: 1px solid var(--qc-line); }
+  .policy-actions, .info-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .policy-actions { padding-block-start: 20px; border-block-start: 1px solid var(--qc-line); }
+
+  /* Contact, about and guides: cards on the same left edge as the header, never a narrow island in the middle. */
+  .info-page { display: grid; }
+  .info-grid { display: grid; gap: 12px; }
+  .info-card { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 20px; border: 1px solid var(--qc-line); border-radius: var(--qc-r-lg); background: var(--qc-surface); }
+  .info-card h2 { margin: 0; font-size: var(--qc-fs-18); font-weight: 800; }
+  .info-card p { max-inline-size: 60ch; margin: 0; color: var(--qc-ink-2); font-size: var(--qc-fs-15); line-height: 1.6; }
+  .info-card-icon { flex: none; inline-size: 44px; block-size: 44px; padding: 10px; margin-block-end: 4px; border-radius: var(--qc-r-md); color: var(--qc-ink); background: var(--qc-well); }
+  .info-card .info-note { color: var(--qc-muted); font-size: var(--qc-fs-13); }
+  .info-actions { margin-block-start: auto; padding-block-start: 12px; }
+  .info-more { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; margin-block-start: auto; color: var(--qc-ink); font-size: var(--qc-fs-14); font-weight: 700; }
+  .info-more svg { inline-size: 16px; block-size: 16px; }
+  .contact-ways { display: grid; inline-size: 100%; font-style: normal; }
+  .contact-way { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 12px; padding-block: 10px; border-block-end: 1px solid var(--qc-line); color: var(--qc-ink); text-decoration: none; }
+  .contact-way > svg { inline-size: 44px; block-size: 44px; padding: 11px; border-radius: var(--qc-r-md); background: var(--qc-well); transition: background-color var(--qc-t-fast) var(--qc-ease-out); }
+  .contact-way > span { display: grid; justify-items: start; min-inline-size: 0; }
+  .contact-way small { color: var(--qc-muted); font-size: var(--qc-fs-13); }
+  .contact-way strong { max-inline-size: 100%; font-size: var(--qc-fs-16); font-weight: 700; overflow-wrap: anywhere; }
+  .contact-way:active > svg { background: var(--qc-line); }
+
+  /* Brands: a row of letters, then one group per letter. */
+  .brand-letters { display: flex; gap: 6px; margin-block-end: 8px; padding-block: 4px; overflow-x: auto; scrollbar-width: none; }
+  .brand-letters a { display: grid; flex: none; place-items: center; min-inline-size: 44px; block-size: 44px; padding-inline: 8px; border: 1px solid var(--qc-line); border-radius: var(--qc-r-pill); color: var(--qc-ink); background: var(--qc-surface); font-size: var(--qc-fs-14); font-weight: 700; text-decoration: none; transition: background-color var(--qc-t-fast) var(--qc-ease-out), transform var(--qc-t-tap) var(--qc-ease-out); }
+  .brand-letters a:active { transform: scale(.94); }
+  .brand-index > .section-title + :is(.brand-grid, .brand-letters) { margin-block-start: 12px; }
+  .brand-letter h3 { margin: 20px 0 8px; color: var(--qc-muted); font-size: var(--qc-fs-16); font-weight: 800; text-align: -webkit-match-parent; text-align: match-parent; }
+  .info-more svg { transition: transform var(--qc-t-fast) var(--qc-ease-out); }
+  :scope[dir="rtl"] :is(.policy-lead, .policy-body p, .policy-body li) { line-height: 1.95; }
+  :scope[dir="rtl"] .info-card p { line-height: 1.75; }
+}
+@media (hover: hover) and (pointer: fine) { @scope (.storefront-shell) {
+  .policy-contents a:hover { color: var(--qc-ink); background: var(--qc-well); }
+  .contact-way:hover > svg, .brand-letters a:hover { background: var(--qc-line); }
+  .info-more:hover svg { transform: translateX(3px); }
+} }
+@media (max-width: 599px) { @scope (.storefront-shell) {
+  /* Two brands per row: a list of hundreds is half as long to scroll. */
+  .brand-index .brand-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .brand-index .brand-tile { grid-template-columns: 36px minmax(0, 1fr); gap: 8px; padding: 8px; }
+  .brand-index .brand-tile > svg { display: none; }
+  .brand-index .brand-tile-mark { inline-size: 36px; block-size: 36px; padding: 4px; font-size: var(--qc-fs-15); }
+  .brand-index .brand-tile-name { font-size: var(--qc-fs-14); line-height: 1.35; }
+} }
+@media (min-width: 600px) { @scope (.storefront-shell) { .info-grid { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; } .info-card { padding: 24px; } } }
+@media (min-width: 900px) { @scope (.storefront-shell) {
+  .brand-letters { flex-wrap: wrap; overflow: visible; }
+  .policy-page { grid-template-columns: 248px minmax(0, 780px); gap: 24px 32px; align-items: start; }
+  .policy-head { grid-column: 1 / -1; }
+  .policy-contents { position: sticky; inset-block-start: 24px; max-block-size: calc(100dvh - 48px); overflow-y: auto; padding-block: 8px; }
+  /* Always open beside the text; a browser without ::details-content keeps the ordinary fold. */
+  @supports selector(::details-content) {
+    .policy-contents::details-content { content-visibility: visible; block-size: auto; }
+    .policy-contents summary { pointer-events: none; }
+    .policy-contents summary::after { display: none; }
+  }
+  .policy-contents a { min-block-size: 36px; }
+  .policy-body { padding: 8px 32px 32px; }
+} }
+@media (prefers-reduced-motion: reduce) { @scope (.storefront-shell) {
+  :is(.policy-contents summary, .brand-letters a, .info-more svg, .contact-way > svg), .policy-contents summary::after { transition: none; }
+  .info-more:hover svg { transform: none; }
+} }

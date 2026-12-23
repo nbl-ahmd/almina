@@ -44,9 +44,9 @@ export const displayTerm = (term: string) => capital(term);
 export function assistMessage(locale: 'en' | 'ar', term: string | null | undefined, reason: 'missing' | 'search' | 'stock' = 'missing'): string {
   const word = reason === 'missing' || !term ? '' : clean(term);
   if (locale === 'ar') {
-    if (!word) return 'مرحباً صيدلية المينا، لم أجد المنتج الذي أبحث عنه في موقعكم. هل يمكنكم مساعدتي؟';
-    if (reason === 'stock') return `مرحباً صيدلية المينا، هل يتوفر ${word}؟`;
-    return `مرحباً صيدلية المينا، كنت أبحث عن ${word} في موقعكم. هل يمكنكم مساعدتي؟`;
+    if (!word) return 'مرحباً صيدلية الميناء، لم أجد المنتج الذي أبحث عنه في موقعكم. هل يمكنكم مساعدتي؟';
+    if (reason === 'stock') return `مرحباً صيدلية الميناء، هل يتوفر ${word}؟`;
+    return `مرحباً صيدلية الميناء، كنت أبحث عن ${word} في موقعكم. هل يمكنكم مساعدتي؟`;
   }
   if (!word) return "Hi Al Mina Pharmacy, I couldn't find the product I was looking for on your website. Can you help me?";
   if (reason === 'stock') return `Hi Al Mina Pharmacy, is ${word} available?`;

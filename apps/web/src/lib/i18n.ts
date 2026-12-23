@@ -378,10 +378,10 @@ const ar: Record<MessageKey, string> = {
   reminderSignInLink: "سجّل الدخول إلى حسابك",
 
   skipToContent: 'تخطَّ إلى المحتوى',
-  announcement: 'صحة وجمال وعناية يومية. مرحباً من صيدلية المينة.',
+  announcement: 'صحة وجمال وعناية يومية. مرحباً من صيدلية الميناء.',
   homeAria: 'صيدلية الميناء – الصفحة الرئيسية',
   quickContactAria: 'تواصل سريع',
-  contactAria: 'تواصل مع صيدلية المينة',
+  contactAria: 'تواصل مع صيدلية الميناء',
   language: 'اللغة',
   footerShopAria: 'تسوق',
   footerHelpAria: 'مساعدة',
@@ -392,7 +392,7 @@ const ar: Record<MessageKey, string> = {
   footerHelp: 'نحن هنا للمساعدة',
   footerTalk: 'لنتحدث عن العناية.',
   footerSupport: 'لتوفر المنتجات والتوصيل ودعم الطلبات.',
-  footerBottom: 'صيدلية المينة · رأس الخيمة',
+  footerBottom: 'صيدلية الميناء · رأس الخيمة',
   footerCare: 'عناية أقرب إليك.',
   footerVisit: 'زيارتنا',
   footerAccount: 'الحساب',
@@ -417,7 +417,7 @@ const ar: Record<MessageKey, string> = {
   navSkincare: 'العناية بالبشرة',
   navVitamins: 'الفيتامينات والعافية',
   navBaby: 'العناية بالطفل',
-  navAbout: 'عن المينة',
+  navAbout: 'عن الميناء',
   linkShopBrands: 'تسوق الماركات',
   linkAccount: 'حسابك',
   linkSaved: 'المنتجات المحفوظة',
@@ -427,7 +427,7 @@ const ar: Record<MessageKey, string> = {
   linkCart: 'سلة التسوق',
   linkLocal: 'صيدلية في رأس الخيمة',
   linkGuides: 'أدلة العناية والشراء',
-  linkAbout: 'عن المينة',
+  linkAbout: 'عن الميناء',
   linkContact: 'تواصل مع فريقنا',
   linkDelivery: 'استفسارات التوصيل والطلبات',
   linkBranches: 'فروعنا',
@@ -477,7 +477,7 @@ const ar: Record<MessageKey, string> = {
   cartMobileNote: 'تُراجَع بيانات التوصيل والإجمالي النهائي عند الدفع',
   cartEditCart: 'تعديل السلة',
   cartSupportTitle: 'مساعدة في طلبك؟',
-  cartSupportBody: 'تواصل مع صيدلية المينة لاستفسارات المنتجات أو التوصيل.',
+  cartSupportBody: 'تواصل مع صيدلية الميناء لاستفسارات المنتجات أو التوصيل.',
   cartExploreMore: 'استكشف المزيد من المنتجات',
   cartPageTitle: 'سلتك',
   cartPageSubtitle: 'راجع منتجاتك وعدّل الكميات هنا.',
@@ -491,7 +491,7 @@ const ar: Record<MessageKey, string> = {
   checkoutCallPharmacy: 'اتصل بالصيدلية',
   checkoutLoading: 'جارٍ تحميل الدفع…',
   checkoutOrderReceived: 'تم استلام الطلب',
-  checkoutThankYou: 'شكراً لتسوقك من صيدلية المينة.',
+  checkoutThankYou: 'شكراً لتسوقك من صيدلية الميناء.',
   checkoutOrderNumber: 'رقم الطلب',
   checkoutOrderTotal: 'إجمالي الطلب',
   checkoutNextTitle: 'ماذا يحدث بعد ذلك؟',
@@ -610,9 +610,23 @@ export function tf(locale: Locale, key: MessageKey, values: Record<string, strin
 export const arabicEmirates: Record<string,string> = {
   'Ras al-Khaimah': 'رأس الخيمة', 'Abu Dhabi': 'أبوظبي', Dubai: 'دبي',
   Sharjah: 'الشارقة', Ajman: 'عجمان', 'Umm al-Quwain': 'أم القيوين', Fujairah: 'الفجيرة',
+  // Older delivery rules name the area around a city separately.
+  'Abu Dhabi Emirate': 'إمارة أبوظبي', 'Sharjah Emirate': 'إمارة الشارقة', 'Ajman Emirate': 'إمارة عجمان', 'Fujairah Emirate': 'إمارة الفجيرة',
 };
 export function emirateLabel(locale: Locale, value: string): string {
   return locale === 'ar' ? arabicEmirates[value] ?? value : value;
+}
+
+/** A count with its Arabic noun in the right form: 3–10 take the plural, 11 and up the singular. */
+const arabicNouns = {
+  product: ['منتج واحد', 'منتجان', 'منتجات', 'منتجاً', 'منتج'], option: ['خيار واحد', 'خياران', 'خيارات', 'خياراً', 'خيار'],
+  day: ['يوم واحد', 'يومين', 'أيام', 'يوماً', 'يوم'], workday: ['يوم عمل واحد', 'يومي عمل', 'أيام عمل', 'يوم عمل', 'يوم عمل'],
+} as const;
+export function arabicCount(count: number, noun: keyof typeof arabicNouns): string {
+  const [one, two, few, many, other] = arabicNouns[noun], category = new Intl.PluralRules('ar-AE').select(count);
+  if (category === 'one') return one;
+  if (category === 'two') return two;
+  return `${count.toLocaleString('ar-AE')} ${category === 'few' || category === 'zero' ? few : category === 'many' ? many : other}`;
 }
 
 /** Full Arabic plural categories; keep English text byte-compatible. */

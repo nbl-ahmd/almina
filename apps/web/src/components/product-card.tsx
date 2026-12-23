@@ -92,7 +92,7 @@ export async function ProductCard({ product, headingLevel = 3, className, eager 
     <div className="product-card-identity grid min-w-0 gap-1" dir="auto">
       <Heading><Link href={productHref(product)} className="product-title" title={product.name}>{product.name}</Link></Heading>
       {(pack || product.brand) && <p className="product-tile-meta product-tile-pack" title={pack || product.brand} dir="auto">{pack || product.brand}</p>}
-      {options && <p className="product-tile-meta"><bdi>{locale === 'ar' ? `${product.familyOptionCount} خيارات متاحة` : `${product.familyOptionCount} options available`}</bdi></p>}
+      {options && <p className="product-tile-meta"><bdi>{locale === 'ar' ? `الخيارات المتاحة: ${product.familyOptionCount}` : `${product.familyOptionCount} options available`}</bdi></p>}
     </div>
     <div className="product-card-purchase mt-auto">
       <div className="product-card-buy-row">
