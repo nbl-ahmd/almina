@@ -1,4 +1,9 @@
-## 2026-12-23 — Advert landing page, phase 1 (not yet deployed)
+## 2026-12-23 — Consent and measurement, phase 2 (not yet deployed)
+
+General-sale product pages can report to Meta after consent; health categories no longer can; the shop's own daily totals need no consent.
+Meta itself blocks purchase events for alminapharmacy.com: owner action needed. Details: `STOREFRONT_POLISH_2026-12-23.md`, phase 2.
+
+## 2026-12-23 — Advert landing page, phase 1 (live, a81a9454)
 
 Product pages now open straight onto the product. Details, positions and scores: `STOREFRONT_POLISH_2026-12-23.md`.
 

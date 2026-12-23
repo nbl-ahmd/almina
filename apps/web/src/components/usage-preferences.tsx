@@ -8,8 +8,8 @@ import { chooseOrderSource, orderSourceConsentKey, shownChoice } from '../lib/at
 
 /** Optional usage reporting controls, shown inside the storefront footer panel. */
 const reportsCopy = {
-  en: 'We use essential cookies to make Al Mina Pharmacy work properly. With your permission, we also count browsing, searches and checkout activity and keep the words you search for seven days, with the results you open and buy, to improve your shopping experience. These reports do not include your name, contact details or order number. Published campaign names may be included.',
-  ar: 'نستخدم ملفات تعريف الارتباط الأساسية ليعمل موقع صيدلية المينة بشكل صحيح. وبإذنك نحصي أيضاً التصفح وعمليات البحث وخطوات الشراء، ونحتفظ بكلمات بحثك سبعة أيام مع النتائج التي تفتحها وتشتريها، لتحسين تجربة التسوق. لا تتضمن هذه التقارير اسمك أو بيانات الاتصال بك أو رقم طلبك. قد تُضمَّن أسماء الحملات المنشورة.',
+  en: 'We use essential cookies to make Al Mina Pharmacy work properly. We count browsing, searches and checkout steps as anonymous daily totals, storing nothing on your device. With your permission, we also keep the words you search for seven days, with the results you open and buy, to improve your shopping experience. These reports do not include your name, contact details or order number. Published campaign names may be included.',
+  ar: 'نستخدم ملفات تعريف الارتباط الأساسية ليعمل موقع صيدلية المينة بشكل صحيح. ونحصي التصفح وعمليات البحث وخطوات الشراء كمجاميع يومية مجهولة الهوية دون تخزين أي شيء على جهازك. وبإذنك نحتفظ أيضاً بكلمات بحثك سبعة أيام مع النتائج التي تفتحها وتشتريها، لتحسين تجربة التسوق. لا تتضمن هذه التقارير اسمك أو بيانات الاتصال بك أو رقم طلبك. قد تُضمَّن أسماء الحملات المنشورة.',
 };
 
 export function UsagePreferences({locale='en',reporting=true,analytics,orderSource=false}:{locale?:'en'|'ar';reporting?:boolean;analytics?:{cookieless:boolean;ga4?:string|undefined;ga4Advanced?:boolean|undefined;ads?:boolean|undefined}|undefined;orderSource?:boolean}) {
@@ -24,9 +24,9 @@ export function UsagePreferences({locale='en',reporting=true,analytics,orderSour
   useEffect(() => {
     let mounted = true;
     const synchronize = () => {
-      const privacy = privacyBlocked(), allowed = usageChoice() === 'allowed';
-      // Reports continue under an earlier permission; only the order source waits for the new one.
-      enableUsageReports(reporting && allowed && !privacy);
+      const privacy = privacyBlocked();
+      // Anonymous totals need no permission; search words and the order source do.
+      enableUsageReports(reporting && !privacy);
       // A browser that blocks reports is not asked again.
       setChoice(privacy ? usageChoice() : shownChoice(orderSource)); setBlocked(privacy); setReady(true);
     };
@@ -46,7 +46,7 @@ export function UsagePreferences({locale='en',reporting=true,analytics,orderSour
     if (value === 'allowed' && privacyBlocked()) return;
     if (!chooseUsage(value)) { setError(`${copy.failed} ${ar ? 'التحليلات الاختيارية متوقفة.' : 'Optional analytics stay off.'}`); return; }
     if (orderSource) chooseOrderSource(value === 'allowed');
-    enableUsageReports(reporting && value === 'allowed'); setChoice(value); setEditing(false); setError('');
+    setChoice(value); setEditing(false); setError('');
   }
   const stops = ar ? 'تغيير اختيارك يوقف التقارير اللاحقة وفق اختيارك السابق.' : 'Changing your choice stops future reports under your earlier choice.';
   const about = [analytics ? `${[copy.body,copy.ads,copy.never].filter(Boolean).join(' ')}` : reporting ? reportsCopy[locale] : '', orderSource ? orderSourceCopy(locale) : '', analytics ? copy.anonymous : '', stops].filter(Boolean).join(' ');
@@ -59,7 +59,7 @@ export function UsagePreferences({locale='en',reporting=true,analytics,orderSour
       <p className="usage-about">{about}</p>
       {blocked ? <p role="status">{ar ? 'تفضيل الخصوصية في متصفحك يوقف التحليلات الاختيارية.' : 'Your browser’s privacy preference turns optional analytics off.'}</p> : null}
       <div className="usage-actions"><button type="button" className="button-secondary" disabled={blocked} onClick={() => select('allowed')}>{copy.accept}</button><button type="button" className="button-secondary" onClick={() => select('declined')}>{copy.reject}</button>{editing ? <button type="button" className="usage-close" onClick={() => setEditing(false)}>{ar ? 'إغلاق' : 'Close'}</button> : null}</div>
-    </> : <div className="usage-summary"><span>{off ? (ar ? 'التحليلات الاختيارية: متوقفة.' : 'Optional analytics: off.') : (ar ? 'التحليلات الاختيارية: مفعّلة.' : 'Optional analytics: on.')}</span>{analytics?.cookieless && !blocked && off ? <span>{ar ? 'يستمر الإحصاء المجهول دون ملفات تعريف الارتباط.' : 'Anonymous counts without cookies stay on.'}</span> : null}<button type="button" className="button-secondary" onClick={() => setEditing(true)}>{copy.settings}</button></div>}
+    </> : <div className="usage-summary"><span>{off ? (ar ? 'التحليلات الاختيارية: متوقفة.' : 'Optional analytics: off.') : (ar ? 'التحليلات الاختيارية: مفعّلة.' : 'Optional analytics: on.')}</span>{(analytics?.cookieless || analytics?.ga4Advanced || reporting) && !blocked && off ? <span>{ar ? 'يستمر الإحصاء المجهول دون ملفات تعريف الارتباط.' : 'Anonymous counts without cookies stay on.'}</span> : null}<button type="button" className="button-secondary" onClick={() => setEditing(true)}>{copy.settings}</button></div>}
     {error ? <p role="alert" className="mt-3">{error}</p> : null}
   </section>;
 }

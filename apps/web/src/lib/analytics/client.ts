@@ -1,5 +1,5 @@
 import type { PostHog, PostHogConfig } from 'posthog-js/dist/module.full.no-external';
-import { denyGa4, sendGa4, stopGa4 } from './ga4';
+import { denyGa4, grantGa4, sendGa4, stopGa4 } from './ga4';
 import { sendMeta, stopMeta } from './meta';
 import { sanitizeCapture, withoutPermission, type AnalyticsConfig, type AnalyticsMode, type GoogleMode } from './policy';
 
@@ -15,6 +15,8 @@ let google: GoogleMode = 'off';
 const clients: Partial<Record<Active, Promise<PostHog>>> = {};
 // Page components report before the layout has read the shopper's choice.
 let waiting: [string, Properties][] = [];
+/** The product page being looked at, so that permission given on it still counts the product (an advert's visitor answers there). */
+let viewed: [string, Properties] | undefined;
 
 const privacySignal = () => navigator.doNotTrack === '1' || (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true;
 
@@ -82,7 +84,9 @@ function sendToMeta(event: string, properties: Properties) {
   if (!config?.meta || mode !== 'full' || privacySignal()) return;
   try {
     const safe = sanitizeCapture({ event, properties }, window.location.origin);
-    if (safe) sendMeta(config.meta, event, safe.properties, window.location.pathname);
+    // Where the event happened, not where the shopper is by now.
+    const at = new URL(String(properties.$current_url ?? window.location.href));
+    if (safe) sendMeta(config.meta, event, safe.properties, at.pathname, at.search);
   } catch { /* Measurement is optional. */ }
 }
 
@@ -102,6 +106,7 @@ export function track(event: string, properties: Properties = {}) {
     if (typeof window === 'undefined') return;
     // The address is taken now: the SDK may only be ready after the shopper has moved on.
     const entry: [string, Properties] = [event, { ...properties, $current_url: window.location.href, $pathname: window.location.pathname }];
+    if (event === 'product_viewed') viewed = entry;
     if (mode === undefined) { if (waiting.length < 20) waiting.push(entry); return; }
     send(...entry);
   } catch { /* Measurement is optional. */ }
@@ -127,6 +132,7 @@ export function configureAnalytics(settings: AnalyticsConfig, next: AnalyticsMod
     if (next !== 'full' || privacySignal()) stopMeta();
     if (nextGoogle === 'off') stopGa4();
     else if (nextGoogle === 'denied') denyGa4();
+    else if (previousGoogle === 'denied') grantGa4();
   } catch { /* Storage may be unavailable. */ }
   // With permission the recorder starts on this page, not after the shopper's next action.
   if (next === 'full' && replayAllowed(window.location.pathname) && !privacySignal()) void load('full', settings).catch(() => undefined);
@@ -135,9 +141,11 @@ export function configureAnalytics(settings: AnalyticsConfig, next: AnalyticsMod
   // Permission given on a page a destination was not measuring: that destination counts the page. One that already counted it
   // (PostHog anonymously, Google as a cookieless ping) does not count it twice.
   const here = { $current_url: window.location.href, $pathname: window.location.pathname };
-  if (previous === 'off' && next === 'full') sendToPostHog('$pageview', here);
-  if (previousGoogle === 'off' && nextGoogle === 'granted') sendToGoogle('$pageview', here);
-  if (previous !== 'full' && next === 'full') sendToMeta('$pageview', here);
+  // The product on the page counts too. A stored permission (no earlier mode) needs none of this: its events were waiting above.
+  const again: [string, Properties][] = [['$pageview', here], ...(viewed?.[1].$pathname === here.$pathname ? [viewed] : [])];
+  if (previous === 'off' && next === 'full') for (const entry of again) sendToPostHog(...entry);
+  if (previousGoogle === 'off' && nextGoogle === 'granted' && previous !== undefined) for (const entry of again) sendToGoogle(...entry);
+  if (previous !== undefined && previous !== 'full' && next === 'full') for (const entry of again) sendToMeta(...entry);
 }
 
 /** Screens that show a person's own details are never replayed; everything else is, with inputs masked, once permission is given. */

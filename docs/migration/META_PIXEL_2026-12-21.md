@@ -1,5 +1,8 @@
 # Meta Pixel (part 2 of the Meta work), 21 Dec 2026
 
+> Read first: `STOREFRONT_POLISH_2026-12-23.md`, phase 2. It changes which pages and products Meta may see, closes the referrer risk, and
+> records that Meta itself blocks AddToCart, InitiateCheckout and Purchase for alminapharmacy.com.
+
 Part 1 (catalogue feed) is in `META_CATALOGUE_2026-12-21.md`. This part records shopper behaviour so Meta can optimise ads and match
 catalogue products. Part 3 (Conversions API, server-side purchases) is separate.
 

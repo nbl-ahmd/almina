@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, checkoutOrigin, nextCheckoutPage, reset, state, commerceOrigin } from './fixtures';
-const key = 'almina.optional-usage.v3';
+const key = 'almina.optional-usage.v4';
 /** The footer controls, apart from the first-visit popup that offers the same answers. */
 const settings = (page: Page) => page.getByRole('region', { name: 'Cookie settings' });
 test.beforeEach(async ({ request }) => { await reset(request); });
@@ -48,6 +48,24 @@ test('consented client errors expose only a coarse enum and storage withdrawal i
   expect(response.request().postDataJSON()).toEqual({ event: 'client_error', consent: true });
   await page.evaluate(storageKey => { localStorage.removeItem(storageKey); window.dispatchEvent(new StorageEvent('storage', { key: storageKey })); }, key);
   await expect(settings(page).getByRole('button', { name: 'Accept all', exact: true })).toBeVisible();
+});
+test('daily totals need no permission, hold nothing about the visitor and stop for a privacy signal', async ({ page, browser }) => {
+  // The shop does not count automated browsers without permission, so this case presents an ordinary one.
+  const ordinary = () => { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }); Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => 'Mozilla/5.0 (Macintosh) Chrome/140.0.0.0 Safari/537.36' }); };
+  const watch = (target: Page) => { const reports: unknown[] = []; target.on('request', req => { if (new URL(req.url()).pathname === '/api/commerce-events') reports.push(req.postDataJSON()); }); return reports; };
+  await page.addInitScript(ordinary);
+  const reports = watch(page), stored = () => page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage), document.cookie].join('|'));
+  await page.goto(checkoutOrigin + '/cart');
+  await expect.poll(() => reports).toContainEqual({ event: 'page_viewed', consent: false });
+  const before = await stored();
+  await settings(page).getByRole('button', { name: 'Reject optional', exact: true }).click();
+  await page.evaluate(() => window.dispatchEvent(new Event('error')));
+  await expect.poll(() => reports).toContainEqual({ event: 'client_error', consent: false });
+  expect((await stored()).split('|').filter(name => !before.split('|').includes(name))).toEqual([key]);
+  const context = await browser.newContext(), guarded = await context.newPage();
+  await guarded.addInitScript(ordinary); await guarded.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { value: true }));
+  const none = watch(guarded); await guarded.goto(checkoutOrigin + '/cart'); await guarded.evaluate(() => window.dispatchEvent(new Event('error')));
+  await guarded.waitForTimeout(1000); expect(none).toEqual([]); await context.close();
 });
 test('default-off storefront provides no analytics controls and rejects collector requests', async ({ page, request }) => {
   await page.goto('/'); await expect(settings(page)).toHaveCount(0);

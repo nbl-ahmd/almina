@@ -59,7 +59,7 @@ const groups: { title: MessageKey; aria: MessageKey; links: [MessageKey, string]
   { title: 'footerAccount', aria: 'footerAccountAria', links: [['linkSaved', '/saved'], ['linkAccount', '/account'], ['linkCart', '/cart']] },
 ];
 
-export function Footer({ telemetryEnabled = false, analytics, orderSource = false, locale = 'en' }: { telemetryEnabled?: boolean; analytics?: { cookieless: boolean; ads?: boolean } | undefined; orderSource?: boolean; locale?: Locale }) {
+export function Footer({ telemetryEnabled = false, analytics, orderSource = false, locale = 'en' }: { telemetryEnabled?: boolean; analytics?: { cookieless: boolean; ga4?: string | undefined; ga4Advanced?: boolean; ads?: boolean } | undefined; orderSource?: boolean; locale?: Locale }) {
   return <footer className="storefront-footer">
     <div className="chrome-container footer-content">
       <div className="footer-intro">

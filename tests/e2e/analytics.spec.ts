@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { gunzipSync } from 'node:zlib';
 
 const origin = 'http://127.0.0.1:4750';
-const key = 'almina.optional-usage.v3';
+const key = 'almina.optional-usage.v4';
 type Sent = { event: string; properties: Record<string, unknown> };
 // The SDK ignores automated browsers, so these cases present an ordinary one.
 test.use({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36' });

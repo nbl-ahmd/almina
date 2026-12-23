@@ -72,7 +72,8 @@ const config: NextConfig = {
       { key: 'X-Frame-Options', value: 'DENY' },
       ...(process.env.APP_ENV === 'production' || process.env.APP_ENV === 'staging' ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000' }] : []),
       { key: 'X-Content-Type-Options', value: 'nosniff' },
-      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      // Origin only, also between our own pages: Meta's and Google's tags read the previous page's address, which can name a medicine.
+      { key: 'Referrer-Policy', value: 'strict-origin' },
     ] }, ...permissionsPolicyRules.map(rule => ({ source: rule.source, headers: [{ key: 'Permissions-Policy', value: rule.value }] })),
     // Header rules see the address before the proxy's rewrite, so the admin host is matched by name. Its worker may cover the host.
     { source: '/:path*', has: [...adminHostRule], headers: [{ key: 'Permissions-Policy', value: adminPermissionsPolicy }] },

@@ -120,7 +120,7 @@ export function sendGa4(id: string, event: string, properties: Properties, grant
   const page = ga4Page(safe.properties, granted ? document.referrer : withoutProductAddress(document.referrer), origin);
   load(id, page);
   (window as unknown as Tagged)[`ga-disable-${id}`] = false;
-  if (granted && !allowed) { allowed = true; gtag('consent', 'update', { analytics_storage: 'granted' }); }
+  if (granted) grantGa4();
   if (!granted && allowed) denyGa4();
   gtag('set', page);
   gtag('event', mapped.name, mapped.params);
@@ -132,6 +132,11 @@ function removeCookies() {
   for (const name of document.cookie.split(';').map(part => part.trim().split('=')[0]!)) {
     if (name === '_ga' || name.startsWith('_ga_')) for (const domain of domains) document.cookie = `${name}=; Max-Age=0; path=/${domain}`;
   }
+}
+
+/** Permission given: the tag is told at once, not with the shopper's next action. */
+export function grantGa4() {
+  if (loaded && !allowed) { allowed = true; gtag('consent', 'update', { analytics_storage: 'granted' }); }
 }
 
 /** Permission withdrawn under advanced consent mode: back to cookieless pings, and what the tag stored is removed. */
