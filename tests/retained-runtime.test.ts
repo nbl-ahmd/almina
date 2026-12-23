@@ -9,7 +9,7 @@ const valid = { APP_ENV: 'production', NODE_ENV: 'production', AUTH_ALLOWED_ORIG
 test('retained startup bounds ports, exact origins, explicit proxy trust and uses bounded native options without ODM index/collection flags', () => {
   const config = retainedRuntimeConfiguration(valid);
   assert.equal(config.port, 4000); assert.equal(config.development, false); assert.deepEqual(config.trustProxy, []);
-  assert.equal(config.mongoOptions.minPoolSize, 0); assert.equal(config.mongoOptions.maxPoolSize, 20);
+  assert.equal(config.mongoOptions.minPoolSize, 5); assert.equal(config.mongoOptions.waitQueueTimeoutMS, 6000); assert.equal(config.mongoOptions.maxPoolSize, 20);
   assert.ok(!('autoIndex' in config.mongoOptions)); assert.ok(!('autoCreate' in config.mongoOptions));
   assert.deepEqual(retainedRuntimeConfiguration({ ...valid, AUTH_TRUST_PROXY: '127.0.0.1,::1' }).trustProxy, ['127.0.0.1', '::1']);
   assert.equal(retainedRuntimeConfiguration({ ...valid, APP_ENV: 'development', NODE_ENV: 'development', AUTH_ALLOWED_ORIGINS: 'http://127.0.0.1:3000' }).development, true);
