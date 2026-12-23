@@ -55,3 +55,14 @@ test('line buttons add and remove prefixes on every selected line', () => {
   assert.equal(toggleLines('- one', 0, 5, 'number').value, '1. one');
   assert.equal(toggleLines('Uses', 2, 2, 'heading').value, '## Uses');
 });
+
+test('unmarked section lines in imported descriptions become headings, even straight after a paragraph', () => {
+  const blocks = parseRichText('A moisturising cream.\nProduct Details\n\n• Size: 30ml\nHow to Use:\n• Apply daily.\nKeep the details handy.');
+  assert.deepEqual(blocks.map(block => block.type), ['paragraph', 'heading', 'list', 'heading', 'list', 'paragraph']);
+  assert.equal(richTextToPlain('How to Use:\nApply daily.'), 'How to Use\n\nApply daily.');
+});
+test('questions are recognised only under a questions heading, and a closing note is not part of an answer', () => {
+  const blocks = parseRichText('Frequently Asked Questions\nWhen do I apply it?\nAfter toning.\nIs it for daily use?\nYes.\nNote: External use only.');
+  assert.deepEqual(blocks.map(block => block.type === 'heading' ? `h${block.level}` : block.type), ['h3', 'h4', 'paragraph', 'h4', 'paragraph', 'paragraph']);
+  assert.deepEqual(parseRichText('Dry skin?\nTry this cream.').map(block => block.type), ['paragraph']);
+});

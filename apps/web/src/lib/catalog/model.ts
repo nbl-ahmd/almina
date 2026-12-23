@@ -18,6 +18,9 @@ const productSchema = z.object({ ...productFamilyFields, ...productContentFields
   description: z.string().optional(), saleBadge: z.string().optional() });
 export type Category = z.infer<typeof categorySchema>;
 export type Product = z.infer<typeof productSchema>;
+/** Imported names were title-cased, which also capitalised the units ("30Ml", "610Mg"). Only that exact mistake, straight after a number,
+ *  is corrected, and only for display: the stored name, the address and past orders keep what they have. */
+export const displayName = (name: string) => name.replace(/(\d\s?)(Ml|Mg|Mcg|Kg|Mm|Cm)(?![a-z])/g, (_match, amount: string, unit: string) => amount + unit.toLowerCase());
 const familyKeys = Object.keys(productFamilyFields);
 export function readCategory(value: unknown): Category | null {
   const result = categorySchema.safeParse(value);
@@ -29,7 +32,7 @@ export function readProduct(value: unknown): Product | null {
   const hasFamily = familyKeys.some(key => key in raw);
   const input = hasFamily ? { ...Object.fromEntries(Object.entries(raw).filter(([key])=>!(key in productFamilyFields))), ...(familyProfile(raw)??{}) } : raw;
   const result = productSchema.safeParse(input);
-  return result.success && result.data.disabled !== true && result.data.category.disabled !== true ? result.data : null;
+  return result.success && result.data.disabled !== true && result.data.category.disabled !== true ? { ...result.data, name: displayName(result.data.name) } : null;
 }
 function nameSlug(name: string) {
   return name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -58,6 +61,10 @@ export type CartLine = z.infer<typeof cartLineSchema>;
 export { decodeStoredCart } from '../browser-validation';
 
 export const productOptionLabel = (product: Product) => variantLabel(product);
+
+const comparable = (text: string) => displayName(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+/** True when `text` says nothing the product's name has not already said ("30ml" under "… Booster Shot 30ml"). */
+export function repeatsName(name: string, text: string) { const said = comparable(text); return !said || new RegExp(`(?<!\\d)${said}`, 'u').test(comparable(name)); }
 
 /** Separate a literal terminal pack size while keeping strengths such as 500mg / 5 ml intact. */
 export function literalPackFromName(name: string) {

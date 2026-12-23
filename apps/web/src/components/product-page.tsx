@@ -1,7 +1,7 @@
 import { AssistCard } from './assist-card';
 import { richTextToPlain } from '@almina/contracts/rich-text';
 import { CurrencyAmount } from './currency-amount';
-import { TruckIcon, ChevronRightIcon, ArrowReturnIcon } from './storefront-icons';
+import { TruckIcon, ChevronRightIcon, ArrowReturnIcon, BanknotesIcon, CreditCardIcon } from './storefront-icons';
 import { brandSlug } from '../lib/catalog/merchandising';
 import { ProductPurchaseDock } from './product-purchase-dock';
 import { GrowthActivity } from './growth-activity';
@@ -25,11 +25,13 @@ import { assistedMetadata, assistedPage } from '../lib/server/assisted-page';
 import { MissingPage } from './missing-page';
 import { findProductRoute, resolveProductRoute } from '../lib/server/product-route';
 import { getProductReviews, getShippingPolicy, getShippingPolicyStrict } from '../lib/server/growth';
+import { getPaymentMethods } from '../lib/server/payment-methods';
+import { paymentLine } from '../lib/payments';
 import { metadataFor } from '../lib/server/seo';
 import { getWebEnvironment } from '../lib/server/env';
 import { aggregateRatingData, breadcrumbData, productData, reviewListData, type Query } from '../lib/seo';
 import { StructuredData } from './structured-data';
-import { productOptionLabel, productHref, displayPrice } from '../lib/catalog/model';
+import { productOptionLabel, productHref, displayPrice, repeatsName } from '../lib/catalog/model';
 import { categoryTrail, productPlace } from '../lib/catalog/taxonomy';
 import { ProductGrid, Breadcrumb, StockState } from './storefront';
 import { Icon } from './storefront-icon';
@@ -75,7 +77,7 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
     }
     permanentRedirect(`${productHref(product)}${forwarded.size ? `?${forwarded}` : ''}`);
   }
-  const [related,variants,reviews,shippingPolicy,tree] = await Promise.all([getProductRecommendations(product, shared),getProductVariants(product, shared),getProductReviews(product._id),shared ? getShippingPolicyStrict() : getShippingPolicy(),shared ? getCategoryTreeStrict() : getCategoryTree()]);
+  const [related,variants,reviews,shippingPolicy,tree,payments] = await Promise.all([getProductRecommendations(product, shared),getProductVariants(product, shared),getProductReviews(product._id),shared ? getShippingPolicyStrict() : getShippingPolicy(),shared ? getCategoryTreeStrict() : getCategoryTree(),getPaymentMethods()]);
   // Main category › section › subcategory, ending at the most precise level this product is listed in.
   const trail = categoryTrail(productPlace(tree, product), locale);
   const leaf = trail.at(-1)!;
@@ -84,8 +86,8 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
   const signal = productSignal(product, currentPrice);
   const images = productImages(product);
   const brand = product.brand || product.familyBrand;
-  const pack = [...new Set([product.strength, product.packLabel, productOptionLabel(product)].filter(Boolean))].join(' · ');
-  const suggested = related.filter(item => item._id !== product._id && (!product.familyKey || item.familyKey !== product.familyKey)).slice(0, 4);
+  const pack = [...new Set([product.strength, product.packLabel, productOptionLabel(product)].filter((part): part is string => Boolean(part) && !repeatsName(product.name, part!)))].join(' · ');
+  const suggested = related.filter(item => item._id !== product._id && (!product.familyKey || item.familyKey !== product.familyKey)).slice(0, 6);
   const saving = product.price > currentPrice && product.price > 0 ? Math.round((product.price - currentPrice) / product.price * 100) : 0;
   const structured=productData(origin, product, images,variants, Object.fromEntries(variants.map(member=>[member._id,productImages(member)])),shippingPolicy);
   const reviews_ = reviewListData(reviews);
@@ -109,12 +111,12 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
           {images.some(image => !image.startsWith('/')) && <PhotoCredit source={product.imageSource} />}
         </div>
         <div className="product-information min-w-0">
-          <div className="mb-3">
-            <div className="flex flex-wrap items-center gap-x-3 text-xs font-semibold">
-              {brand && <Link className="inline-flex min-h-11 items-center" href={`/brands/${brandSlug(brand)}`}>{brand}</Link>}
-              <Link className="inline-flex min-h-11 items-center text-muted" href={leaf.path}>{leaf.name}</Link>
+          <div className="pdp-heading">
+            <div className="pdp-place">
+              {brand && <Link href={`/brands/${brandSlug(brand)}`}>{brand}</Link>}
+              <Link href={leaf.path}>{leaf.name}</Link>
             </div>
-            <h1 className="mb-2 wrap-anywhere">{product.name}</h1>
+            <h1 className="wrap-anywhere" dir="auto">{product.name}</h1>
             {pack && <p className="m-0 text-sm text-muted">{pack}</p>}
             {reviews?.ratingCount && reviews.average !== null ? (
               <a className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold" href="#product-reviews">
@@ -123,17 +125,15 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
             ) : null}
           </div>
 
-          <div className="mb-4 border-t border-x-0 border-b-0 border-solid border-border pt-3">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 tabular-nums">
+          <div className="pdp-price-row">
+            <div className="pdp-price tabular-nums">
               <p className="m-0 text-2xl font-bold md:text-3xl"><CurrencyAmount value={currentPrice} locale={locale} /></p>
               {saving > 0 && <>
                 <del className="text-sm text-muted"><CurrencyAmount value={product.price} locale={locale} /></del>
                 <span className="save-sticker">{locale === 'ar' ? `وفّر ${saving}%` : `Save ${saving}%`}</span>
               </>}
             </div>
-            <div className="mt-2 [&_.stock-state]:m-0!">
-              <StockState stock={product.stock} />
-            </div>
+            <StockState stock={product.stock} />
           </div>
           <ProductOptions product={product} variants={variants} />
           <ProductPurchaseDock>
@@ -141,8 +141,9 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
               <AddToCart locale={locale} signal={signal} key={product._id} id={product._id} name={product.name} stock={product.stock} quantityPicker />
             </div>
           </ProductPurchaseDock>
+          {payments && product.stock > 0 && <p className="pdp-pay-line"><BanknotesIcon aria-hidden="true" />{payments.card && <CreditCardIcon aria-hidden="true" />}{paymentLine(locale, payments.card)}</p>}
           {product.warnings && <p className="product-purchase-warnings text-sm leading-relaxed">{richTextToPlain(product.warnings)}</p>}
-          {product.summary && <p className="product-summary my-4 text-sm leading-relaxed">{product.summary}</p>}
+          {product.summary && !repeatsName(product.name, product.summary) && <p className="product-summary my-4 text-sm leading-relaxed">{product.summary}</p>}
 
           {product.stock <= 0 && <div className="stock-assist"><AssistCard source="out_of_stock" term={product.name} /></div>}
 
@@ -157,7 +158,7 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
       </div>
       <ProductInformation product={product} />
       <div id="product-reviews" className="scroll-mt-6"><ProductReviews locale={locale} reviews={reviews} /></div>
-      {suggested.length > 0 && <section className="border-t border-x-0 border-b-0 border-solid border-border pt-6">
+      {suggested.length > 0 && <section className="pdp-related">
         <div className="section-heading">
           <h2>{u(locale, 'Similar products')}</h2>
           <Link href={leaf.path}>{u(locale, 'View category')}<Icon name="arrow" /></Link>

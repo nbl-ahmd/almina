@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cloudinaryImage } from '../apps/web/src/lib/catalog/media';
-import { readProduct, readCategory, productSlug, categorySlug, slugIdentity, displayPrice, decodeStoredCart, cartSchema } from '../apps/web/src/lib/catalog/model';
+import { readProduct, readCategory, productSlug, categorySlug, slugIdentity, displayPrice, decodeStoredCart, cartSchema, displayName, repeatsName } from '../apps/web/src/lib/catalog/model';
 import { analyticsTerm, assistMessage, matchAssisted, missingTerm } from '../apps/web/src/lib/storefront/missing';
 import { whatsappLink } from '../apps/web/src/lib/storefront/contact';
 import { readWebEnvironment } from '@almina/config/env';
 import { retainedCatalogQuery } from '../apps/api/src/modules/catalog/compatibility-reads';
+import { liveCardPayments, paymentLine } from '../apps/web/src/lib/payments';
 const category = { _id: 'aaaaaaaaaaaaaaaaaaaaaaaa', name: 'Skin Care' };
 const raw = { _id: 'bbbbbbbbbbbbbbbbbbbbbbbb', product_id: 'PD0001', name: 'Daily Care', category, price: 25, stock: 4 };
 test('retained catalog query reconstructs only bounded compatibility fields', () => {
@@ -121,4 +122,25 @@ test('the words counted are cleaned, medicine names included by the owner\'s dec
   assert.equal(analyticsTerm('Viagra 50 mg'), 'viagra 50 mg');
   assert.equal(analyticsTerm('a@b.invalid <b>'), 'a b invalid b');
   assert.equal(analyticsTerm('x'.repeat(100)).length, 60);
+});
+
+test('units an import capitalised are shown correctly, and nothing else in a name changes', () => {
+  assert.equal(displayName('Arencia Vitamin C Booster Shot 30Ml'), 'Arencia Vitamin C Booster Shot 30ml');
+  assert.equal(displayName('Fenugreek 610Mg Capsules 100S'), 'Fenugreek 610mg Capsules 100S');
+  assert.equal(displayName('Syringe 0.3Ml 30Gx8Mm 100s'), 'Syringe 0.3ml 30Gx8mm 100s');
+  for (const name of ['Mg Plus 30 Tablets', 'Lotion SPF 50 90ML', '3 Mgr Pack', 'Daily Care']) assert.equal(displayName(name), name);
+  const shown = readProduct({ ...raw, name: 'Booster Shot 30Ml' })!;
+  assert.equal(shown.name, 'Booster Shot 30ml');
+  assert.equal(productSlug(shown), 'booster-shot-30ml--PD0001', 'the address stays the same');
+});
+test('text that only repeats the product name is recognised', () => {
+  const name = 'Arencia Vitamin C Booster Shot 30ml';
+  for (const text of ['Arencia Vitamin C Booster Shot 30Ml', '30 ml', '']) assert.equal(repeatsName(name, text), true, text);
+  for (const text of ['50ml', 'A light daily serum.', '0ml']) assert.equal(repeatsName(name, text), false, text);
+});
+test('the product page names cards only when live card payment is really available', () => {
+  assert.equal(liveCardPayments({ data: { available: true, testMode: false } }), true);
+  for (const value of [{ data: { available: true, testMode: true } }, { data: { available: false, testMode: false } }, { data: {} }, {}, null, 'yes']) assert.equal(liveCardPayments(value), false);
+  assert.match(paymentLine('en', true), /cash on delivery or by card/);
+  for (const locale of ['en', 'ar'] as const) assert.doesNotMatch(paymentLine(locale, false), /card|بطاقة/);
 });

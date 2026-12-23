@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { normalizeLocation, readLocationOptions } from '../apps/api/src/modules/location/reverse';
 import { reverseLocationInputSchema } from '@almina/contracts';
+import { deliveryPromptAllowed } from '../apps/web/src/lib/location/browser';
 const raw = (address: Record<string, string>) => ({ display_name: 'A street, UAE', address: { country_code: 'ae', city: 'A city', ...address } });
 for (const [state, canonical] of [['Ras Al Khaimah Emirate', 'Ras al-Khaimah'], ['Abu Dhabi', 'Abu Dhabi'], ['Dubai', 'Dubai'], ['Sharjah Emirate', 'Sharjah'], ['Ajman', 'Ajman'], ['Umm Al Qaiwain', 'Umm al-Quwain'], ['Al Fujairah', 'Fujairah']]) {
   test(`location canonicalizes ${state}`, () => assert.equal(normalizeLocation(raw({ state: state! })).emirate, canonical));
@@ -25,4 +26,9 @@ test('provider endpoint can switch without code changes and rejects credentials,
   assert.equal(readLocationOptions({ GEOCODING_REVERSE_URL: 'https://managed.example.invalid/reverse' }).endpoint, 'https://managed.example.invalid/reverse');
   for (const endpoint of ['http://example.invalid/reverse', 'https://user:pass@example.invalid/reverse', 'https://example.invalid/reverse?key=x']) assert.throws(() => readLocationOptions({ GEOCODING_REVERSE_URL: endpoint }));
   assert.throws(() => readLocationOptions({ GEOCODING_DAILY_LIMIT: '0' }));
+});
+
+test('the delivery question opens by itself on browsing pages only, never on a product page or on the way to paying', () => {
+  for (const path of ['/', '/products', '/categories/skincare--1', '/offers', '/ar', '/cartoon']) assert.equal(deliveryPromptAllowed(path), true, path);
+  for (const path of ['/products/daily-care--PD0001', '/ar/products/daily-care--PD0001', '/cart', '/checkout', '/checkout/stripe', '/ar/checkout', '/account/orders', '/admin']) assert.equal(deliveryPromptAllowed(path), false, path);
 });

@@ -8,9 +8,9 @@ import type { PopupOffer } from './offer-popup-feed';
 import { XMarkIcon } from './storefront-icons';
 
 // Offer / information popup (Life Pharmacy, Talabat): staff publish a campaign placed as "Popup". It loads after the page
-// settles, never on purchase or account pages, never over another dialog (the delivery sheet asks first on a first visit),
+// settles, never on product, purchase or account pages, never over another dialog (the delivery sheet asks first on a first visit),
 // and each campaign revision is shown once per device.
-const quiet = /^\/(cart|checkout|account|admin)(\/|$)/;
+const quiet = /^(?:\/ar)?\/(?:products\/[^/]|(?:cart|checkout|account|admin)(?:\/|$))/;
 const seenKey = (page: PopupOffer) => `almina.popup.${page.locale}.${page.slug}.${page.revision}`;
 
 export function OfferPopup({ locale, offers }: { locale: Locale; offers: PopupOffer[] }) {

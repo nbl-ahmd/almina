@@ -36,6 +36,7 @@ Tokens: [tokens.md](tokens.md). Implementation: `storefront-system.css`. Each co
 | Header address | Plain text, no box or pin: "Deliver to" (12px `muted`) over the place (15px 800) and a chevron; the place truncates before it reaches the logo | Talabat "Deliver to Apartment" |
 | Delivering-to row | Small grey pin (20px, no tile), "Delivering to **Home**", address below in `muted` (2 lines), "Change" | 1mg checkout |
 | Choice rows | Full-width rows divided by `line`: icon, title, one-line hint, chevron ("Use my current location", "Choose on map") | Zomato "Add Address" |
+| Cookie banner | At most 150px on a 412px phone: title and "Customize" on one line, one short sentence with the privacy link, then Accept all and Reject optional in the same size, weight and row. All detail is under Customize, where the buttons stay in view while the text scrolls | Own pattern |
 | Info rows | Product page delivery and returns: icon, title, hint, chevron to the policy | 1mg product page |
 | Bill | Rows: item total, discounts in `save`, fees as returned (dotted underline explains), dashed rule, "To pay" 17/800 | Zomato "Bill summary" |
 | Savings strip | `save-tint` pill-cornered strip, green check, "You save AED n on this order" | 1mg |

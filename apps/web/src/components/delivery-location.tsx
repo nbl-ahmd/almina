@@ -2,7 +2,7 @@
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import { t, emirateLabel, type Locale } from '../lib/i18n';
-import { areaEvent, openDeliveryEvent as openEvent, savedArea, locationPromptSkipped, type DeliveryArea } from '../lib/location/browser';
+import { areaEvent, openDeliveryEvent as openEvent, savedArea, deliveryPromptAllowed, locationPromptSkipped, type DeliveryArea } from '../lib/location/browser';
 import { Icon } from './storefront-icon';
 import { ChevronDownIcon } from './storefront-icons';
 // The sheet (map, address forms, response validation) is fetched only when a customer opens it or the first-visit prompt is due,
@@ -28,16 +28,18 @@ export function DeliveryLocation({ locale = 'en' }: { locale?: Locale }) {
     const sync = () => setArea(savedArea());
     const open = () => setOpenSignal(value => value + 1);
     queueMicrotask(sync); window.addEventListener(areaEvent, sync); window.addEventListener('storage', sync); window.addEventListener(openEvent, open);
-    // A first-time visitor is asked once per visit, a moment after the page settles. The native prompt only appears when they tap the
+    // A first-time visitor is asked once per visit, a moment after the page settles, unless they are on a product page or already
+    // adding something to the cart by then (both are checked again when the time comes, because they may have moved on). The native prompt only appears when they tap the
     // button inside the sheet, which is what browsers require for location, so this never triggers a silent block.
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const skip = /^\/(checkout|cart|admin|account)(\/|$)/.test(location.pathname);
-      if (!skip && !savedArea() && !locationPromptSkipped() && sessionStorage.getItem(autoOpenKey) !== '1') {
-        timer = setTimeout(() => { if (!savedArea() && !document.querySelector('dialog[aria-labelledby="delivery-area-heading"][open]')) { try { sessionStorage.setItem(autoOpenKey, '1'); } catch { /* Ask again next page. */ } open(); } }, 1400);
+      if (deliveryPromptAllowed(location.pathname) && !savedArea() && !locationPromptSkipped() && sessionStorage.getItem(autoOpenKey) !== '1') {
+        timer = setTimeout(() => { if (deliveryPromptAllowed(location.pathname) && !savedArea() && !document.querySelector('.add-to-cart[aria-busy="true"]') && !document.querySelector('dialog[aria-labelledby="delivery-area-heading"][open]')) { try { sessionStorage.setItem(autoOpenKey, '1'); } catch { /* Ask again next page. */ } open(); } }, 1400);
       }
     } catch { /* Storage can be unavailable; the header chip still works. */ }
-    return () => { if (timer) clearTimeout(timer); window.removeEventListener(areaEvent, sync); window.removeEventListener('storage', sync); window.removeEventListener(openEvent, open); };
+    const shopping = () => { if (timer) clearTimeout(timer); };
+    window.addEventListener('almina-cart-change', shopping);
+    return () => { shopping(); window.removeEventListener('almina-cart-change', shopping); window.removeEventListener(areaEvent, sync); window.removeEventListener('storage', sync); window.removeEventListener(openEvent, open); };
   }, []);
   return <><div className="header-location flex min-w-0 justify-end">
     <button data-slot="delivery-selector" type="button" className="delivery-selector" onClick={() => window.dispatchEvent(new Event(openEvent))}>

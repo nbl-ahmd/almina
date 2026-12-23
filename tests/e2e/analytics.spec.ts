@@ -161,10 +161,10 @@ test('customizing starts with analytics off, and only a switched-on choice store
   await page.goto(pages.general);
   const banner = page.getByRole('region', { name: 'Cookie consent' });
   await expect(banner.getByRole('heading', { name: 'Your privacy matters' })).toBeVisible();
+  await banner.getByRole('button', { name: 'Customize', exact: true }).click();
   await expect(banner).toContainText('We don’t use analytics to collect your prescription documents, contact details or card details.');
   // The popup names no provider; the privacy policy does.
   await expect(banner).not.toContainText('PostHog');
-  await banner.getByRole('button', { name: 'Customize', exact: true }).click();
   await expect(banner).toContainText('Always active');
   const analytics = banner.getByRole('switch', { name: 'Analytics' });
   await expect(analytics).not.toBeChecked();
@@ -222,6 +222,7 @@ test('in advanced consent mode Google gets cookieless pings before a choice, wit
   await page.goto(advanced);
   const banner = page.getByRole('region', { name: 'Cookie consent' });
   await expect(banner).toBeVisible();
+  await banner.getByRole('button', { name: 'Customize', exact: true }).click();
   await expect(banner).toContainText('storing nothing on your device');
   await expect.poll(() => tag.requests.length).toBe(1);
   await expect.poll(views).toBe(1);
@@ -230,10 +231,14 @@ test('in advanced consent mode Google gets cookieless pings before a choice, wit
   expect(before).not.toContain('"granted"');
   expect(before).not.toContain('Insulin Pen');
   await banner.getByRole('button', { name: 'Accept all', exact: true }).click();
-  await expect.poll(tag.queue).toContain('["consent","update",{"analytics_storage":"granted"}]');
+  await expect(banner).toHaveCount(0);
   expect(await views()).toBe(1);
   await page.getByRole('button', { name: 'Add to cart: Insulin Pen' }).first().click();
   await expect.poll(tag.queue).toContain('Insulin Pen');
+  // The permission travels with the next event, always ahead of anything that names a product.
+  const after = await tag.queue(), granted = after.indexOf('["consent","update",{"analytics_storage":"granted"}]');
+  expect(granted).toBeGreaterThan(-1);
+  expect(granted).toBeLessThan(after.indexOf('Insulin Pen'));
   await page.goto('http://127.0.0.1:4751/privacy');
   await expect(page.getByRole('article')).toContainText('consent mode');
 });
@@ -273,7 +278,7 @@ test('a confirmed order reports value and size without customer or order details
   }
 });
 
-for (const width of [360, 1280]) test(`the choice bar fits at ${width}px without covering the basket`, async ({ page }) => {
+for (const width of [360, 412, 1280]) test(`the choice bar fits at ${width}px without covering the basket`, async ({ page }) => {
   await provider(page);
   await page.setViewportSize({ width, height: 800 });
   await page.addInitScript(id => localStorage.setItem('almina.cart.v1', JSON.stringify([{ id, quantity: 1 }])), productId);
@@ -283,6 +288,15 @@ for (const width of [360, 1280]) test(`the choice bar fits at ${width}px without
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   const box = (await banner.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(0);
+  // One short question, not a page of text, and refusing is exactly as easy as accepting.
+  // On the narrowest phones the sentence takes a third line. ad-landing.spec.ts relies on the 412px figure.
+  expect(box.height).toBeLessThanOrEqual(width < 400 ? 170 : 150);
+  // Read together: the banner may still be rising into place.
+  const [accept, reject] = await banner.getByRole('button', { name: /^(Accept all|Reject optional)$/ }).evaluateAll(buttons => buttons.map(button => {
+    const { width: w, height: h, y } = button.getBoundingClientRect(); return { w: Math.round(w), h: Math.round(h), y: Math.round(y) };
+  }));
+  expect(accept).toBeTruthy();
+  expect(accept).toEqual(reject);
   const basket = page.locator('.qc-cart-bar');
   // It rests low: just above the basket bar on phones, near the bottom edge on wider screens.
   const clearance = async () => {
@@ -328,6 +342,11 @@ test.describe('a brand new phone visitor', () => {
     await page.waitForTimeout(3000);
     await page.screenshot({ path: `.verification-results/analytics-first-visit${path === '/' ? '-home' : '-product'}.png` });
     const sheet = page.locator('dialog[open]');
+    if (path !== '/') { // A product page asks only about cookies; the delivery question waits for the header or checkout.
+      await expect(sheet).toHaveCount(0);
+      await expect(banner).toBeVisible();
+      return;
+    }
     await expect(sheet).toHaveCount(1);
     await expect(banner).toBeHidden();
     await page.getByRole('button', { name: 'Browse first', exact: true }).click();

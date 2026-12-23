@@ -1,3 +1,16 @@
+## 2026-12-23 — Advert landing page, phase 1 (not yet deployed)
+
+Product pages now open straight onto the product. Details, positions and scores: `STOREFRONT_POLISH_2026-12-23.md`.
+
+- No delivery sheet or offer popup opens by itself on `/products/*`. The header still opens the sheet; checkout still
+  validates the address.
+- The cookie banner is about 145px on a phone. All detail moved under Customize. What waits for consent has **not** changed.
+- On a Pixel 7 the price and Add to cart sit above the banner. "Pay cash on delivery or by card" appears only when the
+  payment service says cards are live.
+- Unmarked headings and questions in product descriptions are recognised. Stored text is untouched; page, structured data
+  and feed text are all built from the same parser.
+- Website only: no API, database, price, stock or URL change. Rollback is redeploying the previous website build.
+
 ## 2026-12-22 — Contact numbers and delivery details: website half (not yet deployed)
 
 Needs the server half below in production first: the old API refuses an order that carries a separate WhatsApp number.
