@@ -4,7 +4,7 @@ import type { Locale } from '../i18n';
 // Interface copy only: never translate product, business, address or policy data.
 export const arabicAccountCopy: Record<string, string> = {
   'Checking stock…':'جارٍ التحقق من المخزون…', 'Added to your cart.':'أُضيفت إلى سلتك.', 'None of these products are available right now.':'لا يتوفر أي من هذه المنتجات الآن.',
-  'The products still available were added to your cart.':'أُضيفت المنتجات المتوفرة إلى سلتك.', 'Back to checkout':'العودة إلى إتمام الطلب', 'Address saved.':'تم حفظ العنوان.', 'Default address updated.':'تم تحديث العنوان الافتراضي.',
+  'The products still available were added to your cart.':'أُضيفت المنتجات المتوفرة إلى سلتك.', 'Back to checkout':'العودة إلى إتمام الطلب', 'Order total':'إجمالي الطلب', 'Saving…':'جارٍ الحفظ…', 'Cancelling…':'جارٍ الإلغاء…', 'Address saved.':'تم حفظ العنوان.', 'Default address updated.':'تم تحديث العنوان الافتراضي.',
   'Saved to your account so checkout is quicker.':'محفوظة في حسابك لإتمام الطلب أسرع.', 'Remove this address?':'هل تريد إزالة هذا العنوان؟', 'Yes, remove':'نعم، إزالة', 'Keep it':'إبقاء العنوان',
   'Unable to add these items. Please try again.':'تعذّر إضافة هذه المنتجات. حاول مرة أخرى.',
   'Your account is signed in, but orders could not load. Please refresh to try again.':'تم تسجيل دخولك، لكن تعذّر تحميل الطلبات. حدّث الصفحة للمحاولة مجدداً.',
