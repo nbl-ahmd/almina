@@ -13,7 +13,7 @@ export function DeliveryFees({ policy, locale }: { policy: ShippingPolicy; local
   const rakFree = policy.delivery.find(item => item.emirate === rak)?.freeAboveMinor;
   const free = (minor: number | undefined) => minor === undefined ? (ar ? 'غير متاح' : 'Not available')
     : ar ? <>للطلبات بقيمة <bdi>{formatAedMinor(minor)}</bdi> أو أكثر</> : `On orders of ${formatAedMinor(minor)} or more`;
-  return <div className="policy-table"><table>
+  return <div className="policy-table" role="region" tabIndex={0} aria-label={ar ? 'رسوم التوصيل' : 'Delivery charges'}><table>
     <thead><tr><th scope="col">{ar ? 'الإمارة' : 'Emirate'}</th><th scope="col">{ar ? 'رسوم التوصيل' : 'Delivery fee'}</th><th scope="col">{ar ? 'التوصيل المجاني' : 'Free delivery'}</th></tr></thead>
     <tbody>
       {policy.delivery.map(rule => <tr key={rule.emirate}><td>{emirateLabel(locale, rule.emirate)}</td><td className="tabular-nums"><bdi>{formatAedMinor(rule.feeMinor)}</bdi></td><td>{free(rule.freeAboveMinor)}</td></tr>)}

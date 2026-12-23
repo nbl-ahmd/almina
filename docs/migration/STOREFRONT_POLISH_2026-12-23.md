@@ -220,3 +220,22 @@ file every shop page downloaded them.
   `tests/policy-pages.test.ts` checks structure, links, numbers and consent button names under every switch combination,
   not the quality of the language.
 - `lib/policies.ts` holds a separate date for the privacy page. Change it whenever that page's text changes, in both languages.
+
+### Lighthouse
+Mobile, phase 3 and phase 4 builds measured in turn on the same machine and recorded data. Medians of 5 pairs (home) or 3.
+The fee table and its keyboard access changed after these runs; that stylesheet is not loaded on any page below.
+
+| Page | Performance before / after | Layout shift before / after |
+|---|---|---|
+| Home | 71 / 70 | 0.007 / 0.007 |
+| Category | 91 / 90 | 0.007 / 0.007 |
+| Product | 91 / 91 | 0 / 0 |
+| Cart | 92 / 92 | 0 / 0 |
+| Checkout | 69 / 70 | 0 / 0 |
+| Account (signed out) | 91 / 91 | 0.018 / 0.018 |
+
+One point is within the spread between runs (home ranged 67 to 75). Total main-thread work on home over 13 loads each was
+942 ms before and 934 ms after. Accessibility, best practices and SEO are unchanged.
+
+### Rollback
+Revert the release. Website only; nothing is stored.

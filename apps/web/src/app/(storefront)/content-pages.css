@@ -29,8 +29,8 @@
   .policy-page :is(.policy-body section, .policy-lead) a { color: var(--qc-ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
   .policy-code { unicode-bidi: isolate; }
   .policy-table { margin-block-start: 12px; overflow-x: auto; border: 1px solid var(--qc-line); border-radius: var(--qc-r-md); }
-  .policy-table table { inline-size: 100%; min-inline-size: 420px; border-collapse: collapse; font-size: var(--qc-fs-14); }
-  .policy-table :is(th, td) { padding: 12px; text-align: start; }
+  .policy-table table { inline-size: 100%; border-collapse: collapse; font-size: var(--qc-fs-14); }
+  .policy-table :is(th, td) { padding: 12px clamp(8px, 2.5vw, 12px); text-align: start; }
   .policy-table th { color: var(--qc-muted); background: var(--qc-well); font-size: var(--qc-fs-13); font-weight: 700; }
   .policy-table tbody tr { border-block-start: 1px solid var(--qc-line); }
   .policy-actions, .info-actions { display: flex; flex-wrap: wrap; gap: 10px; }
