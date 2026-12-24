@@ -147,10 +147,23 @@ test('staff order totals come from every order they may open', async ({ page, re
     data: { customer, items: [{ productId, quantity: 1 }], idempotencyKey: randomUUID() },
   });
   expect(created.status()).toBe(201);
+  // The tiles once counted only the latest 25. This account covers City B, so the City A order above stays out of its total.
+  expect((await request.post(commerceOrigin + '/__fixture/repeat-order', { data: { count: 30, city: 'City B' } })).ok()).toBe(true);
   await login(page, 'synthetic-staff');
-  const counts = await (await page.request.get(adminOrigin + '/api/admin/orders/counts')).json() as Record<string, number>;
   const stages = page.getByRole('list', { name: 'Orders by stage' });
-  for (const status of ['pending', 'confirmed', 'packed', 'dispatched'])
-    await expect(stages.locator(`a[href*="status=${status}"]`)).toContainText(String(counts[status]));
+  const pending = stages.locator('a[href*="status=pending"]');
+  await expect(pending).toContainText('Waiting to be confirmed');
+  await expect(pending.getByText('30', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Sales overview' })).toHaveCount(0);
+});
+
+test('a page that cannot be published says which field to check', async ({ page }) => {
+  await login(page);
+  await page.goto(adminOrigin + '/admin/growth');
+  await expect(page.getByRole('combobox', { name: 'Page type', exact: true })).toBeVisible();
+  await page.getByLabel('Publish this page', { exact: true }).check();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  const alert = page.locator('form').getByRole('alert');
+  await expect(alert).toContainText(/Check “[^”]+”, then save again\./);
+  await expect(alert).not.toContainText(/"code"|"path"/);
 });

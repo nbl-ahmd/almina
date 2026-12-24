@@ -167,10 +167,10 @@ test('admin order update reaches the real writer and prevents cancellation after
   const result = await state(request); expect(result.orders[0]!.status).toBe('dispatched'); expect(result.stock).toBe(2);
   await page.goto(adminOrigin+'/admin/growth');
   await page.getByRole('tab',{name:'Reports',exact:true}).click();
-  await expect(page.getByRole('heading',{name:'Recorded contribution',exact:true})).toBeVisible();
-  await expect(page.getByText('1 of 1 dispatched orders have complete cost and tax records.',{exact:false})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Repeat purchase cohorts',exact:true})).toBeVisible();
-  await expect(page.getByRole('heading',{name:'Consented activity',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Sales less recorded costs',exact:true})).toBeVisible();
+  await expect(page.getByText('1 of 1 dispatched orders have their costs and VAT recorded.',{exact:false})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Customers who came back',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Website activity',exact:true})).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL(adminOrigin + '/admin/login');

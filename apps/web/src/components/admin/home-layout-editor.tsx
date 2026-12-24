@@ -190,7 +190,7 @@ export function HomeLayoutEditor() {
       <label className={field}>Language<select className={selectClass} value={locale} onChange={event => { setBusy(true); setLayout(null); setLocale(event.target.value === 'ar' ? 'ar' : 'en'); }}><option value="en">English</option><option value="ar">Arabic</option></select></label>
     </div>
     <SectionsEditor sections={sections} onChange={set} />
-    <div className="sticky bottom-20 z-10 grid gap-2 rounded-xl border border-line bg-surface p-3 shadow-pop lg:bottom-3">
+    <div className="grid gap-2 rounded-xl border border-line bg-surface p-3 lg:sticky lg:bottom-3 lg:z-10 lg:shadow-pop">
     <div className="flex flex-wrap gap-2"><button type="button" className={secondary} disabled={busy} onClick={() => void save('save')}>Save draft</button>{locale === 'en' ? <button type="button" className={secondary} disabled={busy} onClick={() => void copyToArabic()}>Copy to Arabic draft</button> : null}<a className={secondary} href="/?preview=layout" target="_blank" rel="noopener noreferrer" title={locale === 'ar' ? 'Switch the storefront to العربية to see the Arabic draft' : undefined}>Preview saved draft</a><button type="button" className={buttonVariants({ variant: 'primary' })} disabled={busy} onClick={() => void publish()}>Publish homepage</button>{layout.published ? <button type="button" className={secondary} disabled={busy} onClick={() => void unpublish()}>Unpublish (use built-in homepage)</button> : null}</div>
     <p className="m-0 text-xs text-mute">Preview shows the last saved draft to signed-in admins only{locale === 'ar' ? '; switch the storefront language to العربية first to see the Arabic layout' : ''}.</p>
     {issue ? <p role="alert" className="m-0 text-[13px] font-medium text-bad">{issue}</p> : null}

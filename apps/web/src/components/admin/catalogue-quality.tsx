@@ -30,15 +30,15 @@ function Coverage({ report, query }: { report: QualityReport; query: Pick<Enrich
   return <Card title="Completeness" description={`${enrichmentScopeLabels[query.scope]}: ${number(scope.total)} ${scope.total === 1 ? 'product' : 'products'}. Share that has each detail.`}
     aside={<nav aria-label="Which products" className="flex flex-wrap gap-1.5">{enrichmentScopes.map(value => <Link key={value} href={queueHref({ ...query, scope: value }).replace('#queue', '')}
       aria-current={query.scope === value ? 'true' : undefined}
-      className={cn('inline-flex min-h-8 items-center rounded-full border px-3 text-[13px] font-medium no-underline', query.scope === value ? '!border-ink bg-ink text-white' : '!border-line-strong bg-surface text-ink-2 hover:bg-fill')}>{enrichmentScopeLabels[value]}</Link>)}</nav>}>
+      className={cn('inline-flex min-h-8 max-md:min-h-11 items-center rounded-full border px-3 text-[13px] font-medium no-underline', query.scope === value ? '!border-ink bg-ink text-white' : '!border-line-strong bg-surface text-ink-2 hover:bg-fill')}>{enrichmentScopeLabels[value]}</Link>)}</nav>}>
     <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2">{catalogueGaps.map(gap => {
       const missing = scope.missing[gap], have = scope.total - missing, share = percent(have, scope.total), filter = productFilter[gap];
       return <li key={gap} className="grid gap-1.5 rounded-lg bg-soft p-3">
         <span className="flex items-baseline justify-between gap-3 text-[13px]"><span className="font-medium">{catalogueGapLabels[gap]}</span><span className="tabular-nums text-mute"><strong className="text-ink">{share}%</strong> · {number(have)} of {number(scope.total)}</span></span>
         <span className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true"><span className={cn('block h-full rounded-full', share >= 90 ? 'bg-ok' : share >= 50 ? 'bg-ink' : 'bg-warn')} style={{ width: `${share}%` }} /></span>
         {missing ? <span className="flex flex-wrap gap-x-3 text-xs">
-          <Link href={queueHref({ ...query, gap })} className="text-ink underline underline-offset-2">{number(missing)} to fix, by priority</Link>
-          {filter ? <Link href={listHref({ view: listView[query.scope], filter })} className="text-mute">Open in Products</Link> : null}
+          <Link href={queueHref({ ...query, gap })} className="inline-flex items-center text-ink underline underline-offset-2 max-md:min-h-11">{number(missing)} to fix, by priority</Link>
+          {filter ? <Link href={listHref({ view: listView[query.scope], filter })} className="inline-flex items-center text-mute max-md:min-h-11">Open in Products</Link> : null}
         </span> : <span className="text-xs text-ok">Complete</span>}
       </li>;
     })}</ul>
@@ -95,7 +95,7 @@ export function CatalogueQualityPage({ report, queue, query }: { report: Quality
       <Card title="What to enrich next" flush
         description={queue ? `${number(queue.total)} ${queue.total === 1 ? 'product' : 'products'} to complete, highest priority first: units sold in the last 90 days (current order system only), then stock, live status and merchandising.` : 'The list is unavailable right now.'}
         aside={<nav aria-label="Missing detail" className="flex flex-wrap gap-1.5">{(['any', ...catalogueGaps] as const).map(gap => <Link key={gap} href={queueHref({ scope: query.scope, gap })} aria-current={query.gap === gap ? 'true' : undefined}
-          className={cn('inline-flex min-h-8 items-center rounded-full border px-3 text-[13px] font-medium no-underline', query.gap === gap ? '!border-ink bg-ink text-white' : '!border-line-strong bg-surface text-ink-2 hover:bg-fill')}>{gap === 'any' ? 'Anything missing' : catalogueGapLabels[gap]}</Link>)}</nav>}>
+          className={cn('inline-flex min-h-8 max-md:min-h-11 items-center rounded-full border px-3 text-[13px] font-medium no-underline', query.gap === gap ? '!border-ink bg-ink text-white' : '!border-line-strong bg-surface text-ink-2 hover:bg-fill')}>{gap === 'any' ? 'Anything missing' : catalogueGapLabels[gap]}</Link>)}</nav>}>
         {queue ? <>
           <EnrichmentTable rows={queue.items} />
           <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-[13px] text-mute md:px-6">

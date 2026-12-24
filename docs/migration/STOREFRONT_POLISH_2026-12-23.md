@@ -270,9 +270,26 @@ Admin screens only. No API, database, price, stock, order or URL change, and not
   storefront rule (newest 25, visitor's language, first eight). Keep it in step with `getBanners` and `homepage.tsx`.
 - Publishing or unpublishing the homepage, and replacing the Arabic draft, ask first in the shared dialog.
 - A rejected page save names the field to check instead of printing the validation report.
-- Buttons, fields, tabs and the order strip are at least 44px tall on phones.
+- Buttons, fields, tabs, filter chips and the order strip are at least 44px tall on phones. Links inside sentences and table cells keep their text height.
 
 ### Not changed
 
 - `brand-manager.tsx` still uses the browser's own prompt for unsaved changes, because that check must answer immediately.
 - Top products show their rank, not a photo: the report does not return images and the API was left alone.
+
+### Checks
+
+Unit 653 passed, API 209 passed, browser 362 covered: 361 in the full run, and the staff totals test, corrected, in a rerun of
+27. Admin screens measured at 360, 390, 768 and 1440px have no sideways scrolling.
+
+Customer pages use the same stylesheets byte for byte, and their downloads differ by at most 24 bytes. Mobile Lighthouse, phase 4
+and phase 5 builds measured in turn, medians of 3 pairs. Compare within a row; the machine was slower than in earlier phases.
+
+| Page | Before | After |
+| --- | --- | --- |
+| Home | 66 | 66 |
+| Category | 82 | 82 |
+| Product | 90 | 91 |
+| Cart | 72 | 72 |
+| Checkout | 68 | 69 |
+| Account | 90 | 90 |
