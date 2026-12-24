@@ -2,11 +2,12 @@ import { activityAreas, activityKinds, addDays, uaeDay, type ActivityCounts, typ
 
 export type ActivityArea = (typeof activityAreas)[number];
 export const activityPeriods = [['today', 'Today'], ['yesterday', 'Yesterday'], ['7', '7 days'], ['month', 'This month'], ['last-month', 'Last month'], ['30', '30 days'], ['90', '90 days']] as const;
+export type ProductList = 'live' | 'added' | 'waiting';
 type PeriodName = (typeof activityPeriods)[number][0] | 'day';
 /** What the page shows, read from its address. Anything unreadable falls back to the last 7 days, never to an error page. */
 export type ActivityView = { period: PeriodName; from: string; to: string; today: string; actor?: string | undefined; area?: ActivityArea | undefined; kind?: ActivityKind | undefined; before?: string | undefined;
   /** Which product list is open, and whether it shows more than the newest fifty. */
-  show: 'live' | 'waiting'; more: boolean };
+  show: ProductList; more: boolean };
 
 const identifier = (value: unknown) => typeof value === 'string' && /^[a-f0-9]{24}$/.test(value) ? value : undefined;
 export function readActivityView(query: Record<string, unknown>, now = Date.now()): ActivityView {
@@ -17,15 +18,15 @@ export function readActivityView(query: Record<string, unknown>, now = Date.now(
   const month = `${today.slice(0, 8)}01`, lastMonthEnd = addDays(month, -1);
   const [from, to] = period === 'month' ? [month, today] : period === 'last-month' ? [`${lastMonthEnd.slice(0, 8)}01`, lastMonthEnd] : period === 'day' ? [day!, day!] : period === 'today' ? [today, today] : period === 'yesterday' ? [addDays(today, -1), addDays(today, -1)] : [addDays(today, 1 - Number(period)), today];
   return { period, from, to, today, actor: identifier(query.actor), area: activityAreas.find(area => area === query.area), kind: activityKinds.find(kind => kind === query.kind), before: identifier(query.before),
-    show: query.show === 'waiting' ? 'waiting' : 'live', more: query.more === '1' };
+    show: query.show === 'waiting' || query.show === 'added' ? query.show : 'live', more: query.more === '1' };
 }
 /** The address of the same view with some choices changed. Moving to another view always starts at its newest records. */
-export function activityHref(view: ActivityView, change: { period?: string; day?: string; actor?: string | undefined; area?: string | undefined; kind?: ActivityKind | undefined; before?: string; show?: 'live' | 'waiting'; more?: boolean } = {}, hash = '') {
+export function activityHref(view: ActivityView, change: { period?: string; day?: string; actor?: string | undefined; area?: string | undefined; kind?: ActivityKind | undefined; before?: string; show?: ProductList; more?: boolean } = {}, hash = '') {
   const next = { ...view, before: undefined, more: false, ...change }, params = new URLSearchParams();
   if (change.day) { params.set('period', 'day'); params.set('day', change.day); }
   else { params.set('period', next.period); if (next.period === 'day') params.set('day', view.from); }
   for (const name of ['actor', 'area', 'kind', 'before'] as const) if (next[name]) params.set(name, next[name]);
-  if (next.show === 'waiting') params.set('show', 'waiting');
+  if (next.show !== 'live') params.set('show', next.show);
   if (next.more) params.set('more', '1');
   return `/admin/activity?${params}${hash}`;
 }

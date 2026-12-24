@@ -1,3 +1,9 @@
+## 2026-12-24 — Staff activity: products made live (not yet deployed)
+
+The owner-only page now leads with products made live, in total and per person, day and calendar month, with a list and download of the
+products behind each number. No price, stock, order or URL change and no data migration. Two additive indexes should be created before or
+soon after release. Definition, sources and the index step: `STAFF_ACCESS_PLAN_2026-12-11.md`, "Products made live".
+
 ## 2026-12-24 — Staff activity: daily counts, comparison and drill-down (not yet deployed)
 
 The owner-only page now counts work per person and per UAE day over the whole period, compares staff, and opens the changes behind each number.

@@ -3,7 +3,7 @@ import { activityCountsSchema, activityEntriesQuerySchema, activityEntriesSchema
   type ActivityCounts, type ActivityEntries, type ActivityEntry, type ActivitySummary } from '@almina/contracts';
 import { HttpError } from '../../errors.js';
 import { queryOptions } from '../../database.js';
-import { readProductWork } from './live.js';
+import { isWaiting, readProductWork } from './live.js';
 import { actionText, areaExpression, isPreparation, isSignIn, keyExpression, kindMatch, productKeys, productWorkOf, withoutPreparation, workKey, type Area } from './kinds.js';
 
 const timezone = 'Asia/Dubai';
@@ -25,7 +25,7 @@ function tally(counts: ActivityCounts, row: Tally) {
   if (!product) { if (area === 'orders') counts.orderSteps += n; else if (area === 'products') counts.other += n; else counts[area] += n; return; }
   if (product.work === 'other') { counts.other += n; return; }
   counts.productSaves += n;
-  if (product.work === 'added' && !linked) counts.unlinkedAdds += n;
+  if (product.work === 'added') { counts.added += n; if (!linked) counts.unlinkedAdds += n; }
   if (product.work === 'edited') counts.editSaves += n;
   if (product.work === 'imported') counts.imported += row.items;
   if (product.bulk && !counted) counts.uncountedBulk += n;
@@ -59,7 +59,8 @@ export async function readActivitySummary(db: Db, raw: unknown): Promise<Activit
       { $facet: { all: distinct('all'), actor: distinct('actor'), day: distinct('day'), both: distinct('both') } }], queryOptions).toArray(),
     log.find({}, { ...queryOptions, projection: { at: 1 } }).sort({ at: 1 }).limit(1).toArray(),
     db.collection('users').find({ disabled: { $ne: true }, role: { $in: ['admin', 'user'] } }, { ...queryOptions, projection: { name: 1, username: 1, accountType: 1 } }).limit(200).toArray(),
-    productArea ? readProductWork(db, query) : null,
+    // Without it the page still works: made live is then absent, never zero, and added comes from the log.
+    productArea ? readProductWork(db, query).catch(() => null) : null,
   ]);
   type Worked = { id: string; name: string; storeAccount: boolean; counts: ActivityCounts; firstAt: Date; lastAt: Date; named: Date };
   const totals = empty(), people = new Map<string, Worked & { days: Set<string> }>(), days = new Map<string, { counts: ActivityCounts; people: Map<string, Worked> }>();
@@ -87,10 +88,15 @@ export async function readActivitySummary(db: Db, raw: unknown): Promise<Activit
   if (work) await countProducts(work);
   async function countProducts({ products, within }: NonNullable<typeof work>) {
     type Step = NonNullable<(typeof products)[number]['live']>;
+    const everyCount = () => [totals, ...[...people.values()].map(row => row.counts), ...[...days.values()].flatMap(day => [day.counts, ...[...day.people.values()].map(row => row.counts)])];
+    for (const counts of everyCount()) counts.added = 0;
+    const unknown = { live: 0, added: 0 };
     const steps: { step: Step; count: (counts: ActivityCounts) => void }[] = [];
     const include = (step: Step | null, count: (counts: ActivityCounts) => void) => { if (within(step) && step.actor && (!query.actor || step.actor === query.actor)) steps.push({ step, count }); };
     for (const product of products) {
-      include(product.added, counts => { counts.added++; if (product.state === 'hidden' && !product.live) counts.waiting = (counts.waiting ?? 0) + 1; });
+      if (within(product.live) && !product.live.actor) unknown.live++;
+      if (within(product.added) && !product.added.actor) unknown.added++;
+      include(product.added, counts => { counts.added++; if (isWaiting(product)) counts.waiting = (counts.waiting ?? 0) + 1; });
       include(product.live, counts => { counts.live = (counts.live ?? 0) + 1; if (product.state === 'live') counts.liveNow = (counts.liveNow ?? 0) + 1; });
       // One product counts once per person and day however often it was hidden and shown.
       const seen = new Set<string>();
@@ -106,7 +112,8 @@ export async function readActivitySummary(db: Db, raw: unknown): Promise<Activit
       for (const counts of [totals, onDay.counts, person.counts, personDay.counts]) count(counts);
       person.days.add(date);
     }
-    for (const counts of [totals, ...[...people.values()].map(row => row.counts), ...[...days.values()].flatMap(day => [day.counts, ...[...day.people.values()].map(row => row.counts)])])
+    if (!query.actor) { totals.liveUnknown = unknown.live; totals.addedUnknown = unknown.added; }
+    for (const counts of everyCount())
       for (const key of ['live', 'liveNow', 'liveAgain', 'waiting'] as const) counts[key] ??= 0;
   }
   const busiest = <T extends Worked>(map: Map<string, T>) => [...map.values()].sort((a, b) => (b.counts.live ?? 0) - (a.counts.live ?? 0) || b.counts.added - a.counts.added || b.counts.changes - a.counts.changes || a.name.localeCompare(b.name)).slice(0, 200);

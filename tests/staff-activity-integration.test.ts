@@ -59,7 +59,7 @@ async function product(db: Db, letter: string, options: { created: string; by?: 
 }
 async function withLog(rows: Record<string, unknown>[], run: (db: ReturnType<MongoClient['db']>) => Promise<void>) {
   const client = await new MongoClient(uri!).connect(), db = client.db('almina_activity_test_' + randomUUID().replaceAll('-', ''));
-  try { await db.collection('staff_activity').createIndexes([...indexPlan.staff_activity!]); await db.collection('staff_activity').insertMany(rows); await run(db); }
+  try { await db.collection('staff_activity').createIndexes([...indexPlan.staff_activity!]); await Promise.all(['catalog_audit', 'catalog_import_changes', 'inventory_adjustments'].map(name => db.collection(name).createIndexes([...indexPlan[name]!]))); await db.collection('staff_activity').insertMany(rows); await run(db); }
   finally { await db.dropDatabase(); await client.close(); }
 }
 
@@ -184,6 +184,11 @@ test('the period reads use the existing indexes', { skip: !uri }, () => withLog(
       const plan = JSON.stringify((await db.collection('staff_activity').find(match).explain('queryPlanner')).queryPlanner.winningPlan);
       assert.ok(plan.includes(index), plan);
     }
+    const ids = { $in: [hex('a'), hex('b')].map(id => new ObjectId(id)) };
+    for (const [collection, match, index] of [['catalog_audit', { entityId: ids, collection: 'products' }, 'catalog_audit_history'], ['catalog_import_changes', { productId: ids }, 'catalog_import_change_product'], ['inventory_adjustments', { productId: ids, reason: 'x' }, 'inventory_product_history'], ['catalog_audit', { _id: { $gte: new ObjectId(hex('a')) }, collection: 'products', 'after.published': true }, '_id_']] as const) {
+      const plan = JSON.stringify((await db.collection(collection).find(match).explain('queryPlanner')).queryPlanner.winningPlan);
+      assert.ok(plan.includes(index), plan);
+    }
   }));
 test('records written now can still be read by the earlier page, and by the new one', { skip: !uri }, () => withLog([row('2026-12-12T08:00:00Z', omar, 'GET /x')], async db => {
   const id = new ObjectId(hex('d')), token = 'a'.repeat(43), created = new ObjectId(hex('9'));
@@ -274,4 +279,31 @@ test('entries say which way a product was switched', { skip: !uri }, () => withL
   const { items } = await readActivityEntries(db, { from: '2026-12-20', to: '2026-12-20' });
   assert.deepEqual(items.map(item => item.action), ['Showed or hid several products', 'Made products live', 'Hid a product', 'Made a product live']);
   assert.deepEqual(items.map(item => item.changes.length + (item.changedFields?.length ?? 0)), [0, 0, 0, 0]);
+}));
+
+test('an old product published today counts today; the draft rule cannot take credit from a colleague; missing names are said, not counted', { skip: !uri }, () => withLog([row('2026-12-20T08:00:00Z', omar, 'GET /x')], async db => {
+  // Created long before the period and still hidden, then published by the shop's own switch.
+  const old = await product(db, 'a', { created: '2026-10-20T08:00:00Z', by: shafi, steps: [['2026-10-20T08:01:00Z', shafi, false]], fields: { price: 10 } });
+  await toggleCatalogVisibility(db, 'products', old, String(omar));
+  const now = new Date(Date.now() + 4 * 3600000).toISOString().slice(0, 10), today = { from: now, to: now };
+  const summary = await readActivitySummary(db, today); assert.deepEqual([summary.totals.live, summary.totals.added], [1, 0]);
+  assert.deepEqual((await readActivityProducts(db, today)).items.map(item => item.id), [old]);
+  // Omar hides Shafi's new product after five minutes and shows it again: it stays Shafi's.
+  await product(db, 'b', { created: '2026-12-20T08:00:00Z', by: shafi, steps: [['2026-12-20T08:05:00Z', omar, false], ['2026-12-20T08:06:00Z', omar, true]] });
+  // An import hides a product five minutes after it was added: it had been made live.
+  const updated = await product(db, 'c', { created: '2026-12-20T09:00:00Z', by: shafi, fields: { catalogManaged: true, disabled: true, published: false } });
+  await db.collection('catalog_import_changes').insertOne({ productId: new ObjectId(updated), actor: String(shafi), previous: { _id: new ObjectId(updated), disabled: false }, createdAt: new Date('2026-12-20T09:05:00Z') });
+  // No record of who added it.
+  await product(db, 'd', { created: '2026-12-20T10:00:00Z' });
+  const day = { from: '2026-12-20', to: '2026-12-20' }, { totals, people } = await readActivitySummary(db, day);
+  assert.deepEqual([totals.live, totals.added, totals.liveAgain, totals.liveUnknown, totals.addedUnknown], [2, 2, 1, 1, 1]);
+  assert.deepEqual(people.map(person => [person.id, person.counts.live]), [[String(shafi), 2], [String(omar), 0]]);
+  // Every count opens a list of exactly that many products.
+  for (const [show, count] of [['live', totals.live], ['added', totals.added], ['waiting', totals.waiting]] as const) assert.equal((await readActivityProducts(db, { ...day, show })).total, count);
+}));
+
+test('when the product records cannot be read, made live is unknown and never zero', { skip: !uri }, () => withLog([row('2026-12-20T08:00:00Z', shafi, 'POST /products', hex('a'))], async db => {
+  const broken = new Proxy(db, { get: (target, key) => key === 'collection' ? (name: string) => name === 'catalog_audit' ? { find: () => { throw new Error('unavailable'); } } : target.collection(name) : Reflect.get(target, key) as unknown });
+  const { totals } = await readActivitySummary(broken, { from: '2026-12-20', to: '2026-12-20' });
+  assert.deepEqual([totals.live, totals.added], [undefined, 1]);
 }));
