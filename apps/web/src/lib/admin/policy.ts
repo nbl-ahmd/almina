@@ -1,5 +1,5 @@
 import { artworkResultSchema, artworkTicketSchema, qualityReportSchema, enrichmentQueueSchema, enrichmentQuerySchema, enrichmentExportQuerySchema, barcodeGtinResultSchema, enrichmentPreviewResultSchema, enrichmentApplyResultSchema } from '@almina/contracts';
-import { staffActivityPageSchema, staffActivityQuerySchema, activitySummaryQuerySchema, activityEntriesQuerySchema, activitySummarySchema, activityEntriesSchema } from '@almina/contracts';
+import { staffActivityPageSchema, staffActivityQuerySchema, activitySummaryQuerySchema, activityEntriesQuerySchema, activitySummarySchema, activityEntriesSchema, activityProductsQuerySchema, activityProductsSchema } from '@almina/contracts';
 import { deviceListSchema, deviceSavedSchema, deviceRemovedSchema } from '@almina/contracts';
 import { staffAlertQuerySchema,staffAlertFeedSchema,staffAlertPreferencesSchema,staffAlertRulesSchema } from '@almina/contracts';
 import {searchQuerySchema,searchAdminSchema,searchTestSchema} from '@almina/contracts/search';
@@ -73,7 +73,7 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ['GET', 'auth/order-routing', 'admin'], ['PUT', 'auth/order-routing', 'admin'], ['POST', 'auth/order-routing/preview', 'admin'], ['PUT', `auth/users/${id}/assignment`, 'admin'],
   ['POST', `orders/${id}/confirm`, 'staff'], ['POST', `orders/${id}/pack`, 'staff'], ['POST', `orders/${id}/adjust`, 'staff'],
   ['GET', 'orders/notification-settings', 'staff'], ['GET', 'orders/receiving', 'staff'], ['GET', 'orders/counts', 'staff'], ['PUT', `orders/${id}/routing`, 'admin'],
-  ['GET','activity','admin'],['GET','activity/summary','admin'],['GET','activity/entries','admin'],
+  ['GET','activity','admin'],['GET','activity/summary','admin'],['GET','activity/entries','admin'],['GET','activity/products','admin'],
   ['GET','devices','admin'],['POST','devices','staff'],['PUT',`devices/${uuid}`,'staff'],['DELETE',`devices/${uuid}`,'staff'],
   ['GET','tax-issuers','admin'],['PUT','tax-issuers','admin'],['GET','review-requests','admin'],['PUT','review-requests','admin'],
   ['GET','search','admin'],['GET','search/test','admin'],...['synonyms','rules','enrichment','query'].map(kind=>['POST','search/'+kind,'admin'] as [string,string,'admin']),
@@ -172,6 +172,7 @@ export function upstreamQuery(path: string, input: URLSearchParams): string {
   if(path==='taxonomy')return new URLSearchParams(z.object({counts:z.literal('1').optional()}).strict().parse(values) as Record<string,string>).toString();
   if(path==='devices'||path.startsWith('devices/')){z.object({}).strict().parse(values);return '';}
   if(path==='activity')return new URLSearchParams(staffActivityQuerySchema.partial().parse(values) as Record<string,string>).toString();
+  if(path==='activity/products')return new URLSearchParams(activityProductsQuerySchema.parse(values) as Record<string,string>).toString();
   if(path==='activity/summary'||path==='activity/entries')return new URLSearchParams((path==='activity/summary'?activitySummaryQuerySchema:activityEntriesQuerySchema).parse(values) as Record<string,string>).toString();
   if(path==='orders/notifications')return new URLSearchParams(Object.entries(staffAlertQuerySchema.parse(values)).filter((entry):entry is [string,string]=>typeof entry[1]==='string')).toString();
   if(path==='auth/branch-login-availability')return new URLSearchParams(branchLoginAvailabilityQuerySchema.parse(values)).toString();
@@ -417,6 +418,7 @@ export function projectAdminResponse(path: string, value: unknown): unknown {
       timestamp:z.string().regex(/^[0-9]{10}$/),type:z.literal('upload'),api_key:z.string().regex(/^[0-9]{1,100}$/),signature:z.string().regex(/^[a-f0-9]{64}$/)}).strict()}).strict()).min(1).max(5)}).strict().parse(value);
   if(path==='devices'||path.startsWith('devices/'))return z.object({data:z.union([deviceListSchema,deviceSavedSchema,deviceRemovedSchema]),requestId:z.uuid()}).strict().parse(value).data;
   if(path==='activity')return z.object({data:staffActivityPageSchema,requestId:z.uuid()}).strict().parse(value).data;
+  if(path==='activity/products')return z.object({data:activityProductsSchema,requestId:z.uuid()}).strict().parse(value).data;
   if(path==='activity/summary'||path==='activity/entries')return z.object({data:path==='activity/summary'?activitySummarySchema:activityEntriesSchema,requestId:z.uuid()}).strict().parse(value).data;
   if(path==='products/quality')return qualityReportSchema.parse(value);
   if(path==='products/enrichment')return enrichmentQueueSchema.parse(value);

@@ -168,7 +168,7 @@ export default async function AdminPage({
   if (section === 'activity') {
     const view = readActivityView(query);
     return <><PageHeader title="Staff activity" description="What each member of staff did, day by day. Only owners can see this page. Records are kept for two years." />
-      <Suspense key={activityHref(view, view.before ? { before: view.before } : {})} fallback={<ActivitySkeleton />}><ActivityInsights view={view} /></Suspense></>;
+      <Suspense key={activityHref(view, { more: view.more, ...(view.before ? { before: view.before } : {}) })} fallback={<ActivitySkeleton />}><ActivityInsights view={view} /></Suspense></>;
   }
   if (section === 'operations') {
     const snapshot = operationsSnapshotSchema.parse(await adminRead('operations'));

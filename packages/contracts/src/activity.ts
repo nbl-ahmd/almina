@@ -40,6 +40,9 @@ export const activitySummaryQuerySchema = z.object(period).strict().refine(bound
 export const activityEntriesQuerySchema = z.object({ ...period, kind: z.enum(activityKinds).optional(), before: id.optional(),
   limit: z.string().regex(/^(?:[1-9][0-9]?|100)$/).default('50') }).strict().refine(bounded);
 
+export const activityProductsQuerySchema = z.object({ from: dayString, to: dayString, actor: id.optional(), show: z.enum(['live', 'waiting']).default('live'),
+  limit: z.string().regex(/^(?:[1-9][0-9]{0,2}|[1-4][0-9]{3}|5000)$/).default('50') }).strict().refine(bounded);
+
 const n = z.number().int().min(0).default(0);
 export const activityCountsSchema = z.object({
   /** Products created one at a time, and products created or updated by a file import (when the import recorded how many). */
@@ -55,6 +58,10 @@ export const activityCountsSchema = z.object({
   changes: n, refused: n, signIns: n,
   /** Older records that cannot say which product was added, or how many products a bulk change or import touched. */
   unlinkedAdds: n, uncountedBulk: n,
+  /** Products on sale for the first time ever, credited to whoever put them live. Each product counts once, so these add up across
+   *  days and people. Then: how many of them are still on sale, products put back on sale, and products added but never put live.
+   *  Absent when the API is older than these counts. */
+  live: z.number().int().min(0).optional(), liveNow: z.number().int().min(0).optional(), liveAgain: z.number().int().min(0).optional(), waiting: z.number().int().min(0).optional(),
 });
 export type ActivityCounts = z.infer<typeof activityCountsSchema>;
 const person = z.object({ id, name: z.string().max(100), storeAccount: z.boolean().default(false) });
@@ -84,3 +91,11 @@ export const activityEntrySchema = z.object({
 export type ActivityEntry = z.infer<typeof activityEntrySchema>;
 export const activityEntriesSchema = z.object({ items: z.array(activityEntrySchema).max(100), next: id.nullable() });
 export type ActivityEntries = z.infer<typeof activityEntriesSchema>;
+const productStep = z.object({ at: z.iso.datetime(), by: z.string().max(100).nullable() }).nullable();
+export const activityProductsSchema = z.object({
+  /** How many match in all, and the size of each list. */
+  total: n, live: n, waiting: n,
+  items: z.array(z.object({ id, code: z.string().max(40).nullable(), name: z.string().max(200).nullable(), imported: z.boolean().default(false),
+    state: z.enum(['live', 'hidden', 'removed']), added: productStep, live: productStep })).max(5000),
+});
+export type ActivityProducts = z.infer<typeof activityProductsSchema>;

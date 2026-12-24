@@ -8,8 +8,8 @@ import type { Db } from 'mongodb';
 import { staffActivity, readStaffActivity, activityRoute } from '../apps/api/src/modules/audit/activity';
 import { resultOf } from '../apps/api/src/modules/audit/kinds';
 import { createApp } from '../apps/api/src/app';
-import { uaeDay, type ActivitySummary } from '@almina/contracts';
-import { activityCsv, activityHref, activityParams, readActivityView, recordedDays } from '../apps/web/src/lib/admin/activity';
+import { activityProductsSchema, uaeDay, type ActivitySummary } from '@almina/contracts';
+import { activityCsv, activityHref, activityParams, productParams, productsCsv, readActivityView, recordedDays } from '../apps/web/src/lib/admin/activity';
 import { canAccessAdminRoute, projectAdminResponse, upstreamQuery, usesCommerceApi, type Identity } from '../apps/web/src/lib/admin/policy';
 import { assertOwnerWhenConfigured, ownerIds, isOwner } from '../apps/api/src/modules/auth/owners';
 import { createSessionService } from '../apps/api/src/modules/auth/sessions';
@@ -83,7 +83,7 @@ test('a record says which products were added or changed, what changed, and what
     await server.send('PUT', '/api/products/' + 'd'.repeat(24), { price: 25, description: 'long private text' }, { cookie });
     const [added, bulk, artwork, edited] = database.written;
     assert.equal(added!.targetId, '9'.repeat(24)); assert.ok(!JSON.stringify(added).includes('Private draft name'));
-    assert.deepEqual([bulk!.targetIds, bulk!.targetId], [['a'.repeat(24)], null]);
+    assert.deepEqual([bulk!.targetIds, bulk!.targetId, bulk!.live], [['a'.repeat(24)], null, true]);
     assert.deepEqual([artwork!.area, artwork!.artwork, artwork!.action], ['banners', 'banners', 'Published a banner']);
     assert.deepEqual([edited!.changes, edited!.changed], [[], ['description']]); assert.ok(!JSON.stringify(edited).includes('long private text'));
   } finally { server.close(); }
@@ -97,7 +97,7 @@ test('bulk results count what changed, not what was asked', () => {
   assert.deepEqual(resultOf('POST /products', {}, null), {}); assert.deepEqual(resultOf('POST /products/type', {}, 'nonsense'), {});
 });
 test('only owners reach the counts and entries, on the API and through the website', async () => {
-  const paths = ['activity', 'activity/summary', 'activity/entries'];
+  const paths = ['activity', 'activity/summary', 'activity/entries', 'activity/products'];
   const user = { id: officer.id, username: 'office-1', name: 'Omar', role: 'admin', cities: [] } as unknown as Identity;
   for (const path of paths) {
     assert.equal(usesCommerceApi(path), true);
@@ -129,6 +129,11 @@ test('the page address chooses UAE days, keeps old links and never fails on a ba
   const range = (query: Record<string, unknown>) => { const view = readActivityView(query, lateEvening); return [view.period, view.from, view.to]; };
   assert.deepEqual(range({}), ['7', '2026-12-18', '2026-12-24']); assert.deepEqual(range({ period: 'today' }), ['today', '2026-12-24', '2026-12-24']);
   assert.deepEqual(range({ period: 'yesterday' }), ['yesterday', '2026-12-23', '2026-12-23']); assert.deepEqual(range({ days: '30' }), ['30', '2026-11-25', '2026-12-24']);
+  assert.deepEqual(range({ period: 'month' }), ['month', '2026-12-01', '2026-12-24']); assert.deepEqual(range({ period: 'last-month' }), ['last-month', '2026-11-01', '2026-11-30']);
+  assert.deepEqual([readActivityView({ period: 'last-month' }, Date.parse('2027-02-28T21:00:00Z'))].map(view => [view.from, view.to]), [['2027-02-01', '2027-02-28']]); // 1 March in the UAE.
+  const waiting = readActivityView({ period: 'month', show: 'waiting', more: '1' }, lateEvening);
+  assert.equal(activityHref(waiting, { more: true }, '#products'), '/admin/activity?period=month&show=waiting&more=1#products'); assert.equal(activityHref(waiting), '/admin/activity?period=month&show=waiting');
+  assert.equal(upstreamQuery('activity/products', productParams(waiting)), 'from=2026-12-01&to=2026-12-24&show=waiting&limit=500'); assert.throws(() => upstreamQuery('activity/products', new URLSearchParams('from=2026-12-01&to=2026-12-02&limit=9999')));
   assert.deepEqual(range({ period: 'day', day: '2026-12-01' }), ['day', '2026-12-01', '2026-12-01']);
   for (const bad of [{ period: 'day', day: '2026-02-30' }, { period: 'day', day: '2027-01-01' }, { period: 'nope' }, { period: ['7', '30'] }, { actor: '<x>', area: 'secrets', kind: 'x' }]) assert.equal(range(bad)[0], '7');
   const view = readActivityView({ period: 'day', day: '2026-12-01', actor: officer.id, kind: 'edited', before: 'f'.repeat(24) }, lateEvening);
@@ -138,14 +143,17 @@ test('the page address chooses UAE days, keeps old links and never fails on a ba
   assert.throws(() => upstreamQuery('activity/summary', new URLSearchParams('from=2026-12-01')));
 });
 test('answers tolerate fields added later, and the export is safe to open and holds no identifiers', () => {
-  const at = '2026-12-20T08:00:00.000Z', person = { id: officer.id, name: '=HYPERLINK("x")', counts: { added: 2 }, firstAt: at, lastAt: at };
+  const at = '2026-12-20T08:00:00.000Z', person = { id: officer.id, name: '=HYPERLINK("x")', counts: { added: 2, live: 1, liveNow: 1, liveAgain: 0, waiting: 0 }, firstAt: at, lastAt: at };
   const data = { from: '2026-12-19', to: '2026-12-20', recordedSince: at, totals: { added: 2, somethingNew: 1 }, people: [{ ...person, activeDays: 1 }], days: [{ day: '2026-12-19', counts: {}, people: [] }, { day: '2026-12-20', counts: { added: 2 }, people: [person] }], staff: [], later: true };
   const summary = projectAdminResponse('activity/summary', { data, requestId: crypto.randomUUID() }) as ActivitySummary;
   assert.equal(summary.totals.added, 2); assert.equal(summary.totals.edited, 0); assert.deepEqual(recordedDays(summary).map(day => day.day), ['2026-12-20']);
   const [head, line, ...rest] = activityCsv(summary).split('\r\n');
-  assert.equal(rest.length, 0); assert.ok(line!.startsWith(`"2026-12-20","'=HYPERLINK(""x"")",2,0,`)); assert.ok(line!.endsWith('"12:00","12:00"'));
-  const cells = (row: string) => row.match(/"(?:[^"]|"")*"|[^,]+/g)!.length;
-  assert.deepEqual([cells(head!), cells(line!)], [26, 26]); assert.ok(!line!.includes(officer.id));
+  assert.equal(rest.length, 0); assert.ok(line!.startsWith(`"2026-12-20","'=HYPERLINK(""x"")",1,1,0,2,0,0,`)); assert.ok(line!.endsWith('"12:00","12:00"'));
+  const cells = (row: string) => row.replace(/"(?:[^"]|"")*"/g, 'x').split(',').length;
+  assert.equal(summary.totals.live, undefined); // An older API: unknown, never shown as zero.
+  const products = activityProductsSchema.parse({ total: 1, items: [{ id: officer.id, code: 'PD1', name: '=1+1', state: 'live', added: null, live: { at, by: 'Omar' } }] });
+  assert.equal(productsCsv(products).split('\r\n')[1], `"PD1","'=1+1","2026-12-20","12:00","Omar","","","","no","Live"`);
+  assert.deepEqual([cells(head!), cells(line!)], [30, 30]); assert.ok(!line!.includes(officer.id));
 });
 test('a pharmacist moving an order is recorded with the status, and no password reaches any record', async () => {
   const database = fakeDatabase(), server = await serve({ [token]: pharmacist, ['e'.repeat(43)]: officer }, database);

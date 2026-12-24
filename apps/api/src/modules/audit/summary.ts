@@ -1,8 +1,9 @@
 import { ObjectId, type Db, type Document } from 'mongodb';
-import { activityCountsSchema, activityEntriesQuerySchema, activityEntriesSchema, activitySummaryQuerySchema, activitySummarySchema, addDays, uaeDayStart,
+import { activityCountsSchema, activityEntriesQuerySchema, activityEntriesSchema, activitySummaryQuerySchema, activitySummarySchema, addDays, uaeDay, uaeDayStart,
   type ActivityCounts, type ActivityEntries, type ActivityEntry, type ActivitySummary } from '@almina/contracts';
 import { HttpError } from '../../errors.js';
 import { queryOptions } from '../../database.js';
+import { readProductWork } from './live.js';
 import { actionText, areaExpression, isPreparation, isSignIn, keyExpression, kindMatch, productKeys, productWorkOf, withoutPreparation, workKey, type Area } from './kinds.js';
 
 const timezone = 'Asia/Dubai';
@@ -24,7 +25,7 @@ function tally(counts: ActivityCounts, row: Tally) {
   if (!product) { if (area === 'orders') counts.orderSteps += n; else if (area === 'products') counts.other += n; else counts[area] += n; return; }
   if (product.work === 'other') { counts.other += n; return; }
   counts.productSaves += n;
-  if (product.work === 'added') { counts.added += n; if (!linked) counts.unlinkedAdds += n; }
+  if (product.work === 'added' && !linked) counts.unlinkedAdds += n;
   if (product.work === 'edited') counts.editSaves += n;
   if (product.work === 'imported') counts.imported += row.items;
   if (product.bulk && !counted) counts.uncountedBulk += n;
@@ -44,7 +45,8 @@ export async function readActivitySummary(db: Db, raw: unknown): Promise<Activit
   const query = parsed.data, log = db.collection('staff_activity');
   const day = { $dateToString: { date: '$at', format: '%Y-%m-%d', timezone } };
   const branch = (keys: string[], set: string) => ({ case: { $in: ['$key', keys] }, then: [set, 'products'] });
-  const [rows, sets, first, accounts] = await Promise.all([
+  const productArea = !query.area || query.area === 'products';
+  const [rows, sets, first, accounts, work] = await Promise.all([
     log.aggregate<Tally>([{ $match: periodMatch(query) }, ...areaStages(query.area),
       { $group: { _id: { day, actor: '$actorId', key: keyExpression, area: '$area', outcome: '$outcome', dryRun: { $eq: ['$dryRun', true] },
         linked: { $eq: [{ $type: '$targetId' }, 'string'] }, counted: { $or: [{ $isArray: '$targetIds' }, { $isNumber: '$items' }] } },
@@ -57,11 +59,13 @@ export async function readActivitySummary(db: Db, raw: unknown): Promise<Activit
       { $facet: { all: distinct('all'), actor: distinct('actor'), day: distinct('day'), both: distinct('both') } }], queryOptions).toArray(),
     log.find({}, { ...queryOptions, projection: { at: 1 } }).sort({ at: 1 }).limit(1).toArray(),
     db.collection('users').find({ disabled: { $ne: true }, role: { $in: ['admin', 'user'] } }, { ...queryOptions, projection: { name: 1, username: 1, accountType: 1 } }).limit(200).toArray(),
+    productArea ? readProductWork(db, query) : null,
   ]);
   type Worked = { id: string; name: string; storeAccount: boolean; counts: ActivityCounts; firstAt: Date; lastAt: Date; named: Date };
   const totals = empty(), people = new Map<string, Worked & { days: Set<string> }>(), days = new Map<string, { counts: ActivityCounts; people: Map<string, Worked> }>();
   for (let at = query.from; at <= query.to; at = addDays(at, 1)) days.set(at, { counts: empty(), people: new Map() });
-  const join = <T extends Worked>(map: Map<string, T>, row: Tally, extra: Omit<T, keyof Worked>) => {
+  type Seen = Pick<Tally, 'firstAt' | 'lastAt' | 'who'> & { _id: { actor: ObjectId } };
+  const join = <T extends Worked>(map: Map<string, T>, row: Seen, extra: Omit<T, keyof Worked>) => {
     const id = String(row._id.actor), found = map.get(id) ?? { id, name: '', storeAccount: false, counts: empty(), firstAt: row.firstAt, lastAt: row.lastAt, named: new Date(0), ...extra } as T;
     if (row.firstAt < found.firstAt) found.firstAt = row.firstAt;
     if (row.lastAt > found.lastAt) found.lastAt = row.lastAt;
@@ -79,7 +83,33 @@ export async function readActivitySummary(db: Db, raw: unknown): Promise<Activit
   for (const row of found?.actor ?? []) people.get(String(row._id.actor))!.counts[row._id.set] = row.n;
   for (const row of found?.day ?? []) days.get(row._id.day!)!.counts[row._id.set] = row.n;
   for (const row of found?.both ?? []) days.get(row._id.day!)!.people.get(String(row._id.actor))!.counts[row._id.set] = row.n;
-  const busiest = <T extends Worked>(map: Map<string, T>) => [...map.values()].sort((a, b) => b.counts.changes - a.counts.changes || a.name.localeCompare(b.name)).slice(0, 200);
+  // Added and made live come from the product records, not the log: see live.ts.
+  if (work) await countProducts(work);
+  async function countProducts({ products, within }: NonNullable<typeof work>) {
+    type Step = NonNullable<(typeof products)[number]['live']>;
+    const steps: { step: Step; count: (counts: ActivityCounts) => void }[] = [];
+    const include = (step: Step | null, count: (counts: ActivityCounts) => void) => { if (within(step) && step.actor && (!query.actor || step.actor === query.actor)) steps.push({ step, count }); };
+    for (const product of products) {
+      include(product.added, counts => { counts.added++; if (product.state === 'hidden' && !product.live) counts.waiting = (counts.waiting ?? 0) + 1; });
+      include(product.live, counts => { counts.live = (counts.live ?? 0) + 1; if (product.state === 'live') counts.liveNow = (counts.liveNow ?? 0) + 1; });
+      // One product counts once per person and day however often it was hidden and shown.
+      const seen = new Set<string>();
+      for (const step of product.again) { const key = `${step.actor} ${uaeDay(step.at)}`; if (!seen.has(key)) { seen.add(key); include(step, counts => { counts.liveAgain = (counts.liveAgain ?? 0) + 1; }); } }
+    }
+    const unnamed = [...new Set(steps.map(({ step }) => step.actor!))].filter(id => !people.has(id));
+    const users = unnamed.length ? await db.collection('users').find({ _id: { $in: unnamed.map(id => new ObjectId(id)) } }, { ...queryOptions, projection: { name: 1, username: 1, accountType: 1 } }).toArray() : [];
+    const known = new Map(users.map(user => [String(user._id), { name: String(user.name ?? user.username ?? ''), store: user.accountType === 'branch' }]));
+    for (const { step, count } of steps) {
+      const id = step.actor!, date = uaeDay(step.at), onDay = days.get(date)!, named = people.get(id), who = named ? { name: named.name, store: named.storeAccount } : known.get(id) ?? { name: 'Former account', store: false };
+      const seen: Seen = { _id: { actor: new ObjectId(id) }, firstAt: step.at, lastAt: step.at, who: { at: new Date(0), ...who } };
+      const person = join(people, seen, { days: new Set<string>() }), personDay = join(onDay.people, seen, {});
+      for (const counts of [totals, onDay.counts, person.counts, personDay.counts]) count(counts);
+      person.days.add(date);
+    }
+    for (const counts of [totals, ...[...people.values()].map(row => row.counts), ...[...days.values()].flatMap(day => [day.counts, ...[...day.people.values()].map(row => row.counts)])])
+      for (const key of ['live', 'liveNow', 'liveAgain', 'waiting'] as const) counts[key] ??= 0;
+  }
+  const busiest = <T extends Worked>(map: Map<string, T>) => [...map.values()].sort((a, b) => (b.counts.live ?? 0) - (a.counts.live ?? 0) || b.counts.added - a.counts.added || b.counts.changes - a.counts.changes || a.name.localeCompare(b.name)).slice(0, 200);
   const shown = (person: Worked) => ({ id: person.id, name: person.name, storeAccount: person.storeAccount, counts: person.counts, firstAt: person.firstAt.toISOString(), lastAt: person.lastAt.toISOString() });
   const staff = new Map(accounts.map(user => [String(user._id), { id: String(user._id), name: String(user.name ?? user.username ?? '').slice(0, 100), storeAccount: user.accountType === 'branch' }]));
   for (const person of busiest(people)) if (!staff.has(person.id)) staff.set(person.id, { id: person.id, name: person.name, storeAccount: person.storeAccount });
@@ -116,6 +146,13 @@ function groupOf(doc: Document) {
 }
 const targetTypes: Record<NonNullable<ReturnType<typeof groupOf>>, Target['type']> = { products: 'product', orders: 'order', categories: 'category', banners: 'banner', users: 'account' };
 
+/** Whether a publish switch put the product on sale or hid it. Older bulk switches did not record it. */
+function visibilityOf(key: string, doc: Document): string | null {
+  if (key === 'POST /products/visibility') return typeof doc.live === 'boolean' ? doc.live ? 'Made products live' : 'Hid products' : null;
+  if (key !== 'PUT /products/publish/:id' || !Array.isArray(doc.changes)) return null;
+  const change = doc.changes.find((item: Document) => item.field === 'published' || item.field === 'disabled');
+  return change ? (change.field === 'published' ? change.to === true : change.to !== true) ? 'Made a product live' : 'Hid a product' : null;
+}
 /** The records behind the counts, newest first. */
 export async function readActivityEntries(db: Db, raw: unknown): Promise<ActivityEntries> {
   const parsed = activityEntriesQuerySchema.safeParse(raw);
@@ -124,18 +161,20 @@ export async function readActivityEntries(db: Db, raw: unknown): Promise<Activit
   const docs = await db.collection('staff_activity').aggregate([
     { $match: { $and: [periodMatch(query), withoutPreparation, ...(query.kind ? [kindMatch(query.kind)] : []), ...(query.before ? [{ _id: { $lt: new ObjectId(query.before) } }] : [])] } },
     ...areaStages(query.area), { $sort: { _id: -1 } }, { $limit: limit + 1 },
-    { $project: { at: 1, actorId: 1, actorName: 1, storeAccount: 1, method: 1, route: 1, action: 1, area: 1, outcome: 1, targetId: 1, targetIds: 1, items: 1, changes: 1, changed: 1 } }], queryOptions).toArray();
+    { $project: { at: 1, actorId: 1, actorName: 1, storeAccount: 1, method: 1, route: 1, action: 1, area: 1, outcome: 1, targetId: 1, targetIds: 1, items: 1, live: 1, changes: 1, changed: 1 } }], queryOptions).toArray();
   const shown = docs.slice(0, limit), names = await resolveNames(db, shown);
   const items = shown.map(doc => {
-    const group = groupOf(doc), changes = Array.isArray(doc.changes) ? doc.changes : [], key = workKey(doc.method, doc.route);
+    const group = groupOf(doc), key = workKey(doc.method, doc.route), direction = doc.outcome === 'done' ? visibilityOf(key, doc) : null;
+    // Which way a product was switched is said in the action, not repeated as two fields.
+    const switched = direction ? ['disabled', 'published'] : [], changes = (Array.isArray(doc.changes) ? doc.changes : []).filter(change => !switched.includes(change.field));
     const named = (field: string, value: unknown) => field === 'category' && typeof value === 'string' ? names.get(value)?.label ?? value : value;
     const refused = doc.outcome === 'refused' && String(doc.action).endsWith(' (refused)');
     return { id: String(doc._id), at: doc.at.toISOString(), actorId: String(doc.actorId), actorName: doc.actorName, storeAccount: doc.storeAccount === true,
-      action: refused ? String(doc.action).replace(/ \(refused\)$/, '') : actionText(String(doc.action), key, doc.area), area: doc.area, outcome: doc.outcome,
+      action: refused ? String(doc.action).replace(/ \(refused\)$/, '') : direction ?? actionText(String(doc.action), key, doc.area), area: doc.area, outcome: doc.outcome,
       targets: group ? targetsOf(doc).map(id => ({ type: targetTypes[group], id, label: names.get(id)?.label ?? null, open: names.get(id)?.open ?? false })) : [],
       productCount: Array.isArray(doc.targetIds) ? doc.targetIds.length : typeof doc.items === 'number' ? doc.items : null,
       changes: changes.map(change => ({ field: change.field, from: named(change.field, change.from), to: named(change.field, change.to) })),
-      changedFields: Array.isArray(doc.changed) ? doc.changed.filter((field: string) => !changes.some(change => change.field === field)) : null };
+      changedFields: Array.isArray(doc.changed) ? doc.changed.filter((field: string) => !switched.includes(field) && !changes.some(change => change.field === field)) : null };
   });
   return activityEntriesSchema.parse({ items, next: docs.length > limit ? String(shown.at(-1)!._id) : null });
 }

@@ -84,7 +84,7 @@ const object = (value: unknown): Fields => value && typeof value === 'object' &&
 /** Whether the answer of this request says which products it changed, so it is worth reading. */
 export const reportsResult = (key: string) => key === 'POST /products' || productWork[key]?.bulk === true;
 /** Which products a request really changed, taken from its answer: identifiers and counts only, nothing else is kept. */
-export function resultOf(key: string, body: unknown, answer: unknown): { targetId?: string; targetIds?: string[]; items?: number; dryRun?: true } {
+export function resultOf(key: string, body: unknown, answer: unknown): { targetId?: string; targetIds?: string[]; items?: number; dryRun?: true; live?: boolean } {
   const reply = object(answer), input = object(body);
   if (key === 'POST /products') { const [created] = ids([object(reply.product)._id]); return created ? { targetId: created } : {}; }
   if (key === 'POST /batch') return { items: whole(reply.count) };
@@ -99,5 +99,6 @@ export function resultOf(key: string, body: unknown, answer: unknown): { targetI
   }
   if (reply.dryRun === true) return { dryRun: true };
   if (!Array.isArray(reply.results)) return {};
-  return { targetIds: ids(reply.results.filter(item => object(item).changed === true).map(item => object(item).id)) };
+  return { targetIds: ids(reply.results.filter(item => object(item).changed === true).map(item => object(item).id)),
+    ...(key === 'POST /products/visibility' && typeof input.live === 'boolean' ? { live: input.live } : {}) };
 }

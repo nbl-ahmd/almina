@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { ClipboardDocumentListIcon } from '@heroicons/react/24/outline';
-import { activityAreas, uaeDay, type ActivityCounts, type ActivityEntries, type ActivityEntry, type ActivityKind, type ActivitySummary, type StaffActivityPage } from '@almina/contracts';
+import { activityAreas, uaeDay, type ActivityCounts, type ActivityEntries, type ActivityEntry, type ActivityKind, type ActivityProducts, type ActivitySummary, type StaffActivityPage } from '@almina/contracts';
 import { AdminError, adminRead, adminReadIfServed } from '../../lib/server/admin/gateway';
-import { activityCsv, activityHref, activityParams, activityPeriods, areaLabels, longDay, otherChanges, recordedDays, uaeTime, type ActivityView as View } from '../../lib/admin/activity';
+import { activityCsv, activityHref, activityParams, activityPeriods, areaLabels, longDay, otherChanges, productParams, productStates, recordedDays, uaeTime, type ActivityView as View } from '../../lib/admin/activity';
 import { editorHref } from '../../lib/admin/catalogue-links';
 import Link, { AdminSearchForm } from './link';
 import { ActivityView } from './activity-view';
-import { ActivityChart, DownloadCsv, ScrollToChanges } from './activity-tools';
+import { ActivityChart, DownloadCsv, DownloadProducts, ScrollToList } from './activity-tools';
 import { ReloadReport } from './dashboard-charts';
 import { inputClass, labelClass, selectClass } from './shadcn/styles';
 import { Badge, Callout, Card, EmptyState, FilterChips, StatTile, buttonVariants, cn } from './ui';
@@ -18,9 +18,11 @@ const kindLabels: Record<ActivityKind, string> = { added: 'Added', edited: 'Edit
 /** Reads both halves of the page together. A failed half is reported in its place, so the other stays usable. */
 export async function ActivityInsights({ view }: { view: View }) {
   const failed = (error: unknown) => { if (error instanceof AdminError) return error; throw error; };
-  const [summary, entries] = await Promise.all([
+  const productArea = !view.area || view.area === 'products';
+  const [summary, entries, products] = await Promise.all([
     adminReadIfServed('activity/summary', activityParams(view)).then(value => value as ActivitySummary | undefined).catch(failed),
     adminReadIfServed('activity/entries', activityParams(view, true)).then(value => value as ActivityEntries | undefined).catch(failed),
+    productArea ? adminReadIfServed('activity/products', productParams(view)).then(value => value as ActivityProducts | undefined).catch(failed) : undefined,
   ]);
   // The website can go live minutes before the API. Until then the earlier page answers.
   if (summary === undefined || entries === undefined) {
@@ -33,6 +35,7 @@ export async function ActivityInsights({ view }: { view: View }) {
   return <>
     <Filters view={view} staff={good?.staff ?? []} />
     {good ? <Summary view={view} summary={good} /> : <Callout role="alert" tone="danger"><p>The counts could not be loaded. No activity was lost.</p><ReloadReport /></Callout>}
+    {products instanceof AdminError ? <Callout role="alert" tone="danger"><p>The product list could not be loaded. No activity was lost.</p><ReloadReport /></Callout> : products ? <Products view={view} products={products} staff={good?.staff ?? []} /> : null}
     {entries instanceof AdminError ? <Callout role="alert" tone="danger"><p>The list of changes could not be loaded. No activity was lost.</p><ReloadReport /></Callout> : <Entries view={view} entries={entries} staff={good?.staff ?? []} />}
   </>;
 }
@@ -68,30 +71,31 @@ function Filters({ view, staff }: { view: View; staff: ActivitySummary['staff'] 
 
 function Summary({ view, summary }: { view: View; summary: ActivitySummary }) {
   const { totals } = summary, days = recordedDays(summary), oneDay = view.from === view.to, since = summary.recordedSince ? uaeDay(new Date(summary.recordedSince)) : null;
-  const other = otherChanges(totals), idle = view.actor || view.area ? [] : summary.staff.filter(person => !summary.people.some(row => row.id === person.id && row.counts.changes));
+  const other = otherChanges(totals), live = totals.live, idle = view.actor || view.area ? [] : summary.staff.filter(person => !summary.people.some(row => row.id === person.id && (row.counts.changes || row.counts.live || row.counts.added)));
   const range = oneDay ? longDay(view.from) : `${longDay(view.from)} to ${longDay(view.to)}`, who = view.actor ? summary.staff.find(person => person.id === view.actor)?.name ?? 'Chosen person' : 'All staff';
   const download = summary.people.length ? <DownloadCsv csv={activityCsv(summary)} name={`staff-activity-${view.from}-to-${view.to}.csv`} /> : undefined;
   return <>
     <div className="mb-3 text-[13px] text-mute" role="status"><strong className="font-semibold text-ink">{who}</strong> · {range}, UAE time{view.area ? ` · ${areaLabels[view.area]} only` : ''}</div>
-    {!since || since > view.to ? <Callout><p>{since ? `No records exist for this period. Recording started on ${longDay(since)}, so this does not mean that nobody worked.` : 'Nothing has been recorded yet. Changes made by staff will appear here.'}</p></Callout> : <>
-    {since > view.from ? <Callout><p>Recording started on {longDay(since)}, so this period is only counted from that day.</p></Callout> : null}
+    {(!since || since > view.to) && !days.length ? <Callout><p>{since ? `No records exist for this period. Recording started on ${longDay(since)}, so this does not mean that nobody worked.` : 'Nothing has been recorded yet. Changes made by staff will appear here.'}</p></Callout> : <>
+    {since && since > view.from ? <Callout><p>{totals.live === undefined ? `Recording started on ${longDay(since)}, so this period is only counted from that day.`
+      : `Edits, photos, orders and other work are only recorded from ${longDay(since)}. Products added and made live are known from before that too.`}</p></Callout> : null}
     <ul className="m-0 mb-4 grid list-none grid-cols-2 gap-3 p-0 sm:gap-4 xl:grid-cols-4 max-sm:[&_a]:px-4">
-      <StatTile href={activityHref(view, { kind: 'added' }, '#changes')} label="Products added" count={totals.added} meta={totals.imported ? `Plus ${number(totals.imported)} from import files` : 'New products entered one by one'} />
+      {live === undefined ? null : <StatTile href={activityHref(view, { show: 'live' }, '#products')} label="Products made live" count={live} meta={live && totals.liveNow !== live ? `${number(totals.liveNow ?? 0)} of them still live` : 'On sale for the first time'} />}
+      <StatTile href={activityHref(view, { kind: 'added' }, '#changes')} label="Products added" count={totals.added} meta={totals.imported ? `Plus ${number(totals.imported)} from import files` : totals.waiting ? `${number(totals.waiting)} not live yet` : 'New products entered one by one'} />
+      <StatTile href={activityHref(view, { kind: 'photos' }, '#changes')} label="Photos added" count={totals.photos} meta="Different products" />
       <StatTile href={activityHref(view, { kind: 'edited' }, '#changes')} label="Products edited" count={totals.edited} meta={`Different products, saved ${times(totals.editSaves, 'time')}`} />
-      <StatTile href={activityHref(view, { kind: 'removed' }, '#changes')} label="Products removed" count={totals.removed} meta="Taken off the shop and archived" />
-      <StatTile href={activityHref(view, { kind: 'orders' }, '#changes')} label="Orders handled" count={totals.orders} meta={`Different orders, ${times(totals.orderSteps, 'step')}`} />
     </ul>
     <dl className="mb-4 grid grid-cols-2 gap-x-6 gap-y-3 rounded-xl bg-surface p-5 text-[13px] shadow-card md:grid-cols-3 xl:grid-cols-6">
-      {([['Different products', `${totals.unlinkedAdds || totals.uncountedBulk ? 'At least ' : ''}${number(totals.products)}`, 'touched in any way'], ['Product saves', number(totals.productSaves), 'every save, photo set and show or hide'],
-        ['Photos changed', number(totals.photos), 'different products'], ['Shown or hidden', number(totals.visibility), 'different products'],
-        ['Other work', number(other.total), other.detail || 'categories, banners, settings'], ['Refused attempts', number(totals.refused), `${times(totals.signIns, 'sign-in')} recorded`]] as const).map(([label, value, note]) => <div key={label} className="min-w-0">
+      {([...(live === undefined ? [] : [['Not live yet', number(totals.waiting ?? 0), 'added, still a draft'], ['Put back on sale', number(totals.liveAgain ?? 0), 'live before, not counted again']]), ['Products removed', number(totals.removed), 'archived'],
+        ['Orders handled', number(totals.orders), times(totals.orderSteps, 'step')], ['Other work', number(other.total), other.detail || 'categories, banners, settings'],
+        ['Refused attempts', number(totals.refused), `${times(totals.signIns, 'sign-in')} recorded`]] as [string, string, string][]).map(([label, value, note]) => <div key={label} className="min-w-0">
         <dt className="text-mute">{label}</dt><dd className="m-0 text-lg font-semibold tabular-nums text-ink">{value}</dd><dd className="m-0 text-xs text-mute">{note}</dd></div>)}
     </dl>
-    {!oneDay && days.length > 1 && totals.changes ? <Card title="Work per day"><ActivityChart points={days.map(day => ({ label: longDay(day.day).split(' ').slice(1, 3).join(' '), full: longDay(day.day), added: day.counts.added, edited: day.counts.edited, changes: day.counts.changes }))} /></Card> : null}
+    {!oneDay && days.length > 1 && (totals.changes || live || totals.added) ? <Card title="Work per day"><ActivityChart points={days.map(day => ({ label: longDay(day.day).split(' ').slice(1, 3).join(' '), full: longDay(day.day), live: day.counts.live ?? null, added: day.counts.added, edited: day.counts.edited, changes: day.counts.changes }))} /></Card> : null}
     <Card flush title="By staff member" description={oneDay ? 'What each person did on this day. Select a number to see the changes behind it.' : 'Totals for the whole period. A product edited on several days is counted once here.'}
       aside={oneDay ? download : undefined}>
-      {summary.people.length ? <CountTable caption={`Work by staff member, ${range}`} first="Staff member" last={oneDay ? 'Active' : 'Last active'}>
-        <tbody className="max-lg:block">{summary.people.map(person => <CountRow key={person.id} counts={person.counts} href={kind => activityHref(view, { actor: person.id, kind }, '#changes')}
+      {summary.people.length ? <CountTable live={live !== undefined} caption={`Work by staff member, ${range}`} first="Staff member" last={oneDay ? 'Active' : 'Last active'}>
+        <tbody className="max-lg:block">{summary.people.map(person => <CountRow key={person.id} counts={person.counts} open={{ actor: person.id }} view={view}
           last={oneDay ? `${uaeTime(person.firstAt)} to ${uaeTime(person.lastAt)}` : <>{longDay(uaeDay(new Date(person.lastAt)))}<small className="block text-xs text-mute">worked on {times(person.activeDays, 'day')}</small></>} lastLabel={oneDay ? 'Active' : 'Last active'}>
           <Link href={activityHref(view, { actor: person.id })} className="font-semibold text-ink underline underline-offset-2">{person.name}</Link>{person.storeAccount ? <small className="block text-xs font-normal text-mute">Store account, shared login</small> : null}</CountRow>)}</tbody>
       </CountTable> : <EmptyState icon={<ClipboardDocumentListIcon />} title="No work recorded">Nobody made a change that matches this period and these filters. Try a longer period.</EmptyState>}
@@ -104,11 +108,11 @@ function Summary({ view, summary }: { view: View; summary: ActivitySummary }) {
 
 function DayByDay({ view, days, download }: { view: View; days: ActivitySummary['days']; download: ReactNode }) {
   const worked = days.filter(day => day.people.length).reverse(), first = worked.slice(0, 7), rest = worked.slice(7);
-  const table = (rows: typeof worked, caption: string) => <CountTable caption={caption} first="Staff member" last="Active">{rows.map(day => <tbody key={day.day} className="border-t border-line max-lg:block">
+  const table = (rows: typeof worked, caption: string) => <CountTable live={worked.some(day => day.counts.live !== undefined)} caption={caption} first="Staff member" last="Active">{rows.map(day => <tbody key={day.day} className="border-t border-line max-lg:block">
     <tr className="bg-soft max-lg:block"><th scope="rowgroup" colSpan={11} className="px-5 py-2.5 text-left text-[13px] font-semibold max-lg:block">
       <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><span>{longDay(day.day)}</span>
-        <span className="font-normal text-mute">{day.counts.added} added · {day.counts.edited} edited · {times(day.counts.changes, 'change')} <Link href={activityHref(view, { day: day.day })} className="ml-2 inline-flex items-center text-ink underline underline-offset-2 max-md:min-h-11">Open day<span className="sr-only"> {longDay(day.day)}</span></Link></span></span></th></tr>
-    {day.people.map(person => <CountRow key={person.id} counts={person.counts} href={kind => activityHref(view, { day: day.day, actor: person.id, kind }, '#changes')} last={`${uaeTime(person.firstAt)} to ${uaeTime(person.lastAt)}`} lastLabel="Active">
+        <span className="font-normal text-mute">{day.counts.live === undefined ? null : <><strong className="font-semibold text-ink">{number(day.counts.live)} made live</strong> · </>}{day.counts.added} added · {day.counts.edited} edited · {times(day.counts.changes, 'change')} <Link href={activityHref(view, { day: day.day })} className="ml-2 inline-flex items-center text-ink underline underline-offset-2 max-md:min-h-11">Open day<span className="sr-only"> {longDay(day.day)}</span></Link></span></span></th></tr>
+    {day.people.map(person => <CountRow key={person.id} counts={person.counts} open={{ day: day.day, actor: person.id }} view={view} last={`${uaeTime(person.firstAt)} to ${uaeTime(person.lastAt)}`} lastLabel="Active">
       <Link href={activityHref(view, { day: day.day, actor: person.id })} className="font-medium text-ink underline underline-offset-2">{person.name}</Link></CountRow>)}</tbody>)}</CountTable>;
   return <Card flush title="Day by day" description="Each person's work on each day, newest first. Days without any recorded work are left out." aside={download}>
     {table(first, 'Work per day and staff member')}
@@ -116,37 +120,41 @@ function DayByDay({ view, days, download }: { view: View; days: ActivitySummary[
   </Card>;
 }
 
-const columns = ['Added', 'Edited', 'Photos', 'Shown or hidden', 'Removed', 'Different products', 'Product saves', 'Orders', 'Other work'] as const;
-function CountTable({ caption, first, last, children }: { caption: string; first: string; last: string; children: ReactNode }) {
+const columns = ['Made live', 'Added', 'Not live yet', 'Photos', 'Edited', 'Removed', 'Product saves', 'Orders', 'Other work'], liveColumns = ['Made live', 'Not live yet'];
+function CountTable({ live, caption, first, last, children }: { live: boolean; caption: string; first: string; last: string; children: ReactNode }) {
   return <div className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-ink" tabIndex={0} role="region" aria-label={caption}><table className="w-full border-collapse text-[13px] max-lg:block"><caption className="sr-only">{caption}</caption>
-    <thead className="max-lg:hidden"><tr className="bg-soft text-xs text-mute"><th scope="col" className="px-5 py-3 text-left font-semibold">{first}</th>{columns.map(label => <th key={label} scope="col" className="break-normal px-2.5 py-3 text-right font-semibold [overflow-wrap:normal]">{label}</th>)}<th scope="col" className="px-5 py-3 text-right font-semibold">{last}</th></tr></thead>
+    <thead className="max-lg:hidden"><tr className="bg-soft text-xs text-mute"><th scope="col" className="px-5 py-3 text-left font-semibold">{first}</th>{columns.filter(label => live || !liveColumns.includes(label)).map(label => <th key={label} scope="col" className="break-normal px-2.5 py-3 text-right font-semibold [overflow-wrap:normal]">{label}</th>)}<th scope="col" className="px-5 py-3 text-right font-semibold">{last}</th></tr></thead>
     {children}</table></div>;
 }
 /** One person's counts: a table row, and below 1024px a card that names each number and leaves out the zeros. */
-function CountRow({ counts, href, last, lastLabel, children }: { counts: ActivityCounts; href: (kind: ActivityKind) => string; last: ReactNode; lastLabel: string; children: ReactNode }) {
-  const other = otherChanges(counts);
-  const cells: [label: string, value: number, note: string | null, kind: ActivityKind | null][] = [
-    ['Added', counts.added, counts.imported ? `+${number(counts.imported)} imported` : null, 'added'], ['Edited', counts.edited, counts.editSaves ? `saved ${times(counts.editSaves, 'time')}` : null, 'edited'],
-    ['Photos', counts.photos, null, 'photos'], ['Shown or hidden', counts.visibility, null, 'visibility'], ['Removed', counts.removed, null, 'removed'], ['Different products', counts.products, null, null], ['Product saves', counts.productSaves, null, null],
-    ['Orders', counts.orders, counts.orderSteps ? times(counts.orderSteps, 'step') : null, 'orders'], ['Other work', other.total, other.detail || null, null]];
+function CountRow({ counts, view, open, last, lastLabel, children }: { counts: ActivityCounts; view: View; open: { day?: string; actor: string }; last: ReactNode; lastLabel: string; children: ReactNode }) {
+  const other = otherChanges(counts), changes = (kind: ActivityKind) => activityHref(view, { ...open, kind }, '#changes'), list = (show: 'live' | 'waiting') => activityHref(view, { ...open, show }, '#products');
+  const live = counts.live ?? 0, gone = live - (counts.liveNow ?? live);
+  const cells: [label: string, value: number, note: string | null, href: string | null][] = [
+    ...(counts.live === undefined ? [] : [['Made live', live, gone ? `${number(gone)} no longer live` : null, list('live')] as [string, number, string | null, string]]),
+    ['Added', counts.added, counts.imported ? `+${number(counts.imported)} imported` : null, changes('added')],
+    ...(counts.waiting === undefined ? [] : [['Not live yet', counts.waiting, null, list('waiting')] as [string, number, null, string]]),
+    ['Photos', counts.photos, null, changes('photos')], ['Edited', counts.edited, counts.editSaves ? `saved ${times(counts.editSaves, 'time')}` : null, changes('edited')], ['Removed', counts.removed, null, changes('removed')], ['Product saves', counts.productSaves, null, null],
+    ['Orders', counts.orders, counts.orderSteps ? times(counts.orderSteps, 'step') : null, changes('orders')], ['Other work', other.total, other.detail || null, null]];
   // On a phone each number is a small tile, and the whole tile is the link.
   const cell = 'max-lg:relative max-lg:p-0 max-lg:text-left max-lg:before:block max-lg:before:text-xs max-lg:before:text-mute max-lg:before:content-[attr(data-label)]';
   return <tr className="border-t border-line align-top max-lg:grid max-lg:grid-cols-2 max-lg:gap-x-4 max-lg:gap-y-3 max-lg:px-5 max-lg:py-4 sm:max-lg:grid-cols-4">
     <th scope="row" className="px-5 py-3 text-left font-normal max-lg:col-span-full max-lg:p-0 max-lg:text-sm">{children}</th>
-    {cells.map(([label, value, note, kind]) => <td key={label} data-label={label} className={cn('px-2.5 py-3 text-right tabular-nums max-lg:min-h-11', cell, !value && !note && 'max-lg:hidden')}>
-      {value && kind ? <Link href={href(kind)} className="font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink max-lg:text-base max-lg:after:absolute max-lg:after:inset-0">{number(value)}<span className="sr-only"> {label.toLowerCase()}, show the changes</span></Link> : <span className={cn(value ? 'text-ink' : 'text-faint', 'max-lg:text-base')}>{number(value)}</span>}
+    {cells.map(([label, value, note, href]) => <td key={label} data-label={label} className={cn('px-2.5 py-3 text-right tabular-nums max-lg:min-h-11', cell, !value && !note && 'max-lg:hidden')}>
+      {value && href ? <Link href={href} className="font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink max-lg:text-base max-lg:after:absolute max-lg:after:inset-0">{number(value)}<span className="sr-only"> {label.toLowerCase()}, show the details</span></Link> : <span className={cn(value ? 'text-ink' : 'text-faint', 'max-lg:text-base')}>{number(value)}</span>}
       {note ? <small className={cn('block text-[11px] leading-4 text-mute', label !== 'Other work' && 'whitespace-nowrap')}>{note}</small> : null}</td>)}
     <td data-label={lastLabel} className={cn('whitespace-nowrap px-5 py-3 text-right tabular-nums max-lg:col-span-full', cell)}>{last}</td></tr>;
 }
 
 function Notes({ totals }: { totals: ActivityCounts }) {
-  const gaps = [totals.unlinkedAdds ? `${times(totals.unlinkedAdds, 'added product was', 'added products were')} recorded without saying which product it was. They are in “added”, but not in “different products”, and their entries have no product link.` : null,
-    totals.uncountedBulk ? `${times(totals.uncountedBulk, 'bulk change or import was', 'bulk changes or imports were')} recorded without the number of products, so those products are missing from the counts.` : null].filter(Boolean);
+  const gaps = [totals.unlinkedAdds ? `${times(totals.unlinkedAdds, 'added product was', 'added products were')} logged without saying which product it was. They are counted, but their entries under Changes have no product link.` : null,
+    totals.uncountedBulk ? `${times(totals.uncountedBulk, 'bulk change or import was', 'bulk changes or imports were')} recorded without the number of products, so those products are missing from edited, photos and imports. Added and made live are not affected.` : null].filter(Boolean);
   return <details className="group mb-4 rounded-xl bg-surface shadow-card" open={gaps.length > 0}><summary className="flex min-h-11 cursor-pointer items-center px-5 text-[13px] font-semibold text-ink">How these numbers are counted</summary>
     <ul className="m-0 grid gap-1.5 px-5 pb-5 pl-9 text-[13px] leading-5 text-mute">
       {gaps.map(text => <li key={text} className="text-warn">{text}</li>)}
-      <li>Added, edited, photos, shown or hidden and removed count different products. Saving one product five times is one edited product, saved five times.</li>
-      <li>Adding a product with photos and publishing it is one added product. It also counts under photos and shown or hidden, but not under edited.</li>
+      {totals.live === undefined ? null : <><li><strong className="font-semibold text-ink">Made live</strong> counts a product once, the first time it is ever on sale, for the person who put it live. Hiding it and showing it again never adds to the number.</li>
+      <li>A product saved as a draft counts as added, and as made live on the day someone publishes it. If one person adds it and another publishes it, each gets their own count.</li></>}
+      <li>Edited, photos and removed count different products. Saving one product five times is one edited product, saved five times. Adding a product is not an edit.</li>
       <li>One press of Save can record up to three product saves: the details, the photos and the visibility.</li>
       <li>Days run from midnight to midnight in the UAE. Opening pages, previews and checks of import files are not counted.</li>
       <li>Refused attempts include only those that reached the server. The website stops most of them earlier, and those are not recorded. Changes that failed because of a mistake in the form are not recorded either.</li>
@@ -176,9 +184,27 @@ function Targets({ entry }: { entry: ActivityEntry }) {
     return <span key={target.id}>{index ? ', ' : ''}{href ? <Link href={href} className="font-medium text-ink underline underline-offset-2">{label}</Link> : <span className="text-ink-2">{label}{target.type === 'product' ? ' (removed)' : ''}</span>}</span>;
   })}{more > 0 && entry.targets.length > 1 ? ` and ${number(more)} more` : ''}</p>;
 }
+const stateTone = { live: 'success', hidden: 'neutral', removed: 'danger' } as const;
+function Products({ view, products, staff }: { view: View; products: ActivityProducts; staff: ActivitySummary['staff'] }) {
+  const who = staff.find(person => person.id === view.actor)?.name, live = view.show === 'live', name = `products-${live ? 'made-live' : 'not-live-yet'}-${view.from}-to-${view.to}.csv`;
+  const step = (label: string, value: ActivityProducts['items'][number]['live']) => <div className="min-w-0 text-[13px]"><span className="text-mute">{label} </span>{value ? <><span className="text-ink">{value.by ?? 'not known'}</span>
+    <time dateTime={value.at} className="block text-xs text-mute">{longDay(uaeDay(new Date(value.at)))}, {uaeTime(value.at)}</time></> : <span className="text-mute">{label === 'Added by' ? 'not known' : 'nobody yet'}</span>}</div>;
+  return <div id="products" className="scroll-mt-24"><ScrollToList id="products" /><Card flush title={who ? `Products by ${who}` : 'Products'} description={live ? 'Every product that went on sale for the first time in this period, newest first.' : 'Products added in this period that nobody has put live.'}
+    aside={products.total ? <DownloadProducts query={String(productParams(view, 5000))} name={name} /> : undefined}>
+    <div className="px-5"><FilterChips label="Product list" items={[{ label: `Made live (${number(products.live)})`, href: activityHref(view, { show: 'live' }, '#products'), active: live }, { label: `Not live yet (${number(products.waiting)})`, href: activityHref(view, { show: 'waiting' }, '#products'), active: !live }]} /></div>
+    {products.items.length ? <ul className="m-0 list-none border-t border-line p-0">{products.items.map(item => <li key={item.id} className="grid gap-x-4 gap-y-2 border-b border-line px-5 py-3 last:border-0 max-md:grid-cols-2 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_5.5rem]">
+      <div className="min-w-0 text-[13px] max-md:col-span-2">{item.state === 'removed' ? <span className="break-words text-ink-2">{item.name ?? 'Name not available'}</span> : <Link href={editorHref(item.id)} className="break-words font-medium text-ink underline underline-offset-2">{item.name ?? 'Name not available'}</Link>}
+        <span className="block text-xs text-mute">{item.code}{item.imported ? ' · from an import file' : ''}</span></div>
+      {live ? step('Made live by', item.live) : step('Added by', item.added)}{live ? item.imported ? <div className="text-[13px] text-mute">Imported</div> : step('Added by', item.added) : <span className="max-md:hidden" />}
+      <div className="md:text-right"><Badge tone={stateTone[item.state]}>{productStates[item.state]}</Badge></div></li>)}</ul>
+      : <EmptyState icon={<ClipboardDocumentListIcon />} title={live ? 'No products went live' : 'Nothing is waiting'}>{live ? 'No product went on sale for the first time in this period.' : 'Every product added in this period is live or was removed.'}</EmptyState>}
+    {products.total > products.items.length ? <p className="m-0 flex flex-wrap items-center gap-3 border-t border-line p-4 text-[13px] text-mute">Showing the newest {number(products.items.length)} of {number(products.total)}.
+      {view.more ? ' The download holds all of them.' : <Link href={activityHref(view, { more: true }, '#products')} className={buttonVariants({ variant: 'outline' })}>Show more</Link>}</p> : null}
+  </Card></div>;
+}
 function Entries({ view, entries, staff }: { view: View; entries: ActivityEntries; staff: ActivitySummary['staff'] }) {
   const groups = Map.groupBy(entries.items, entry => uaeDay(new Date(entry.at))), who = staff.find(person => person.id === view.actor)?.name;
-  return <div id="changes" className="scroll-mt-24"><ScrollToChanges /><Card flush title={who ? `Changes by ${who}` : 'Changes'} description="Every recorded change, newest first, in UAE time.">
+  return <div id="changes" className="scroll-mt-24"><ScrollToList id="changes" /><Card flush title={who ? `Changes by ${who}` : 'Changes'} description="Every recorded change, newest first, in UAE time.">
     <div className="px-5"><FilterChips label="Kind of change" items={[{ label: 'All', href: activityHref(view, { kind: undefined }, '#changes'), active: !view.kind }, ...(Object.keys(kindLabels) as ActivityKind[]).map(kind => ({ label: kindLabels[kind], href: activityHref(view, { kind }, '#changes'), active: view.kind === kind }))]} /></div>
     {groups.size ? [...groups].map(([day, items]) => <section key={day} aria-label={longDay(day)}>
       <h3 className="m-0 border-y border-line bg-soft px-5 py-2 text-[13px] font-semibold text-ink">{longDay(day)}</h3>

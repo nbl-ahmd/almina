@@ -1,7 +1,8 @@
 import { readTaxIssuers, saveTaxIssuers, vatReceipt, receiptForClient, receiptTokenOrder } from '../modules/orders/vat-receipts.js';
 import { readReviewRequestSettings, saveReviewRequestSettings, stopReviewRequests } from '../modules/growth/review-requests.js';
-import { reviewRequestSettingsSchema, taxIssuersSchema, vatReceiptSchema, staffActivityPageSchema, activitySummarySchema, activityEntriesSchema } from '@almina/contracts';
+import { reviewRequestSettingsSchema, taxIssuersSchema, vatReceiptSchema, staffActivityPageSchema, activitySummarySchema, activityEntriesSchema, activityProductsSchema } from '@almina/contracts';
 import { readStaffActivity } from '../modules/audit/activity.js';
+import { readActivityProducts } from '../modules/audit/live.js';
 import { readActivityEntries, readActivitySummary } from '../modules/audit/summary.js';
 import { isOwner, assertOwnerWhenConfigured } from '../modules/auth/owners.js';
 import { customerOrderFilter } from '../modules/growth/ownership.js';
@@ -125,6 +126,10 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
   read('/admin/activity/entries', async (req, res) => {
     await owner(req);
     send(res, activityEntriesSchema, await readActivityEntries(await getDb(), req.query));
+  });
+  read('/admin/activity/products', async (req, res) => {
+    await owner(req);
+    send(res, activityProductsSchema, await readActivityProducts(await getDb(), req.query));
   });
   read('/admin/operations', async (req, res) => {
     await identity(req, true); validate(emptyQuerySchema, req.query);
