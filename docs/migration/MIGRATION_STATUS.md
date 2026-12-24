@@ -1,4 +1,9 @@
-## 2026-12-24 — Storefront visuals and Arabic, phase 4 (not yet deployed)
+## 2026-12-24 — Admin dashboard, website, products and banners, phase 5 (not yet deployed)
+
+Admin screens only: correct staff order totals, working charts and dropdowns, no sideways scrolling, tabs that load when opened,
+campaign times in UAE time. No API, database, price, stock or URL change. Details: `STOREFRONT_POLISH_2026-12-23.md`, phase 5.
+
+## 2026-12-24 — Storefront visuals and Arabic, phase 4 (live, `4fd9f832`)
 
 Policies and information pages are available in Arabic, Arabic type is easier to read, and brands have an A to Z index. Website
 only: no API, database, price, stock or URL change. Details: `STOREFRONT_POLISH_2026-12-23.md`, phase 4.

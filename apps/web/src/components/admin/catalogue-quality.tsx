@@ -37,7 +37,7 @@ function Coverage({ report, query }: { report: QualityReport; query: Pick<Enrich
         <span className="flex items-baseline justify-between gap-3 text-[13px]"><span className="font-medium">{catalogueGapLabels[gap]}</span><span className="tabular-nums text-mute"><strong className="text-ink">{share}%</strong> · {number(have)} of {number(scope.total)}</span></span>
         <span className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true"><span className={cn('block h-full rounded-full', share >= 90 ? 'bg-ok' : share >= 50 ? 'bg-ink' : 'bg-warn')} style={{ width: `${share}%` }} /></span>
         {missing ? <span className="flex flex-wrap gap-x-3 text-xs">
-          <Link href={queueHref({ ...query, gap })}>{number(missing)} to fix, by priority</Link>
+          <Link href={queueHref({ ...query, gap })} className="text-ink underline underline-offset-2">{number(missing)} to fix, by priority</Link>
           {filter ? <Link href={listHref({ view: listView[query.scope], filter })} className="text-mute">Open in Products</Link> : null}
         </span> : <span className="text-xs text-ok">Complete</span>}
       </li>;
@@ -67,13 +67,13 @@ function Identifiers({ report }: { report: QualityReport }) {
   return <Card title="Barcodes and identifiers" icon={<QrCodeIcon className="size-4" />}>
     <ul className="m-0 mb-4 grid list-none gap-2 p-0 text-[13px] sm:grid-cols-3">
       <li className="rounded-lg bg-soft p-3"><strong className="block text-xl tabular-nums">{number(identifiers.barcodeGtinCandidates)}</strong>barcodes can be confirmed as GTINs
-        {identifiers.barcodeGtinCandidates ? <Link className="block text-xs" href={queueHref({ scope: 'all', gap: 'gtin' })}>Review them</Link> : null}</li>
+        {identifiers.barcodeGtinCandidates ? <Link className="block text-xs text-ink underline underline-offset-2" href={queueHref({ scope: 'all', gap: 'gtin' })}>Review them</Link> : null}</li>
       <li className="rounded-lg bg-soft p-3"><strong className="block text-xl tabular-nums">{number(identifiers.restrictedBarcodes)}</strong>in-store or coupon codes<span className="block text-xs text-mute">Valid barcodes, never a GTIN</span></li>
       <li className="rounded-lg bg-soft p-3"><strong className="block text-xl tabular-nums">{number(identifiers.nonGtinBarcodes)}</strong>barcodes that are not GTINs<span className="block text-xs text-mute">Internal codes, or a typo in the digits</span></li>
     </ul>
     <h3 className="mb-2 mt-0 text-[13px] font-semibold">Products sharing a barcode or GTIN ({number(identifiers.duplicateGroupTotal)})</h3>
     {identifiers.duplicateGroups.length ? <ul className="m-0 grid list-none gap-1.5 p-0 text-[13px]">{identifiers.duplicateGroups.slice(0, 12).map(group => <li key={group.code} className="rounded-lg bg-soft px-3 py-2">
-      <Link href={listHref({ q: group.code })} className="font-medium tabular-nums">{group.code}</Link>: {group.products.map((product, index) => <span key={product._id}>{index ? ', ' : ''}<Link href={editorHref(product._id)}>{product.productId || product.name}</Link></span>)}
+      <Link href={listHref({ q: group.code })} className="font-medium tabular-nums text-ink underline underline-offset-2">{group.code}</Link>: {group.products.map((product, index) => <span key={product._id}>{index ? ', ' : ''}<Link href={editorHref(product._id)} className="text-ink underline underline-offset-2">{product.productId || product.name}</Link></span>)}
     </li>)}</ul> : <p className="m-0 text-[13px] text-mute">No two products share a code.</p>}
     {identifiers.duplicateGroupTotal > 12 ? <p className="mb-0 mt-2 text-xs text-mute">Showing 12 of {number(identifiers.duplicateGroupTotal)}. Search Products by code to see the rest.</p> : null}
   </Card>;
@@ -86,7 +86,7 @@ export function CatalogueQualityPage({ report, queue, query }: { report: Quality
       actions={<a className={buttonVariants({ variant: 'outline' })} href={exportHref} download="catalogue-enrichment.csv"><ArrowDownTrayIcon className="size-4" aria-hidden="true" />Download enrichment sheet</a>} />
     {report?.unreadableLiveTotal ? <Note tone="danger" icon={<ExclamationTriangleIcon />}>
       <p><strong>{number(report.unreadableLiveTotal)} live {report.unreadableLiveTotal === 1 ? 'product cannot' : 'products cannot'} be shown to customers.</strong> A stored value (often an invalid GTIN or an over-long field) fails validation, so the product page returns “not found”. Open each one and save it again with the value corrected:{' '}
-        {report.unreadableLive.slice(0, 10).map((product, index) => <span key={product._id}>{index ? ', ' : ''}<Link href={editorHref(product._id)}>{product.productId || product.name}</Link></span>)}{report.unreadableLiveTotal > 10 ? ' …' : ''}</p></Note> : null}
+        {report.unreadableLive.slice(0, 10).map((product, index) => <span key={product._id}>{index ? ', ' : ''}<Link href={editorHref(product._id)} className="text-ink underline underline-offset-2">{product.productId || product.name}</Link></span>)}{report.unreadableLiveTotal > 10 ? ' …' : ''}</p></Note> : null}
     {report ? <>
       <Coverage report={report} query={query} />
       <div className="grid gap-4 xl:grid-cols-2 [&>section]:mb-0"><Merchant report={report} /><Identifiers report={report} /></div>
@@ -115,8 +115,8 @@ export function CatalogueQualityPage({ report, queue, query }: { report: Quality
     <Card title="How to work through the catalogue">
       <ol className="m-0 grid gap-2 pl-5 text-[13px] leading-5">
         <li>Start with <strong>Live products</strong>, then <strong>In stock</strong>. The list puts products that sell first.</li>
-        <li>Confirm barcodes as GTINs in bulk where the pack shows the same number (<Link href={queueHref({ scope: 'all', gap: 'gtin' })}>GTIN filter</Link>, tick, Use barcode as GTIN).</li>
-        <li>For photos: download the sheet filtered to <Link href={queueHref({ scope: query.scope, gap: 'photo' })}>Photo</Link> and send it to the supplier or brand. Ask for authorised pack shots named as in the photo_file_name column (for example PD1234.jpg), then add them with Products → Upload many photos. Images from other websites need the owner’s permission first.</li>
+        <li>Confirm barcodes as GTINs in bulk where the pack shows the same number (<Link href={queueHref({ scope: 'all', gap: 'gtin' })} className="text-ink underline underline-offset-2">GTIN filter</Link>, tick, Use barcode as GTIN).</li>
+        <li>For photos: download the sheet filtered to <Link href={queueHref({ scope: query.scope, gap: 'photo' })} className="text-ink underline underline-offset-2">Photo</Link> and send it to the supplier or brand. Ask for authorised pack shots named as in the photo_file_name column (for example PD1234.jpg), then add them with Products → Upload many photos. Images from other websites need the owner’s permission first.</li>
         <li>For text details: fill the same sheet from the pack or the manufacturer’s data, upload it here, check the preview and save.</li>
         <li>Finish each product in its editor: Google approval, content review and the identifier decision stay a person’s call.</li>
       </ol>

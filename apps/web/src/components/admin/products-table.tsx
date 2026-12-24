@@ -69,7 +69,7 @@ function PublishSwitch({ product }: { product: ProductRow }) {
   return (
     <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-ink-2">
       <Switch checked={live} disabled={pending !== null} onCheckedChange={change} aria-label={`${live ? 'Hide' : 'Publish'} ${product.name}`} />
-      <span className="w-14">{live ? 'Live' : 'Hidden'}</span>
+      <span className="w-12 text-left">{live ? 'Live' : 'Hidden'}</span>
     </label>
   );
 }
@@ -84,7 +84,7 @@ function QuickNumber({ value, label, step, onSave, children }: { value: number |
     setBusy(true);
     try { await onSave(draft.trim()); setEditing(false); } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not save.'); } finally { setBusy(false); }
   }
-  if (!editing) return <button type="button" onClick={() => { setDraft(String(value)); setEditing(true); }} aria-label={`Edit ${label}`} className="-mx-2 rounded-md px-2 py-1 text-right outline-0 hover:bg-fill focus-visible:outline-2 focus-visible:outline-ink">{children}</button>;
+  if (!editing) return <button type="button" onClick={() => { setDraft(String(value)); setEditing(true); }} aria-label={`Edit ${label}`} className="-mx-2 rounded-md px-2 py-1 text-right outline-0 max-md:min-h-11 max-md:min-w-11 hover:bg-fill focus-visible:outline-2 focus-visible:outline-ink">{children}</button>;
   return <input autoFocus type="number" min={0} step={step} value={draft} disabled={busy} aria-label={label}
     onChange={event => setDraft(event.target.value)} onBlur={() => void commit()}
     onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void commit(); } else if (event.key === 'Escape') setEditing(false); }}

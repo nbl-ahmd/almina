@@ -2,13 +2,17 @@
 import { useEffect, useId, useState } from 'react';
 import { ArrowDownIcon, ArrowUpIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { homeLayoutAdminSchema, homeLayoutSaveSchema, sectionBackgrounds, withTopSections, type HomeLayoutAdmin, type HomeSection } from '@almina/contracts';
-import { inputClass, selectClass } from './shadcn/styles';
+import { buttonVariants, inputClass, selectClass } from './shadcn/styles';
+import { useConfirm } from './confirm-dialog';
+import { cn } from './ui';
+import { uaeInput, uaeValue } from '../../lib/admin/uae-time';
 import { ImageUploadField } from './image-upload-field';
 import { heroArtwork, sizeLabel, stripArtwork, type ArtworkFrames } from '../../lib/storefront/artwork';
 import { GrowthProductPicker } from './growth-product-picker';
 
 const field = 'grid min-w-0 gap-1.5 text-sm font-medium text-ink';
-const secondary = 'min-h-11 rounded-full border border-line bg-surface px-4 text-sm font-medium text-ink';
+const secondary = buttonVariants({ variant: 'outline' });
+const iconButton = cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'disabled:opacity-30');
 const builtinNames: Record<string, string> = {
   promo: 'Thin promo strip (campaigns)', hero: 'Main carousel (campaigns and banners)',
   categories: 'Shop by care (category tiles)', 'strip-top': 'Campaign strips: under categories', essentials: 'Your everyday essentials (shelf)',
@@ -19,9 +23,6 @@ const builtinNames: Record<string, string> = {
 const typeNames = { products: 'Product row', categories: 'Category cards', brands: 'Brand tiles', images: 'Image tiles', carousel: 'Image carousel', strip: 'Banner strip' } as const;
 type CustomType = keyof typeof typeNames;
 const blankArt = { image: '', mobileImage: '', alt: '', href: '' };
-const uaeOffset = 4 * 3600000;
-const uaeInput = (value: string | null) => value ? new Date(Date.parse(value) + uaeOffset).toISOString().slice(0, 16) : '';
-const uaeValue = (value: string) => value ? new Date(value + '+04:00').toISOString() : null;
 
 function newSection(type: CustomType): HomeSection {
   // A random suffix: a removed section's id (and its /sections/<id> address) is never handed to a different section.
@@ -79,15 +80,15 @@ export function SectionsEditor({ sections, onChange }: { sections: HomeSection[]
   const update = (index: number, value: Partial<HomeSection>) => set(sections.map((item, at) => at === index ? { ...item, ...value } as HomeSection : item));
   const move = (index: number, by: number) => { const next = [...sections]; const [item] = next.splice(index, 1); next.splice(index + by, 0, item!); set(next); };
   return <div className="grid gap-4">
-    <ol className="m-0 grid list-none gap-2 p-0">{sections.map((section, index) => <li key={section.id} className={`rounded-xl border bg-surface ${dragging === index ? 'border-ink opacity-60' : 'border-line'}`}
+    <ol className="m-0 grid list-none gap-1.5 p-0">{sections.map((section, index) => <li key={section.id} className={`rounded-xl border bg-surface ${dragging === index ? 'border-ink opacity-60' : 'border-line'}`}
       draggable onDragStart={event => { setDragging(index); event.dataTransfer.effectAllowed = 'move'; }} onDragEnd={() => setDragging(null)}
       onDragOver={event => { if (dragging !== null) event.preventDefault(); }} onDrop={event => { event.preventDefault(); if (dragging !== null && dragging !== index) move(dragging, index - dragging); setDragging(null); }}>
-      <div className="flex flex-wrap items-center gap-2 p-3">
+      <div className={cn('flex items-center gap-1 py-1 pl-3 pr-2 sm:gap-2', !section.enabled && 'text-mute')}>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={section.enabled} onChange={event => update(index, { enabled: event.target.checked })} aria-label={`Show ${label(section)}`} /></label>
         <button type="button" className="min-h-11 flex-1 text-start text-sm font-medium" onClick={() => setOpen(open === section.id ? '' : section.id)} aria-expanded={open === section.id} disabled={section.type === 'builtin'}>{label(section)}{section.type !== 'builtin' ? <span className="ms-2 text-xs font-normal text-mute">{open === section.id ? 'Close' : 'Edit'}</span> : <span className="ms-2 text-xs font-normal text-mute">Built in</span>}</button>
-        <button type="button" className="grid size-11 place-items-center rounded-full border border-line" disabled={index === 0} onClick={() => move(index, -1)} aria-label={`Move ${label(section)} up`}><ArrowUpIcon className="size-4" /></button>
-        <button type="button" className="grid size-11 place-items-center rounded-full border border-line" disabled={index === sections.length - 1} onClick={() => move(index, 1)} aria-label={`Move ${label(section)} down`}><ArrowDownIcon className="size-4" /></button>
-        {section.type !== 'builtin' ? <button type="button" className="grid size-11 place-items-center rounded-full border border-line" onClick={() => set(sections.filter((_, at) => at !== index))} aria-label={`Remove ${label(section)}`}><TrashIcon className="size-4" /></button> : null}
+        <button type="button" className={iconButton} disabled={index === 0} onClick={() => move(index, -1)} aria-label={`Move ${label(section)} up`}><ArrowUpIcon className="size-4" /></button>
+        <button type="button" className={iconButton} disabled={index === sections.length - 1} onClick={() => move(index, 1)} aria-label={`Move ${label(section)} down`}><ArrowDownIcon className="size-4" /></button>
+        {section.type !== 'builtin' ? <button type="button" className={iconButton} onClick={() => set(sections.filter((_, at) => at !== index))} aria-label={`Remove ${label(section)}`}><TrashIcon className="size-4" /></button> : null}
       </div>
       {section.type !== 'builtin' && open === section.id ? <div className="grid gap-4 border-t border-line p-4 sm:grid-cols-2">
         <label className={field}>Title<input className={inputClass} maxLength={80} value={section.title} onChange={event => update(index, { title: event.target.value })} placeholder="e.g. Pharmacy essentials" /></label>
@@ -126,6 +127,7 @@ export function SectionsEditor({ sections, onChange }: { sections: HomeSection[]
 
 /** Website & growth → Homepage: order, hide and schedule homepage sections, and add Life Pharmacy / Aster style sections. */
 export function HomeLayoutEditor() {
+  const { ask, dialog } = useConfirm();
   const [locale, setLocale] = useState<'en' | 'ar'>('en');
   const [layout, setLayout] = useState<HomeLayoutAdmin | null>(null);
   const [unsaved, setUnsaved] = useState(false);
@@ -158,6 +160,13 @@ export function HomeLayoutEditor() {
     } catch { setIssue('Could not save. Check the sections and try again.'); }
     finally { setBusy(false); }
   }
+  const language = locale === 'ar' ? 'Arabic' : 'English';
+  async function publish() {
+    if (await ask(`Customers see this ${language} homepage straight away.`, { action: 'Publish homepage' })) await save('publish');
+  }
+  async function unpublish() {
+    if (await ask(`${language} customers go back to the built-in homepage. Your draft is kept.`, { action: 'Unpublish homepage', danger: true })) await save('unpublish');
+  }
   // Copies the sections on screen into the Arabic draft only; the live Arabic homepage changes when someone publishes it.
   async function copyToArabic() {
     if (!layout) return;
@@ -166,7 +175,7 @@ export function HomeLayoutEditor() {
       const current = await fetch('/api/growth/admin/home-layout?locale=ar');
       if (!current.ok) throw new Error();
       const arabic = homeLayoutAdminSchema.parse((await current.json()).data);
-      if (arabic.revision > 0 && !window.confirm('Replace the saved Arabic draft with these sections? The live Arabic homepage is not changed.')) return;
+      if (arabic.revision > 0 && !(await ask('The saved Arabic draft is replaced with these sections. The live Arabic homepage does not change.', { action: 'Replace Arabic draft', danger: true }))) return;
       const parsed = homeLayoutSaveSchema.safeParse({ locale: 'ar', revision: arabic.revision, sections: layout.sections, action: 'save' });
       if (!parsed.success) { setIssue('Complete every section before copying it to Arabic.'); return; }
       const response = await fetch('/api/growth/admin/home-layout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Protection': '1' }, body: JSON.stringify(parsed.data) });
@@ -175,15 +184,17 @@ export function HomeLayoutEditor() {
     } catch { setIssue('Could not copy to Arabic. Try again.'); }
     finally { setBusy(false); }
   }
-  return <section className="grid gap-4" aria-labelledby="home-layout-title">
+  return <section className="grid gap-4" aria-labelledby="home-layout-title">{dialog}
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div><h2 id="home-layout-title" className="mb-1 text-lg font-semibold">Homepage sections</h2><p className="m-0 max-w-prose text-sm text-mute">Drag sections (or use the arrows) to order them; hide or schedule them, and add product rows, category or brand cards, image tiles, carousels and banner strips. {!layout.published ? 'Nothing is published: the homepage uses the built-in order.' : layout.unpublishedChanges ? 'A published version is live. This draft has changes customers cannot see yet.' : 'This layout is published.'}{unsaved ? ' You have unsaved edits.' : ''}</p></div>
       <label className={field}>Language<select className={selectClass} value={locale} onChange={event => { setBusy(true); setLayout(null); setLocale(event.target.value === 'ar' ? 'ar' : 'en'); }}><option value="en">English</option><option value="ar">Arabic</option></select></label>
     </div>
     <SectionsEditor sections={sections} onChange={set} />
-    <div className="flex flex-wrap gap-2"><button type="button" className={secondary} disabled={busy} onClick={() => void save('save')}>Save draft</button>{locale === 'en' ? <button type="button" className={secondary} disabled={busy} onClick={() => void copyToArabic()}>Copy to Arabic draft</button> : null}<a className={secondary + ' inline-flex items-center'} href="/?preview=layout" target="_blank" rel="noopener noreferrer" title={locale === 'ar' ? 'Switch the storefront to العربية to see the Arabic draft' : undefined}>Preview saved draft</a><button type="button" className="min-h-11 rounded-full bg-ink px-5 text-sm font-semibold text-white" disabled={busy} onClick={() => void save('publish')}>Publish homepage</button>{layout.published ? <button type="button" className={secondary} disabled={busy} onClick={() => void save('unpublish')}>Unpublish (use built-in homepage)</button> : null}</div>
+    <div className="sticky bottom-20 z-10 grid gap-2 rounded-xl border border-line bg-surface p-3 shadow-pop lg:bottom-3">
+    <div className="flex flex-wrap gap-2"><button type="button" className={secondary} disabled={busy} onClick={() => void save('save')}>Save draft</button>{locale === 'en' ? <button type="button" className={secondary} disabled={busy} onClick={() => void copyToArabic()}>Copy to Arabic draft</button> : null}<a className={secondary} href="/?preview=layout" target="_blank" rel="noopener noreferrer" title={locale === 'ar' ? 'Switch the storefront to العربية to see the Arabic draft' : undefined}>Preview saved draft</a><button type="button" className={buttonVariants({ variant: 'primary' })} disabled={busy} onClick={() => void publish()}>Publish homepage</button>{layout.published ? <button type="button" className={secondary} disabled={busy} onClick={() => void unpublish()}>Unpublish (use built-in homepage)</button> : null}</div>
     <p className="m-0 text-xs text-mute">Preview shows the last saved draft to signed-in admins only{locale === 'ar' ? '; switch the storefront language to العربية first to see the Arabic layout' : ''}.</p>
-    {issue ? <p role="alert" className="m-0 text-sm">{issue}</p> : null}
-    {message ? <p role="status" className="m-0 text-sm">{message}</p> : null}
+    {issue ? <p role="alert" className="m-0 text-[13px] font-medium text-bad">{issue}</p> : null}
+    {message ? <p role="status" className="m-0 text-[13px] font-medium text-ok">{message}</p> : null}
+    </div>
   </section>;
 }

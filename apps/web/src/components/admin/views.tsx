@@ -85,7 +85,7 @@ export function Table({
                 {columns.map((column) => (
                   <td key={column.key} data-label={column.label}
                     className={stack ? `flex items-center justify-between gap-4 py-0.5 text-[13.5px] before:text-xs before:font-medium before:text-mute before:content-[attr(data-label)] md:table-cell md:px-5 md:py-3.5 md:[overflow-wrap:normal] md:before:content-none ${column.align === 'end' ? 'md:text-right md:tabular-nums' : ''}` : `whitespace-nowrap px-4 py-2.5 ${column.align === 'end' ? 'text-right tabular-nums' : ''}`}>
-                    <span className="min-w-0 text-right md:text-inherit">
+                    <span className="min-w-0 text-right md:[text-align:inherit]">
                       {column.render ? column.render(row) : display(column.key.split('.').reduce<unknown>((value, key) => record(value)[key], row))}
                     </span>
                   </td>

@@ -7,6 +7,7 @@ import { cloudinaryImage } from '@almina/contracts';
 import { getShippingPolicy } from '../../../../../lib/server/growth';
 import { StaffBranchAssignment } from '../../../../../components/admin/order-routing';
 import { reportDays } from '../../../../../lib/admin/dashboard';
+import { carouselLanguages, carouselWindow } from '../../../../../lib/admin/banner-carousel';
 import {MarketingManager} from '../../../../../components/admin/marketing-manager';
 import {headers} from 'next/headers';
 import type { AdminRecord } from '../../../../../lib/admin/policy';
@@ -371,13 +372,17 @@ export default async function AdminPage({
     return <BrandManager cloudName={getWebEnvironment().CLOUDINARY_CLOUD_NAME} initial={typeof query.brand === 'string' ? query.brand : undefined} />;
   }
   if (section === "banners") {
-    const bannerPage = pageOf(rows(await adminRead("banners", lookahead(qs))));
+    // The carousel is worked out from the same newest-first list the homepage reads, not from the page being viewed.
+    const [bannerPage, carousel] = await Promise.all([
+      adminRead("banners", lookahead(qs)).then(value => pageOf(rows(value))),
+      adminRead("banners", new URLSearchParams({ limit: String(carouselWindow) })).then(value => carouselLanguages(rows(value))).catch(() => null),
+    ]);
     const banners = bannerPage.items;
     return (
       <>
         <PageHeader
           title="Banners"
-          description="Upload event, offer and campaign artwork for the homepage carousel. Newest banners appear first."
+          description="Artwork for the homepage carousel. Customers see the newest eight banners in their language."
         />
         <CreatePanel summary="Add banner">
         <Card title="Add banner">
@@ -440,7 +445,12 @@ export default async function AdminPage({
             { key: "image", label: "Artwork", render: (item) => <MediaPreview item={item} kind="banners" origin={getWebEnvironment().LEGACY_API_ORIGIN} /> },
             { key: "name", label: "Name" },
             { key: "link", label: "Destination", render: (item) => <span className="block max-w-[320px] break-all text-[13px] text-mute">{display(item.link)}</span> },
-            { key: "locale", label: "Shown on", render: (item) => <Badge className="normal-case">{item.locale === "en" ? "English" : item.locale === "ar" ? "Arabic" : "English and Arabic"}</Badge> },
+            { key: "carousel", label: "Homepage carousel", render: (item) => {
+              const shown = carousel?.get(String(item._id));
+              if (!carousel) return <span className="text-[13px] text-mute">Unavailable</span>;
+              return shown ? <Badge tone="success" dot className="normal-case">{shown.length === 2 ? "In carousel" : `In carousel (${shown[0]})`}</Badge> : <Badge className="normal-case">Not showing</Badge>;
+            } },
+            { key: "locale", label: "Language", render: (item) => <Badge className="normal-case">{item.locale === "en" ? "English" : item.locale === "ar" ? "Arabic" : "English and Arabic"}</Badge> },
           ]}
           empty={{ title: "No banners yet", description: "Add a banner to fill the homepage carousel." }}
           actions={(item) => (
@@ -448,8 +458,8 @@ export default async function AdminPage({
               <Command
                 path={`banners/${display(item._id)}`}
                 method="DELETE"
-                variant="danger"
-                confirm="Archive this banner and preserve its images?"
+                variant="quiet-danger"
+                confirm="The banner leaves the homepage. Its images are kept."
               >
                 Archive banner
               </Command>

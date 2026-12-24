@@ -2,7 +2,7 @@
 
 Phased work: (1) advert landing path, (2) consent and measurement, (3) cart, checkout and account, (4) storefront visuals,
 (5) admin. Phase 1 is live (23 Dec 2026, `a81a9454`). Phase 2 is live (23 Dec 2026, `5ac6a72a`). Phase 3 is live (24 Dec 2026, `37b4bb6a`).
-Phase 4 is built and not deployed.
+Phase 4 is live (24 Dec 2026, `4fd9f832`). Phase 5 (admin) is built and not deployed.
 
 ## Phase 1: the page an advert opens
 
@@ -243,3 +243,36 @@ Revert the release. Website only; nothing is stored.
 ### Browser suite
 All 357 tests passed. Afterwards the delivery table began to say "Free" where the fee is zero and one saved-list test was added;
 the content and public page specs were run again on that build and pass.
+
+## Phase 5: admin dashboard, website, products and banners
+
+Admin screens only. No API, database, price, stock, order or URL change, and nothing in the storefront's own components.
+
+### Broken things fixed
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| Staff dashboard under-counted orders (test data: 19 dispatched instead of 57) | Tiles counted only the latest 25 orders | Tiles read `orders/counts`, which uses the same permission scope as the order list. It stops at 1,000 per status, shown as "1,000+". A failed read shows a dash, never a zero |
+| Reports chart was blank | The bars had no colour | Bars are drawn, and fill the card |
+| Every dropdown had lost its arrow | The arrow's `url()` held spaces, so the class name was split | Fully percent-encoded in `selectClass` |
+| Products was 333px wider than a tablet, Reports 136px wider than a phone | A hidden label escaped the table's scroll area; a grid had no phone column | Scroll area is the positioning parent; explicit column |
+| Page form ran in two uneven columns | A child spanning two columns created the second one | `col-span-full` in a one-column form |
+| Opening Website & growth repeatedly hit the request limit | Every tab loaded at once | A tab loads when first opened, then stays mounted, so unsaved edits are kept |
+| Campaign times were typed in UTC, homepage and coupon times in UAE time | Separate conversions | One helper, `lib/admin/uae-time.ts`. Stored values stay UTC; existing schedules do not move, they are only shown in UAE time |
+| Order numbers and statuses broke mid-word in Recent orders | Inherited `overflow-wrap: anywhere` | Cells stay whole; the time sits under the order number |
+| The chosen product type looked the same as the others | Same fill for both states | Ink border and weight on the chosen one |
+
+### Clearer
+
+- Dashboard: figures are not repeated, changes carry an arrow as well as a colour, order totals always show two decimals,
+  and the notes are in plain words. "Each day runs from 4 am to 4 am UAE time" describes the unchanged UTC day.
+- Banners say whether each one is in the homepage carousel, and for which language. `lib/admin/banner-carousel.ts` follows the
+  storefront rule (newest 25, visitor's language, first eight). Keep it in step with `getBanners` and `homepage.tsx`.
+- Publishing or unpublishing the homepage, and replacing the Arabic draft, ask first in the shared dialog.
+- A rejected page save names the field to check instead of printing the validation report.
+- Buttons, fields, tabs and the order strip are at least 44px tall on phones.
+
+### Not changed
+
+- `brand-manager.tsx` still uses the browser's own prompt for unsaved changes, because that check must answer immediately.
+- Top products show their rank, not a photo: the report does not return images and the API was left alone.

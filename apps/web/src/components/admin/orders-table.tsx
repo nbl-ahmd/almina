@@ -4,6 +4,7 @@ import type { ColumnDef } from '@tanstack/react-table';
 import Link from './link';
 import { Badge, buttonVariants, orderStatusTone } from './ui';
 import { DataTable } from './shadcn/data-table';
+import { orderTotal } from '../../lib/admin/dashboard';
 
 export type OrderRow = {
   _id: string; orderId: string; status: string; createdAt?: string;
@@ -33,7 +34,7 @@ const columns: ColumnDef<OrderRow, unknown>[] = [
     cell: ({ row }) => <>{row.original.routing?.branchName || '—'}{row.original.routing?.rule === 'manual' ? <Badge className="ml-2" tone="info">Reassigned</Badge> : null}{row.original.routing?.rule === 'admin' ? <Badge className="ml-2" tone="warning">Administrators only</Badge> : null}</> },
   { id: 'delivery', accessorFn: row => row.routing?.areaLabel ?? '', header: 'Delivery area', meta: { label: 'Delivery area' },
     cell: ({ row }) => <>{row.original.routing?.areaLabel ?? '—'}{row.original.routing?.needsReview ? <Badge className="ml-2" tone="warning">Review address</Badge> : null}</> },
-  { id: 'total', accessorFn: row => Number(row.customer?.totalAmount ?? 0), header: 'Total (AED)', meta: { label: 'Total', align: 'end' } },
+  { id: 'total', accessorFn: row => Number(row.customer?.totalAmount ?? 0), header: 'Total (AED)', meta: { label: 'Total', align: 'end' }, cell: ({ row }) => orderTotal(row.original.customer?.totalAmount) },
   { accessorKey: 'status', header: 'Status', meta: { label: 'Status' }, cell: ({ row }) => <Badge tone={orderStatusTone(row.original.status)} dot>{row.original.status}</Badge> },
   { id: 'actions', header: () => <span className="sr-only">Actions</span>, enableSorting: false, enableHiding: false, meta: { align: 'end' },
     cell: ({ row }) => <Link href={`/admin/orders/${row.original._id}`} aria-label={`Open order ${row.original.orderId}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>View</Link> },

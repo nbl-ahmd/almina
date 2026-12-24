@@ -9,8 +9,8 @@ import { couponDraft, readCouponDraft, type CouponDraft, type CouponErrors } fro
 import { GrowthProductPicker } from './growth-product-picker';
 import { CouponCategoryPicker, selectedCategories } from './coupon-category-picker';
 
-const secondary = 'min-h-11 rounded-full border border-line bg-surface px-4 text-sm font-medium text-ink';
-const primary = 'min-h-11 w-fit rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-ink-2';
+const secondary = buttonVariants({ variant: 'outline' });
+const primary = `${buttonVariants({ variant: 'primary' })} w-fit`;
 const endpoint = '/api/growth/admin/coupons';
 const check = 'flex min-h-11 items-center gap-2 text-sm sm:col-span-2';
 
@@ -216,7 +216,7 @@ export function CouponManager() {
         <Section title="Which products">
           <div className="flex flex-wrap gap-2 sm:col-span-2" role="radiogroup" aria-label="Applies to">
             {([['all', 'All eligible products'], ['categories', 'Selected categories'], ['products', 'Selected products']] as const).map(([option, label]) =>
-              <label key={option} className="flex min-h-11 items-center gap-2 rounded-full border border-line px-4 text-sm"><input type="radio" name="scope" checked={draft.scope === option} onChange={() => set('scope', option)} />{label}</label>)}
+              <label key={option} className="flex min-h-11 items-center gap-2 rounded-lg border border-line-strong px-4 text-sm has-[:checked]:border-ink has-[:checked]:bg-fill"><input type="radio" name="scope" checked={draft.scope === option} onChange={() => set('scope', option)} />{label}</label>)}
           </div>
           {draft.scope === 'categories' ? <div className="min-w-0 sm:col-span-2">
             <CouponCategoryPicker label="Included categories" hint="Tick what gets the discount, or select all and untick what should not. A product counts if it is listed there, including as an extra place; one listed in a left-out place gets no discount." options={categories} value={draft.categories} excluded={draft.excludedCategories}

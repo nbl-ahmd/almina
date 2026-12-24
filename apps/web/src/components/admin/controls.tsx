@@ -199,7 +199,8 @@ export function Command({
   body?: object;
   children: string;
   confirm?: string;
-  variant?: "primary" | "secondary" | "danger";
+  /** `quiet-danger` suits a control repeated on every row: a plain button whose confirmation is the red one. */
+  variant?: "primary" | "secondary" | "danger" | "quiet-danger";
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -211,7 +212,7 @@ export function Command({
         className={`${buttonVariants({ variant: variant === 'primary' ? 'primary' : variant === 'danger' ? 'danger' : 'outline', size: 'sm' })}${variant === 'danger' ? ' text-bad' : ''}`}
         disabled={pending}
         onClick={async () => {
-          if (confirm && !(await ask(confirm, { action: children, danger: variant === 'danger' }))) return;
+          if (confirm && !(await ask(confirm, { action: children, danger: variant === 'danger' || variant === 'quiet-danger' }))) return;
           setPending(true);
           try {
             await adminRequest(path, method, body);

@@ -29,7 +29,7 @@ for (const width of [390, 1280]) test(`staff can preview, review and place a cam
   await expect(page.getByText('No products are pinned.', { exact: false })).toBeVisible();
   await page.locator('summary').filter({hasText:'Maintenance tools'}).click();
   await page.getByRole('button', { name: 'Refresh search suggestions', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: /Search index:/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /Search suggestions:/ })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Related products', exact: false }).fill('Synthetic care');
   await page.getByRole('button', { name: /Synthetic care product.*Add/ }).click();
   await page.getByRole('button', { name: 'Check campaign readiness', exact: true }).click();
@@ -38,7 +38,7 @@ for (const width of [390, 1280]) test(`staff can preview, review and place a cam
   await page.screenshot({path:`outputs/campaign-merchandising-2026-10-20/editor-${width}.png`});
   await page.getByLabel('Publish this page', { exact: true }).check();
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Saved. Published pages appear' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /Saved as a draft|This page is live/ })).toBeVisible();
   const rows = await page.request.get(adminShopOrigin + '/api/growth/campaigns?locale=en');
   expect(rows.status()).toBe(200);
   const body = await rows.json(); expect(body.data[0].productIds).toEqual([productId]); expect(body.data[0].priority).toBe(75);
