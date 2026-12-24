@@ -1,3 +1,9 @@
+## 2026-12-24 — Staff activity: daily counts, comparison and drill-down (not yet deployed)
+
+The owner-only page now counts work per person and per UAE day over the whole period, compares staff, and opens the changes behind each number.
+No price, stock, order or URL change, no migration, no new index. How things are counted, and what old records cannot tell:
+`STAFF_ACCESS_PLAN_2026-12-11.md`, "Daily counts". The API and the website can go live in either order.
+
 ## 2026-12-24 — Admin dashboard, website, products and banners, phase 5 (not yet deployed)
 
 Admin screens only: correct staff order totals, working charts and dropdowns, no sideways scrolling, tabs that load when opened,

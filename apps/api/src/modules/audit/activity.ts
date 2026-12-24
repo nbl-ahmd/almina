@@ -1,11 +1,11 @@
 import type { RequestHandler } from 'express';
 import { ObjectId, type Db, type Document } from 'mongodb';
-import { staffActivityPageSchema, staffActivityQuerySchema, type activityAreas, type Staff, type StaffActivityPage } from '@almina/contracts';
+import { staffActivityPageSchema, staffActivityQuerySchema, type Staff, type StaffActivityPage } from '@almina/contracts';
 import { HttpError } from '../../errors.js';
 import { queryOptions, type GetDb } from '../../database.js';
 import { readSessionCookie } from '../auth/cookies.js';
+import { actionText, artworkArea, exactLabels, reportsResult, resultOf, workKey, type Area } from './kinds.js';
 
-type Area = (typeof activityAreas)[number];
 type Change = { field: string; from: string | number | boolean | null; to: string | number | boolean | null };
 const writes = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const retentionMs = 730 * 24 * 60 * 60 * 1000;
@@ -20,6 +20,7 @@ export function activityRoute(url: string) {
   return path.replace(/[a-f0-9]{24}/gi, ':id').replace(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/gi, ':uuid').replace(/\/+$/, '') || '/';
 }
 const areaOf = (route: string): Area => {
+  if (/^\/taxonomy\/(?:products|placements|move(?:\/undo)?)$/.test(route)) return 'products';
   const first = route.split('/')[1] ?? '';
   return first === 'products' || first === 'media' || first === 'batch' || first === 'catalog-import' || first === 'recovery' ? 'products'
     : first === 'category' || first === 'taxonomy' ? 'categories' : first === 'banners' ? 'banners' : first === 'orders' ? 'orders'
@@ -43,8 +44,11 @@ const labels: [string, RegExp, string][] = [
   ['PUT', /^\/store\/status$/, 'Changed the shop status'], ['POST', /^\/whatsapp\//, 'Sent a WhatsApp message'],
 ];
 function describe(method: string, route: string, body: unknown) {
+  const exact = exactLabels[workKey(method, route)];
   const hit = labels.find(([verb, pattern]) => verb === method && pattern.test(route));
   const status = body && typeof body === 'object' && 'status' in body && typeof body.status === 'string' && orderStatuses.has(body.status) ? body.status : null;
+  if (route === '/orders/:id/status' && status) return `Moved an order to ${status}`;
+  if (exact) return exact;
   if (hit) return hit[0] === 'PUT' && hit[2] === 'Updated an order' && status ? `Moved an order to ${status}` : hit[2];
   const area = areaOf(route);
   return `${method === 'DELETE' ? 'Removed' : 'Changed'} ${area === 'other' ? 'settings' : area}`;
@@ -54,11 +58,15 @@ function bodyFields(body: unknown): string[] {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return [];
   return Object.keys(body).filter(key => key.length <= 40 && !secretName.test(key)).slice(0, 30);
 }
-const trackedProduct = { price: 1, salePrice: 1, sale: 1, stock: 1, disabled: 1, published: 1, name: 1, category: 1 };
+/** Short product fields kept with their old and new value. */
+const trackedProduct = { price: 1, salePrice: 1, sale: 1, stock: 1, disabled: 1, published: 1, name: 1, category: 1, brand: 1, productType: 1, vat: 1, barcode: 1, gtin: 1, featured: 1, strength: 1, packLabel: 1 };
+/** Long or structured fields: only the fact that they changed is kept. */
+const notedProduct = { description: 1, summary: 1, ingredients: 1, usage: 1, warnings: 1, storage: 1, seoTitle: 1, seoDescription: 1, subcategory: 1, placements: 1,
+  saleUnit: 1, productForm: 1, manufacturer: 1, audience: 1, familyKey: 1, googleApproved: 1, metaApproved: 1, inStoreAvailable: 1 };
 const scalar = (value: unknown): string | number | boolean | null => typeof value === 'number' && Number.isFinite(value) ? value : typeof value === 'boolean' ? value
   : typeof value === 'string' ? value.slice(0, 120) : value instanceof ObjectId ? String(value) : null;
 async function snapshot(db: Db, id: string): Promise<Document | null> {
-  return db.collection('products').findOne({ _id: new ObjectId(id) }, { ...queryOptions, projection: trackedProduct }).catch(() => null);
+  return db.collection('products').findOne({ _id: new ObjectId(id) }, { ...queryOptions, projection: { ...trackedProduct, ...notedProduct } }).catch(() => null);
 }
 function differences(before: Document | null, after: Document | null): Change[] {
   if (!before || !after) return [];
@@ -66,6 +74,11 @@ function differences(before: Document | null, after: Document | null): Change[] 
     const from = scalar(before[field]), to = scalar(after[field]);
     return from === to ? [] : [{ field, from, to }];
   }).slice(0, 12);
+}
+/** Names of everything that really changed, unlike `fields`, which lists all the form sent. Null when it could not be compared. */
+function changedNames(before: Document | null, after: Document | null): string[] | null {
+  if (!before || !after) return null;
+  return Object.keys({ ...trackedProduct, ...notedProduct }).filter(field => JSON.stringify(before[field] ?? null) !== JSON.stringify(after[field] ?? null)).slice(0, 40);
 }
 const productWrite = /^\/products\/(?:publish\/)?:id$/;
 
@@ -87,6 +100,12 @@ export function staffActivity(options: { auth: { authenticate(token: string | un
         if (actor && targetId && req.method !== 'POST' && productWrite.test(route)) before = await snapshot(await options.getDb(), targetId);
       } catch { /* A request without a staff session is not recorded. */ }
       if (!login && !actor) return;
+      const key = workKey(req.method, route);
+      let result: ReturnType<typeof resultOf> = {};
+      if (reportsResult(key)) {
+        const json = res.json.bind(res);
+        res.json = answer => { try { result = resultOf(key, req.body, answer); } catch { /* The answer matters more than its record. */ } return json(answer); };
+      }
       res.once('finish', () => {
         void (async () => {
           try {
@@ -105,13 +124,16 @@ export function staffActivity(options: { auth: { authenticate(token: string | un
             const body = req.body as unknown;
             const status = body && typeof body === 'object' && 'status' in body && typeof body.status === 'string' && orderStatuses.has(body.status) ? body.status : null;
             const changes: Change[] = status ? [{ field: 'status', from: null, to: status }] : [];
-            if (before && done) changes.push(...differences(before, await snapshot(db, targetId!)));
+            const after = before && done ? await snapshot(db, targetId!) : null;
+            changes.push(...differences(before, after));
+            const changed = changedNames(before, after);
+            const artwork = route === '/media/artwork/commit' ? artworkArea((body as { kind?: unknown } | undefined)?.kind) : null, area = artwork ?? areaOf(route);
             const at = new Date();
             await db.collection('staff_activity').insertOne({ at, actorId: new ObjectId(who.id), actorName: who.name.slice(0, 100), actorUsername: who.username.slice(0, 100),
               actorRole: who.role, storeAccount: who.accountType === 'branch', ...(who.branchId ? { branchId: who.branchId } : {}),
-              method: req.method, route, area: areaOf(route), action: describe(req.method, route, body) + (login && refused ? ' (refused)' : ''),
-              targetId, status: res.statusCode, outcome: done ? 'done' : 'refused', fields: bodyFields(body),
-              changes, requestId: typeof res.locals?.requestId === 'string' ? res.locals.requestId : null, expiresAt: new Date(at.getTime() + retentionMs) }, queryOptions);
+              method: req.method, route, area, action: (artwork ? actionText('', key, area) : describe(req.method, route, body)) + (login && refused ? ' (refused)' : ''),
+              targetId, ...(artwork ? { artwork } : {}), ...(changed ? { changed } : {}), ...(done ? result : {}), status: res.statusCode, outcome: done ? 'done' : 'refused', fields: bodyFields(body),
+              changes: changes.slice(0, 12), requestId: typeof res.locals?.requestId === 'string' ? res.locals.requestId : null, expiresAt: new Date(at.getTime() + retentionMs) }, queryOptions);
           } catch { options.logger.log('warn', 'activity_record_failed'); }
         })();
       });

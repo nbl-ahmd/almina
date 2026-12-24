@@ -9,6 +9,7 @@ import { StaffBranchAssignment } from '../../../../../components/admin/order-rou
 import { reportDays } from '../../../../../lib/admin/dashboard';
 import { carouselLanguages, carouselWindow } from '../../../../../lib/admin/banner-carousel';
 import {MarketingManager} from '../../../../../components/admin/marketing-manager';
+import { Suspense } from 'react';
 import {headers} from 'next/headers';
 import type { AdminRecord } from '../../../../../lib/admin/policy';
 import { readCatalogueContext, catalogueContextParams, type CatalogueList, catalogueViewLabels, catalogueFilterLabels, type CatalogueQueue } from '@almina/contracts';
@@ -72,8 +73,9 @@ import type { Taxonomy } from '@almina/contracts';
 import { OrdersToolbar } from '../../../../../components/admin/orders-toolbar';
 import { OrdersTable } from '../../../../../components/admin/orders-table';
 import { ChangeOwnPassword, ResetStaffPassword } from '../../../../../components/admin/password-forms';
-import { ActivityView, ActivitySetup } from '../../../../../components/admin/activity-view';
-import type { StaffActivityPage } from '@almina/contracts';
+import { ActivitySetup } from '../../../../../components/admin/activity-view';
+import { ActivityInsights, ActivitySkeleton } from '../../../../../components/admin/activity-insights';
+import { activityHref, readActivityView } from '../../../../../lib/admin/activity';
 type Query = Record<string, string | string[] | undefined>;
 /** Thumbnail URL for the product list: catalogue CDN first, legacy media origin as the fallback. */
 function thumbnail(image: string | null): string | null {
@@ -164,10 +166,9 @@ export default async function AdminPage({
     notFound();
   if(section==='marketing')return <MarketingManager admin={user.role==='admin'} nonce={(await headers()).get('x-nonce')??''}/>;
   if (section === 'activity') {
-    const params = new URLSearchParams(Object.entries(query).flatMap(([key, value]) => typeof value === 'string' && value ? [[key, value]] : []));
-    const page = await adminRead('activity', params) as StaffActivityPage;
-    return <><PageHeader title="Staff activity" description="Every change made by staff accounts, with who made it. Only owners can see this page. Recording keeps two years." />
-      <ActivityView page={page} query={{ actor: params.get('actor') ?? undefined, area: params.get('area') ?? undefined, days: String(page.days) }} /></>;
+    const view = readActivityView(query);
+    return <><PageHeader title="Staff activity" description="What each member of staff did, day by day. Only owners can see this page. Records are kept for two years." />
+      <Suspense key={activityHref(view, view.before ? { before: view.before } : {})} fallback={<ActivitySkeleton />}><ActivityInsights view={view} /></Suspense></>;
   }
   if (section === 'operations') {
     const snapshot = operationsSnapshotSchema.parse(await adminRead('operations'));

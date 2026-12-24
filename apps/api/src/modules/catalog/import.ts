@@ -116,7 +116,7 @@ export async function commitCatalogImport(db:Db,raw:unknown,actor:string,cloudNa
     const batch=await db.collection<Document & {_id:string}>('catalog_imports').findOne({_id:previewId,actor},{session});
     if(!batch||(batch.offset===0&&batch.expiresAt<new Date()))throw new HttpError(409,'INVALID_REQUEST');
     if(['rolled-back','rolling-back'].includes(batch.status))throw new HttpError(409,'INVALID_REQUEST');
-    if(batch.offset>=batch.rows.length){result={previewId,processed:batch.offset,total:batch.rows.length,complete:true};return;}
+    if(batch.offset>=batch.rows.length){result={previewId,processed:batch.offset,total:batch.rows.length,complete:true,created:0,updated:0};return;}
     const store=await db.collection('stores').findOne({},{session});if(!store)throw new HttpError(503,'SERVICE_UNAVAILABLE');
     await db.collection('stores').updateOne({_id:store._id},{$inc:{catalogRevision:1}},{session});
     const policy=await db.collection('commerce_policies').findOne({active:true},{session});
@@ -168,7 +168,9 @@ export async function commitCatalogImport(db:Db,raw:unknown,actor:string,cloudNa
     }
     const offset=batch.offset+chunk.length;
     await db.collection<Document & {_id:string}>('catalog_imports').updateOne({_id:previewId},{$set:{offset,status:offset===batch.rows.length?'complete':'importing'}},{session});
-    result={previewId,processed:offset,total:batch.rows.length,complete:offset===batch.rows.length};
+    // Rows of this step only; the activity record counts them, `processed` is a running total.
+    const created=chunk.filter(row=>batch.baseline[row.sourceKey]===null).length;
+    result={previewId,processed:offset,total:batch.rows.length,complete:offset===batch.rows.length,created,updated:chunk.length-created};
   },{readConcern:{level:'snapshot'},writeConcern:{w:'majority'}});return result;}finally{await session.endSession();}
 }
 export async function catalogImportReport(db:Db,raw:unknown,actor:string) {
