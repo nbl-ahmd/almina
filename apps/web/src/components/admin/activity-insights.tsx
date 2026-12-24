@@ -105,7 +105,7 @@ function Summary({ view, summary }: { view: View; summary: ActivitySummary }) {
 function DayByDay({ view, days, download }: { view: View; days: ActivitySummary['days']; download: ReactNode }) {
   const worked = days.filter(day => day.people.length).reverse(), first = worked.slice(0, 7), rest = worked.slice(7);
   const table = (rows: typeof worked, caption: string) => <CountTable caption={caption} first="Staff member" last="Active">{rows.map(day => <tbody key={day.day} className="border-t border-line max-lg:block">
-    <tr className="bg-soft max-lg:block"><th scope="rowgroup" colSpan={12} className="px-5 py-2.5 text-left text-[13px] font-semibold max-lg:block">
+    <tr className="bg-soft max-lg:block"><th scope="rowgroup" colSpan={11} className="px-5 py-2.5 text-left text-[13px] font-semibold max-lg:block">
       <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"><span>{longDay(day.day)}</span>
         <span className="font-normal text-mute">{day.counts.added} added · {day.counts.edited} edited · {times(day.counts.changes, 'change')} <Link href={activityHref(view, { day: day.day })} className="ml-2 inline-flex items-center text-ink underline underline-offset-2 max-md:min-h-11">Open day<span className="sr-only"> {longDay(day.day)}</span></Link></span></span></th></tr>
     {day.people.map(person => <CountRow key={person.id} counts={person.counts} href={kind => activityHref(view, { day: day.day, actor: person.id, kind }, '#changes')} last={`${uaeTime(person.firstAt)} to ${uaeTime(person.lastAt)}`} lastLabel="Active">
@@ -171,7 +171,7 @@ function Targets({ entry }: { entry: ActivityEntry }) {
     : entry.outcome !== 'done' ? null : entry.action === 'Added a product' ? <p className="m-0 text-xs text-mute">Which product was not recorded</p>
     : /several products|^Imported/.test(entry.action) ? <p className="m-0 text-xs text-mute">The number of products was not recorded</p> : null;
   return <p className="m-0 break-words text-[13px]">{entry.targets.map((target, index) => {
-    const label = target.type === 'order' ? target.label ? `Order ${target.label}` : 'Order no longer available' : target.label ?? 'Name not available';
+    const label = target.type === 'order' ? target.label ? `Order ${target.label}` : target.open ? 'Order without a number' : 'Order no longer available' : target.label ?? 'Name not available';
     const href = target.open && target.type === 'product' ? editorHref(target.id) : target.open && target.type === 'order' ? `/admin/orders/${target.id}` : null;
     return <span key={target.id}>{index ? ', ' : ''}{href ? <Link href={href} className="font-medium text-ink underline underline-offset-2">{label}</Link> : <span className="text-ink-2">{label}{target.type === 'product' ? ' (removed)' : ''}</span>}</span>;
   })}{more > 0 && entry.targets.length > 1 ? ` and ${number(more)} more` : ''}</p>;

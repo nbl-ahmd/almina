@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import express from 'express';
 import { MongoClient, ObjectId } from 'mongodb';
-import { readStaffActivity } from '../apps/api/src/modules/audit/activity';
+import { staffActivityPageSchema } from '@almina/contracts';
+import { readStaffActivity, staffActivity } from '../apps/api/src/modules/audit/activity';
 import { readActivityEntries, readActivitySummary } from '../apps/api/src/modules/audit/summary';
 import { indexPlan } from '../apps/api/src/database/indexes';
 
@@ -161,3 +164,25 @@ test('the period reads use the existing indexes', { skip: !uri }, () => withLog(
       assert.ok(plan.includes(index), plan);
     }
   }));
+test('records written now can still be read by the earlier page, and by the new one', { skip: !uri }, () => withLog([row('2026-12-12T08:00:00Z', omar, 'GET /x')], async db => {
+  const id = new ObjectId(hex('d')), token = 'a'.repeat(43), created = new ObjectId(hex('9'));
+  await db.collection('products').insertOne({ _id: id, name: 'Old name', price: 10, brand: 'A', description: 'old' });
+  const app = express(); app.use(express.json());
+  app.use(staffActivity({ auth: { authenticate: async () => ({ id: String(shafi), username: 'shafi', name: 'Shafi', role: 'admin', cities: [] }) }, getDb: async () => db, logger: { log: () => assert.fail('The record was not written') } }));
+  app.put('/api/products/:id', async (req, res) => { await db.collection('products').updateOne({ _id: id }, { $set: req.body as Record<string, unknown> }); res.json({ ok: true }); });
+  app.post('/api/products', (_req, res) => { res.status(201).json({ product: { _id: created } }); });
+  app.post('/api/products/visibility', (_req, res) => { res.json({ results: [{ id: String(id), ok: true, changed: true }] }); });
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const send = (method: string, path: string, body: unknown) => fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/api${path}`, { method, headers: { 'content-type': 'application/json', cookie: '__Host-almina_session=' + token }, body: JSON.stringify(body) });
+  try {
+    await send('PUT', '/products/' + String(id), { name: 'New name', price: 12.5, brand: 'B', featured: true, description: 'new' });
+    await send('POST', '/products', { name: 'Another' }); await send('POST', '/products/visibility', { live: true });
+    for (let tries = 0; tries < 100 && await db.collection('staff_activity').countDocuments({ actorId: shafi }) < 3; tries++) await new Promise(resolve => setTimeout(resolve, 20));
+    const page = staffActivityPageSchema.parse(JSON.parse(JSON.stringify(await readStaffActivity(db, { days: '7', limit: '50', actor: String(shafi) }))));
+    assert.equal(page.items.length, 3);
+    assert.deepEqual(page.items.find(item => item.changes.length)?.changes.map(change => change.field).sort(), ['brand', 'featured', 'name', 'price']);
+    const today = new Date(Date.now() + 4 * 3600000).toISOString().slice(0, 10), before = new Date(Date.now() + 4 * 3600000 - 86400000).toISOString().slice(0, 10);
+    const { totals } = await readActivitySummary(db, { from: before, to: today, actor: String(shafi) });
+    assert.deepEqual([totals.added, totals.edited, totals.visibility, totals.unlinkedAdds, totals.uncountedBulk], [1, 1, 1, 0, 0]);
+  } finally { server.close(); }
+}));
