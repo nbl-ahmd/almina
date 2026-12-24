@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { campaignImageUrl, defaultHomeLayout, sectionLive, withTopSections, type HomeBuiltinKey } from '@almina/contracts';
 import { getGrowthPages, getHomeLayout, getHomeLayoutDraft } from '../lib/server/growth';
-import { CustomHomeSection } from './home-sections';
+import { CustomHomeSection, sectionProducts } from './home-sections';
 import { SectionStrips, preloadHeroArt } from './hero-banner';
 import { getHomepageCampaigns } from '../lib/server/growth';
 import { getLocale } from '../lib/server/i18n';
@@ -59,6 +59,8 @@ const homepageCampaigns = cache(async () => tolerant(getHomepageCampaigns(await 
 /** The home page, shared by the per-request route and its cacheable twin. `preview` (the saved draft, signed-in admins only) is
  *  never set on the twin. */
 export async function HomePage({ preview = false }: { preview?: boolean }) {
+  // Start the shelves' reads now: a page that is not stored yet is only sent once all of them have answered.
+  void homeReads(preview);
   if (!preview) {
     // The first slide is the largest paint. Announce it from the shell, using the same cached read the slide uses; never wait long
     // (a cached page waits for it, so the stored copy is always the same).
@@ -80,6 +82,35 @@ const homeSections = cache(async (preview: boolean) => {
   let lead = 0;
   while (sections[lead]?.type === 'builtin' && ['promo', 'hero'].includes((sections[lead] as { key: string }).key)) lead++;
   return { layout, lead: sections.slice(0, lead), rest: sections.slice(lead) };
+});
+// Products of the layout's own shelves, requested as soon as the layout is known instead of after every built-in shelf has answered.
+const customShelves = cache(async (preview: boolean) => new Map((await homeSections(preview)).rest.flatMap(section => {
+  if (section.type !== 'products') return [];
+  const products = sectionProducts(section);
+  // The section awaits this promise and reports a failure; until then a rejection must not count as unhandled.
+  products.catch(() => {});
+  return [[section.id, products] as const];
+})));
+/** Every read behind the page body, started together. Shared by HomePage (which starts it) and HomeContent (which awaits it). */
+const homeReads = cache((preview: boolean) => {
+  const reads = getLocale().then(locale => Promise.all([
+    settled([
+      getCategories(),
+      featuredProducts(),
+      getProducts(),
+      getProducts({ offers: true }),
+    ] as const),
+    settled(
+      homeCollections.map((collection) => getCollectionProducts(collection)),
+    ),
+    homepageCampaigns(),
+    homeSections(preview),
+    tolerant(getGrowthPages('brand', locale).then(result => result.items), []),
+    customShelves(preview),
+  ]));
+  // HomeContent awaits the same promise and reports a failure; see customShelves.
+  reads.catch(() => {});
+  return reads;
 });
 async function HomeLead({ preview = false }: { preview?: boolean }) {
   const [locale, { lead }] = await Promise.all([getLocale(), homeSections(preview)]);
@@ -113,20 +144,7 @@ function categoryRank(name: string) {
 }
 async function HomeContent({ preview = false }: { preview?: boolean }) {
   const locale = await getLocale();
-  const [catalogue, settledCollections, campaigns, { layout, rest: sections }, brandPages] = await Promise.all([
-    settled([
-      getCategories(),
-      featuredProducts(),
-      getProducts(),
-      getProducts({ offers: true }),
-    ] as const),
-    settled(
-      homeCollections.map((collection) => getCollectionProducts(collection)),
-    ),
-    homepageCampaigns(),
-    homeSections(preview),
-    tolerant(getGrowthPages('brand', locale).then(result => result.items), []),
-  ]);
+  const [catalogue, settledCollections, campaigns, { layout, rest: sections }, brandPages, shelves] = await homeReads(preview);
   const collectionResults = settledCollections.map((result) =>
     result.status === "fulfilled" ? result.value : [],
   );
@@ -224,5 +242,5 @@ async function HomeContent({ preview = false }: { preview?: boolean }) {
     recent: <RecentlyViewed locale={locale} cloudName={cloudName} />,
     help: <HomeSupport />,
   };
-  return <>{preview && layout && 'unpublishedChanges' in layout && (layout.unpublishedChanges || !layout.published) ? <p role="status" className="notice m-0 p-3 text-sm">Previewing the saved draft homepage. Customers still see the published version.</p> : null}{sections.map(section => <Fragment key={section.id}>{section.type === 'builtin' ? blocks[section.key] : <CustomHomeSection section={section} locale={locale} cloudName={cloudName} categories={categories} logos={brandLogos} />}</Fragment>)}</>;
+  return <>{preview && layout && 'unpublishedChanges' in layout && (layout.unpublishedChanges || !layout.published) ? <p role="status" className="notice m-0 p-3 text-sm">Previewing the saved draft homepage. Customers still see the published version.</p> : null}{sections.map(section => <Fragment key={section.id}>{section.type === 'builtin' ? blocks[section.key] : <CustomHomeSection section={section} locale={locale} cloudName={cloudName} categories={categories} logos={brandLogos} products={shelves.get(section.id)} />}</Fragment>)}</>;
 }

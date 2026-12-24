@@ -15,7 +15,7 @@ import { createStorefrontFixture } from './storefront-fixture.mjs';
 const root = new URL('../../', import.meta.url);
 const require = createRequire(new URL('apps/web/package.json', root));
 const { server: fixture } = createStorefrontFixture();
-const state = { stock: 4, price: 25, feeMinor: 1000, brands: ['Alpha Brand', 'Daily Care'], extraCategory: false, down: false, coldSearches: null };
+const state = { stock: 4, price: 25, feeMinor: 1000, brands: ['Alpha Brand', 'Daily Care'], extraCategory: false, down: false, coldSearches: null, shelf: null };
 // A throwaway value for this run only.
 const purgeSecret = 'smoke-'.padEnd(48, 'x');
 const adminId = 'a1a1a1a1a1a1a1a1a1a1a1a1';
@@ -28,6 +28,16 @@ const api = createHttpServer(async (req, res) => {
   if (url.pathname === '/api/v1/growth/shipping') return json(200, { data: { active: true, version: 'v', currency: 'AED', vatMode: 'inclusive', vatRateBps: 500, minimumOrderMinor: 0, cancellationRestocks: true,
     delivery: [{ emirate: 'Ras Al Khaimah', feeMinor: state.feeMinor, freeAboveMinor: 10000 }] } });
   if (url.pathname === '/api/v1/growth/brands') return json(200, { data: state.brands });
+  // A published homepage layout with one staff-made shelf after a built-in one, as on the live shop.
+  if (url.pathname === '/api/v1/growth/home-layout' && state.shelf) return json(200, { data: { locale: url.searchParams.get('locale'), published: true, revision: 1, sections: [
+    { type: 'builtin', key: 'essentials', id: 'essentials', enabled: true },
+    { type: 'products', id: 'smoke-shelf', enabled: true, title: 'Smoke shelf', subtitle: '', background: 'none', viewAllHref: '', banner: null, startsAt: null, endsAt: null, source: { kind: 'brand', brand: 'Smoke Shelf Brand' }, limit: 8 },
+  ] } });
+  if (url.pathname === '/api/v1/search' && state.shelf) {
+    if (url.searchParams.get('q') === 'Smoke Shelf Brand') { state.shelf.asked(); if (state.shelf.fails) return json(503, { error: { code: 'SERVICE_UNAVAILABLE' } }); }
+    // The built-in shelves' searches answer only once the staff-made shelf has asked too (or after three seconds).
+    else if (await Promise.race([state.shelf.started.then(() => false), delay(3000, true, { ref: false })])) state.shelf.late = true;
+  }
   // Reviews, so the product page renders its review section and rating, not only the empty state.
   if (url.pathname === '/api/v1/growth/reviews') return json(200, { data: { items: [{ rating: 5, displayName: 'Synthetic', title: 'Works well', body: 'A synthetic review.', createdAt: '2026-12-01T00:00:00.000Z', verifiedPurchase: true }], ratingCount: 1, average: 5 } });
   const upstream = await fetch(new URL(url.pathname + url.search, `http://127.0.0.1:${fixture.address().port}`), { method: req.method });
@@ -65,7 +75,7 @@ try {
   const origin = `http://127.0.0.1:${port}`;
   web = spawn(process.execPath, [require.resolve('next/dist/bin/next'), 'start', '--hostname', '127.0.0.1', '--port', String(port)], {
     cwd: fileURLToPath(new URL('apps/web/', root)), stdio: process.env.SMOKE_DEBUG ? 'inherit' : 'ignore',
-    env: { AL_MINA_ISOLATED_BUILD: process.env.AL_MINA_ISOLATED_BUILD, APP_ENV: 'development', NODE_ENV: 'production', WEB_ORIGIN: origin, API_ORIGIN: `http://127.0.0.1:${api.address().port}`,
+    env: { AL_MINA_ISOLATED_BUILD: process.env.AL_MINA_ISOLATED_BUILD, AL_MINA_VERIFICATION_TAG: process.env.AL_MINA_VERIFICATION_TAG, APP_ENV: 'development', NODE_ENV: 'production', WEB_ORIGIN: origin, API_ORIGIN: `http://127.0.0.1:${api.address().port}`,
       LEGACY_API_ORIGIN: `http://127.0.0.1:${api.address().port}`, STOREFRONT_REDIRECTS_VERIFIED: 'true', NEXT_TELEMETRY_DISABLED: '1', PUBLIC_PAGE_CACHE: '1', CATALOG_PURGE_SECRET: purgeSecret },
   });
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -153,6 +163,23 @@ try {
   assert.equal(cold.status, 200, 'a degraded search is asked again, not turned into an error page');
   state.coldSearches = null;
   assert.equal((await purge('products')).status, 200);
+
+  // 5c-3. A staff-made shelf is requested together with the built-in shelves: waiting for them first doubled the time an uncached home
+  // page took. If that shelf cannot be read the render fails as a whole, and the server keeps running.
+  const shelf = fails => { let asked; const started = new Promise(resolve => { asked = resolve; }); return { asked, started, fails, late: false }; };
+  state.shelf = shelf(false);
+  for (const kind of ['growth', 'products']) assert.equal((await purge(kind)).status, 200);
+  assert.equal((await get('/')).status, 200);
+  assert.equal(state.shelf.late, false, 'the staff-made shelf does not wait for the built-in shelves');
+  state.shelf = shelf(true);
+  assert.equal((await purge('products')).status, 200);
+  const brokenShelf = await get('/');
+  assert.ok(brokenShelf.status >= 500 || brokenShelf.cache !== 'HIT', 'a failed staff-made shelf is never stored');
+  assert.ok(!brokenShelf.html.includes('Smoke shelf</h2>'), 'a failed staff-made shelf never renders as an empty one');
+  state.shelf = null;
+  for (const kind of ['growth', 'products']) assert.equal((await purge(kind)).status, 200);
+  assert.equal((await get('/')).status, 200, 'the home page recovers and the server is still running');
+  assert.equal(web.exitCode, null);
 
   // 5d. The API purges by signature when it changes stock itself (a Stripe restock): products and categories only, never growth.
   const signedPurge = (kind, { secret = purgeSecret, age = 0, body = JSON.stringify({ kind }) } = {}) => {
