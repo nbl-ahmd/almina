@@ -93,6 +93,19 @@ to the cookie).
 **Measured locally (not production).** Home p95 about 7 ms cached against about 20 ms before. Vercel CDN keying, `x-vercel-cache`,
 Lighthouse/PSI and production TTFB are not verified.
 
+### Uncached home page: reads start together (2026-12-24)
+
+A visitor who finds no stored copy (after a purge, a release, or the `expireTime` bound) waits for the whole render. Measured live
+after 400 s without a visit, one run, both languages requested at the same moment (so under double load): 8.3 s English, 7.4 s
+Arabic, then 0.3 s once stored. Vercel's own 75th percentile for this render is about 4.0 s, the more typical figure. Vercel sends a `103` first, so browser
+`TTFB` readings stay low on these visits; read `FCP`/`LCP` instead.
+
+The render had three waves: campaigns, then the built-in shelves, then each staff-made product shelf from the published layout. All
+reads now start at once (`homeReads` and `customShelves` in `components/home-page.tsx`), and the campaigns read is shared with the
+shell. Output, tags and freshness bounds are unchanged. Synthetic API (170 ms content, 500 ms lists, 900 ms searches), one staff-made
+shelf, empty cache: 2.05 s to 1.13 s. With the API answering only two requests at a time: 6.7 s to 6.3 s, so on a busy API the total
+work (13 list and search reads) still decides. `smoke:public-cache` checks that a staff-made shelf does not wait for the others.
+
 ## Phase 4b preconditions: who writes price and stock (audit, 2026-12-07)
 
 Product pages show price, stock and availability, so every writer must purge `catalog:products` before they are cached. Today only

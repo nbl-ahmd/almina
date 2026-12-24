@@ -56,11 +56,12 @@ export async function sectionProducts(section: Extract<Custom, { type: 'products
 /** Life Pharmacy / Aster sections from the homepage layout: optional thin banner, heading with "View all", then the content. */
 export { Picture as SectionPicture };
 
-export async function CustomHomeSection({ section, locale, cloudName, categories, logos, sectionPages = true }: { section: Custom; locale: Locale; cloudName?: string | undefined; categories: Category[]; logos: Map<string, string>; sectionPages?: boolean }) {
+/** `products` is the same read as `sectionProducts(section)` when the page has already started it. */
+export async function CustomHomeSection({ section, locale, cloudName, categories, logos, sectionPages = true, products: started }: { section: Custom; locale: Locale; cloudName?: string | undefined; categories: Category[]; logos: Map<string, string>; sectionPages?: boolean; products?: Promise<Product[]> | undefined }) {
   const ar = locale === 'ar';
   let content: React.ReactNode = null, viewAll = section.viewAllHref;
   if (section.type === 'products') {
-    const products = await sectionProducts(section);
+    const products = await (started ?? sectionProducts(section));
     if (!products.length) return null;
     if (!viewAll) viewAll = section.source.kind === 'category' ? (() => { const category = categories.find(item => item._id === (section.source as { categoryId: string }).categoryId); return category ? categoryHref(category) : ''; })()
       : section.source.kind === 'brand' ? '/brands/' + brandSlug(section.source.brand) : section.source.kind === 'offers' ? '/offers' : sectionPages ? `/sections/${section.id}` : '';

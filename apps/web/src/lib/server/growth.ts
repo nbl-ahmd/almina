@@ -35,7 +35,8 @@ export async function getProductReviews(productId:string){
  try{return z.object({items:z.array(z.object({rating:z.number().int().min(1).max(5),displayName:z.string(),title:z.string(),body:z.string(),createdAt:z.string(),verifiedPurchase:z.literal(true)})),ratingCount:z.number().int().nonnegative(),average:z.number().nullable()}).nullable().parse(await read('reviews?productId='+encodeURIComponent(productId)));}catch(error){if(await isSharedRender())throw error;return null;}
 }
 
-export async function getHomepageCampaigns(locale: 'en' | 'ar') { return z.array(growthPageSchema).max(24).parse(await read('campaigns?'+new URLSearchParams({locale}))??[]); }
+/** Cached per render: the page shell and the home page both need it. */
+export const getHomepageCampaigns=cache(async(locale: 'en' | 'ar')=>z.array(growthPageSchema).max(24).parse(await read('campaigns?'+new URLSearchParams({locale}))??[]));
 
 /** Published homepage layout, or null for the built-in homepage (no layout, unpublished, invalid or service unavailable). */
 export const getHomeLayout=cache(async(locale:'en'|'ar')=>{try{const row=await read('home-layout?'+new URLSearchParams({locale}));const parsed=row?homeLayoutSchema.safeParse(row):null;return parsed?.success?parsed.data:null;}catch(error){if(await isSharedRender())throw error;return null;}});
