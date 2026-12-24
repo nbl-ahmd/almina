@@ -39,7 +39,7 @@ Two owner-only reads, `GET /api/v1/admin/activity/summary` and `/entries`, take 
 `/admin/activity` read is unchanged, and the website falls back to it while the API does not serve the new ones.
 
 - Rows are classified by method and route when read (`modules/audit/kinds.ts`), never by their stored label, so old rows count the same way.
-- **Added** is `POST /products`. **Edited** is a details save or a bulk edit. Photos, shown or hidden, and removed are separate. Each counts
+- **Added** in the log is `POST /products`; the page takes it from the product records instead (see "Products made live"). **Edited** is a details save or a bulk edit. Photos, shown or hidden, and removed are separate. Each counts
   different products; saves are shown next to them. File imports are separate from products added one by one.
 - Upload signing, previews, import checks and dry runs are not work. Sign-ins and refused attempts are listed but not counted as work.
 - New rows also hold `targetId` for a created product, `targetIds` or `items` for bulk changes, `artwork`, `dryRun` and `changed` (names of
@@ -58,3 +58,29 @@ Limits of older records, which the page states where they apply:
 To check it locally: `OWNER_STAFF_IDS=<demo-admin id> npm run dev:demo`.
 
 Rollback: revert the release. The extra fields can stay; the earlier code ignores them.
+
+## Products made live (2026-12-24)
+
+Staff pay depends on products added and made live, so these numbers come from the records written in the same transaction as the change
+(`modules/audit/live.ts`), not from the activity log. They reach further back than the log. `GET /api/v1/admin/activity/products` lists
+the products behind them.
+
+- **Made live**: the first time a product is ever on sale, counted once, on that UAE day, for the person who put it live. Hiding and
+  showing it again is "put back on sale" and never adds to the total. Days and people therefore add up to the total.
+- **Added**: a product entered by hand, for the person who created it. Import files stay separate. An imported product counts as made live
+  for the person who publishes it, and the page shows how many of the total came from files. The older `POST /batch` upload now marks its
+  stock entry `source: 'file'`; products it created earlier cannot be told apart from hand-entered ones (the admin no longer offers it).
+- A new product is on sale from the moment it is saved. "Save as draft" hides it just after, so a hide by the same person within
+  15 minutes means it was a draft. A hide by anyone else, or by an import, does not take the credit away.
+- A product later hidden or removed stays in the total; "still live" is shown beside it. Removing a product and entering it again counts twice.
+- Products with no record of who added or published them are left out of the counts and lists, and the page says how many there are.
+
+Sources: `inventory_adjustments` (reason "Initial catalog stock") for who created a product, `catalog_audit` for every publish and hide, and
+`catalog_import_changes` for products an import created or hid. **Do not remove rows from these collections, or change that reason text,
+without changing `live.ts`.**
+
+If these records cannot be read, or the API is older than the website, the page says that made live is not available. It never shows zero for it.
+
+Indexes: `catalog_audit_history {entityId, createdAt}` and `catalog_import_change_product {productId}` are in `indexPlan`, which is applied by
+`scripts/migrations/api-indexes.ts --apply`, not by a deploy. The page works without them but reads more. Rollback: revert the release; the
+indexes can stay.
