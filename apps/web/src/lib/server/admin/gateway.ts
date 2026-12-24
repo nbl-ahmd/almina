@@ -82,13 +82,19 @@ export async function requireIdentity(admin = false) {
   return user;
 }
 export async function adminRead(path: string, query = new URLSearchParams()) {
+  const value = await adminReadIfServed(path, query);
+  if (value === undefined) notFound();
+  return value;
+}
+/** Like adminRead, but answers undefined when the API has no such address: the website may be deployed before it. */
+export async function adminReadIfServed(path: string, query = new URLSearchParams()): Promise<unknown> {
   const policy = accessPolicy("GET", path);
   if (!policy) throw new AdminError(404);
   const user = await requireIdentity(policy === "admin");
   if (!canAccessAdminRoute(user, "GET", path)) throw new AdminError(403);
   const qs = upstreamQuery(path, query);
   const result = await upstream(path + (qs ? `?${qs}` : ""));
-  if (result.status === 404) notFound();
+  if (result.status === 404) return undefined;
   if (!result.ok) {
     // Names the failing area and the API's own error code and request id (never the body's data), so a 5xx can be matched to the API log.
     const detail = (await result.json().catch(() => null)) as { error?: { code?: unknown }; requestId?: unknown } | null;

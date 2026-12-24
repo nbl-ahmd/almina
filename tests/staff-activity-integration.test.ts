@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { MongoClient, ObjectId } from 'mongodb';
 import { readStaffActivity } from '../apps/api/src/modules/audit/activity';
+import { readActivityEntries, readActivitySummary } from '../apps/api/src/modules/audit/summary';
+import { indexPlan } from '../apps/api/src/database/indexes';
 
 const uri = process.env.COMMERCE_TEST_URI;
 assert.ok(uri || process.env.REQUIRE_DATABASE_TESTS !== '1', 'Disposable database is required');
@@ -22,3 +24,140 @@ test('the activity page reads from a real database, with and without rows', { sk
     assert.equal(page.items.length, 2); assert.equal(page.people[0]?.count, 1);
   } finally { await db.dropDatabase(); await client.close(); }
 });
+
+const hex = (letter: string) => letter.repeat(24);
+const shafi = new ObjectId(hex('1')), omar = new ObjectId(hex('2'));
+const names = new Map([[String(shafi), 'Shafi'], [String(omar), 'Omar']]);
+const areas: Record<string, string> = { products: 'products', media: 'products', batch: 'products', 'catalog-import': 'products', orders: 'orders', taxonomy: 'categories', category: 'categories', banners: 'banners', auth: 'accounts' };
+/** A record as written before counts existed, unless `more` adds the newer fields. */
+function row(at: string, actor: ObjectId, request: string, targetId: string | null = null, more: Record<string, unknown> = {}) {
+  const [method, route] = request.split(' ') as [string, string];
+  return { at: new Date(at), actorId: actor, actorName: names.get(String(actor)), actorUsername: 'x', actorRole: 'admin', storeAccount: false, method, route, area: areas[route.split('/')[1]!] ?? 'settings',
+    action: 'Stored text', targetId, status: 200, outcome: 'done', fields: [], changes: [], requestId: null, expiresAt: new Date(Date.now() + 1e10), ...more };
+}
+async function withLog(rows: Record<string, unknown>[], run: (db: ReturnType<MongoClient['db']>) => Promise<void>) {
+  const client = await new MongoClient(uri!).connect(), db = client.db('almina_activity_test_' + randomUUID().replaceAll('-', ''));
+  try { await db.collection('staff_activity').createIndexes([...indexPlan.staff_activity!]); await db.collection('staff_activity').insertMany(rows); await run(db); }
+  finally { await db.dropDatabase(); await client.close(); }
+}
+
+test('days end at midnight in the UAE, and every day of the period is listed', { skip: !uri }, () => withLog([
+  row('2026-12-19T19:59:59.999Z', shafi, 'POST /products'), // 19 Dec, 23:59 in the UAE: outside
+  row('2026-12-19T20:00:00.000Z', shafi, 'POST /products'), // 20 Dec, 00:00
+  row('2026-12-20T19:59:59.999Z', shafi, 'POST /products'), // 20 Dec, 23:59
+  row('2026-12-20T20:00:00.000Z', omar, 'POST /products'),  // 21 Dec, 00:00
+  row('2026-12-22T20:00:00.000Z', omar, 'POST /products'),  // 23 Dec: outside
+], async db => {
+  const summary = await readActivitySummary(db, { from: '2026-12-20', to: '2026-12-22' });
+  assert.deepEqual(summary.days.map(day => [day.day, day.counts.added]), [['2026-12-20', 2], ['2026-12-21', 1], ['2026-12-22', 0]]);
+  assert.deepEqual(summary.days.map(day => day.people.map(person => person.name)), [['Shafi'], ['Omar'], []]);
+  assert.equal(summary.totals.added, 3); assert.equal(summary.recordedSince, '2026-12-19T19:59:59.999Z');
+  const entries = await readActivityEntries(db, { from: '2026-12-20', to: '2026-12-20' });
+  assert.equal(entries.items.length, 2);
+}));
+
+test('different products are counted once however often they are saved, per day, person and period', { skip: !uri }, () => withLog([
+  ...['08:00', '09:00', '10:00'].map(time => row(`2026-12-20T${time}:00Z`, shafi, 'PUT /products/:id', hex('a'))),
+  row('2026-12-20T11:00:00Z', shafi, 'PUT /products/:id', hex('b')),
+  row('2026-12-21T08:00:00Z', shafi, 'PUT /products/:id', hex('a')),
+  row('2026-12-21T08:30:00Z', omar, 'PUT /products/:id', hex('a')),
+  row('2026-12-21T09:00:00Z', omar, 'POST /products/type', null, { targetIds: [hex('a'), hex('c')] }),
+], async db => {
+  const summary = await readActivitySummary(db, { from: '2026-12-20', to: '2026-12-21' });
+  const [first, second] = summary.days, one = summary.people.find(person => person.name === 'Shafi')!, two = summary.people.find(person => person.name === 'Omar')!;
+  assert.deepEqual([first!.counts.edited, first!.counts.editSaves], [2, 4]);
+  assert.deepEqual([second!.counts.edited, second!.counts.editSaves], [2, 3]);
+  assert.deepEqual([one.counts.edited, one.counts.editSaves, one.activeDays], [2, 5, 2]); // Product a on two days is one product.
+  assert.deepEqual([two.counts.edited, two.counts.editSaves, two.activeDays], [2, 2, 1]);
+  assert.deepEqual([summary.totals.edited, summary.totals.editSaves, summary.totals.products], [3, 7, 3]);
+}));
+
+test('adding a product with photos and publishing it is one product added, not an edit; upload preparation is not work', { skip: !uri }, () => withLog([
+  row('2026-12-20T08:00:00Z', shafi, 'POST /products', hex('a')),
+  row('2026-12-20T08:00:01Z', shafi, 'POST /media/products/:id/sign', hex('a')),
+  row('2026-12-20T08:00:02Z', shafi, 'POST /media/products/:id/commit', hex('a')),
+  row('2026-12-20T08:00:03Z', shafi, 'PUT /products/publish/:id', hex('a')),
+  row('2026-12-20T08:10:00Z', shafi, 'POST /catalog-import/preview'),
+  row('2026-12-20T08:20:00Z', shafi, 'DELETE /products/:id', hex('b')),
+  row('2026-12-20T07:00:00Z', shafi, 'POST /auth/login'),
+], async db => {
+  const { totals } = await readActivitySummary(db, { from: '2026-12-20', to: '2026-12-20' });
+  assert.deepEqual([totals.added, totals.edited, totals.photos, totals.visibility, totals.removed, totals.products, totals.productSaves, totals.changes, totals.signIns, totals.unlinkedAdds],
+    [1, 0, 1, 1, 1, 2, 4, 4, 1, 0]);
+  const { items } = await readActivityEntries(db, { from: '2026-12-20', to: '2026-12-20' });
+  assert.equal(items.length, 5); // The four saves and the sign-in.
+  assert.equal((await readActivityEntries(db, { from: '2026-12-20', to: '2026-12-20', kind: 'photos' })).items.length, 1);
+}));
+
+test('older records count only what they can prove', { skip: !uri }, () => withLog([
+  row('2026-12-20T08:00:00Z', shafi, 'POST /products'),
+  row('2026-12-20T08:01:00Z', shafi, 'POST /products/visibility'),
+  row('2026-12-20T08:02:00Z', shafi, 'POST /catalog-import/commit'),
+  row('2026-12-20T08:03:00Z', shafi, 'POST /catalog-import/commit', null, { items: 100 }),
+  row('2026-12-20T08:04:00Z', shafi, 'POST /taxonomy/move'),
+  row('2026-12-20T08:05:00Z', shafi, 'POST /taxonomy/move', null, { dryRun: true }),
+  row('2026-12-20T08:06:00Z', shafi, 'POST /media/artwork/commit', null, { fields: ['kind', 'count', 'name', 'link'] }),
+  row('2026-12-20T08:07:00Z', shafi, 'POST /media/artwork/commit', null, { fields: ['kind', 'categoryId'] }),
+  row('2026-12-20T08:08:00Z', shafi, 'POST /media/artwork/commit', null, { fields: ['kind'] }),
+  row('2026-12-20T08:09:00Z', shafi, 'POST /media/artwork/commit', null, { artwork: 'whatsapp', area: 'whatsapp' }),
+], async db => {
+  const range = { from: '2026-12-20', to: '2026-12-20' }, { totals } = await readActivitySummary(db, range);
+  assert.deepEqual([totals.added, totals.unlinkedAdds, totals.imported, totals.uncountedBulk, totals.products], [1, 1, 100, 3, 0]);
+  assert.deepEqual([totals.banners, totals.categories, totals.whatsapp, totals.other, totals.productSaves], [1, 1, 1, 1, 5]);
+  // The area filter uses the corrected area on old records too.
+  const inArea = async (area: string) => (await readActivityEntries(db, { ...range, area })).items.map(item => item.action);
+  assert.deepEqual(await inArea('banners'), ['Published a banner']);
+  assert.deepEqual(await inArea('categories'), ['Changed a category picture']);
+  assert.equal((await inArea('products')).length, 5);
+  assert.deepEqual(await inArea('other'), ['Uploaded artwork (type not recorded)']);
+  assert.equal((await readActivitySummary(db, { ...range, area: 'banners' })).totals.changes, 1);
+}));
+
+test('person, area and kind filters agree with the totals; refused attempts are counted apart', { skip: !uri }, () => withLog([
+  row('2026-12-20T08:00:00Z', shafi, 'PUT /products/:id', hex('a')),
+  row('2026-12-20T08:01:00Z', omar, 'POST /orders/:id/confirm', hex('c')), row('2026-12-20T08:02:00Z', omar, 'POST /orders/:id/pack', hex('c')), row('2026-12-20T08:03:00Z', omar, 'POST /orders/:id/confirm', hex('d')),
+  row('2026-12-20T08:04:00Z', omar, 'DELETE /products/:id', hex('a'), { outcome: 'refused', status: 403 }),
+  row('2026-12-20T08:05:00Z', omar, 'POST /auth/login', null, { outcome: 'refused', status: 401, action: 'Signed in (refused)' }),
+], async db => {
+  const range = { from: '2026-12-20', to: '2026-12-20' };
+  const mine = await readActivitySummary(db, { ...range, actor: String(omar) });
+  assert.deepEqual(mine.people.map(person => person.name), ['Omar']);
+  assert.deepEqual([mine.totals.orders, mine.totals.orderSteps, mine.totals.refused, mine.totals.removed, mine.totals.changes], [2, 3, 2, 0, 3]);
+  assert.equal((await readActivitySummary(db, { ...range, area: 'products' })).totals.orders, 0);
+  const refused = await readActivityEntries(db, { ...range, kind: 'refused' });
+  assert.deepEqual(refused.items.map(item => [item.action, item.outcome]), [['Signed in', 'refused'], ['Stored text', 'refused']]);
+  assert.equal((await readActivityEntries(db, { ...range, kind: 'orders', actor: String(omar) })).items.length, 3);
+  const page = await readActivityEntries(db, { ...range, limit: '4' }); assert.ok(page.next);
+  assert.equal((await readActivityEntries(db, { ...range, limit: '4', before: page.next! })).items.length, 2);
+  for (const bad of [{ from: '2026-12-21', to: '2026-12-20' }, { from: '2026-02-30', to: '2026-03-01' }, { from: '2026-09-01', to: '2026-12-20' }, { ...range, actor: { $ne: '' } }, { ...range, extra: '1' }, {}]) {
+    await assert.rejects(readActivitySummary(db, bad), { status: 400 }); await assert.rejects(readActivityEntries(db, bad), { status: 400 });
+  }
+  assert.equal((await readActivitySummary(db, { from: '2026-09-22', to: '2026-12-20' })).days.length, 90);
+}));
+
+test('entries name products, categories and orders, and never carry customer details', { skip: !uri }, () => withLog([
+  row('2026-12-20T08:00:00Z', shafi, 'PUT /products/:id', hex('a'), { changes: [{ field: 'category', from: hex('e'), to: hex('f') }, { field: 'price', from: 5, to: 6 }], changed: ['category', 'price', 'description'] }),
+  row('2026-12-20T08:01:00Z', shafi, 'DELETE /products/:id', hex('b')),
+  row('2026-12-20T08:02:00Z', shafi, 'POST /orders/:id/confirm', hex('c')),
+  row('2026-12-20T08:03:00Z', shafi, 'PUT /products/:id', hex('9')),
+], async db => {
+  await db.collection('products').insertMany([{ _id: new ObjectId(hex('a')), name: 'Sun cream' }, { _id: new ObjectId(hex('b')), name: 'Old soap', archivedAt: new Date() }]);
+  await db.collection('categories').insertMany([{ _id: new ObjectId(hex('e')), name: 'Skin' }, { _id: new ObjectId(hex('f')), name: 'Sun' }]);
+  await db.collection('orders').insertOne({ _id: new ObjectId(hex('c')), orderId: 1042, customer: { name: 'Private Person', mobile: '0501234567' } });
+  const answer = await readActivityEntries(db, { from: '2026-12-20', to: '2026-12-20' }), [gone, order, removed, edited] = answer.items;
+  assert.deepEqual(edited!.targets, [{ type: 'product', id: hex('a'), label: 'Sun cream', open: true }]);
+  assert.deepEqual(edited!.changes[0], { field: 'category', from: 'Skin', to: 'Sun' }); assert.deepEqual(edited!.changedFields, ['description']);
+  assert.deepEqual([removed!.targets[0]!.label, removed!.targets[0]!.open, removed!.changedFields], ['Old soap', false, null]);
+  assert.deepEqual([order!.targets[0]!.type, order!.targets[0]!.label], ['order', '1042']);
+  assert.deepEqual([gone!.targets[0]!.label, gone!.targets[0]!.open], [null, false]);
+  assert.doesNotMatch(JSON.stringify(answer), /Private Person|0501234567/);
+}));
+
+test('the period reads use the existing indexes', { skip: !uri }, () => withLog(
+  Array.from({ length: 2000 }, (_, index) => row(new Date(Date.UTC(2026, 9, 1) + index * 3600000).toISOString(), index % 2 ? shafi : omar, 'PUT /products/:id', hex('a'))), async db => {
+    const at = { $gte: new Date('2026-12-01T00:00:00Z'), $lt: new Date('2026-12-02T00:00:00Z') };
+    for (const [match, index] of [[{ at }, 'staff_activity_recent'], [{ at, actorId: shafi }, 'staff_activity_person']] as const) {
+      const plan = JSON.stringify((await db.collection('staff_activity').find(match).explain('queryPlanner')).queryPlanner.winningPlan);
+      assert.ok(plan.includes(index), plan);
+    }
+  }));

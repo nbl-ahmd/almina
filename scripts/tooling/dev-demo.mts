@@ -61,6 +61,8 @@ try {
   const api = launch(['backend/server.js'], root, { ...clean, APP_ENV: 'development', NODE_ENV: 'development', PORT: '4770',
     AUTH_ALLOWED_ORIGINS: 'http://127.0.0.1:4760', MONGODB_URI: replica.getUri(demoDatabaseName),
     ALMINA_RUNTIME_ENV_FILE: fileURLToPath(envFile), ADMIN_PUSH_ENABLED: 'false', COMMERCE_TELEMETRY_ENABLED: 'false',
+    // Opens the owner-only pages (Staff activity) to the synthetic accounts named by the person running the demo.
+    ...(process.env.OWNER_STAFF_IDS ? { OWNER_STAFF_IDS: process.env.OWNER_STAFF_IDS } : {}),
     // Local testing of the Android app's device registry only; unset (the default) leaves the routes off.
     ...(process.env.ANDROID_APP_ENABLED === 'true' ? { ANDROID_APP_ENABLED: 'true' } : {}),
     // Likewise for sending the order alert to a real phone: only when both are supplied by the person running the demo.

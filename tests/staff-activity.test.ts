@@ -6,6 +6,11 @@ import { createHash } from 'node:crypto';
 import { ObjectId } from 'mongodb';
 import type { Db } from 'mongodb';
 import { staffActivity, readStaffActivity, activityRoute } from '../apps/api/src/modules/audit/activity';
+import { resultOf } from '../apps/api/src/modules/audit/kinds';
+import { createApp } from '../apps/api/src/app';
+import { uaeDay, type ActivitySummary } from '@almina/contracts';
+import { activityCsv, activityHref, activityParams, readActivityView, recordedDays } from '../apps/web/src/lib/admin/activity';
+import { canAccessAdminRoute, projectAdminResponse, upstreamQuery, usesCommerceApi, type Identity } from '../apps/web/src/lib/admin/policy';
 import { assertOwnerWhenConfigured, ownerIds, isOwner } from '../apps/api/src/modules/auth/owners';
 import { createSessionService } from '../apps/api/src/modules/auth/sessions';
 import { provisionStaff, deactivateStaff } from '../apps/api/src/modules/auth/administration';
@@ -32,6 +37,9 @@ async function serve(who: Record<string, typeof officer | typeof pharmacist>, da
   app.put('/api/products/:id', (req, res) => { Object.assign(database.product, req.body); res.json({ ok: true }); });
   app.post('/api/auth/signup', (_req, res) => res.json({ message: 'ok' }));
   app.post('/api/auth/login', (req, res) => res.status(req.headers['x-fail'] ? 401 : 200).json({}));
+  app.post('/api/products', (_req, res) => res.status(201).json({ message: 'ok', product: { _id: new ObjectId('9'.repeat(24)), name: 'Private draft name' } }));
+  app.post('/api/products/visibility', (_req, res) => res.json({ results: [{ id: 'a'.repeat(24), ok: true, changed: true }, { id: 'b'.repeat(24), ok: true, changed: false }] }));
+  app.post('/api/media/artwork/commit', (_req, res) => res.json({ image: 'x' }));
   app.post('/api/checkout', (_req, res) => res.json({ ok: true }));
   app.put('/api/orders/:id', (_req, res) => res.json({ ok: true }));
   app.post('/api/orders/subscribe', (_req, res) => res.json({ ok: true }));
@@ -64,6 +72,80 @@ test('a product edit records who made it and the price change; reads and custome
     await server.send('POST', '/api/orders/subscribe', {}, { cookie });                         // device noise
     assert.equal(database.written.length, 1);
   } finally { server.close(); }
+});
+test('a record says which products were added or changed, what changed, and what artwork was for', async () => {
+  const database = fakeDatabase(), server = await serve({ [token]: officer }, database);
+  try {
+    const answer = await server.send('POST', '/api/products', { name: 'Private draft name' }, { cookie });
+    assert.equal(((await answer.json()) as { product: { name: string } }).product.name, 'Private draft name'); // The answer itself is untouched.
+    await server.send('POST', '/api/products/visibility', { ids: [], live: true }, { cookie });
+    await server.send('POST', '/api/media/artwork/commit', { kind: 'banner', name: 'N', link: '/x' }, { cookie });
+    await server.send('PUT', '/api/products/' + 'd'.repeat(24), { price: 25, description: 'long private text' }, { cookie });
+    const [added, bulk, artwork, edited] = database.written;
+    assert.equal(added!.targetId, '9'.repeat(24)); assert.ok(!JSON.stringify(added).includes('Private draft name'));
+    assert.deepEqual([bulk!.targetIds, bulk!.targetId], [['a'.repeat(24)], null]);
+    assert.deepEqual([artwork!.area, artwork!.artwork, artwork!.action], ['banners', 'banners', 'Published a banner']);
+    assert.deepEqual([edited!.changes, edited!.changed], [[], ['description']]); assert.ok(!JSON.stringify(edited).includes('long private text'));
+  } finally { server.close(); }
+});
+test('bulk results count what changed, not what was asked', () => {
+  const a = 'a'.repeat(24), b = 'b'.repeat(24);
+  assert.deepEqual(resultOf('POST /products/enrichment/apply', { changes: [{ id: a, field: 'brand' }, { id: a, field: 'gtin' }, { id: b, field: 'brand' }] }, { skipped: [{ id: a, field: 'gtin' }, { id: b, field: 'brand' }] }), { targetIds: [a] });
+  assert.deepEqual(resultOf('POST /taxonomy/move', {}, { dryRun: true, results: [{ id: a, changed: true }] }), { dryRun: true });
+  assert.deepEqual(resultOf('POST /catalog-import/commit', {}, { processed: 200, created: 90, updated: 10 }), { items: 100 });
+  assert.deepEqual(resultOf('POST /recovery/commit', {}, { created: 5, replayed: true }), { items: 0 });
+  assert.deepEqual(resultOf('POST /products', {}, null), {}); assert.deepEqual(resultOf('POST /products/type', {}, 'nonsense'), {});
+});
+test('only owners reach the counts and entries, on the API and through the website', async () => {
+  const paths = ['activity', 'activity/summary', 'activity/entries'];
+  const user = { id: officer.id, username: 'office-1', name: 'Omar', role: 'admin', cities: [] } as unknown as Identity;
+  for (const path of paths) {
+    assert.equal(usesCommerceApi(path), true);
+    assert.equal(canAccessAdminRoute({ ...user, owner: true }, 'GET', path), true);
+    for (const other of [user, { ...user, owner: false }, { ...user, role: 'user', owner: true }, { ...user, accountType: 'branch', owner: false }] as Identity[]) assert.equal(canAccessAdminRoute(other, 'GET', path), false, path);
+    assert.equal(canAccessAdminRoute({ ...user, owner: true }, 'POST', path), false);
+  }
+  const user2 = { _id: new ObjectId(officer.id), username: 'office-1', name: 'Omar', role: 'admin', cities: [], password: 'x' };
+  const read: string[] = [];
+  const db = { collection: (name: string) => { read.push(name); return { findOne: async () => name === 'api_sessions' ? { userId: user2._id, expiresAt: new Date(Date.now() + 1e6), passwordFingerprint: createHash('sha256').update('x').digest('hex') } : user2 }; } } as unknown as Db;
+  const app = createApp({ getDb: async () => db, database: { mode: 'enabled', checkReadiness: async () => true }, logger: { log() {} }, webOrigins: ['http://localhost'], development: true, trustProxy: [], draining: () => false } as unknown as Parameters<typeof createApp>[0]);
+  const server = app.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/v1/admin/`;
+  try {
+    for (const owners of [undefined, 'a'.repeat(24)]) {
+      if (owners) process.env.OWNER_STAFF_IDS = owners;
+      for (const path of paths) {
+        const query = path === 'activity' ? '' : '?from=2026-12-20&to=2026-12-20';
+        assert.equal((await fetch(base + path + query, { headers: { cookie: 'almina_session=' + token } })).status, 403, path);
+        assert.equal((await fetch(base + path + query)).status, 401, path);
+      }
+    }
+    assert.ok(!read.includes('staff_activity'));
+  } finally { delete process.env.OWNER_STAFF_IDS; server.close(); }
+});
+test('the page address chooses UAE days, keeps old links and never fails on a bad value', () => {
+  const lateEvening = Date.parse('2026-12-23T20:30:00Z'); // Already 24 December in the UAE.
+  assert.equal(uaeDay(lateEvening), '2026-12-24');
+  const range = (query: Record<string, unknown>) => { const view = readActivityView(query, lateEvening); return [view.period, view.from, view.to]; };
+  assert.deepEqual(range({}), ['7', '2026-12-18', '2026-12-24']); assert.deepEqual(range({ period: 'today' }), ['today', '2026-12-24', '2026-12-24']);
+  assert.deepEqual(range({ period: 'yesterday' }), ['yesterday', '2026-12-23', '2026-12-23']); assert.deepEqual(range({ days: '30' }), ['30', '2026-11-25', '2026-12-24']);
+  assert.deepEqual(range({ period: 'day', day: '2026-12-01' }), ['day', '2026-12-01', '2026-12-01']);
+  for (const bad of [{ period: 'day', day: '2026-02-30' }, { period: 'day', day: '2027-01-01' }, { period: 'nope' }, { period: ['7', '30'] }, { actor: '<x>', area: 'secrets', kind: 'x' }]) assert.equal(range(bad)[0], '7');
+  const view = readActivityView({ period: 'day', day: '2026-12-01', actor: officer.id, kind: 'edited', before: 'f'.repeat(24) }, lateEvening);
+  assert.equal(activityHref(view, { area: 'products' }), `/admin/activity?period=day&day=2026-12-01&actor=${officer.id}&area=products&kind=edited`);
+  assert.equal(upstreamQuery('activity/summary', activityParams(view)), `from=2026-12-01&to=2026-12-01&actor=${officer.id}`);
+  assert.equal(new URLSearchParams(upstreamQuery('activity/entries', activityParams(view, true))).get('before'), 'f'.repeat(24));
+  assert.throws(() => upstreamQuery('activity/summary', new URLSearchParams('from=2026-12-01')));
+});
+test('answers tolerate fields added later, and the export is safe to open and holds no identifiers', () => {
+  const at = '2026-12-20T08:00:00.000Z', person = { id: officer.id, name: '=HYPERLINK("x")', counts: { added: 2 }, firstAt: at, lastAt: at };
+  const data = { from: '2026-12-19', to: '2026-12-20', recordedSince: at, totals: { added: 2, somethingNew: 1 }, people: [{ ...person, activeDays: 1 }], days: [{ day: '2026-12-19', counts: {}, people: [] }, { day: '2026-12-20', counts: { added: 2 }, people: [person] }], staff: [], later: true };
+  const summary = projectAdminResponse('activity/summary', { data, requestId: crypto.randomUUID() }) as ActivitySummary;
+  assert.equal(summary.totals.added, 2); assert.equal(summary.totals.edited, 0); assert.deepEqual(recordedDays(summary).map(day => day.day), ['2026-12-20']);
+  const [head, line, ...rest] = activityCsv(summary).split('\r\n');
+  assert.equal(rest.length, 0); assert.ok(line!.startsWith(`"2026-12-20","'=HYPERLINK(""x"")",2,0,`)); assert.ok(line!.endsWith('"12:00","12:00"'));
+  const cells = (row: string) => row.match(/"(?:[^"]|"")*"|[^,]+/g)!.length;
+  assert.deepEqual([cells(head!), cells(line!)], [26, 26]); assert.ok(!line!.includes(officer.id));
 });
 test('a pharmacist moving an order is recorded with the status, and no password reaches any record', async () => {
   const database = fakeDatabase(), server = await serve({ [token]: pharmacist, ['e'.repeat(43)]: officer }, database);

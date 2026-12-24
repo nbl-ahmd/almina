@@ -1,7 +1,8 @@
 import { readTaxIssuers, saveTaxIssuers, vatReceipt, receiptForClient, receiptTokenOrder } from '../modules/orders/vat-receipts.js';
 import { readReviewRequestSettings, saveReviewRequestSettings, stopReviewRequests } from '../modules/growth/review-requests.js';
-import { reviewRequestSettingsSchema, taxIssuersSchema, vatReceiptSchema, staffActivityPageSchema } from '@almina/contracts';
+import { reviewRequestSettingsSchema, taxIssuersSchema, vatReceiptSchema, staffActivityPageSchema, activitySummarySchema, activityEntriesSchema } from '@almina/contracts';
 import { readStaffActivity } from '../modules/audit/activity.js';
+import { readActivityEntries, readActivitySummary } from '../modules/audit/summary.js';
 import { isOwner, assertOwnerWhenConfigured } from '../modules/auth/owners.js';
 import { customerOrderFilter } from '../modules/growth/ownership.js';
 import { branchOrderFilter } from '../modules/orders/routing.js';
@@ -111,10 +112,19 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
     router.all(route, (_req, res, next) => { res.set('Allow', 'GET, HEAD'); next(new HttpError(405, 'METHOD_NOT_ALLOWED')); });
   }
   read('/payments/stripe/availability',async(req,res)=>{validate(emptyQuerySchema,req.query);send(res,growthZ.object({available:growthZ.boolean(),ready:growthZ.boolean(),testMode:growthZ.boolean()}).strict(),payments?await payments.availability():{available:false,ready:false,testMode:true});});
+  // Private to the owners, and to nobody until some are designated.
+  const owner = async (req: Request) => { const user = await identity(req, true); if (!isOwner(user.id)) throw new HttpError(403, 'FORBIDDEN'); };
   read('/admin/activity', async (req, res) => {
-    const user = await identity(req, true);
-    if (!isOwner(user.id)) throw new HttpError(403, 'FORBIDDEN'); // Private to the owners, and to nobody until some are designated.
+    await owner(req);
     send(res, staffActivityPageSchema, await readStaffActivity(await getDb(), req.query));
+  });
+  read('/admin/activity/summary', async (req, res) => {
+    await owner(req);
+    send(res, activitySummarySchema, await readActivitySummary(await getDb(), req.query));
+  });
+  read('/admin/activity/entries', async (req, res) => {
+    await owner(req);
+    send(res, activityEntriesSchema, await readActivityEntries(await getDb(), req.query));
   });
   read('/admin/operations', async (req, res) => {
     await identity(req, true); validate(emptyQuerySchema, req.query);

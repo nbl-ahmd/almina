@@ -1,4 +1,4 @@
-import Link from './link';
+import Link, { AdminSearchForm } from './link';
 import { activityAreas, type StaffActivityEntry, type StaffActivityPage } from '@almina/contracts';
 import { Badge, Card, EmptyState } from './ui';
 import { inputClass, selectClass } from './shadcn/styles';
@@ -16,7 +16,8 @@ function Target({ entry }: { entry: StaffActivityEntry }) {
   return href ? <Link href={href} className="underline">Open</Link> : <span className="text-mute">—</span>;
 }
 
-/** What each person did, newest first. Read-only; owners only (the server refuses everyone else). */
+/** The basic list, shown only while the API does not serve the daily counts yet (see activity-insights.tsx).
+ *  What each person did, newest first. Read-only; owners only (the server refuses everyone else). */
 export function ActivityView({ page, query }: { page: StaffActivityPage; query: { actor?: string | undefined; area?: string | undefined; days: string } }) {
   const keep = (extra: Record<string, string>) => `/admin/activity?${new URLSearchParams({ days: query.days, ...(query.actor ? { actor: query.actor } : {}), ...(query.area ? { area: query.area } : {}), ...extra })}`;
   return <div className="grid gap-4">
@@ -29,7 +30,7 @@ export function ActivityView({ page, query }: { page: StaffActivityPage; query: 
       </ul> : <p className="m-0 text-sm text-mute">Nothing recorded in this period yet. Recording started when this page was added.</p>}
     </Card>
     <Card title="Activity" flush>
-      <form method="get" action="/admin/activity" className="flex flex-wrap items-end gap-3 border-b border-line p-4">
+      <AdminSearchForm method="get" action="/admin/activity" className="flex flex-wrap items-end gap-3 border-b border-line p-4">
         <label className="grid gap-1 text-xs text-mute">Area<select name="area" defaultValue={query.area ?? ''} className={selectClass}><option value="">All areas</option>
           {activityAreas.map(area => <option key={area} value={area}>{areaLabels[area]}</option>)}</select></label>
         <label className="grid gap-1 text-xs text-mute">Period<select name="days" defaultValue={query.days} className={selectClass}>
@@ -37,7 +38,7 @@ export function ActivityView({ page, query }: { page: StaffActivityPage; query: 
         {query.actor ? <input type="hidden" name="actor" value={query.actor} /> : null}
         <button className="h-9 rounded-lg bg-ink px-4 text-sm font-medium text-white">Show</button>
         {query.actor ? <Link href={keep({ actor: '' }).replace('&actor=', '')} className="text-sm underline">Everyone</Link> : null}
-      </form>
+      </AdminSearchForm>
       {page.items.length ? <div className="overflow-x-auto"><table className="w-full border-collapse text-[13px]">
         <caption className="sr-only">Staff activity, newest first</caption>
         <thead><tr>{['When', 'Who', 'What', 'Details', ''].map(label => <th key={label} scope="col" className="whitespace-nowrap bg-soft px-4 py-3 text-left text-xs font-semibold text-mute">{label}</th>)}</tr></thead>

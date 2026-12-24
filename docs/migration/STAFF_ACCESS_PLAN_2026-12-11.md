@@ -32,3 +32,29 @@ Sign in as the owner, open Staff activity, copy the identifier, set `OWNER_STAFF
 ## Rollback
 
 Unset `OWNER_STAFF_IDS`. The `staff_activity` collection is additive and can stay or be dropped by the owner later.
+
+## Daily counts (2026-12-24)
+
+Two owner-only reads, `GET /api/v1/admin/activity/summary` and `/entries`, take `from` and `to` as whole UAE days (at most 90). The earlier
+`/admin/activity` read is unchanged, and the website falls back to it while the API does not serve the new ones.
+
+- Rows are classified by method and route when read (`modules/audit/kinds.ts`), never by their stored label, so old rows count the same way.
+- **Added** is `POST /products`. **Edited** is a details save or a bulk edit. Photos, shown or hidden, and removed are separate. Each counts
+  different products; saves are shown next to them. File imports are separate from products added one by one.
+- Upload signing, previews, import checks and dry runs are not work. Sign-ins and refused attempts are listed but not counted as work.
+- New rows also hold `targetId` for a created product, `targetIds` or `items` for bulk changes, `artwork`, `dryRun` and `changed` (names of
+  changed fields, never their text). Every field is optional. No request or response body is stored.
+- The existing `{at}` and `{actorId, at}` indexes serve both reads (checked with `explain` in `staff-activity-integration.test.ts`).
+
+Limits of older records, which the page states where they apply:
+
+- Recording began with the first row, around 11 December 2026. Earlier days show "no records", not zero work.
+- Before this release an added product was recorded without its identifier. It counts as added, but cannot be named or linked.
+- Before this release bulk changes and imports did not record how many products they touched, so product totals say "at least".
+- Older edits list tracked before and after values only, and older artwork uploads may not say what they were for.
+- Only requests that reached the API are recorded. The website stops most forbidden requests first, and failed form checks are not recorded.
+- Store accounts are shared logins, so their numbers belong to the branch.
+
+To check it locally: `OWNER_STAFF_IDS=<demo-admin id> npm run dev:demo`.
+
+Rollback: revert the release. The extra fields can stay; the earlier code ignores them.
