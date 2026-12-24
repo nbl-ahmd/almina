@@ -96,7 +96,8 @@ Lighthouse/PSI and production TTFB are not verified.
 ### Uncached home page: reads start together (2026-12-24)
 
 A visitor who finds no stored copy (after a purge, a release, or the `expireTime` bound) waits for the whole render. Measured live
-after 400 s without a visit, one run: 8.3 s English, 7.4 s Arabic, then 0.3 s once stored. Vercel sends a `103` first, so browser
+after 400 s without a visit, one run, both languages requested at the same moment (so under double load): 8.3 s English, 7.4 s
+Arabic, then 0.3 s once stored. Vercel's own 75th percentile for this render is about 4.0 s, the more typical figure. Vercel sends a `103` first, so browser
 `TTFB` readings stay low on these visits; read `FCP`/`LCP` instead.
 
 The render had three waves: campaigns, then the built-in shelves, then each staff-made product shelf from the published layout. All
