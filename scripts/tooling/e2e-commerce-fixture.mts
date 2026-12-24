@@ -90,6 +90,15 @@ app.post('/__fixture/stripe-paid',(_req,res)=>{stripe.paid();res.sendStatus(204)
 app.post('/__fixture/stripe-refunded',(_req,res)=>{stripe.refunded();res.sendStatus(204);});
 app.post('/__fixture/reset', async (_req, res, next) => { try { await reset(); res.json({ ready: true }); } catch (error) { next(error); } });
 app.post('/__fixture/marketing-product', async (_req,res,next)=>{try{await db.collection('products').updateOne({_id:new ObjectId('bbbbbbbbbbbbbbbbbbbbbbbb')},{$set:{contentReviewed:true,productType:'general'}});res.json({ready:true});}catch(error){next(error);}});
+/** Repeats the newest order, so lists longer than one page can be tested without a checkout each time. */
+app.post('/__fixture/repeat-order', async (req, res, next) => {
+  try {
+    const { _id, ...order } = (await db.collection('orders').findOne({}, { sort: { _id: -1 } }))!; void _id;
+    const count = Math.min(60, Number(req.body.count) || 0);
+    await db.collection('orders').insertMany(Array.from({ length: count }, (_, index) => ({ ...order, orderId: `ODREPEAT${index}`, customer: { ...order.customer, ...(req.body.city ? { city: String(req.body.city) } : {}) } })));
+    res.json({ added: count });
+  } catch (error) { next(error); }
+});
 app.post('/__fixture/customer-challenge', async (_req,res,next)=>{try{let code='';const challenge=await requestEmailCode(db,{email:'shopper@example.invalid'},async(_email,value)=>{code=value;});res.json({...challenge,code});}catch(error){next(error);}});
 app.post('/__fixture/families', async (_req, res, next) => {
   try {

@@ -11,7 +11,7 @@ const cellClass = 'flex items-center justify-between gap-4 py-0.5 [overflow-wrap
 const tagClass = '[overflow-wrap:anywhere] md:inline-block md:w-max md:max-w-56';
 
 function Cell({ label, number = false, children }: { label: string; number?: boolean; children: string }) {
-  return <td data-label={label} className={cn(cellClass, number && 'whitespace-nowrap tabular-nums md:text-right')}><span className={cn('min-w-0 text-right md:text-inherit', !number && tagClass)}>{children}</span></td>;
+  return <td data-label={label} className={cn(cellClass, number && 'whitespace-nowrap tabular-nums md:text-right')}><span className={cn('min-w-0 text-right md:[text-align:inherit]', !number && tagClass)}>{children}</span></td>;
 }
 function Figures({ row }: { row: Totals }) {
   return <>

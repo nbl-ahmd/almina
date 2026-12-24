@@ -96,3 +96,74 @@ test('commerce overview uses actual period reports, ranked products and keyboard
   await page.reload(); await streamSettled(page);
   await expect(ranked).toContainText('2 units ordered');
 });
+
+test('admin dropdowns show their arrow and reports fit a phone with visible bars', async ({ page, request }) => {
+  const { randomUUID } = await import('node:crypto');
+  const { commerceOrigin, customer } = await import('./fixtures');
+  const created = await request.post(commerceOrigin + '/api/orders', {
+    headers: { origin: commerceOrigin, 'x-csrf-protection': '1' },
+    data: { customer, items: [{ productId, quantity: 1 }], idempotencyKey: randomUUID() },
+  });
+  expect(created.status()).toBe(201);
+  await login(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const loaded: string[] = [];
+  page.on('request', item => { if (item.url().includes('/api/growth/admin/')) loaded.push(item.url()); });
+  await page.goto(adminOrigin + '/admin/growth');
+  const pageType = page.getByRole('combobox', { name: 'Page type', exact: true });
+  await expect(pageType).toBeVisible();
+  // A background image that fails to parse computes to "none", which is how the arrow went missing.
+  expect(await pageType.evaluate(node => getComputedStyle(node).backgroundImage)).toContain('data:image/svg+xml');
+  expect((await pageType.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // Unopened tabs do not load.
+  expect(loaded.filter(url => /metrics|layout|rewards|retention|reviews/.test(url))).toEqual([]);
+
+  // An edit survives a visit to another tab.
+  await page.getByLabel('Title', { exact: true }).fill('Unsaved synthetic title');
+  await page.getByRole('tab', { name: 'Reports', exact: true }).click();
+  const chart = page.getByRole('img', { name: /^Daily order value/ });
+  await expect(chart).toBeVisible();
+  expect(await chart.locator('span').last().evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('tab', { name: 'Pages & campaigns', exact: true }).click();
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Unsaved synthetic title');
+});
+
+test('products fit a tablet and banners say where they show', async ({ page }) => {
+  await login(page);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto(adminOrigin + '/admin/products'); await streamSettled(page);
+  await expect(page.getByRole('table', { name: 'Product inventory' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.goto(adminOrigin + '/admin/banners'); await streamSettled(page);
+  await expect(page.getByText('Customers see the newest eight banners in their language.')).toBeVisible();
+});
+
+test('staff order totals come from every order they may open', async ({ page, request }) => {
+  const { randomUUID } = await import('node:crypto');
+  const { commerceOrigin, customer } = await import('./fixtures');
+  const created = await request.post(commerceOrigin + '/api/orders', {
+    headers: { origin: commerceOrigin, 'x-csrf-protection': '1' },
+    data: { customer, items: [{ productId, quantity: 1 }], idempotencyKey: randomUUID() },
+  });
+  expect(created.status()).toBe(201);
+  // The tiles once counted only the latest 25. This account covers City B, so the City A order above stays out of its total.
+  expect((await request.post(commerceOrigin + '/__fixture/repeat-order', { data: { count: 30, city: 'City B' } })).ok()).toBe(true);
+  await login(page, 'synthetic-staff');
+  const stages = page.getByRole('list', { name: 'Orders by stage' });
+  const pending = stages.locator('a[href*="status=pending"]');
+  await expect(pending).toContainText('Waiting to be confirmed');
+  await expect(pending.getByText('30', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sales overview' })).toHaveCount(0);
+});
+
+test('a page that cannot be published says which field to check', async ({ page }) => {
+  await login(page);
+  await page.goto(adminOrigin + '/admin/growth');
+  await expect(page.getByRole('combobox', { name: 'Page type', exact: true })).toBeVisible();
+  await page.getByLabel('Publish this page', { exact: true }).check();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  const alert = page.locator('form').getByRole('alert');
+  await expect(alert).toContainText(/Check “[^”]+”, then save again\./);
+  await expect(alert).not.toContainText(/"code"|"path"/);
+});

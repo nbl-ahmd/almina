@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, reset, login, adminOrigin, adminShopOrigin, storage } from './fixtures';
+import { test, expect, reset, login, confirmClick, adminOrigin, adminShopOrigin, storage } from './fixtures';
 
 const art = 'https://cdn.alminapharmacy.com/cdn/synthetic/strip.webp';
 const artRoute = (page: Page) => page.route('**/_next/image?**', route => route.fulfill({ contentType: 'image/svg+xml',
@@ -37,7 +37,7 @@ test('staff draft, publish and withdraw homepage sections from the signed-in scr
   await shop.goto(adminOrigin + '/?preview=layout') /* staff preview: wherever the admin is open */;
   await expect(row('Synthetic offers row')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Publish homepage', exact: true }).click();
+  await confirmClick(page, page.getByRole('button', { name: 'Publish homepage', exact: true }));
   await status(/Published\. The homepage shows this layout now/);
   await shop.goto(adminShopOrigin + '/');
   await expect(row('Synthetic offers row')).toBeVisible();
@@ -59,7 +59,7 @@ test('staff draft, publish and withdraw homepage sections from the signed-in scr
   await expect(page.getByText('Nothing is published', { exact: false })).toBeVisible();
 
   await page.getByRole('combobox', { name: /^Language/ }).selectOption('en');
-  await page.getByRole('button', { name: /Unpublish/ }).click();
+  await confirmClick(page, page.getByRole('button', { name: /Unpublish/ }));
   await status(/Unpublished\./);
   await shop.goto(adminShopOrigin + '/');
   await expect(row('Synthetic offers row')).toHaveCount(0);
@@ -74,7 +74,7 @@ test('staff create a custom page and a brand page from the signed-in screens', a
   const save = async () => {
     await page.getByLabel('Publish this page', { exact: true }).check();
     await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Saved. Published pages appear' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'This page is live on the website' })).toBeVisible();
   };
   await editor();
   await page.getByRole('combobox', { name: 'Page type', exact: true }).selectOption('page');
@@ -85,7 +85,7 @@ test('staff create a custom page and a brand page from the signed-in screens', a
   await page.getByRole('textbox', { name: 'Title', exact: true }).last().fill('Synthetic page row');
   await save();
   await editor(); // the sections come back from the server
-  await page.getByRole('button', { name: /Synthetic landing page · Published/ }).click();
+  await page.getByRole('button', { name: /Synthetic landing page.*Published/ }).click();
   await expect(page.getByRole('button', { name: /^Product row · Synthetic page row/ })).toBeVisible();
   await page.goto(adminShopOrigin + '/pages/synthetic-landing');
   await expect(page.getByRole('heading', { name: 'Synthetic landing page', exact: true })).toBeVisible();
@@ -179,7 +179,7 @@ test('staff limit a coupon to a category and publish an opening popup', async ({
   await page.getByRole('combobox', { name: 'Homepage position', exact: true }).selectOption('popup');
   await page.getByLabel('Publish this page', { exact: true }).check();
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Saved. Published pages appear' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'This page is live on the website' })).toBeVisible();
   const shop = await context.newPage(); await artRoute(shop);
   // A returning visitor: on a first visit the popup waits for the delivery-location sheet to be closed.
   await shop.addInitScript(() => localStorage.setItem('almina.delivery-skip.v1', String(Date.now())));

@@ -130,7 +130,7 @@ export function FilterChips({ label, items }: { label: string; items: { label: s
 
 export function Callout({ tone = 'neutral', role, children }: { tone?: Tone; role?: 'status' | 'alert'; children: ReactNode }) {
   const color = tone === 'success' ? 'bg-ok-soft text-ok' : tone === 'warning' ? 'bg-warn-soft text-warn' : tone === 'danger' ? 'bg-bad-soft text-bad' : 'bg-surface text-ink-2 shadow-card';
-  return <div role={role} className={cn('mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-[13px] leading-5 [&_a]:font-semibold [&_a]:underline [&_p]:m-0', color)}>{children}</div>;
+  return <div role={role} className={cn('mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-[13px] leading-5 [&_a]:font-semibold [&_a]:text-current [&_a]:underline [&_a]:underline-offset-2 [&_p]:m-0', color)}>{children}</div>;
 }
 
 /** Collapsible create form. */

@@ -152,17 +152,17 @@ export function OrderMonitor() {
   }, [router, alarm, adminHref]);
 
   const age = waitingMinutes(oldest, clock ?? 0);
-  const item = 'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs text-ink-2 no-underline outline-0 first:pl-0 hover:text-ink focus-visible:outline-2 focus-visible:outline-ink';
+  const item = 'inline-flex h-8 max-md:h-11 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 max-sm:px-2 text-xs text-ink-2 no-underline outline-0 first:pl-0 hover:text-ink focus-visible:outline-2 focus-visible:outline-ink';
   return (
     <div className="mb-4 flex items-center gap-1 overflow-x-auto border-b border-line pb-1 [scrollbar-width:none]">
       {alarmStatus === 'ringing' ? (
         <button type="button" onClick={() => alarm.silence()}
-          className="mr-2 inline-flex h-8 shrink-0 animate-pulse items-center gap-1.5 rounded-lg bg-bad px-3 text-xs font-semibold text-white outline-0 focus-visible:outline-2 focus-visible:outline-ink motion-reduce:animate-none">
+          className="mr-2 inline-flex h-8 max-md:h-11 shrink-0 animate-pulse items-center gap-1.5 rounded-lg bg-bad px-3 text-xs font-semibold text-white outline-0 focus-visible:outline-2 focus-visible:outline-ink motion-reduce:animate-none">
           <BellAlertIcon className="size-[18px]" aria-hidden="true" />New order. Silence alarm
         </button>
       ) : null}
       <span role="alert" className="sr-only">{alarmStatus === 'ringing' ? 'New order waiting. The alarm is ringing.' : ''}</span>
-      <p role="status" className="m-0 mr-2 inline-flex h-8 shrink-0 items-center gap-2 text-xs font-medium text-mute">
+      <p role="status" className="m-0 mr-2 max-sm:mr-1 inline-flex h-8 shrink-0 items-center gap-2 text-xs font-medium text-mute">
         <span aria-hidden="true" className={cn('size-2 rounded-full', link === 'live' ? 'bg-ok' : 'animate-pulse bg-warn motion-reduce:animate-none')} />
         {link === 'live' ? 'Live' : link === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'}
       </p>
@@ -181,7 +181,7 @@ export function OrderMonitor() {
       <Tip label={alarmStatus === 'off' ? 'Turn on the loud new-order alarm' : alarmStatus === 'needs-tap' ? 'Tap once to arm the alarm on this page' : 'Order alarm is on. Click to turn it off'}>
         <button type="button" aria-pressed={alarmStatus === 'armed' || alarmStatus === 'ringing'}
           aria-label={alarmStatus === 'off' ? 'Turn order alarm on' : alarmStatus === 'needs-tap' ? 'Tap to arm the order alarm' : 'Turn order alarm off'}
-          className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs outline-0 hover:bg-fill focus-visible:outline-2 focus-visible:outline-ink',
+          className={cn('inline-flex h-8 max-md:h-11 max-md:min-w-11 max-md:justify-center shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs outline-0 hover:bg-fill focus-visible:outline-2 focus-visible:outline-ink',
             alarmStatus === 'needs-tap' ? 'font-medium text-warn' : alarmStatus === 'off' ? 'text-mute hover:text-ink' : 'text-ink')}
           onClick={() => { if (alarmStatus === 'armed' || alarmStatus === 'ringing') alarm.disarm(); else void alarm.arm(); }}>
           {alarmStatus === 'off' ? <BellSlashIcon className="size-[18px]" aria-hidden="true" /> : <BellAlertIcon className="size-[18px]" aria-hidden="true" />}

@@ -1,9 +1,7 @@
 import { noCategories } from './coupon-categories';
+import { uaeInput, uaeValue } from './uae-time';
 import { couponSaveSchema, noCouponExclusions, type CouponRecord, type CouponSave } from '@almina/contracts';
 
-const dubaiOffset = 4 * 3600000;
-export const dubaiInput = (value: string | null | undefined) => value ? new Date(Date.parse(value) + dubaiOffset).toISOString().slice(0, 16) : '';
-const dubaiValue = (value: string) => value ? new Date(value + '+04:00').toISOString() : null;
 
 /** AED text to whole fils without floating-point arithmetic. Null when it is not an amount with at most two decimals. */
 export function toMinor(value: string) {
@@ -29,7 +27,7 @@ export function couponDraft(coupon: CouponRecord | null): CouponDraft {
     type: discount.type, amount: fromMinor(discount.type === 'percent' ? discount.basisPoints : discount.amountMinor),
     cap: discount.type === 'percent' && discount.capMinor !== null ? fromMinor(discount.capMinor) : '',
     minimum: fromMinor(coupon.minimumMinor), limit: coupon.maximumUses === null ? '' : String(coupon.maximumUses),
-    perCustomer: coupon.perCustomerLimit === null ? '' : String(coupon.perCustomerLimit), start: dubaiInput(coupon.startsAt), end: dubaiInput(coupon.endsAt),
+    perCustomer: coupon.perCustomerLimit === null ? '' : String(coupon.perCustomerLimit), start: uaeInput(coupon.startsAt), end: uaeInput(coupon.endsAt),
     scope: scope.type, productIds: scope.type === 'products' ? scope.productIds : [],
     categories: scope.type === 'categories' ? { mainCategoryIds: scope.mainCategoryIds, categoryIds: scope.categoryIds, subcategoryIds: scope.subcategoryIds } : noCategories(),
     excludedProductIds: exclude.productIds,
@@ -61,7 +59,7 @@ export function readCouponDraft(draft: CouponDraft): { errors: CouponErrors; val
     code, revision: draft.revision, enabled: draft.enabled, listed: draft.listed, title: draft.title, description: draft.description,
     discount: draft.type === 'fixed' ? { type: 'fixed', amountMinor: amount } : { type: 'percent', basisPoints: amount, capMinor: cap },
     minimumMinor: minimum, maximumUses: draft.limit ? Number(draft.limit) : null, perCustomerLimit: draft.perCustomer ? Number(draft.perCustomer) : null,
-    startsAt: dubaiValue(draft.start), endsAt: dubaiValue(draft.end),
+    startsAt: uaeValue(draft.start), endsAt: uaeValue(draft.end),
     // Category rules saved here count every place a product is listed in.
     scope: draft.scope === 'products' ? { type: 'products', productIds: draft.productIds }
       : draft.scope === 'categories' ? { type: 'categories', ...draft.categories, allPlaces: true } : { type: 'all' },

@@ -31,7 +31,7 @@ export function ImageUploadField({ label, value, onChange, hint, size, frame, di
     <label htmlFor={id + '-url'}>{label}{size ? <span className="ms-1 font-normal text-mute">({size})</span> : null}</label>
     <div className="flex flex-wrap items-center gap-3">
       {previewable ? <span className="relative block h-16 w-28 shrink-0 overflow-hidden rounded-lg border border-line bg-soft"><Image src={value} alt="" fill sizes="112px" className="object-contain" unoptimized onLoad={event => setNatural({ src: value, width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} /></span> : null}
-      <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-line bg-surface px-4 text-sm font-medium">
+      <label className="inline-flex min-h-11 w-fit cursor-pointer items-center rounded-lg border border-line-strong bg-surface px-4 text-sm font-medium transition-colors duration-150 hover:bg-fill has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink">
         {busy ? 'Uploading…' : value ? 'Replace image' : 'Upload image'}
         <input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp,image/avif" disabled={disabled || busy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void upload(file); }} />
       </label>

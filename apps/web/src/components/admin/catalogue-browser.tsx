@@ -32,7 +32,7 @@ export function CatalogueFiltersBar({ list, context, limit, categories, subcateg
         {(['all', ...toolOrder] as CatalogueFilter[]).filter(filter => filter === 'all' || filter === context.filter || list.counts.filters[filter] > 0).map(filter => {
           const active = context.filter === filter;
           return <Link key={filter} href={href({ filter })} aria-current={active ? 'true' : undefined}
-            className={cn('inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium no-underline', focusRing,
+            className={cn('inline-flex min-h-9 max-md:min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium no-underline', focusRing,
               active ? '!border-ink bg-ink text-white' : '!border-line-strong bg-surface text-ink-2 hover:bg-fill')}>
             {catalogueFilterLabels[filter]}{filter === 'all' ? null : <> <span className={cn('text-xs tabular-nums', active ? 'text-white/80' : 'text-mute')}>{number(list.counts.filters[filter])}</span></>}
           </Link>;

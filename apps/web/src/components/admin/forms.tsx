@@ -189,7 +189,7 @@ function SegmentedField({
           </span>
         ) : null}
       </legend>
-      <div className="flex flex-wrap gap-2 [&_label]:inline-flex [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:rounded-lg [&_label]:bg-fill [&_label]:px-4 [&_label]:py-2.5 [&_label]:text-[13px] [&_label:has(:checked)]:bg-fill">
+      <div className="flex flex-wrap gap-2 [&_label]:inline-flex [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:rounded-lg [&_label]:border [&_label]:border-line-strong [&_label]:bg-surface [&_label]:px-4 [&_label]:py-2.5 [&_label]:text-[13px] [&_label:has(:checked)]:border-ink [&_label:has(:checked)]:bg-fill [&_label:has(:checked)]:font-medium">
         {options.map((option) => {
           const optionId = `${id}-${option.value || "none"}`;
           return (

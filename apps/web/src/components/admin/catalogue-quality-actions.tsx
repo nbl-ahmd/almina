@@ -41,7 +41,7 @@ export function EnrichmentTable({ rows }: { rows: QueueRow[] }) {
     { id: 'why', header: 'Why now', meta: { label: 'Why now' }, cell: ({ row }) => <span className="block text-left text-[13px] text-ink-2">{row.original.reasons.join(' · ') || 'Hidden, not selling'}</span> },
     { id: 'stock', header: 'Stock', meta: { label: 'Stock', align: 'end' }, cell: ({ row }) => <span className="block text-right tabular-nums">{number(row.original.stock)}</span> },
     { id: 'sold', header: 'Sold, 90 days', meta: { label: 'Sold, 90 days', align: 'end' }, cell: ({ row }) => <span className="block text-right tabular-nums">{number(row.original.units90)}</span> },
-    { id: 'actions', header: () => <span className="sr-only">Open</span>, cell: ({ row }) => <Link href={editorHref(row.original._id)} className="text-[13px] font-medium">Complete</Link> },
+    { id: 'actions', header: () => <span className="sr-only">Open</span>, cell: ({ row }) => <Link href={editorHref(row.original._id)} className="text-[13px] font-medium text-ink underline underline-offset-2">Complete</Link> },
   ];
   async function apply(chosen: QueueRow[]) {
     setBusy(true);
@@ -158,7 +158,7 @@ export function EnrichmentImport() {
   const live = withChanges.filter(row => row.live).length;
   return <div className="grid gap-4">
     <div className="flex flex-wrap items-end gap-3">
-      <label className={cn('inline-flex h-9 cursor-pointer items-center gap-2 rounded-full border border-line-strong bg-surface px-4 text-sm font-medium hover:bg-fill')}>
+      <label className={cn('inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-medium hover:bg-fill max-md:min-h-11')}>
         <DocumentArrowUpIcon className="size-4" aria-hidden="true" />{fileName ? 'Choose another file' : 'Choose filled-in sheet'}
         <input type="file" accept=".csv,text/csv" className="sr-only" onChange={event => { void choose(event); }} />
       </label>

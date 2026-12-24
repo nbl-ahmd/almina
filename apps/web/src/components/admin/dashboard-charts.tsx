@@ -41,7 +41,7 @@ type Point = { date: string; label: string; value: number; orders: number };
 function ChartTip({ active, payload, format }: { active?: boolean; payload?: { payload: Point }[]; format: (value: number) => string }) {
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
-  return <div className="grid gap-0.5 rounded-lg bg-ink px-3 py-2 text-xs text-white border border-line shadow-pop"><span className="text-white/70">{point.label}</span><strong className="text-sm">{format(point.value)}</strong><small className="text-white/70">{point.orders} orders placed</small></div>;
+  return <div className="grid gap-0.5 rounded-lg bg-ink px-3 py-2 text-xs text-white border border-line shadow-pop"><span className="text-white/70">{point.label}</span><strong className="text-sm">{format(point.value)}</strong><small className="text-white/70">{point.orders} {point.orders === 1 ? 'order' : 'orders'} placed</small></div>;
 }
 
 /** All plotted values are supplied by the authenticated reporting API. Recharts provides axes, tooltip and keyboard inspection. */
@@ -51,14 +51,14 @@ export function DailySalesChart({ daily }: { daily: Daily }) {
   const data: Point[] = daily.map(day => ({ date: day.date, label: reportDate(day.date), value: metric === 'orders' ? day.orders : day.revenueMinor / 100, orders: day.orders }));
   const format = (value: number) => metric === 'orders' ? String(value) : `AED ${value.toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const axis = { tickLine: false, axisLine: false, tick: { fontSize: 11, fill: '#5f6773' } } as const;
-  const common = { data, margin: { top: 8, right: 4, bottom: 0, left: 0 } };
+  const common = { data, margin: { top: 8, right: 18, bottom: 0, left: 0 } };
   const parts = <>
     <CartesianGrid vertical={false} stroke="#e6e9ee" strokeDasharray="4 6" />
     <XAxis dataKey="label" {...axis} interval="preserveStartEnd" minTickGap={28} />
     <YAxis {...axis} width={44} allowDecimals={false} tickFormatter={(value: number) => metric === 'orders' ? String(value) : value >= 1000 ? `${Math.round(value / 100) / 10}k` : String(value)} />
     <Tooltip cursor={{ fill: '#f6f7f9' }} content={<ChartTip format={format} />} />
   </>;
-  const toggle = 'inline-flex rounded-lg bg-fill p-1 [&>button]:h-8 [&>button]:rounded-lg [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-3.5 [&>button]:text-xs [&>button]:font-medium [&>button]:text-mute [&>button]:outline-0 [&>button[aria-pressed=true]]:bg-surface [&>button[aria-pressed=true]]:text-ink [&>button[aria-pressed=true]]:border border-line';
+  const toggle = 'inline-flex rounded-lg bg-fill p-1 [&>button]:h-8 max-md:[&>button]:min-h-11 [&>button]:rounded-lg [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-3.5 [&>button]:text-xs [&>button]:font-medium [&>button]:text-mute [&>button]:outline-0 [&>button[aria-pressed=true]]:bg-surface [&>button[aria-pressed=true]]:text-ink [&>button[aria-pressed=true]]:border border-line';
   return <>
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <div className={toggle} role="group" aria-label="Chart metric">
@@ -70,10 +70,10 @@ export function DailySalesChart({ daily }: { daily: Daily }) {
         <button className={buttonVariants({ variant: "default" })} type="button" aria-pressed={shape === 'line'} onClick={() => setShape('line')}>Line</button>
       </div>
     </div>
-    <div className="h-52 w-full">
+    <div className="h-52 w-full lg:h-[272px]">
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         {shape === 'bars'
-          ? <BarChart {...common}>{parts}<Bar dataKey="value" fill="#d9dce1" radius={[0, 0, 0, 0]} maxBarSize={28} activeBar={{ fill: '#111418' }} /></BarChart>
+          ? <BarChart {...common}>{parts}<Bar dataKey="value" fill="#55555e" radius={[3, 3, 0, 0]} maxBarSize={28} activeBar={{ fill: '#111114' }} /></BarChart>
           : <AreaChart {...common}>{parts}<Area type="linear" dataKey="value" stroke="#111418" strokeWidth={2.5} fill="#d9dce1" fillOpacity={0.35} activeDot={{ r: 5, fill: '#111418', stroke: '#fff', strokeWidth: 2 }} /></AreaChart>}
       </ResponsiveContainer>
     </div>
