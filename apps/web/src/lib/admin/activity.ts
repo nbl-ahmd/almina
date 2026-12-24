@@ -56,7 +56,7 @@ export function recordedDays(summary: ActivitySummary) {
 }
 
 const csvCell = (value: string | number) => typeof value === 'number' ? String(value) : `"${(/^[=+\-@\t\r]/.test(value) ? `'${value}` : value).replaceAll('"', '""')}"`;
-const csvColumns: [string, keyof ActivityCounts][] = [['Products made live (first time)', 'live'], ['Of those, still live', 'liveNow'], ['Products put back on sale', 'liveAgain'], ['Products added', 'added'], ['Of those, not live yet', 'waiting'], ['Products imported by file', 'imported'], ['Different products edited', 'edited'], ['Times edits were saved', 'editSaves'],
+const csvColumns: [string, keyof ActivityCounts][] = [['Products made live (first time)', 'live'], ['Of those, still live', 'liveNow'], ['Of those, from import files', 'liveImported'], ['Products put back on sale', 'liveAgain'], ['Products added', 'added'], ['Of those, not live yet', 'waiting'], ['Products imported by file', 'imported'], ['Different products edited', 'edited'], ['Times edits were saved', 'editSaves'],
   ['Different products with photos changed', 'photos'], ['Different products shown or hidden', 'visibility'], ['Different products removed', 'removed'], ['Different products in total', 'products'], ['Product saves', 'productSaves'],
   ['Different orders handled', 'orders'], ['Order steps', 'orderSteps'], ['Category changes', 'categories'], ['Banner changes', 'banners'], ['Account changes', 'accounts'], ['WhatsApp', 'whatsapp'], ['Marketing', 'marketing'],
   ['Settings', 'settings'], ['Other', 'other'], ['Refused attempts', 'refused'], ['Sign-ins', 'signIns'], ['Added, product not recorded', 'unlinkedAdds'], ['Bulk changes, number not recorded', 'uncountedBulk']];

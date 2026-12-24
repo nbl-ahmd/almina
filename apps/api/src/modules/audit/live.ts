@@ -23,12 +23,14 @@ const personId = (value: unknown) => typeof value === 'string' && /^[a-f0-9]{24}
 /** `toggle` is a publish or hide by hand; an import can hide a product too. */
 type Event = Step & { from: boolean; to: boolean; toggle: boolean };
 
-export function productWork(product: Document, creation: Step, events: Event[]): ProductWork {
-  const imported = product.importedFirst === true || typeof product.recoveryBatch === 'string';
+export function productWork(product: Document, creation: Step & { file?: boolean }, events: Event[]): ProductWork {
+  // Imports and recovery create hidden products. The older batch upload puts its products on sale at once.
+  const hiddenImport = product.importedFirst === true || typeof product.recoveryBatch === 'string', imported = hiddenImport || creation.file === true;
   const steps = [...events].sort((a, b) => Number(a.at) - Number(b.at)), first = steps[0];
-  const state = product.archivedAt ? 'removed' as const : shown(product) && product.active !== false ? 'live' as const : 'hidden' as const;
+  const state = product.archivedAt ? 'removed' as const : shown(product) && product.active !== false && product.productType !== 'prescription' ? 'live' as const : 'hidden' as const;
   // Without a publish or hide on record, a product still has the state it was created with. Removing one hides it without such a record.
-  const startedLive = !imported && (first ? first.from : product.archivedAt ? product.catalogManaged !== true : shown(product));
+  // Prescription items are never sold online, whatever their switch says.
+  const startedLive = !hiddenImport && (first ? first.from : product.productType !== 'prescription' && (product.archivedAt ? product.catalogManaged !== true : shown(product)));
   // Only the person who added it can turn it into a draft, so nobody can take over a colleague's product by hiding and showing it.
   const draft = startedLive && first?.toggle === true && !first.to && creation.actor !== null && first.actor === creation.actor && Number(first.at) - Number(creation.at) <= draftWindow;
   let live: Step | null = null, ever = false;
@@ -61,13 +63,13 @@ export async function readProductWork(db: Db, period: { from: string; to: string
   const ids = [...new Map([...created.map(row => row._id), ...published.map(row => row.entityId)].filter(id => id instanceof ObjectId).map(id => [String(id), id])).values()];
   if (!ids.length) return { products: [], within };
   const [products, creations, audit, imports] = await Promise.all([
-    db.collection('products').find({ _id: { $in: ids } }, { ...queryOptions, projection: { product_id: 1, name: 1, disabled: 1, published: 1, archivedAt: 1, active: 1, catalogManaged: 1, recoveryBatch: 1 } }).toArray(),
-    db.collection('inventory_adjustments').find({ productId: { $in: ids }, reason: openingStock }, { ...queryOptions, projection: { productId: 1, actor: 1, createdAt: 1 } }).toArray(),
+    db.collection('products').find({ _id: { $in: ids } }, { ...queryOptions, projection: { product_id: 1, name: 1, disabled: 1, published: 1, archivedAt: 1, active: 1, catalogManaged: 1, recoveryBatch: 1, productType: 1 } }).toArray(),
+    db.collection('inventory_adjustments').find({ productId: { $in: ids }, reason: openingStock }, { ...queryOptions, projection: { productId: 1, actor: 1, createdAt: 1, source: 1 } }).toArray(),
     db.collection('catalog_audit').find({ entityId: { $in: ids }, collection: 'products', 'after.published': { $type: 'bool' } }, { ...queryOptions, projection: { entityId: 1, actor: 1, createdAt: 1, 'before.disabled': 1, 'before.published': 1, 'after.disabled': 1, 'after.published': 1 } }).toArray(),
     // An import creates hidden products, and hides a product it updates. Neither leaves a publish or hide record.
     db.collection('catalog_import_changes').find({ productId: { $in: ids } }, { ...queryOptions, projection: { productId: 1, actor: 1, createdAt: 1, 'previous._id': 1, 'previous.disabled': 1, 'previous.published': 1 } }).toArray(),
   ]);
-  const creation = new Map(creations.map(row => [String(row.productId), { at: row.createdAt as Date, actor: personId(row.actor) }]));
+  const creation = new Map(creations.map(row => [String(row.productId), { at: row.createdAt as Date, actor: personId(row.actor), file: row.source === 'file' }]));
   const events = new Map<string, Event[]>(), importedFirst = new Set<string>();
   const add = (id: unknown, event: Event) => { const key = String(id); events.set(key, [...events.get(key) ?? [], event]); };
   for (const row of audit) { const before = row.before ?? {}; add(row.entityId, { at: row.createdAt, actor: personId(row.actor), from: shown(before), to: shown({ ...before, ...row.after }), toggle: true }); }

@@ -143,17 +143,17 @@ test('the page address chooses UAE days, keeps old links and never fails on a ba
   assert.throws(() => upstreamQuery('activity/summary', new URLSearchParams('from=2026-12-01')));
 });
 test('answers tolerate fields added later, and the export is safe to open and holds no identifiers', () => {
-  const at = '2026-12-20T08:00:00.000Z', person = { id: officer.id, name: '=HYPERLINK("x")', counts: { added: 2, live: 1, liveNow: 1, liveAgain: 0, waiting: 0 }, firstAt: at, lastAt: at };
+  const at = '2026-12-20T08:00:00.000Z', person = { id: officer.id, name: '=HYPERLINK("x")', counts: { added: 2, live: 1, liveNow: 1, liveImported: 0, liveAgain: 0, waiting: 0 }, firstAt: at, lastAt: at };
   const data = { from: '2026-12-19', to: '2026-12-20', recordedSince: at, totals: { added: 2, somethingNew: 1 }, people: [{ ...person, activeDays: 1 }], days: [{ day: '2026-12-19', counts: {}, people: [] }, { day: '2026-12-20', counts: { added: 2 }, people: [person] }], staff: [], later: true };
   const summary = projectAdminResponse('activity/summary', { data, requestId: crypto.randomUUID() }) as ActivitySummary;
   assert.equal(summary.totals.added, 2); assert.equal(summary.totals.edited, 0); assert.deepEqual(recordedDays(summary).map(day => day.day), ['2026-12-20']);
   const [head, line, ...rest] = activityCsv(summary).split('\r\n');
-  assert.equal(rest.length, 0); assert.ok(line!.startsWith(`"2026-12-20","'=HYPERLINK(""x"")",1,1,0,2,0,0,`)); assert.ok(line!.endsWith('"12:00","12:00"'));
+  assert.equal(rest.length, 0); assert.ok(line!.startsWith(`"2026-12-20","'=HYPERLINK(""x"")",1,1,0,0,2,0,0,`)); assert.ok(line!.endsWith('"12:00","12:00"'));
   const cells = (row: string) => row.replace(/"(?:[^"]|"")*"/g, 'x').split(',').length;
   assert.equal(summary.totals.live, undefined); // An older API: unknown, never shown as zero.
   const products = activityProductsSchema.parse({ total: 1, items: [{ id: officer.id, code: 'PD1', name: '=1+1', state: 'live', added: null, live: { at, by: 'Omar' } }] });
   assert.equal(productsCsv(products).split('\r\n')[1], `"PD1","'=1+1","2026-12-20","12:00","Omar","","","","no","Live"`);
-  assert.deepEqual([cells(head!), cells(line!)], [30, 30]); assert.ok(!line!.includes(officer.id));
+  assert.deepEqual([cells(head!), cells(line!)], [31, 31]); assert.ok(!line!.includes(officer.id));
 });
 test('a pharmacist moving an order is recorded with the status, and no password reaches any record', async () => {
   const database = fakeDatabase(), server = await serve({ [token]: pharmacist, ['e'.repeat(43)]: officer }, database);

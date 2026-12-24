@@ -97,7 +97,7 @@ export async function readActivitySummary(db: Db, raw: unknown): Promise<Activit
       if (within(product.live) && !product.live.actor) unknown.live++;
       if (within(product.added) && !product.added.actor) unknown.added++;
       include(product.added, counts => { counts.added++; if (isWaiting(product)) counts.waiting = (counts.waiting ?? 0) + 1; });
-      include(product.live, counts => { counts.live = (counts.live ?? 0) + 1; if (product.state === 'live') counts.liveNow = (counts.liveNow ?? 0) + 1; });
+      include(product.live, counts => { counts.live = (counts.live ?? 0) + 1; if (product.state === 'live') counts.liveNow = (counts.liveNow ?? 0) + 1; if (product.imported) counts.liveImported = (counts.liveImported ?? 0) + 1; });
       // One product counts once per person and day however often it was hidden and shown.
       const seen = new Set<string>();
       for (const step of product.again) { const key = `${step.actor} ${uaeDay(step.at)}`; if (!seen.has(key)) { seen.add(key); include(step, counts => { counts.liveAgain = (counts.liveAgain ?? 0) + 1; }); } }
@@ -114,7 +114,7 @@ export async function readActivitySummary(db: Db, raw: unknown): Promise<Activit
     }
     if (!query.actor) { totals.liveUnknown = unknown.live; totals.addedUnknown = unknown.added; }
     for (const counts of everyCount())
-      for (const key of ['live', 'liveNow', 'liveAgain', 'waiting'] as const) counts[key] ??= 0;
+      for (const key of ['live', 'liveNow', 'liveImported', 'liveAgain', 'waiting'] as const) counts[key] ??= 0;
   }
   const busiest = <T extends Worked>(map: Map<string, T>) => [...map.values()].sort((a, b) => (b.counts.live ?? 0) - (a.counts.live ?? 0) || b.counts.added - a.counts.added || b.counts.changes - a.counts.changes || a.name.localeCompare(b.name)).slice(0, 200);
   const shown = (person: Worked) => ({ id: person.id, name: person.name, storeAccount: person.storeAccount, counts: person.counts, firstAt: person.firstAt.toISOString(), lastAt: person.lastAt.toISOString() });

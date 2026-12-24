@@ -7,7 +7,7 @@ import { MongoClient, ObjectId } from 'mongodb';
 import { staffActivityPageSchema } from '@almina/contracts';
 import { readStaffActivity, staffActivity } from '../apps/api/src/modules/audit/activity';
 import { readActivityProducts } from '../apps/api/src/modules/audit/live';
-import { createCatalogProduct } from '../apps/api/src/modules/catalog/creation';
+import { createCatalogProduct, createLegacyCatalogBatch } from '../apps/api/src/modules/catalog/creation';
 import { setProductsVisibility, toggleCatalogVisibility } from '../apps/api/src/modules/media/metadata';
 import { archiveEntity } from '../apps/api/src/modules/media/retention';
 import { readActivityEntries, readActivitySummary } from '../apps/api/src/modules/audit/summary';
@@ -252,7 +252,7 @@ test('imported products count when they are published, and an import never earns
   await db.collection('catalog_import_changes').insertMany([{ productId: new ObjectId(fresh), actor: String(omar), previous: null, createdAt: new Date('2026-12-19T08:00:00Z') }, { productId: new ObjectId(waiting), actor: String(omar), previous: null, createdAt: new Date('2026-12-20T08:00:00Z') },
     { productId: new ObjectId(updated), actor: String(omar), previous: { _id: new ObjectId(updated), disabled: false }, createdAt: new Date('2026-12-20T08:00:00Z') }]);
   const { totals, people } = await readActivitySummary(db, { from: '2026-12-19', to: '2026-12-20' });
-  assert.deepEqual([totals.live, totals.liveAgain, totals.added, totals.waiting], [2, 1, 1, 0]);
+  assert.deepEqual([totals.live, totals.liveImported, totals.liveAgain, totals.added, totals.waiting], [2, 1, 1, 1, 0]);
   assert.equal(people.find(person => person.id === String(shafi))!.counts.live, 2);
   assert.equal((await readActivityProducts(db, { from: '2026-12-19', to: '2026-12-20' })).items.find(item => item.id === fresh)!.imported, true);
 }));
@@ -269,6 +269,10 @@ test('the shop\'s own create, publish, hide and remove leave the records these c
   let { totals } = await readActivitySummary(db, range); assert.deepEqual([totals.added, totals.live, totals.liveNow, totals.liveAgain, totals.waiting], [3, 2, 1, 0, 1]);
   const results = await setProductsVisibility(db, { ids: [draft], live: true }, String(omar)); assert.equal(results.results[0]!.changed, true);
   ({ totals } = await readActivitySummary(db, range)); assert.deepEqual([totals.added, totals.live, totals.liveNow, totals.waiting], [3, 3, 2, 0]);
+  // A prescription item is never on sale, and a batch file is not work entered by hand.
+  await createCatalogProduct(db, { name: 'Prescription tablets', category: String(category), barcode: '', price: '10', stock: '1', productType: 'prescription' }, String(shafi));
+  await createLegacyCatalogBatch(db, [{ name: 'Batch soap', category: 'Care', price: '5', stock: '1', barcode: '' }, { name: 'Batch shampoo', category: 'Care', price: '5', stock: '1', barcode: '' }], String(shafi));
+  ({ totals } = await readActivitySummary(db, range)); assert.deepEqual([totals.added, totals.live, totals.liveImported, totals.waiting], [4, 5, 2, 1]);
 }));
 
 test('entries say which way a product was switched', { skip: !uri }, () => withLog([

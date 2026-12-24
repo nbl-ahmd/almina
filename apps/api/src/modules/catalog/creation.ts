@@ -58,7 +58,7 @@ export function catalogProductDocument(value: ProductInput, id: string, category
   // The subcategory is added only after it has been checked against the section, as an identifier rather than text.
   return { ...Object.fromEntries(Object.entries(value).filter(([key,item])=>item!==undefined&&key!=='subcategory'&&key!=='placements')), category, product_id: id, ...assets, _id: new ObjectId(), disabled: false, createdAt: new Date() };
 }
-export async function insertCatalogProduct(db: Db, value: ProductInput, id: string, actor: string, session: ClientSession, assets: Assets = { images: [], gdriveFileIds: [] }, draft = false) {
+export async function insertCatalogProduct(db: Db, value: ProductInput, id: string, actor: string, session: ClientSession, assets: Assets = { images: [], gdriveFileIds: [] }, draft = false, fromFile = false) {
   const category = await db.collection('categories').findOne({ _id: new ObjectId(value.category), archivedAt: { $exists: false }, ...(draft ? { disabled: { $ne: true } } : {}) }, { session });
   if (!category) throw new HttpError(400, 'INVALID_REQUEST');
   const subcategory = value.subcategory ? await productSubcategory(db, value.subcategory, category._id, session) : undefined;
@@ -70,7 +70,7 @@ export async function insertCatalogProduct(db: Db, value: ProductInput, id: stri
       await validateAudience(db, product, session);
   await db.collection('products').insertOne(product, { session });
   await db.collection<Document & { _id: string }>('inventory_adjustments').insertOne({ _id: randomUUID(), productId: product._id, product_id: id,
-    actor, reason: 'Initial catalog stock', delta: value.stock, before: 0, after: value.stock, createdAt: new Date() }, { session });
+    actor, reason: 'Initial catalog stock', delta: value.stock, before: 0, after: value.stock, createdAt: new Date(), ...(fromFile ? { source: 'file' } : {}) }, { session });
   return product;
 }
 /** A new product may not reuse a barcode or GTIN another live product already carries. A GTIN is compared in every spelling (EAN-13 against
@@ -130,7 +130,7 @@ export async function createLegacyCatalogBatch(db: Db, raw: unknown, actor: stri
             image: '305dd291-e32e-4d7f-9abb-aae212c434a4.webp', gdriveFileId: '1cQnD6nDQ7Qge0LplEP22vuVTjtphlkoL' }, { session });
           categories.set(row.category, category);
         }
-        await insertCatalogProduct(db, { ...row.validated, category: String(category) }, ids[index]!, actor, session);
+        await insertCatalogProduct(db, { ...row.validated, category: String(category) }, ids[index]!, actor, session, undefined, false, true);
       }
       result = { success: true, count: rows.length };
     }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } });

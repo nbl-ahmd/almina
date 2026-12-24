@@ -59,9 +59,9 @@ export const activityCountsSchema = z.object({
   /** Older records that cannot say which product was added, or how many products a bulk change or import touched. */
   unlinkedAdds: n, uncountedBulk: n,
   /** Products on sale for the first time ever, credited to whoever put them live. Each product counts once, so these add up across
-   *  days and people. Then: how many of them are still on sale, products put back on sale, and products added but never put live.
+   *  days and people. Then: how many of them are still on sale and how many came from a file, products put back on sale, and products added but never put live.
    *  Absent when the API is older than these counts, or could not read them; `added` then comes from the activity log. */
-  live: z.number().int().min(0).optional(), liveNow: z.number().int().min(0).optional(), liveAgain: z.number().int().min(0).optional(), waiting: z.number().int().min(0).optional(),
+  live: z.number().int().min(0).optional(), liveNow: z.number().int().min(0).optional(), liveImported: z.number().int().min(0).optional(), liveAgain: z.number().int().min(0).optional(), waiting: z.number().int().min(0).optional(),
   /** In the totals only: products made live or added without a record of who did it. They are in none of the counts above. */
   liveUnknown: z.number().int().min(0).optional(), addedUnknown: z.number().int().min(0).optional(),
 });

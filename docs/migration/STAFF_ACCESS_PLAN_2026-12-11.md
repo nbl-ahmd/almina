@@ -68,7 +68,8 @@ the products behind them.
 - **Made live**: the first time a product is ever on sale, counted once, on that UAE day, for the person who put it live. Hiding and
   showing it again is "put back on sale" and never adds to the total. Days and people therefore add up to the total.
 - **Added**: a product entered by hand, for the person who created it. Import files stay separate. An imported product counts as made live
-  when someone publishes it.
+  for the person who publishes it, and the page shows how many of the total came from files. The older `POST /batch` upload now marks its
+  stock entry `source: 'file'`; products it created earlier cannot be told apart from hand-entered ones (the admin no longer offers it).
 - A new product is on sale from the moment it is saved. "Save as draft" hides it just after, so a hide by the same person within
   15 minutes means it was a draft. A hide by anyone else, or by an import, does not take the credit away.
 - A product later hidden or removed stays in the total; "still live" is shown beside it. Removing a product and entering it again counts twice.
