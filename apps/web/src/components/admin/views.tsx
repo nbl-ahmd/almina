@@ -1,3 +1,5 @@
+import { OrderSourceNote } from './customers-view';
+import type { OrderSource } from '@almina/contracts';
 import { OrderOverview } from './order-overview';
 import { describePhone } from '@almina/contracts/phone';
 import { OrderSupply } from './order-supply';
@@ -500,6 +502,7 @@ export function OrderDetail({
   admin,
   branches,
   costs = true,
+  source,
 }: {
   order: AdminRecord;
   /** One picture address for each order line, in line order. */
@@ -508,6 +511,8 @@ export function OrderDetail({
   branches?:OrderRouting['branches']|undefined;
   /** Margins and costs are the owners' once owners are designated. */
   costs?: boolean;
+  /** Absent for branch staff, and while the API does not serve it yet. */
+  source?: OrderSource | undefined;
 }) {
   const customer = record(order.customer);
   const id = display(order._id);
@@ -536,6 +541,7 @@ export function OrderDetail({
       />
 
       {stripePayment?.provider==='stripe'?<div className="mb-3 grid gap-2 rounded-lg bg-fill px-4 py-3 text-[13px] [&_p]:m-0" role="status"><strong>{stripePayment.testMode?'Stripe test payment':'Stripe online payment'} · {display(stripePayment.state)}</strong><p>Only verified paid orders can be fulfilled. Paid-order cancellation requests a refund; cancellation finishes after Stripe confirms it. Dispatched goods are not automatically restocked.</p>{stripePayment.reference?<p>Stripe reference: {stripePayment.reference}</p>:null}{stripePayment.refundIssue?<p>{stripePayment.refundIssue}</p>:null}</div>:null}
+      {source && order.channel !== 'wholesale' ? <OrderSourceNote source={source} /> : null}
       <OrderOverview order={order} />
       <Table
         caption={

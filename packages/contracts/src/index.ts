@@ -92,3 +92,4 @@ export * from './vat-receipt';
 export * from './review-requests';
 export * from './order-adjustment';
 export * from './phone';
+export * from './customer-list';
