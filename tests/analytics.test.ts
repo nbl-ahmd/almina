@@ -232,3 +232,12 @@ test('without permission no replay, error report or click fault leaves, but camp
   assert.equal(view?.properties.utm_content, 'image_v1');
   assert.equal(view?.properties.$current_url, `${origin}/products/:product?utm_source=meta&utm_medium=paid_social&utm_campaign=arencia_57&utm_content=image_v1`);
 });
+
+test('checkout drop-off carries the name of the box and the reason, never what was typed', () => {
+  const origin = 'https://alminapharmacy.com';
+  const blocked = sanitizeCapture({ event: 'checkout_details_blocked', properties: { blocked_field: 'mobile', item_count: 2, value: '0501234567' } }, origin);
+  assert.deepEqual(blocked?.properties, { blocked_field: 'mobile', item_count: 2 });
+  assert.deepEqual(sanitizeCapture({ event: 'checkout_details_blocked', properties: { blocked_field: '0501234567' } }, origin)?.properties, {});
+  assert.deepEqual(sanitizeCapture({ event: 'coupon_refused', properties: { error_code: 'COUPON_NOT_APPLICABLE', code: 'WELCOME15' } }, origin)?.properties, { error_code: 'COUPON_NOT_APPLICABLE' });
+  assert.deepEqual(sanitizeCapture({ event: 'reminder_requested', properties: { reminder_kind: 'cart' } }, origin)?.properties, { reminder_kind: 'cart' });
+});
