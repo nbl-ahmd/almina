@@ -16,3 +16,5 @@ Browser crash reports still need permission, as the privacy page says. Staff scr
 **Switch on:** the web uses its existing `POSTHOG_PROJECT_KEY`. The API stays off until the same public `phc_` key is set on the Render service `almina`.
 **Limits:** at most 30 reports a minute per server process. Web frames point at built files until source maps are uploaded.
 **Switch off:** remove the key from that service.
+
+**Entry points:** production starts `backend/server.js` (Render `npm start`), not `apps/api/src/server.ts`. Both create the reporter; a change to one must reach the other.

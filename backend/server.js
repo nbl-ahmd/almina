@@ -16,7 +16,11 @@ const database = domain.createPersistentDatabase(runtime, undefined, { localWrit
 const { createLegacyApp } = require('./app');
 const { secureRealtime } = require('./security/realtime.cjs');
 const { development, origins, trustProxy } = runtime;
-const app = createLegacyApp({ getCommerceDb: () => database.getDb(), origins, development, trustProxy: trustProxy.length ? trustProxy : false, webhookSecret: process.env.WHATSAPP_APP_SECRET, webApiSecret: process.env.WEB_API_SHARED_SECRET, commerceTelemetryEnabled: runtime.commerceTelemetryEnabled });
+// Tells PostHog what failed and where in our code, never who was affected. Off without the public project key.
+const errorReports = domain.createErrorReporter({ key: process.env.POSTHOG_PROJECT_KEY, host: process.env.POSTHOG_HOST, service: 'api', environment: process.env.APP_ENV || 'unknown' });
+// Only observes: the process still stops exactly as it did before.
+process.on('uncaughtExceptionMonitor', error => { void errorReports.error(error, { code: 'UNCAUGHT' }); });
+const app = createLegacyApp({ errorReports, getCommerceDb: () => database.getDb(), origins, development, trustProxy: trustProxy.length ? trustProxy : false, webhookSecret: process.env.WHATSAPP_APP_SECRET, webApiSecret: process.env.WEB_API_SHARED_SECRET, commerceTelemetryEnabled: runtime.commerceTelemetryEnabled });
 const server = require('http').createServer(app);
 const io = require('socket.io')(server, { cors: { origin: origins, credentials: true, methods: ['GET', 'POST'] },
   allowRequest: (req, callback) => callback(null, origins.includes(req.headers.origin)) });

@@ -40,6 +40,7 @@ export * from './modules/notifications/push.js';
 export * from './modules/notifications/push-outbox.js';
 export { createApp as createVersionedApp } from './app.js';
 export { createLogger } from '@almina/config/logger';
+export { createErrorReporter } from '@almina/config/error-report';
 export { HttpError } from './errors.js';
 export * from './modules/notifications/whatsapp-reads.js';
 export * from './modules/orders/compatibility-reads.js';
