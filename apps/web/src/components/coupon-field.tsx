@@ -10,12 +10,14 @@ import { TagIcon } from './storefront-icons';
 import { CouponOffers } from './coupon-offers';
 import AppLink from './app-link';
 
-export function CouponField({ locale, code, disabled = false, busy = false, error = '', signIn, onApply, onRemove }: {
+export function CouponField({ locale, code, disabled = false, busy = false, error = '', saleOnly = false, signIn, onApply, onRemove }: {
   locale: Locale;
   code: string;
   disabled?: boolean;
   busy?: boolean;
   error?: string;
+  /** Everything in the basket is already on offer: codes that skip offer items are not suggested. */
+  saleOnly?: boolean;
   /** Present while the shopper is signed out: the code is kept, not checked, until they sign in. */
   signIn?: { code: string; onSignIn?: () => void } | undefined;
   onApply: (code: string) => void;
@@ -60,7 +62,7 @@ export function CouponField({ locale, code, disabled = false, busy = false, erro
       <span>{signIn.code ? (ar ? 'رموز الخصم للعملاء المسجّلين. سلتك ورمزك محفوظان.' : 'Coupon codes are for signed-in customers. Your cart and code are kept.') : (ar ? 'رموز الخصم للعملاء المسجّلين.' : 'Coupon codes are for signed-in customers.')}</span>
       <AppLink className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4" href="/account?checkout=1" onClick={() => signIn.onSignIn?.()}>{signIn.code ? (ar ? 'سجّل الدخول لاستخدام الرمز' : 'Sign in to use your code') : (ar ? 'تسجيل الدخول' : 'Sign in')}</AppLink>
     </p> : null}
-    {!code && !signIn?.code ? <CouponOffers locale={locale} disabled={disabled} onApply={next => { setEntry(next); setInvalid(false); onApply(next); }} /> : null}
+    {!code && !signIn?.code ? <CouponOffers locale={locale} disabled={disabled} saleOnly={saleOnly} onApply={next => { setEntry(next); setInvalid(false); onApply(next); }} /> : null}
     {busy && <p role="status" className="m-0 text-xs">{ar ? 'جارٍ التحقق من الرمز…' : 'Checking coupon…'}</p>}
     {issue && <p role="alert" id={id+'-error'} className="m-0 text-xs">{issue}</p>}
   </div>;

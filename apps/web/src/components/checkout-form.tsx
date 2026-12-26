@@ -2,7 +2,7 @@
 import { customerRead } from '../lib/account/session-hint';
 import { CurrencyAmount } from './currency-amount';
 import { CouponField } from './coupon-field';
-import { couponError, couponRateLimited, readCoupon, saveCoupon } from '../lib/checkout/coupon';
+import { couponError, couponRateLimited, onlyOffers, readCoupon, saveCoupon } from '../lib/checkout/coupon';
 import { DeliveryPinPicker } from './delivery-pin-picker';
 import type { DeliveryPoint } from '@almina/contracts';
 import {searchAttributions,reportSearchEvent} from '../lib/search/attribution';
@@ -128,6 +128,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   const [couponCode, setCouponCode] = useState('');
   /** Set when the server refuses a code because the session has ended since the page loaded. */
   const [couponSignedOut, setCouponSignedOut] = useState(false);
+  /** Why the code just tried was refused. It belongs to the coupon box: the order itself is still fine. */
+  const [couponRefusal, setCouponRefusal] = useState('');
   const [savedAddresses,setSavedAddresses]=useState<SavedDeliveryAddress[]>([]);
   const [addressesLoaded,setAddressesLoaded]=useState(false);
   const [account,setAccount]=useState<{email:string;name?:string;mobile?:string;whatsapp?:string;marketingEmail?:boolean;marketingWhatsapp?:boolean}|null>(null);
@@ -386,7 +388,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   async function refreshQuote(paymentOverride?:string, couponOverride?:string) {
     if(busy.current||attempt||locating)return false;
     if(!validateDetails())return false;
-    busy.current=true;setWorking(true);setError('');setReviewed(null);
+    const confirmed=reviewed;
+    busy.current=true;setWorking(true);setError('');setCouponRefusal('');setReviewed(null);
     try {
       const input=intent(couponOverride);
       if(paymentOverride){input.customer.payment=customerInputSchema.shape.payment.parse(paymentOverride);if(paymentOverride==='stripe')delete input.voucherCode;}
@@ -399,7 +402,11 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       setReviewed({...response,...input});setOrderExpanded(true);
       recordCommerceEvent('checkout_reviewed',undefined,{payment_method:input.customer.payment});
       track('checkout_quote_shown',{delivery_fee_aed:response.quote.deliveryFeeMinor/100,free_delivery:response.quote.deliveryFeeMinor===0,value_aed:response.quote.totalMinor/100,item_count:response.quote.lines.reduce((sum,line)=>sum+line.quantity,0),payment_method:input.customer.payment});return true;
-    }catch(failure){recordCommerceEvent('checkout_failed',undefined,failureDetails(failure));track('checkout_failed',failureDetails(failure));setError(failure instanceof CheckoutFailure?(couponIssue(failure.code) || errors[failure.code] || t(locale,'checkoutErrorReviewGeneric')):failure instanceof InputError?inputs[failure.code]:t(locale,'checkoutErrorCheckDetails'));return false;}
+    }catch(failure){recordCommerceEvent('checkout_failed',undefined,failureDetails(failure));track('checkout_failed',failureDetails(failure));
+      // A refused code changes nothing about the order: keep the confirmed total, so it can still be placed without the code.
+      const refusal=couponOverride&&confirmed&&!confirmed.couponCode&&failure instanceof CheckoutFailure?(failure.code==='RATE_LIMITED'?couponRateLimited(locale):couponIssue(failure.code)):'';
+      if(refusal&&JSON.stringify(confirmed!.items)===JSON.stringify(storedCart().map(line=>({productId:line.id,quantity:line.quantity})))){setReviewed(confirmed);setCouponRefusal(refusal);return false;}
+      setError(failure instanceof CheckoutFailure?(couponIssue(failure.code) || errors[failure.code] || t(locale,'checkoutErrorReviewGeneric')):failure instanceof InputError?inputs[failure.code]:t(locale,'checkoutErrorCheckDetails'));return false;}
     finally{busy.current=false;setWorking(false);}
   }
   async function review(event:FormEvent<HTMLFormElement>){
@@ -483,7 +490,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       {totalValue?<><span className="pay-button-total" aria-hidden="true"><strong>{totalValue}</strong><small>{totalLabel}</small></span><span className="pay-button-label">{content}</span></>:content}
     </Button>;
   }
-  const couponField = !attempt && <CouponField locale={locale} code={couponNeedsSignIn ? '' : couponCode} disabled={working || locating}
+  const couponField = !attempt && <CouponField locale={locale} code={couponNeedsSignIn ? '' : couponCode} disabled={working || locating} error={couponRefusal} saleOnly={onlyOffers(basket)}
     signIn={couponNeedsSignIn ? { code: couponCode, onSignIn: keepForSignIn } : undefined}
     onApply={code => {
       if (couponNeedsSignIn) { setCouponCode(code); saveCoupon(code); setError(''); return; }
@@ -496,7 +503,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       });
     }}
     onRemove={() => {
-      setCouponCode(''); saveCoupon(''); setReviewed(null); setError('');
+      setCouponCode(''); saveCoupon(''); setReviewed(null); setError(''); setCouponRefusal('');
       if (stage === 'payment') void refreshQuote(undefined, '');
     }} />;
   const itemsEstimateMinor=basket.length&&basket.every(item=>item.price!==null)?Math.round(basket.reduce((sum,item)=>sum+(item.price??0)*item.quantity,0)*100):null;

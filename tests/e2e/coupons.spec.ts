@@ -161,6 +161,71 @@ test('admin configures a coupon, a guest signs in to use it in cart and checkout
   await expect(page.getByText('No coupons yet.')).toBeVisible();
 });
 
+test('a code that skips offer items is not suggested for one, and trying it keeps the order ready to place', async ({ page, request }) => {
+  await reset(request);
+  expect((await request.post(commerceOrigin+'/__fixture/marketing-product')).ok()).toBeTruthy();
+  await login(page);
+  await page.goto(adminOrigin+'/admin/growth');
+  await page.getByRole('tab', { name: 'Coupons' }).click();
+  await page.getByLabel('Code', { exact: true }).fill('welcome15');
+  await page.getByLabel('Discount (%)', { exact: true }).fill('15');
+  await page.getByLabel('Enable coupon').check();
+  await expect(page.getByLabel('Don’t apply to products already on offer')).toBeChecked();
+  await page.getByLabel('Minimum eligible spend (AED)').fill('25');
+  await page.getByLabel('Show in the customer offers list').check();
+  await page.getByLabel('Customer-facing title').fill('15% off');
+  await page.getByRole('button', { name: 'Save coupon' }).click();
+  await expect(page.getByText('Saved WELCOME15.')).toBeVisible();
+  // Listed for shoppers, but the only product in this basket is already on offer.
+  const listed = await (await request.get(commerceOrigin+'/api/v1/growth/coupons')).json();
+  expect(listed.data.items).toMatchObject([{ code: 'WELCOME15', excludesSaleItems: true }]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  let deliveredCode = '';
+  await page.route('**/api/customer/options', route => route.fulfill({ json: { data: { googleClientId: null, emailEnabled: true } } }));
+  await page.route('**/api/customer/email', async route => {
+    const value = await (await request.post(commerceOrigin+'/__fixture/customer-challenge')).json(); deliveredCode = value.code;
+    await route.fulfill({ json: { data: { challenge: value.challenge } } });
+  });
+  await page.goto(checkoutOrigin+'/cart');
+  await page.evaluate(id => localStorage.setItem('almina.cart.v1', JSON.stringify([{ id, quantity: 2 }])), productId);
+  await page.goto(checkoutOrigin+'/account?checkout=1');
+  await page.getByLabel('Email address', { exact: true }).fill('shopper@example.invalid');
+  await page.getByRole('button', { name: 'Continue with email', exact: true }).click();
+  await expect(page.getByLabel('Six-digit code', { exact: true })).toBeVisible();
+  await page.getByLabel('Six-digit code', { exact: true }).fill(deliveredCode);
+  await page.getByRole('button', { name: 'Verify & sign in', exact: true }).click();
+  await page.getByLabel('Full name', { exact: true }).fill('Synthetic Shopper');
+  await page.getByLabel('Mobile number', { exact: true }).fill('0501234567');
+  await page.getByRole('button', { name: 'Save and continue', exact: true }).click();
+  await expect(page).toHaveURL(checkoutOrigin+'/checkout');
+
+  const { emirate, city, address, buildingname } = customer, place = { emirate, city, address, buildingname };
+  await fillDetails(page, place);
+  const offers = page.waitForResponse(response => response.url().endsWith('/api/growth/coupons'));
+  await page.getByRole('button', { name: /^(Review order|Continue to payment)$/ }).click();
+  const order = page.getByRole('button', { name: 'Place order — AED 40.00' });
+  await expect(order).toBeVisible();
+  expect((await offers).ok()).toBeTruthy();
+  const code = page.getByLabel('Coupon code', { exact: true });
+  await expect(code).toBeVisible();
+  await expect(page.getByRole('button', { name: /View available offers/ })).toHaveCount(0);
+
+  // Typed anyway: the coupon box says why, and the confirmed total and its button stay.
+  await code.fill('WELCOME15');
+  await code.press('Enter');
+  await expect(page.getByRole('alert').filter({ hasText: 'doesn’t apply to the items in your cart' })).toBeVisible();
+  await expect(code).toHaveAttribute('aria-invalid', 'true');
+  await expect(order).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('checkout-refused-phone.png'), fullPage: true });
+  await order.click();
+  await expect(page.getByRole('heading', { name: 'Order received' })).toBeVisible();
+  const result = await state(request);
+  expect(result.orders).toHaveLength(1);
+  expect(result.orders[0]?.totals).toMatchObject({ totalMinor: 4000 });
+  expect(result.orders[0]?.totals).not.toHaveProperty('coupon');
+});
+
 test('anonymous shoppers and staff cannot administer coupons', async ({ page, request }) => {
   await reset(request);
   const endpoint = commerceOrigin+'/api/v1/admin/growth/coupons';

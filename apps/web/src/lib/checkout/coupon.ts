@@ -31,3 +31,6 @@ export function couponError(code: string, locale: Locale) {
     default: return '';
   }
 }
+
+/** True when every item is already sold below its catalogue price, so a code that skips offer items cannot apply. */
+export const onlyOffers = (items: readonly { formerPrice: number | null }[]) => items.length > 0 && items.every(item => item.formerPrice !== null);
