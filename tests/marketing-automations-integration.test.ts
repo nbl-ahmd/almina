@@ -15,7 +15,7 @@ test('automatic offer emails reach only customers who asked, once, and never twi
   const start = new Date('2027-03-01T08:00:00Z'), at = (days: number) => new Date(start.getTime() + days * day);
   const welcomeId = randomUUID(), winbackId = randomUUID(), jobs = db.collection<Document & { _id: string }>('marketing_jobs');
   const person = (name: string, extra: Document) => ({ email: `${name}@example.invalid`, emailHash: emailHash(`${name}@example.invalid`), ...extra });
-  const order = (name: string, createdAt: Date, status = 'delivered') => ({ customerEmailKey: `${name}@example.invalid`, customer: { email: `${name}@example.invalid` }, status, createdAt });
+  const order = (name: string, createdAt: Date, status = 'delivered', extra: Document = {}) => ({ schemaVersion: 2, ...extra, customerEmailKey: `${name}@example.invalid`, customer: { email: `${name}@example.invalid` }, status, createdAt });
   const queuedFor = async () => (await jobs.find({ state: 'queued' }).toArray()).map(row => `${String(row._id).split(':')[1]}:${row.to.split('@')[0]}`).sort();
   try {
     await db.collection<Document & { _id: string }>('marketing_templates').insertMany([{ _id: welcomeId, revision: 1, subject: 'Welcome', html: '<body>Hi</body>' }, { _id: winbackId, revision: 1, subject: 'We miss you', html: '<body>Hi</body>' }]);
@@ -29,7 +29,7 @@ test('automatic offer emails reach only customers who asked, once, and never twi
       person('recent', { marketingEmail: true, marketingEmailUpdatedAt: at(-200) }),
       person('returned', { marketingEmail: true, marketingEmailUpdatedAt: at(-200) }),
     ]);
-    await db.collection('orders').insertMany([order('quiet', at(-70)), order('quiet-no', at(-70)), order('returned', at(-90)), order('recent', at(-10)), order('returned', at(-5)), order('early', at(-70), 'cancelled')]);
+    await db.collection('orders').insertMany([order('quiet', at(-70)), order('quiet-no', at(-70)), order('returned', at(-90)), order('recent', at(-10)), order('returned', at(-5)), order('early', at(-70), 'cancelled'), order('early', at(-70), 'pending', { payment: { state: 'awaiting_payment' } }), order('early', at(-70), 'delivered', { payment: { testMode: true } })]);
     const off = { revision: 0, welcome: { enabled: false, templateId: null }, winback: { enabled: false, templateId: null, days: 60 } };
     await t.test('nothing is sent until an email is switched on with a saved template', async () => {
       assert.deepEqual(await readAutomations(db), off);

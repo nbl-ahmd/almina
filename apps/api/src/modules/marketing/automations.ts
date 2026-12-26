@@ -4,11 +4,12 @@ import { marketingAutomationsSchema, type MarketingAutomations } from '@almina/c
 import { HttpError } from '../../errors.js';
 import { emailHash } from '../notifications/provider.js';
 import { customerOrderFilter } from '../growth/ownership.js';
+import { placed } from '../growth/customer-list.js';
 import { marketingConnections } from './delivery.js';
 
 type Row = Document & { _id: string };
 const day = 86400000, read = { maxTimeMS: 5000 };
-/** At most this many new emails are queued per run, and nobody gets two offer emails within a week. */
+/** At most this many new emails are queued per run, and an automatic email waits a week after any other campaign email. */
 const perRun = 20, quietDays = 7;
 const settings = (db: Db) => db.collection<Row>('growth_settings');
 
@@ -58,7 +59,7 @@ export async function runAutomations(db: Db, now = new Date()): Promise<number> 
     for (const row of await customers.find(wanted, fields).sort({ _id: 1 }).limit(2000).toArray()) {
       if (queued >= perRun) break;
       if (typeof row.email !== 'string') continue;
-      const last = await db.collection('orders').findOne({ ...customerOrderFilter(row.email), status: { $nin: ['cancelled', 'refunded'] } }, { ...read, sort: { _id: -1 }, projection: { createdAt: 1 } });
+      const last = await db.collection('orders').findOne({ ...customerOrderFilter(row.email), ...placed }, { ...read, sort: { _id: -1 }, projection: { createdAt: 1 } });
       // Once per last order: a customer who still does not come back is not written to again.
       if (last?.createdAt instanceof Date && last.createdAt <= quiet && last.createdAt > tooOld) await queue('winback', policy.winback.templateId, row.email, `${emailHash(row.email)}:${last._id}`);
     }

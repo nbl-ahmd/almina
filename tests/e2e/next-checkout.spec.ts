@@ -394,7 +394,7 @@ for (const answer of ['yes', 'no'] as const) test(`after the order, a signed-in 
   if (answer === 'yes') {
     await email.check(); await agree.click();
     await expect(page.getByText('You’re on the list.', { exact: false })).toBeVisible();
-    expect(saved).toEqual([{ marketingEmail: true, marketingWhatsapp: true }]);
+    expect(saved).toEqual([{ marketingEmail: true }]);
   } else {
     await page.getByRole('button', { name: 'No, thanks', exact: true }).click();
     await expect(email).toHaveCount(0); expect(saved).toEqual([]);

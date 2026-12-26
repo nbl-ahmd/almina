@@ -96,6 +96,22 @@ test('shopper consent: terms stamp, opt-in ledger, number binding and re-opt-in'
       assert.equal('whatsapp' in await customerIdentity(db, login.token), false);
     });
 
+    await t.test('saving one channel leaves the other, and the number it was agreed for, alone', async () => {
+      const read = () => db.collection('customers').findOne({ _id: customerId });
+      await db.collection('customers').updateOne({ _id: customerId }, { $set: { marketingEmail: false, marketingWhatsapp: true, marketingWhatsappMobile: '971501110000' } });
+      const before = await db.collection('customer_consents').countDocuments({ customerId });
+      assert.deepEqual(await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true }), { marketingEmail: true, marketingWhatsapp: true });
+      const row = await read();
+      assert.equal(row!.marketingEmail, true); assert.equal(row!.marketingWhatsappMobile, '971501110000');
+      assert.equal(await db.collection('customer_consents').countDocuments({ customerId }), before + 1);
+      const contacts = db.collection<{ _id: string; active: boolean }>('marketing_contacts'), id = String(row!.emailHash);
+      await contacts.updateOne({ _id: id }, { $set: { active: true } }, { upsert: true });
+      await saveCustomerPreferences(db, login.customer.id, { marketingWhatsapp: false });
+      assert.equal((await contacts.findOne({ _id: id }))!.active, true); assert.equal((await read())!.marketingEmail, true);
+      await contacts.deleteOne({ _id: id });
+      await assert.rejects(saveCustomerPreferences(db, login.customer.id, {}), { code: 'INVALID_REQUEST' });
+    });
+
     await t.test('a WhatsApp stop reply withdraws consent for that number only', async () => {
       await saveCustomerPreferences(db, login.customer.id, { marketingEmail: true, marketingWhatsapp: true });
       await withdrawWhatsappByAddress(db, '971500000000');

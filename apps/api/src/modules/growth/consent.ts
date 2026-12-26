@@ -21,11 +21,12 @@ export async function stampTermsAcceptance(db: Db, customerId: ObjectId, now = n
   if (result.modifiedCount) await recordConsent(db, [{ customerId, subject: 'terms', granted: true, source: 'signin', version: customerTermsVersion, at: now }]);
 }
 
-const preferencesSchema = z.object({ marketingEmail: z.boolean(), marketingWhatsapp: z.boolean() }).strict();
+const preferencesSchema = z.object({ marketingEmail: z.boolean().optional(), marketingWhatsapp: z.boolean().optional() }).strict()
+  .refine(value => value.marketingEmail !== undefined || value.marketingWhatsapp !== undefined);
 const signupWindowMs = 24 * 3600000;
 const emailHash = (email: string) => createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
 
-/** Saves both opt-ins. Only changed channels are re-stamped and logged. The first choice within a day of account creation is
+/** Saves the opt-ins it is given; a channel left out is not touched, neither granted, withdrawn nor bound to another number. Only changed channels are re-stamped and logged. The first choice within a day of account creation is
  *  logged as `signup`, because that is the welcome form; later changes come from account settings. WhatsApp consent is bound
  *  to the account's mobile at the moment it is given. */
 export async function saveCustomerPreferences(db: Db, id: string, raw: unknown, now = new Date()) {
@@ -40,11 +41,11 @@ export async function saveCustomerPreferences(db: Db, id: string, raw: unknown, 
   const source: ConsentSource = !current.consentUpdatedAt && current.createdAt instanceof Date && now.getTime() - current.createdAt.getTime() < signupWindowMs ? 'signup' : 'account';
   const set: Document = { ...input.data, consentUpdatedAt: now, consentVersion: marketingConsentVersion };
   const entries: ConsentEntry[] = [];
-  if (input.data.marketingEmail !== (current.marketingEmail === true)) {
+  if (input.data.marketingEmail !== undefined && input.data.marketingEmail !== (current.marketingEmail === true)) {
     set.marketingEmailUpdatedAt = now;
     entries.push({ customerId, subject: 'email', granted: input.data.marketingEmail, source, version: marketingConsentVersion, at: now });
   }
-  if (input.data.marketingWhatsapp !== (current.marketingWhatsapp === true)) {
+  if (input.data.marketingWhatsapp !== undefined && input.data.marketingWhatsapp !== (current.marketingWhatsapp === true)) {
     set.marketingWhatsappUpdatedAt = now;
     entries.push({ customerId, subject: 'whatsapp', granted: input.data.marketingWhatsapp, source, version: marketingConsentVersion, at: now, ...(address ? { address } : {}) });
   }
@@ -53,12 +54,12 @@ export async function saveCustomerPreferences(db: Db, id: string, raw: unknown, 
   await recordConsent(db, entries);
   // Withdrawing email in settings also takes the address off the guest "Contacts" list (checkout or imported opt-ins),
   // so one "no" covers every list holding that address.
-  if (!input.data.marketingEmail && typeof current.email === 'string')
+  if (input.data.marketingEmail === false && typeof current.email === 'string')
     await db.collection<Document & { _id: string }>('marketing_contacts').updateOne({ _id: emailHash(current.email), active: true }, { $set: { active: false, unsubscribedAt: now } });
   // An explicit new opt-in lifts the shopper's own earlier unsubscribe, never a bounce or a spam complaint.
   if (entries.some(entry => entry.subject === 'email' && entry.granted) && typeof current.email === 'string')
     await db.collection<Document & { _id: string }>('email_suppressions').deleteOne({ _id: emailHash(current.email), unsubscribedAt: { $exists: true }, hardBounce: { $ne: true }, complaint: { $ne: true } });
-  return input.data;
+  return { marketingEmail: input.data.marketingEmail ?? current.marketingEmail === true, marketingWhatsapp: input.data.marketingWhatsapp ?? current.marketingWhatsapp === true };
 }
 
 /** Opt-ins ticked when an order is placed. Grants only, applied after the order commits and outside its transaction, so a

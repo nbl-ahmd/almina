@@ -20,7 +20,7 @@ export function MarketingAutomationsPanel({ templates, ready }: { templates: { i
   const rows = [['welcome', 'Welcome email', 'Sent once, about an hour after a customer first allows offer emails.'], ['winback', 'We miss you email', 'Sent once to a customer who has not ordered for a while.']] as const;
   return <section className="space-y-4 rounded-xl border border-line bg-surface p-5 md:p-6">
     <h2 className="text-xl">Automatic emails</h2>
-    <p className="text-sm">Only customers who allow offer emails receive these. Nobody gets more than one offer email a week, and unsubscribes are checked before every send.</p>
+    <p className="text-sm">Only customers who allow offer emails receive these. Each one waits at least a week after any other campaign email to that person, and unsubscribes are checked before every send.</p>
     {ready ? null : <p className="rounded-lg bg-warn-soft p-3 text-sm">You can prepare these now. Nothing is sent until email sending is set up.</p>}
     {value ? <form onSubmit={save} className="grid gap-5">{rows.map(([key, title, help]) => <fieldset key={key} className="m-0 grid gap-3 rounded-lg border border-line p-4">
       <legend className="px-1 font-semibold">{title}</legend><p className="m-0 text-sm">{help}</p>

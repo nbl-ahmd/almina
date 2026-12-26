@@ -10,7 +10,8 @@ import { Checkbox } from './ui/checkbox';
 import { Field, FieldDescription, FieldLabel } from './ui/field';
 
 /** Asked once the order is safely placed, of a signed-in shopper who has not said yes to a channel. Both boxes start empty and "No, thanks"
- *  is as easy as yes: consent has to be the shopper's own action. A channel already on is never switched off from here. */
+ *  is as easy as yes: consent has to be the shopper's own action. Only what is ticked here is sent: WhatsApp agreed at checkout may belong to
+ *  the number on that order, not the one on the account. */
 export function AfterOrderOffers({ locale, email, whatsapp, number }: { locale: Locale; email: boolean; whatsapp: boolean; number: string }) {
   const copy = consentCopy(locale);
   const [choice, setChoice] = useState({ email: false, whatsapp: false }), [state, setState] = useState<'open' | 'busy' | 'done' | 'closed'>('open'), [failed, setFailed] = useState(false);
@@ -20,7 +21,7 @@ export function AfterOrderOffers({ locale, email, whatsapp, number }: { locale: 
   function answered(accepted: { email: boolean; whatsapp: boolean }) { track('offers_choice', { offers_place: 'order', offers_email: accepted.email, offers_whatsapp: accepted.whatsapp }); }
   async function save() {
     setState('busy'); setFailed(false);
-    try { await accountRequest('preferences', { marketingEmail: email || choice.email, marketingWhatsapp: whatsapp || choice.whatsapp }); answered(choice); setState('done'); }
+    try { await accountRequest('preferences', { ...(choice.email ? { marketingEmail: true } : {}), ...(choice.whatsapp ? { marketingWhatsapp: true } : {}) }); answered(choice); setState('done'); }
     catch { setFailed(true); setState('open'); }
   }
   const rows = [askEmail ? { key: 'email' as const, label: copy.emailLabel, help: copy.emailHelp } : null, askWhatsapp ? { key: 'whatsapp' as const, label: copy.whatsappLabel, help: copy.whatsappHelp(formatPhone(number)) } : null].filter(row => row !== null);

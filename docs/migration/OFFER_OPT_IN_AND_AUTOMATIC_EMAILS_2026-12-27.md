@@ -13,7 +13,9 @@ Admin > Email marketing > Automatic emails. Both are off until an administrator 
 
 - Welcome: once per address, about an hour after a customer allows offer emails. Customers who agreed before it was switched on are not written to.
 - We miss you: once per last order, after 30 to 365 days (default 60) without an order.
-- Only `customers.marketingEmail: true`. One offer email a week at most, 20 queued per run, every 6 hours. The campaign worker rechecks permission and unsubscribes before each send.
-- Nothing is queued unless `MARKETING_EMAIL_ENABLED` and a sender are configured.
+- Only `customers.marketingEmail: true`. Each waits a week after any other campaign email to that address (campaigns sent by hand and requested reminders are not held back), 20 queued per run, every 6 hours. The campaign worker rechecks permission and unsubscribes before each send.
+- Guests who agree at checkout join the Contacts list, not `customers`, so they get campaigns but not these emails.
+- `POST /customer/preferences` accepts either channel alone; a channel left out is not touched.
+- Nothing is queued unless `MARKETING_EMAIL_ENABLED` and a sender are configured. `MARKETING_TEST_RECIPIENTS` lists the addresses allowed for test sends.
 
 Stored in `growth_settings` (`marketing-automations`); no migration or new index.

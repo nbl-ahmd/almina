@@ -8,7 +8,7 @@ const week = 7 * 86400000;
 const iso = (value: unknown) => value instanceof Date ? value.toISOString() : null;
 const text = (value: unknown) => typeof value === 'string' && value.trim() ? value : null;
 /** The same rule as the order-source report: cancelled, refunded, unpaid and test orders are not purchases. */
-const placed = { schemaVersion: 2, channel: { $ne: 'wholesale' }, status: { $nin: ['cancelled', 'refunded'] }, 'payment.testMode': { $ne: true }, 'payment.state': { $nin: ['awaiting_payment', 'expired', 'refunded'] } };
+export const placed = { schemaVersion: 2, channel: { $ne: 'wholesale' }, status: { $nin: ['cancelled', 'refunded'] }, 'payment.testMode': { $ne: true }, 'payment.state': { $nin: ['awaiting_payment', 'expired', 'refunded'] } };
 
 /** Stored values are validated again on the way out, so an edited document cannot put anything else on screen. */
 export function orderSourceView(value: unknown): OrderSource {
