@@ -217,3 +217,18 @@ test('an address instruction marks or clears an internal device', async () => {
   assert.equal(internalChoice('?internal=yes'), undefined);
   assert.equal(internalChoice(''), undefined);
 });
+
+test('without permission no replay, error report or click fault leaves, but campaign page views still count', () => {
+  const origin = 'https://alminapharmacy.com';
+  for (const event of ['$snapshot', '$exception', '$rageclick', '$dead_click']) {
+    const safe = sanitizeCapture({ event, properties: {} }, origin);
+    assert.ok(safe, `${event} is allowed with permission`);
+    assert.equal(withoutPermission(safe), null, `${event} needs permission`);
+  }
+  const view = withoutPermission(sanitizeCapture({ event: '$pageview', properties: {
+    $current_url: `${origin}/products/arencia-vitamin-c-booster-shot-30ml--PD7149?utm_source=meta&utm_medium=paid_social&utm_campaign=arencia_57&utm_content=image_v1&fbclid=secret`,
+    utm_campaign: 'arencia_57', utm_content: 'image_v1' } }, origin));
+  assert.equal(view?.properties.utm_campaign, 'arencia_57');
+  assert.equal(view?.properties.utm_content, 'image_v1');
+  assert.equal(view?.properties.$current_url, `${origin}/products/:product?utm_source=meta&utm_medium=paid_social&utm_campaign=arencia_57&utm_content=image_v1`);
+});

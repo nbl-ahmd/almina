@@ -177,9 +177,12 @@ export function productSignal(product: { _id: string; product_id?: string | unde
 export const withoutProductAddress = (value: string) => value.replace(/(\/products\/)[^/?#]+/, '$1:product');
 const addressKey = /url|pathname|referrer/i;
 
+/** The privacy page promises these only with permission: screen replay, error reports, and repeated or unanswered clicks. */
+const permissionOnly = new Set(['$snapshot', '$exception', '$rageclick', '$dead_click']);
+
 /** Without permission, anonymous counts carry no search words, no medicine details and no product addresses. */
 export function withoutPermission<T extends Capture>(capture: T | null): T | null {
-  if (!capture) return null;
+  if (!capture || permissionOnly.has(capture.event)) return null;
   const properties = { ...capture.properties };
   delete properties.search_term;
   for (const [key, value] of Object.entries(properties)) if (addressKey.test(key) && typeof value === 'string') properties[key] = withoutProductAddress(value);
