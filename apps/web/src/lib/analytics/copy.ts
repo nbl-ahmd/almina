@@ -31,8 +31,8 @@ export function consentCopy(locale: Locale, cookieless: boolean, searchReports =
       'نستخدم ملفات تعريف الارتباط الأساسية ليعمل موقع صيدلية الميناء بشكل صحيح. وبإذنك نستخدم أيضاً التحليلات لفهم كيفية استخدام الزوار لموقعنا وتحسين تجربة التسوق.'), searches].filter(Boolean).join(' '),
     never: t('We don’t use analytics to collect your prescription documents, contact details or card details.', 'لا نستخدم التحليلات لجمع وثائق وصفاتك الطبية أو بيانات الاتصال بك أو بيانات بطاقتك.'),
     /** Only while anonymous counting (PostHog's, Google's cookieless pings or the shop's own daily totals) is on: what happens without permission. */
-    anonymous: cookieless || googlePings || searchReports ? t('If you reject or don’t choose, we still count visits and shopping steps anonymously, storing nothing on your device.',
-      'إذا رفضت أو لم تختر، نحصي الزيارات وخطوات التسوق دون هوية ودون تخزين أي شيء على جهازك.') : '',
+    anonymous: cookieless || googlePings || searchReports ? t('If you reject or don’t choose, we still count visits, shopping steps and page faults anonymously, storing nothing on your device.',
+      'إذا رفضت أو لم تختر، نحصي الزيارات وخطوات التسوق وأعطال الصفحات دون هوية ودون تخزين أي شيء على جهازك.') : '',
     change: t('You can change your choice anytime in Cookie settings.', 'يمكنك تغيير اختيارك في أي وقت من «إعدادات ملفات تعريف الارتباط».'),
     accept: t('Accept all', 'قبول الكل'),
     reject: t('Reject optional', 'رفض الاختيارية'),

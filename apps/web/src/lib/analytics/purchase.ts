@@ -1,4 +1,5 @@
 import { track } from './client';
+import { visitSource } from '../attribution/order-source';
 
 type Totals = { totalMinor: number; lines: readonly { quantity: number }[] };
 
@@ -25,9 +26,11 @@ export function purchaseId(orderId: string, storage: Pick<Storage, 'getItem' | '
 }
 function safeLocalStorage() { try { return typeof localStorage === 'undefined' ? undefined : localStorage; } catch { return undefined; } }
 
-/** Order value and size, and a random purchase ID: no order number, products or customer details. */
+/** Order value and size, a random purchase ID, and the link or site that brought the visit: no order number, products or customer details. */
 export function purchaseDetails(totals: Totals, payment: string, orderId?: string, eventId?: string) {
-  return { value_aed: totals.totalMinor / 100, item_count: totals.lines.reduce((sum, line) => sum + line.quantity, 0), payment_method: payment,
+  const from = visitSource();
+  return { ...(from?.source ? { order_source: from.source } : {}), ...(from?.medium ? { order_medium: from.medium } : {}), ...(from?.campaign ? { order_campaign: from.campaign } : {}), ...(from?.referrerDomain ? { order_referrer: from.referrerDomain } : {}),
+    value_aed: totals.totalMinor / 100, item_count: totals.lines.reduce((sum, line) => sum + line.quantity, 0), payment_method: payment,
     ...(orderId ? { purchase_id: purchaseId(orderId, undefined, eventId) } : {}) };
 }
 

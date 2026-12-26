@@ -54,6 +54,12 @@ export function rememberLanding(address: string, referrer: string) {
   syncOrderSource();
 }
 
+/** Where this visit came from, from this page's memory only: for the anonymous count of orders by source. It is never stored on the
+ *  device or sent with the order; `orderSource` alone decides what an order may keep. */
+export function visitSource(): MarketingAttribution | undefined {
+  return landing && landing.expires > Date.now() ? landing.source : undefined;
+}
+
 /** Called only by the controls that show the order-source wording. */
 export function chooseOrderSource(allowed: boolean) {
   try {

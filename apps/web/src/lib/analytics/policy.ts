@@ -111,6 +111,8 @@ const shopKeys: Record<string, (value: unknown) => unknown> = {
   missing_term: matching(/^(?=.{1,60}$)[\p{L}\p{N}]+( [\p{L}\p{N}]+)*$/u), assisted: flag, locale: matching(/^(en|ar)$/),
   ...Object.fromEntries(['LCP', 'INP', 'CLS', 'FCP', 'TTFB'].map(name => [`$web_vitals_${name}_value`, amount])),
   // A random ID per order (see analytics/purchase.ts), never the order number: lets Google count a repeated sale once.
+  // The link or site that brought the visit an order was placed in. Counted with the order's value, never saved with the order from here.
+  order_source: campaignTag, order_medium: campaignTag, order_campaign: campaignTag, order_referrer: domain,
   purchase_id: matching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
   delivery_fee_aed: amount, free_delivery: flag, delivery_emirate: matching(/^[A-Za-z ]{2,40}$/),
   test_payment: flag, product_otc: flag, sign_in_method: matching(/^(email|google)$/), search_term: value => searchTerm(value),
@@ -180,14 +182,39 @@ export function productSignal(product: { _id: string; product_id?: string | unde
 export const withoutProductAddress = (value: string) => value.replace(/(\/products\/)[^/?#]+/, '$1:product');
 const addressKey = /url|pathname|referrer/i;
 
-/** The privacy page promises these only with permission: screen replay, error reports, and repeated or unanswered clicks. */
-const permissionOnly = new Set(['$snapshot', '$exception', '$rageclick', '$dead_click']);
+/** The privacy page promises these only with permission: screen replay, and repeated or unanswered clicks. */
+const permissionOnly = new Set(['$snapshot', '$rageclick', '$dead_click']);
+
+/** What a fault report may keep without permission. The browser string is what the provider's cookieless code is worked out from. */
+const faultKeys = new Set(['token', 'distinct_id', '$insert_id', '$time', '$lib', '$lib_version', '$host', '$cookieless_mode', '$process_person_profile', '$config_defaults', '$raw_user_agent',
+  '$browser', '$browser_version', '$os', '$os_version', '$device_type', '$timezone', '$timezone_offset', '$exception_level']);
+
+/** A page fault is reported whatever the shopper chose (owner decision, 27 Dec 2026): the shop cannot be kept working otherwise. Without
+ *  permission only the kind of fault and the place in our own script files is kept. The message can quote the page, and an
+ *  address can name a medicine, so both are left out. */
+function faultOnly(value: unknown) {
+  const list = Array.isArray(value) ? value as Record<string, unknown>[] : [];
+  return list.slice(0, 3).map(item => {
+    const frames = ((item?.stacktrace as { frames?: unknown } | undefined)?.frames), type = typeof item?.type === 'string' && /^[A-Za-z]{1,60}$/.test(item.type) ? item.type : 'Error';
+    const kept = (Array.isArray(frames) ? frames as Record<string, unknown>[] : []).slice(-30).map(frame => {
+      const file = typeof frame.filename === 'string' ? /\/_next\/static\/[A-Za-z0-9_.~/-]{1,200}\.js/.exec(frame.filename)?.[0] : undefined;
+      return { platform: 'web:javascript', filename: file ? `https://alminapharmacy.com${file}` : 'page', function: typeof frame.function === 'string' && /^[\w$.<>? ]{1,100}$/.test(frame.function) ? frame.function : '?',
+        ...(typeof frame.lineno === 'number' ? { lineno: frame.lineno } : {}), ...(typeof frame.colno === 'number' ? { colno: frame.colno } : {}), in_app: Boolean(file) };
+    });
+    return { type, value: 'Page fault', mechanism: { handled: (item?.mechanism as { handled?: unknown } | undefined)?.handled === true, synthetic: false }, ...(kept.length ? { stacktrace: { type: 'raw', frames: kept } } : {}) };
+  });
+}
 
 /** Without permission, anonymous counts carry no search words, no medicine details and no product addresses. */
 export function withoutPermission<T extends Capture>(capture: T | null): T | null {
   if (!capture || permissionOnly.has(capture.event)) return null;
   const properties = { ...capture.properties };
   delete properties.search_term;
+  if (capture.event === '$exception') {
+    // The page is left out as well: the fault's place in our script files is what is needed to repair it.
+    for (const key of Object.keys(properties)) if (!faultKeys.has(key)) delete properties[key];
+    properties.$exception_list = faultOnly(capture.properties.$exception_list);
+  }
   for (const [key, value] of Object.entries(properties)) if (addressKey.test(key) && typeof value === 'string') properties[key] = withoutProductAddress(value);
   if (properties.product_otc) for (const key of ['product_otc', 'product_id', 'catalog_id', 'product_name', 'product_category', 'product_brand', 'price_aed']) delete properties[key];
   return { ...capture, properties };

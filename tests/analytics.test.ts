@@ -218,9 +218,9 @@ test('an address instruction marks or clears an internal device', async () => {
   assert.equal(internalChoice(''), undefined);
 });
 
-test('without permission no replay, error report or click fault leaves, but campaign page views still count', () => {
+test('without permission no replay or click fault leaves, but campaign page views still count', () => {
   const origin = 'https://alminapharmacy.com';
-  for (const event of ['$snapshot', '$exception', '$rageclick', '$dead_click']) {
+  for (const event of ['$snapshot', '$rageclick', '$dead_click']) {
     const safe = sanitizeCapture({ event, properties: {} }, origin);
     assert.ok(safe, `${event} is allowed with permission`);
     assert.equal(withoutPermission(safe), null, `${event} needs permission`);
@@ -240,4 +240,27 @@ test('checkout drop-off carries the name of the box and the reason, never what w
   assert.deepEqual(sanitizeCapture({ event: 'checkout_details_blocked', properties: { blocked_field: '0501234567' } }, origin)?.properties, {});
   assert.deepEqual(sanitizeCapture({ event: 'coupon_refused', properties: { error_code: 'COUPON_NOT_APPLICABLE', code: 'WELCOME15' } }, origin)?.properties, { error_code: 'COUPON_NOT_APPLICABLE' });
   assert.deepEqual(sanitizeCapture({ event: 'reminder_requested', properties: { reminder_kind: 'cart' } }, origin)?.properties, { reminder_kind: 'cart' });
+});
+
+test('without permission a page fault is reported by kind and place in our code only', () => {
+  const origin = 'https://alminapharmacy.com';
+  const full = sanitizeCapture({ event: '$exception', properties: { distinct_id: '$posthog_cookieless', $cookieless_mode: true, $browser: 'Chrome', $raw_user_agent: 'Mozilla', $exception_level: 'error',
+    $current_url: `${origin}/products/voltaren-d-50mg--PD6693?utm_source=meta`, $pathname: '/products/voltaren-d-50mg--PD6693', $referrer: 'https://www.google.com/', utm_source: 'meta', $exception_values: ['0501234567'],
+    $exception_list: [{ type: 'TypeError', value: 'shopper@example.invalid is not a function', mechanism: { handled: false, synthetic: false }, stacktrace: { type: 'raw', frames: [
+      { platform: 'web:javascript', filename: `${origin}/products/voltaren-d-50mg--PD6693`, function: 'inline', lineno: 1, colno: 2 },
+      { platform: 'web:javascript', filename: `${origin}/_next/static/chunks/abc-123.js`, function: 'render', lineno: 1, colno: 7381, context_line: 'private' }] } }] } }, origin);
+  assert.ok(JSON.stringify(full).includes('shopper@'), 'with permission the message is kept');
+  const reduced = withoutPermission(full)!, text = JSON.stringify(reduced);
+  for (const secret of ['shopper@', '0501234567', 'voltaren', 'google', 'utm_source', 'private', '$current_url']) assert.ok(!text.includes(secret), secret);
+  assert.deepEqual(reduced.properties.$exception_list, [{ type: 'TypeError', value: 'Page fault', mechanism: { handled: false, synthetic: false }, stacktrace: { type: 'raw', frames: [
+    { platform: 'web:javascript', filename: 'page', function: 'inline', lineno: 1, colno: 2, in_app: false },
+    { platform: 'web:javascript', filename: `${origin}/_next/static/chunks/abc-123.js`, function: 'render', lineno: 1, colno: 7381, in_app: true }] } }]);
+  const broken: { event: string; properties: Record<string, unknown> } = { event: '$exception', properties: { $exception_list: 'broken' } };
+  assert.deepEqual(withoutPermission(broken)?.properties, { $exception_list: [] });
+});
+
+test('an order counts its source without permission, and only valid tags', () => {
+  const origin = 'https://alminapharmacy.com';
+  const order = withoutPermission(sanitizeCapture({ event: 'checkout_confirmed', properties: { value_aed: 114, order_source: 'meta', order_campaign: 'arencia_57', order_medium: 'call 0501234567', order_referrer: 'chatgpt.com' } }, origin));
+  assert.deepEqual(order?.properties, { value_aed: 114, order_source: 'meta', order_campaign: 'arencia_57', order_referrer: 'chatgpt.com' });
 });
