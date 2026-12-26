@@ -36,7 +36,7 @@ function createLegacyApp(options) {
   // Who did what: every staff change, on both the retained and the versioned routes, is written down after the answer has gone out.
   app.use(domain.staffActivity({ auth, getDb, logger, development: options.development === true }));
   // Additive API ownership: one persistent listener, pool, outbox lifecycle and metrics window.
-  const versioned = domain.createVersionedApp({ getDb,
+  const versioned = domain.createVersionedApp({ getDb, errorReports: options.errorReports,
     database: { mode: 'enabled', checkReadiness: () => domain.retainedReadiness(getDb, app.locals.draining) },
     logger, webApiSecret: options.webApiSecret,
     webOrigins: options.origins, development: options.development, trustProxy: Array.isArray(options.trustProxy) ? options.trustProxy : [],
@@ -83,11 +83,12 @@ function createLegacyApp(options) {
       setHeaders: res => res.set('Cross-Origin-Resource-Policy', 'cross-origin') }));
   }
   app.use((_req, _res, next) => next(fail(404, 'NOT_FOUND')));
-  app.use((error, _req, res, _next) => {
+  app.use((error, req, res, _next) => {
     if (typeof error?.name === 'string' && error.name.startsWith('Mongo')) app.locals.operationsMetrics.databaseError();
     if (res.headersSent) return res.destroy();
     const proposedStatus = (typeof error.code === 'string' && error.code.startsWith('LIMIT_')) ? 413 : error.statusCode ?? error.status;
     const status = proposedStatus >= 400 && proposedStatus < 600 ? proposedStatus : 500;
+    if (status >= 500) void options.errorReports?.error(error, { route: req.path, method: req.method, status });
     if (status === 429) res.set('Retry-After', '900');
     // Never serialize provider errors, database errors, request bodies or credentials.
     const code = ['BRANCH_LOGIN_CONFLICT','BRANCH_STOCK_CONFLICT','DELIVERY_SETUP_REQUIRED','DELIVERY_LOCATION_REQUIRED','CATALOG_REVIEW_REQUIRED', 'PRODUCT_FAMILY_CONFLICT', 'INVALID_REQUEST', 'INSUFFICIENT_STOCK', 'PRODUCT_UNAVAILABLE', 'MINIMUM_ORDER',
