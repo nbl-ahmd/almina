@@ -15,6 +15,7 @@
     "./eslint": "./eslint.mjs",
     "./tsconfig.json": "./tsconfig.json",
     "./proxy": "./src/proxy.ts",
-    "./web-identity": "./src/web-identity.ts"
+    "./web-identity": "./src/web-identity.ts",
+    "./error-report": "./src/error-report.ts"
   }
 }

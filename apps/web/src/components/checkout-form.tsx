@@ -375,7 +375,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   function values() { return {...Object.fromEntries(new FormData(form.current!)),coordinates}; }
   function validateDetails() {
     const next=detailErrors(values(),locale);setFieldErrors(next);
-    if(Object.keys(next).length){setStage('details');setValidationAttempt(value=>value+1);return false;}return true;
+    if(Object.keys(next).length){track('checkout_details_blocked',{blocked_field:detailFields.find(name=>next[name]),item_count:Object.keys(next).length});setStage('details');setValidationAttempt(value=>value+1);return false;}return true;
   }
   function validateField(target: EventTarget) {
     if(!(target instanceof HTMLInputElement||target instanceof HTMLSelectElement))return;
@@ -402,7 +402,10 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       setReviewed({...response,...input});setOrderExpanded(true);
       recordCommerceEvent('checkout_reviewed',undefined,{payment_method:input.customer.payment});
       track('checkout_quote_shown',{delivery_fee_aed:response.quote.deliveryFeeMinor/100,free_delivery:response.quote.deliveryFeeMinor===0,value_aed:response.quote.totalMinor/100,item_count:response.quote.lines.reduce((sum,line)=>sum+line.quantity,0),payment_method:input.customer.payment});return true;
-    }catch(failure){recordCommerceEvent('checkout_failed',undefined,failureDetails(failure));track('checkout_failed',failureDetails(failure));
+    }catch(failure){
+      // A coupon that does not apply is not a failed checkout: counted apart, so real failures stand out.
+      if(couponOverride&&failure instanceof CheckoutFailure&&failure.code.startsWith('COUPON_'))track('coupon_refused',failureDetails(failure));
+      else{recordCommerceEvent('checkout_failed',undefined,failureDetails(failure));track('checkout_failed',failureDetails(failure));}
       // A refused code changes nothing about the order: keep the confirmed total, so it can still be placed without the code.
       const refusal=couponOverride&&confirmed&&!confirmed.couponCode&&failure instanceof CheckoutFailure?(failure.code==='RATE_LIMITED'?couponRateLimited(locale):couponIssue(failure.code)):'';
       if(refusal&&JSON.stringify(confirmed!.items)===JSON.stringify(storedCart().map(line=>({productId:line.id,quantity:line.quantity})))){setReviewed(confirmed);setCouponRefusal(refusal);return false;}

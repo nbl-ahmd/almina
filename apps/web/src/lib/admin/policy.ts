@@ -4,6 +4,7 @@ import { deviceListSchema, deviceSavedSchema, deviceRemovedSchema } from '@almin
 import { staffAlertQuerySchema,staffAlertFeedSchema,staffAlertPreferencesSchema,staffAlertRulesSchema } from '@almina/contracts';
 import {searchQuerySchema,searchAdminSchema,searchTestSchema} from '@almina/contracts/search';
 import { catalogueListQuerySchema, catalogueQueueQuerySchema, catalogueListSchema, catalogueQueueSchema, catalogueVisibilityResultSchema, productContentNames, subcategoryAssignResultSchema, productMoveResultSchema, starterPreviewSchema, starterStepSchema, isTaxonomyConflict } from '@almina/contracts';
+import { customerListQuerySchema, customerListSchema, orderSourceSchema } from '@almina/contracts';
 import { z } from "zod";
 import { orderFulfilmentSchema, orderPaymentSchema, reviewRequestSettingsSchema, taxIssuersSchema } from '@almina/contracts';
 import { branchLoginAvailabilitySchema,branchLoginAvailabilityQuerySchema,storeAccountRouteAllowed, operationsSnapshotSchema,branchWorkspaceSchema } from '@almina/contracts';
@@ -37,6 +38,7 @@ export const sections = [
   "catalog-import",
   "catalogue-quality",
   "growth",
+  "customers",
   "search",
   "wholesale",
   "marketing",
@@ -45,8 +47,8 @@ export const sections = [
 ] as const;
 export type Section = (typeof sections)[number];
 /** Areas that move to the owners once owners are designated: staff accounts, branches and delivery, store settings, operations, WhatsApp and marketing. */
-export const ownerOnlySections: ReadonlySet<string> = new Set(["users", "branches", "delivery-zones", "operations", "settings", "whatsapp", "marketing"]);
-const ownerOnlyPath = /^(?:auth\/(?:users|signup|branches|branch-login|branch-login-availability|branch-inventory|delivery-zones?|delivery-zone-delete|delivery-settings|delivery-place-search|order-routing)(?:\/.*)?|operations|store\/status|tax-issuers|review-requests|whatsapp(?:\/.*)?)$/;
+export const ownerOnlySections: ReadonlySet<string> = new Set(["users", "branches", "delivery-zones", "operations", "settings", "whatsapp", "marketing", "customers"]);
+const ownerOnlyPath = /^(?:auth\/(?:users|signup|branches|branch-login|branch-login-availability|branch-inventory|delivery-zones?|delivery-zone-delete|delivery-settings|delivery-place-search|order-routing)(?:\/.*)?|operations|store\/status|tax-issuers|review-requests|customers(?:\/.*)?|whatsapp(?:\/.*)?)$/;
 /** `owner` is present only once owners are designated: true for them, false for everyone else. */
 export function canVisit(role: Identity["role"], section: string, accountType?: Identity["accountType"], owner?: boolean) {
   // Activity is the owners' alone; staff accounts are theirs once owners exist. The server enforces both: this only hides the link.
@@ -73,6 +75,7 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ['GET', 'auth/order-routing', 'admin'], ['PUT', 'auth/order-routing', 'admin'], ['POST', 'auth/order-routing/preview', 'admin'], ['PUT', `auth/users/${id}/assignment`, 'admin'],
   ['POST', `orders/${id}/confirm`, 'staff'], ['POST', `orders/${id}/pack`, 'staff'], ['POST', `orders/${id}/adjust`, 'staff'],
   ['GET', 'orders/notification-settings', 'staff'], ['GET', 'orders/receiving', 'staff'], ['GET', 'orders/counts', 'staff'], ['PUT', `orders/${id}/routing`, 'admin'],
+  ['GET','customers','admin'],['GET',`customers/order-source/${id}`,'admin'],
   ['GET','activity','admin'],['GET','activity/summary','admin'],['GET','activity/entries','admin'],['GET','activity/products','admin'],
   ['GET','devices','admin'],['POST','devices','staff'],['PUT',`devices/${uuid}`,'staff'],['DELETE',`devices/${uuid}`,'staff'],
   ['GET','tax-issuers','admin'],['PUT','tax-issuers','admin'],['GET','review-requests','admin'],['PUT','review-requests','admin'],
@@ -171,6 +174,8 @@ export function upstreamQuery(path: string, input: URLSearchParams): string {
   const values = Object.fromEntries(input);
   if(path==='taxonomy')return new URLSearchParams(z.object({counts:z.literal('1').optional()}).strict().parse(values) as Record<string,string>).toString();
   if(path==='devices'||path.startsWith('devices/')){z.object({}).strict().parse(values);return '';}
+  if(path==='customers')return new URLSearchParams(Object.entries(customerListQuerySchema.parse(values)).filter(([,value])=>value!==undefined).map(([key,value])=>[key,String(value)])).toString();
+  if(path.startsWith('customers/')){z.object({}).strict().parse(values);return '';}
   if(path==='activity')return new URLSearchParams(staffActivityQuerySchema.partial().parse(values) as Record<string,string>).toString();
   if(path==='activity/products')return new URLSearchParams(activityProductsQuerySchema.parse(values) as Record<string,string>).toString();
   if(path==='activity/summary'||path==='activity/entries')return new URLSearchParams((path==='activity/summary'?activitySummaryQuerySchema:activityEntriesQuerySchema).parse(values) as Record<string,string>).toString();
@@ -417,6 +422,8 @@ export function projectAdminResponse(path: string, value: unknown): unknown {
     uploads:z.array(z.object({publicId:z.string().regex(/^almina\/products\/[a-f0-9-]{36}-[0-4]$/),fields:z.object({allowed_formats:z.literal('webp'),overwrite:z.literal('false'),public_id:z.string().regex(/^almina\/products\/[a-f0-9-]{36}-[0-4]$/),
       timestamp:z.string().regex(/^[0-9]{10}$/),type:z.literal('upload'),api_key:z.string().regex(/^[0-9]{1,100}$/),signature:z.string().regex(/^[a-f0-9]{64}$/)}).strict()}).strict()).min(1).max(5)}).strict().parse(value);
   if(path==='devices'||path.startsWith('devices/'))return z.object({data:z.union([deviceListSchema,deviceSavedSchema,deviceRemovedSchema]),requestId:z.uuid()}).strict().parse(value).data;
+  if(path==='customers')return z.object({data:customerListSchema,requestId:z.uuid()}).strict().parse(value).data;
+  if(path.startsWith('customers/order-source/'))return z.object({data:orderSourceSchema,requestId:z.uuid()}).strict().parse(value).data;
   if(path==='activity')return z.object({data:staffActivityPageSchema,requestId:z.uuid()}).strict().parse(value).data;
   if(path==='activity/products')return z.object({data:activityProductsSchema,requestId:z.uuid()}).strict().parse(value).data;
   if(path==='activity/summary'||path==='activity/entries')return z.object({data:path==='activity/summary'?activitySummarySchema:activityEntriesSchema,requestId:z.uuid()}).strict().parse(value).data;
@@ -463,5 +470,5 @@ export function canAccessAdminRoute(user: Identity, method: string, path: string
 /** Which admin paths the new commerce API serves (the rest go to the retained API). A query string never changes the answer. */
 export function usesCommerceApi(path: string): boolean {
   const base = path.split("?")[0]!;
-  return ["search", "tax-issuers", "review-requests", "activity", "devices"].includes(base) || base.startsWith("search/") || base.startsWith("activity/") || base.startsWith("devices/");
+  return ["search", "tax-issuers", "review-requests", "activity", "devices", "customers"].includes(base) || base.startsWith("customers/") || base.startsWith("search/") || base.startsWith("activity/") || base.startsWith("devices/");
 }

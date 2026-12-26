@@ -31,6 +31,7 @@ import { adminRedirect } from "../../../../../lib/server/admin/paths";
 import {
   requireIdentity,
   adminRead,
+  adminReadIfServed,
   adminPushPublicKey,
 } from "../../../../../lib/server/admin/gateway";
 import {
@@ -73,6 +74,8 @@ import type { Taxonomy } from '@almina/contracts';
 import { OrdersToolbar } from '../../../../../components/admin/orders-toolbar';
 import { OrdersTable } from '../../../../../components/admin/orders-table';
 import { ChangeOwnPassword, ResetStaffPassword } from '../../../../../components/admin/password-forms';
+import { CustomersView } from '../../../../../components/admin/customers-view';
+import type { CustomerList, OrderSource } from '@almina/contracts';
 import { ActivitySetup } from '../../../../../components/admin/activity-view';
 import { ActivityInsights, ActivitySkeleton } from '../../../../../components/admin/activity-insights';
 import { activityHref, readActivityView } from '../../../../../lib/admin/activity';
@@ -473,9 +476,18 @@ export default async function AdminPage({
   }
   if(section==='branches'){const setup=await adminRead('auth/branches');return <><PageHeader title="Branches" description="Create a login for each branch, then choose how new orders are routed to them: by area, to the nearest branch, or to every branch. Administrators always see every order." /><BranchWorkspaceView initial={setup as BranchWorkspace} /></>;}
   if(section==='delivery-zones')await adminRedirect('/admin/branches');
+  if (section === "customers") {
+    if (detail) notFound();
+    const description = 'Everyone who has signed in to the shop, what they bought and whether they allow offers.';
+    const value = await adminReadIfServed("customers", lookahead(qs));
+    // The website can go live a minute before the API that serves this list.
+    if (value === undefined) return <><PageHeader title="Customers" description={description} /><Callout>This list is being set up. Try again in a few minutes.</Callout></>;
+    const data = value as CustomerList, page = pageOf(data.items);
+    return <><PageHeader title="Customers" description={description} /><CustomersView data={{ ...data, items: page.items }} q={typeof query.q === 'string' ? query.q : ''} show={typeof query.show === 'string' ? query.show : 'all'} />{pagination(section, query, page.items.length, page.more)}</>;
+  }
   if (section === "orders") {
     if (detail)
-      { const order=record(await adminRead(`orders/${detail}`));const setup=user.role==='admin'?record(await adminRead('auth/order-routing')):null;return <OrderDetail costs={user.owner!==false} order={order} photos={rows(order.cartItems).map(line=>linePicture(orderLinePhoto(line)))} admin={user.role==='admin'} branches={setup?.branches as Parameters<typeof OrderDetail>[0]['branches']} />; }
+      { const order=record(await adminRead(`orders/${detail}`));const setup=user.role==='admin'?record(await adminRead('auth/order-routing')):null;const source=user.role==='admin'&&user.owner!==false?await adminReadIfServed(`customers/order-source/${detail}`).catch(()=>undefined) as OrderSource|undefined:undefined;return <OrderDetail source={source} costs={user.owner!==false} order={order} photos={rows(order.cartItems).map(line=>linePicture(orderLinePhoto(line)))} admin={user.role==='admin'} branches={setup?.branches as Parameters<typeof OrderDetail>[0]['branches']} />; }
     // Status is a presentation filter; city authorization is always applied by the API.
     const [orderPage, counts, branchChoices] = await Promise.all([
       adminRead("orders", lookahead(qs)).then(value => pageOf(rows(value))),

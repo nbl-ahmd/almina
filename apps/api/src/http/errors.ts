@@ -2,15 +2,20 @@ import type { ErrorRequestHandler } from 'express';
 import { MongoError } from 'mongodb';
 import type { ApiError } from '@almina/contracts';
 import type { Logger } from '@almina/config/logger';
+import type { ErrorReporter } from '@almina/config/error-report';
 import { HttpError, errorMessages } from '../errors.js';
 import type { OperationalMetrics } from '../modules/operations/metrics.js';
 
-export function errorHandler(logger: Logger, metrics?: OperationalMetrics): ErrorRequestHandler {
-  return (error: unknown, _req, res, _next) => {
+/** Refusals worth charting: they are why a shopper could not finish. */
+const checkoutPath = /^\/api\/v1\/(checkout|payments\/stripe|growth\/coupon-preview)(\/|$)/;
+
+export function errorHandler(logger: Logger, metrics?: OperationalMetrics, reports?: ErrorReporter): ErrorRequestHandler {
+  return (error: unknown, req, res, _next) => {
     void _next; // Express identifies error middleware by its four-argument arity.
     if (error instanceof MongoError) metrics?.databaseError();
     if (res.writableEnded) return;
     if (res.headersSent) {
+      void reports?.error(error, { route: req.path, method: req.method, status: 500 });
       logger.log('error', 'request_failed', { requestId: res.locals.requestId as string, status: 500 });
       res.destroy(); return;
     }
@@ -23,7 +28,10 @@ export function errorHandler(logger: Logger, metrics?: OperationalMetrics): Erro
     }
     const body: ApiError = { error: { code: failure.code, message: errorMessages[failure.code] }, requestId: res.locals.requestId as string };
     // For a server failure, also say what kind of error it was (its class and code only, never its message or data).
-    const kind = failure.status >= 500 && error instanceof Error ? { errorName: error.name, errorCode: String((error as { code?: unknown }).code ?? '').slice(0, 40) } : {};
+    // For a refusal, its own public code: without it five refused checkouts in a row could not be explained.
+    const kind = failure.status >= 500 ? error instanceof Error ? { errorName: error.name, errorCode: String((error as { code?: unknown }).code ?? '').slice(0, 40) } : {} : { errorCode: failure.code };
+    if (failure.status >= 500) void reports?.error(error, { route: req.path, method: req.method, status: failure.status });
+    else if (checkoutPath.test(req.path)) void reports?.refusal({ route: req.path, method: req.method, status: failure.status, code: failure.code });
     logger.log(failure.status >= 500 ? 'error' : 'warn', 'request_failed', { requestId: body.requestId, status: failure.status, ...kind });
     if (failure.status === 503) res.set('Retry-After', '5');
     res.status(failure.status).json(body);

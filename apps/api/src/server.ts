@@ -12,6 +12,7 @@ import { sendOrderEmail } from './modules/notifications/email.js';
 import { createServer } from 'node:http';
 import { readApiEnvironment } from '@almina/config/env';
 import { createLogger } from '@almina/config/logger';
+import { createErrorReporter } from '@almina/config/error-report';
 import { createApp } from './app.js';
 import { createDatabase } from './database.js';
 import { HttpError } from './errors.js';
@@ -22,6 +23,10 @@ async function main() {
   const env = readApiEnvironment(process.env);
   readSearchEnvironment(process.env);
   const logger = createLogger({ service: 'api', environment: env.APP_ENV, level: env.LOG_LEVEL });
+  // Off until the public PostHog project key is set on this service too.
+  const errorReports = createErrorReporter({ key: process.env.POSTHOG_PROJECT_KEY, host: process.env.POSTHOG_HOST, service: 'api', environment: env.APP_ENV });
+  // Only observes: the process still stops exactly as it did before.
+  process.on('uncaughtExceptionMonitor', error => { void errorReports.error(error, { code: 'UNCAUGHT' }); });
   const database = createDatabase(env.database);
   if (process.env.EMAIL_PROVIDER === 'resend') await prepareEmailStorage(await database.getDb());
   const wake = createOutboxWake(() => database.getDb(), { log: () => logger.log('warn', 'request_failed') });
@@ -43,7 +48,7 @@ async function main() {
     ? retentionWorker(async () => database.getDb(), { origin: reminderOrigin, onFailure: () => logger.log('error', 'reminder_failed') }) : undefined;
   const reviewRequests = process.env.GROWTH_EMAIL_ENABLED === 'true' && process.env.EMAIL_PROVIDER === 'resend' && reminderOrigin && allowedOrigins.includes(reminderOrigin)
     ? reviewRequestWorker(async () => database.getDb(), { origin: reminderOrigin, onFailure: () => logger.log('error', 'reminder_failed') }) : undefined;
-  const app = createApp({ database, logger, webApiSecret: process.env.WEB_API_SHARED_SECRET, webOrigin: env.WEB_ORIGIN, development: env.APP_ENV === 'development',
+  const app = createApp({ errorReports, database, logger, webApiSecret: process.env.WEB_API_SHARED_SECRET, webOrigin: env.WEB_ORIGIN, development: env.APP_ENV === 'development',
     trustProxy: env.API_TRUST_PROXY, draining: () => stopping, commerceTelemetryEnabled: env.COMMERCE_TELEMETRY_ENABLED,
     getDb: async () => {
       try { return await database.getDb(); }

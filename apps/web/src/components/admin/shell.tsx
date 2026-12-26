@@ -65,6 +65,7 @@ const groups: NavGroup[] = [
     label: 'Customers & growth',
     items: [
       { id: 'growth', label: 'Website & growth', href: '/admin/growth', icon: GlobeAltIcon },
+      { id: 'customers', label: 'Customers', href: '/admin/customers', icon: UsersIcon },
       { id: 'marketing', label: 'Email marketing', href: '/admin/marketing', icon: EnvelopeIcon },
       { id: 'whatsapp', label: 'WhatsApp', href: '/admin/whatsapp', icon: ChatBubbleLeftRightIcon },
       { id: 'search', label: 'Search', href: '/admin/search', icon: MagnifyingGlassIcon },

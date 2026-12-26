@@ -112,6 +112,15 @@ export function track(event: string, properties: Properties = {}) {
   } catch { /* Measurement is optional. */ }
 }
 
+/** A crash the page itself caught. React hands those to the error screen, so the SDK's own listeners never see them.
+ *  Same rule as every error report: only with permission, and never on staff screens (they do not measure). */
+export function reportCrash(error: unknown) {
+  try {
+    if (typeof window === 'undefined' || mode !== 'full' || !config || privacySignal()) return;
+    void load('full', config).then(client => { if (mode === 'full') client.captureException(error); }).catch(() => undefined);
+  } catch { /* Measurement is optional. */ }
+}
+
 function forgetDevice() {
   for (const storage of [localStorage, sessionStorage]) {
     for (const key of Object.keys(storage)) if (/^(ph_|__ph)/.test(key)) storage.removeItem(key);

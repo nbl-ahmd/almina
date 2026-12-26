@@ -11,6 +11,7 @@ import type { DatabaseProbe, GetDb } from './database.js';
 import { HttpError } from './errors.js';
 import { verifyBrowserMutation } from './modules/auth/cookies.js';
 import { errorHandler } from './http/errors.js';
+import type { ErrorReporter } from '@almina/config/error-report';
 import { createCallerQuota } from './http/caller-quota.js';
 import { apiRoutes } from './http/routes.js';
 import { validate, noBody } from './http/validation.js';
@@ -25,6 +26,7 @@ export function createApp(options: {
   stripePayments?: StripePayments;
   location?: LocationOptions;
   onOrderCreated?: (order: { id: string; orderId: string }) => void;
+  errorReports?: ErrorReporter;
 }) {
   const app = express();
   const metrics = options.metrics ?? createOperationalMetrics('api', Date.now, options.commerceTelemetryEnabled === true);
@@ -45,7 +47,7 @@ export function createApp(options: {
     res.set({ 'X-Request-ID': requestId, 'Cache-Control': 'no-store' });
     const start = performance.now();
     const deadline = setTimeout(() => {
-      if (!res.headersSent) errorHandler(options.logger, metrics)(new HttpError(504, 'REQUEST_TIMEOUT'), req, res, next);
+      if (!res.headersSent) errorHandler(options.logger, metrics, options.errorReports)(new HttpError(504, 'REQUEST_TIMEOUT'), req, res, next);
       else if (!res.writableEnded) res.destroy();
     }, options.requestDeadlineMs ?? 10000);
     deadline.unref();
@@ -154,6 +156,6 @@ export function createApp(options: {
     catch { options.logger.log('warn', 'request_failed'); } // Committed commerce never depends on realtime.
   }, options.location, measurement=>options.logger.log(measurement.unavailable?'warn':'info','search_query',measurement), payments, limited('search', 100)));
   app.use((_req, _res, next) => next(new HttpError(404, 'NOT_FOUND')));
-  app.use(errorHandler(options.logger, metrics));
+  app.use(errorHandler(options.logger, metrics, options.errorReports));
   return app;
 }

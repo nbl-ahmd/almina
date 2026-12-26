@@ -74,7 +74,7 @@ test('owner-only areas close to office administrators only once owners are desig
   }
   for (const [method, path] of [['PUT', 'products/' + 'c'.repeat(24)], ['GET', 'orders'], ['POST', 'banners'], ['GET', 'category']] as [string, string][])
     assert.equal(canAccessAdminRoute({ ...office, owner: false }, method, path), true, `${method} ${path} stays with office staff`);
-  for (const section of ['users', 'branches', 'delivery-zones', 'operations', 'settings', 'whatsapp', 'marketing', 'activity']) assert.equal(canVisit('admin', section, undefined, false), false, section);
+  for (const section of ['users', 'branches', 'delivery-zones', 'operations', 'settings', 'whatsapp', 'marketing', 'activity', 'customers']) assert.equal(canVisit('admin', section, undefined, false), false, section);
   for (const section of ['dashboard', 'products', 'categories', 'banners', 'orders', 'growth', 'batch']) assert.equal(canVisit('admin', section, undefined, false), true, section);
   assert.equal(canVisit('admin', 'settings'), true);
   // The activity page shows administrators the owner setup steps until an owner is named; store logins never see it.

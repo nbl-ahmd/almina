@@ -5,6 +5,8 @@ import { readStaffActivity } from '../modules/audit/activity.js';
 import { readActivityProducts } from '../modules/audit/live.js';
 import { readActivityEntries, readActivitySummary } from '../modules/audit/summary.js';
 import { isOwner, assertOwnerWhenConfigured } from '../modules/auth/owners.js';
+import { customerListQuerySchema, customerListSchema, orderSourceSchema } from '@almina/contracts';
+import { readCustomers, readOrderSource } from '../modules/growth/customer-list.js';
 import { customerOrderFilter } from '../modules/growth/ownership.js';
 import { branchOrderFilter } from '../modules/orders/routing.js';
 import { orderFilter } from '../modules/orders/repository.js';
@@ -115,6 +117,15 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
   read('/payments/stripe/availability',async(req,res)=>{validate(emptyQuerySchema,req.query);send(res,growthZ.object({available:growthZ.boolean(),ready:growthZ.boolean(),testMode:growthZ.boolean()}).strict(),payments?await payments.availability():{available:false,ready:false,testMode:true});});
   // Private to the owners, and to nobody until some are designated.
   const owner = async (req: Request) => { const user = await identity(req, true); if (!isOwner(user.id)) throw new HttpError(403, 'FORBIDDEN'); };
+  // Names and contact details: the owners' once owners are designated, administrators' until then.
+  read('/admin/customers', async (req, res) => {
+    assertOwnerWhenConfigured((await identity(req, true)).id);
+    send(res, customerListSchema, await readCustomers(await getDb(), validate(customerListQuerySchema, req.query)));
+  });
+  read('/admin/customers/order-source/:id', async (req, res) => {
+    assertOwnerWhenConfigured((await identity(req, true)).id); validate(emptyQuerySchema, req.query);
+    send(res, orderSourceSchema, await readOrderSource(await getDb(), validate(resourceParamsSchema, req.params).id));
+  });
   read('/admin/activity', async (req, res) => {
     await owner(req);
     send(res, staffActivityPageSchema, await readStaffActivity(await getDb(), req.query));
