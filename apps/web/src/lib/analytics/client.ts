@@ -113,11 +113,13 @@ export function track(event: string, properties: Properties = {}) {
 }
 
 /** A crash the page itself caught. React hands those to the error screen, so the SDK's own listeners never see them.
- *  Same rule as every error report: only with permission, and never on staff screens (they do not measure). */
+ *  Sent whatever the shopper chose: in full with permission, otherwise only the kind of fault and where in our code it was (see
+ *  `withoutPermission`). Never under a privacy signal, and never on staff screens (they do not measure). */
 export function reportCrash(error: unknown) {
   try {
-    if (typeof window === 'undefined' || mode !== 'full' || !config || privacySignal()) return;
-    void load('full', config).then(client => { if (mode === 'full') client.captureException(error); }).catch(() => undefined);
+    const kind = mode;
+    if (typeof window === 'undefined' || !kind || kind === 'off' || !config || privacySignal()) return;
+    void load(kind, config).then(client => { if (mode === kind) client.captureException(error); }).catch(() => undefined);
   } catch { /* Measurement is optional. */ }
 }
 

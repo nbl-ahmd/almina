@@ -51,7 +51,7 @@ export function createErrorReporter(options: { key?: string | undefined; host?: 
       const code = fields.code ?? (error && typeof error === 'object' && 'code' in error ? String(error.code) : undefined);
       const place = [word(code, /^[A-Za-z0-9_.-]{1,60}$/), safeRoute(fields.route)].filter(Boolean).join(' at ');
       return capture('$exception', { $exception_level: 'error', $exception_list: [{ type, value: place || `${options.service} fault`, mechanism: { handled: true, synthetic: false },
-        ...(frames.length ? { stacktrace: { type: 'resolved', frames } } : {}) }] }, { ...fields, code });
+        ...(frames.length ? { stacktrace: { type: 'raw', frames } } : {}) }] }, { ...fields, code });
     },
     /** A checkout or coupon the server turned down: the reason, never who or what was in the basket. */
     refusal: fields => capture('server_refusal', {}, fields),

@@ -24,6 +24,8 @@ test('a server fault is reported without its message or any identifier', async (
   assert.equal(bodies[0]!.properties.$process_person_profile, false);
   const [item] = bodies[0]!.properties.$exception_list as { type: string; stacktrace?: { frames: { filename: string }[] } }[];
   assert.equal(item!.type, 'TypeError');
+  // PostHog stores a `resolved` trace it did not make itself, but never groups it into an issue.
+  assert.equal((item!.stacktrace as { type?: string }).type, 'raw');
   assert.ok(item!.stacktrace!.frames.some(frame => frame.filename.endsWith('error-report.test.ts')), 'the place in our code is kept');
 });
 
