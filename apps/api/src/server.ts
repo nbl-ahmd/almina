@@ -6,6 +6,7 @@ import {stripeReconciler,prepareStripeStorage} from './modules/payments/stripe.j
 import { searchEmbeddingWorker } from './modules/search/embedding-worker.js';
 import {readSearchEnvironment} from './modules/search/config.js';
 import {marketingWorker} from './modules/marketing/worker.js';
+import { marketingAutomationWorker } from './modules/marketing/automations.js';
 import { prepareEmailStorage } from './modules/notifications/storage.js';
 import { orderOutbox } from './modules/notifications/outbox.js';
 import { sendOrderEmail } from './modules/notifications/email.js';
@@ -36,6 +37,7 @@ async function main() {
     onFailure: () => logger.log('error', 'request_failed'),
   }) : undefined;
   const campaigns=process.env.MARKETING_EMAIL_ENABLED==='true'?marketingWorker(()=>database.getDb()):undefined;
+  const automations=process.env.MARKETING_EMAIL_ENABLED==='true'?marketingAutomationWorker(()=>database.getDb()):undefined;
   const searchWorker = searchEmbeddingWorker(() => database.getDb());
   // DATABASE_MODE=disabled runs the API without storage (foundation smoke, isolated previews); there is nothing to prepare.
   if (database.mode === 'enabled') await prepareStaffAlertStorage(await database.getDb());
@@ -75,7 +77,7 @@ async function main() {
     const deadline = setTimeout(() => { server.closeAllConnections(); process.exit(1); }, 10000);
     deadline.unref();
     server.close(() => {
-      void (async () => { await alerts.stop(); await wake.shutdown(); await merchantWorker?.stop(); await stripeWorker?.stop(); await searchWorker?.stop(); await campaigns?.stop(); await reminders?.stop(); await reviewRequests?.stop(); await orderEmails?.stop(); await database.close(); })().then(() => logger.log('info', 'api_stopped'))
+      void (async () => { await alerts.stop(); await wake.shutdown(); await merchantWorker?.stop(); await stripeWorker?.stop(); await searchWorker?.stop(); await campaigns?.stop(); await automations?.stop(); await reminders?.stop(); await reviewRequests?.stop(); await orderEmails?.stop(); await database.close(); })().then(() => logger.log('info', 'api_stopped'))
         .catch(() => { logger.log('error', 'shutdown_failed'); process.exitCode = 1; })
         .finally(() => clearTimeout(deadline));
     });

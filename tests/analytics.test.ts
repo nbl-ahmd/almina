@@ -239,6 +239,7 @@ test('checkout drop-off carries the name of the box and the reason, never what w
   assert.deepEqual(blocked?.properties, { blocked_field: 'mobile', item_count: 2 });
   assert.deepEqual(sanitizeCapture({ event: 'checkout_details_blocked', properties: { blocked_field: '0501234567' } }, origin)?.properties, {});
   assert.deepEqual(sanitizeCapture({ event: 'coupon_refused', properties: { error_code: 'COUPON_NOT_APPLICABLE', code: 'WELCOME15' } }, origin)?.properties, { error_code: 'COUPON_NOT_APPLICABLE' });
+  assert.deepEqual(sanitizeCapture({ event: 'offers_choice', properties: { offers_place: 'order', offers_email: true, offers_whatsapp: false, email: 'a@example.test' } }, origin)?.properties, { offers_place: 'order', offers_email: true, offers_whatsapp: false });
   assert.deepEqual(sanitizeCapture({ event: 'reminder_requested', properties: { reminder_kind: 'cart' } }, origin)?.properties, { reminder_kind: 'cart' });
 });
 

@@ -1,6 +1,7 @@
 "use client";
 import { inputClass, selectClass } from './shadcn/styles';
 import { buttonVariants } from './ui';
+import { MarketingAutomationsPanel } from "./marketing-automations";
 import { useConfirm } from './confirm-dialog';
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -265,6 +266,7 @@ export function MarketingManager({
           ["design", "Designer"],
           ...(admin ? [["contacts", "Contacts"]] : []),
           ["campaigns", "Campaigns"],
+          ...(admin ? [["automatic", "Automatic emails"]] : []),
         ].map(([id, label]) => (
           <button
             type="button"
@@ -795,7 +797,7 @@ export function MarketingManager({
         <section className="rounded-xl bg-surface p-5 border border-line md:p-6 space-y-4">
           <h2 className="text-xl">WhatsApp opt-ins</h2>
           <p className="text-sm">
-            Shoppers who ticked “Send me offers on WhatsApp” at sign-up or in
+            Shoppers who ticked “WhatsApp me price drops and offers” at sign-up or in
             their account. Each number is the one they agreed on; changing
             their mobile or replying to stop promotions removes them. Email
             opt-ins join the “Customers” audience automatically.
@@ -823,6 +825,12 @@ export function MarketingManager({
             Download WhatsApp opt-ins (CSV)
           </button>
         </section>
+      ) : null}
+      {tab === "automatic" && admin ? (
+        <MarketingAutomationsPanel
+          templates={templates}
+          ready={!!connections?.providers.some((row) => row.configured)}
+        />
       ) : null}
       {tab === "campaigns" ? (
         <section className="rounded-xl bg-surface p-5 border border-line md:p-6">

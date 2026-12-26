@@ -63,6 +63,7 @@ export { reviewRequestWorker } from './modules/growth/review-requests.js';
 export { prepareEmailStorage } from './modules/notifications/storage.js';
 
 export {marketingWorker} from './modules/marketing/worker.js';
+export { marketingAutomationWorker } from './modules/marketing/automations.js';
 
 export { searchEmbeddingWorker } from './modules/search/embedding-worker.js';
 

@@ -2,6 +2,7 @@
 import { customerRead } from '../lib/account/session-hint';
 import { CurrencyAmount } from './currency-amount';
 import { CouponField } from './coupon-field';
+import { AfterOrderOffers } from './after-order-offers';
 import { couponError, couponRateLimited, onlyOffers, readCoupon, saveCoupon } from '../lib/checkout/coupon';
 import { DeliveryPinPicker } from './delivery-pin-picker';
 import type { DeliveryPoint } from '@almina/contracts';
@@ -455,6 +456,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       const committed = checkoutDtoSchema.parse(await send('/api/checkout', input));
       if (committed.createdAt && committed.status !== 'cancelled') setReviewReceipt({ orderId: committed.orderId, email: input.customer.email, createdAt: committed.createdAt, deliveryCountry: 'AE' });
       if (input.couponCode) saveCoupon('');
+      if (!account?.marketingEmail || !account.marketingWhatsapp) track('offers_choice', { offers_place: 'checkout', offers_email: optIn.email, offers_whatsapp: optIn.whatsapp });
       setReceipt({ lines: (reviewed?.quote.lines ?? []).map(line => ({ productId: line.productId, name: line.name, variantLabel: line.variantLabel, quantity: line.quantity, lineTotalMinor: line.lineTotalMinor, image: basket.find(item => item.id === line.productId)?.image ?? '/product-placeholder.svg' })),
         address: `${input.customer.address}, ${input.customer.city}`, payment: input.customer.payment, minutes: reviewed?.quote.delivery?.estimatedMinutes, customerName: input.customer.name, email: input.customer.email });
       setResult(committed); setCelebrating(true); setAttempt(null); setReviewed(null);
@@ -549,6 +551,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
         <div className="qc-place"><MapPinIcon className="qc-place-icon" aria-hidden="true"/><div className="qc-place-text"><p className="qc-place-title"><span>{ar?'التوصيل إلى':'Delivering to'}</span> <strong>{receipt.customerName}</strong></p><p className="qc-place-address">{receipt.address}</p>{receipt.minutes?<p className="pf-muted">{ar?`الوقت التقديري ${receipt.minutes} دقيقة`:`Estimated ${receipt.minutes} minutes`} · {receiptPayment}</p>:<p className="pf-muted">{receiptPayment}</p>}</div></div>
       </div>:null}
       <div className="flex gap-3 text-start"><TruckIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true"/><div><h2 className="mb-1 text-base font-semibold">{t(locale,'checkoutNextTitle')}</h2><p className="m-0 text-sm leading-6">{t(locale,'checkoutNextBody')}</p></div></div>
+      {account?<AfterOrderOffers locale={locale} email={account.marketingEmail===true||optIn.email} whatsapp={account.marketingWhatsapp===true||optIn.whatsapp} number={account.whatsapp??account.mobile??''}/>:null}
       {!account&&receipt?.email?<div className="checkout-follow"><div><h2>{ar?'تابع طلبك':'Follow your order'}</h2><p>{ar?<>سجّل الدخول باستخدام <bdi>{receipt.email}</bdi> لمتابعة حالة الطلب وإعادة الشراء لاحقاً.</>:<>Sign in with <bdi>{receipt.email}</bdi> to see its status and buy again later.</>}</p></div><Link className="confirm-secondary" href={`/account/orders/${result.orderId}`}>{ar?'تسجيل الدخول والمتابعة':'Sign in to track'}</Link></div>:null}
       <div className="flex flex-col gap-2 sm:flex-row">{account?<><Link className="button min-h-12 flex-1 text-sm" href={`/account/orders/${result.orderId}`}>{ar?'تتبع طلبك':'Track your order'}<Icon name="arrow"/></Link><Link className="confirm-secondary" href="/products">{t(locale,'checkoutContinueShopping')}</Link></>:<Link className="button min-h-12 flex-1 text-sm" href="/products">{t(locale,'checkoutContinueShopping')}<Icon name="arrow"/></Link>}<Link className="confirm-secondary" href="/contact">{t(locale,'checkoutContactPharmacyShort')}</Link></div>
     </div>
