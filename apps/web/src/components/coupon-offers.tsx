@@ -6,10 +6,12 @@ import { money } from '../lib/catalog/model';
 import { ChevronRightIcon, TagIcon, XMarkIcon } from './storefront-icons';
 
 /** 1mg "Coupons & offers": a row under the coupon box opens a sheet of the codes staff chose to list.
- *  Listing is information only; applying still goes through the server preview and the checkout quote. */
-export function CouponOffers({ locale, onApply, disabled = false }: { locale: Locale; onApply: (code: string) => void; disabled?: boolean }) {
+ *  Listing is information only; applying still goes through the server preview and the checkout quote.
+ *  `saleOnly`: everything in the basket is already on offer, so a code that skips offer items is certain to be refused and is not shown. */
+export function CouponOffers({ locale, onApply, disabled = false, saleOnly = false }: { locale: Locale; onApply: (code: string) => void; disabled?: boolean; saleOnly?: boolean }) {
   const ar = locale === 'ar';
-  const [offers, setOffers] = useState<PublicCoupon[] | null>(null);
+  const [listed, setOffers] = useState<PublicCoupon[] | null>(null);
+  const offers = listed?.filter(offer => !(saleOnly && offer.excludesSaleItems));
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const controller = new AbortController();

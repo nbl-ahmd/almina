@@ -11,7 +11,7 @@ import { CouponField } from './coupon-field';
 /** Answers a basket change cannot fix. Re-checking them would count against the shopper's code-attempt limit. */
 const settled = new Set(['COUPON_UNAVAILABLE', 'COUPON_ALREADY_USED', 'RATE_LIMITED']);
 
-export function CartCoupon({ lines, locale }: { lines: CartLine[]; locale: Locale }) {
+export function CartCoupon({ lines, locale, saleOnly = false }: { lines: CartLine[]; locale: Locale; saleOnly?: boolean }) {
   // The cart can render on the server, so the saved coupon (session storage) is read after hydration.
   const [request, setRequest] = useState<{ code: string } | null>(null);
   useEffect(() => { const code = readCoupon(); if (code) queueMicrotask(() => setRequest(current => current ?? { code })); }, []);
@@ -63,7 +63,7 @@ export function CartCoupon({ lines, locale }: { lines: CartLine[]; locale: Local
   const busy = !!request && !current && !signedOut;
   const message = !signedOut && current?.error ? (current.error === 'RATE_LIMITED' ? couponRateLimited(locale) : couponError(current.error, locale)) || (ar ? 'تعذّر التحقق من الرمز. حاول مرة أخرى.' : 'Couldn’t check the coupon. Try again.') : '';
   return <>
-    <CouponField locale={locale} code={!signedOut && current?.discount ? current.request.code : ''} busy={busy} disabled={busy} error={message}
+    <CouponField locale={locale} code={!signedOut && current?.discount ? current.request.code : ''} busy={busy} disabled={busy} error={message} saleOnly={saleOnly}
       signIn={signedOut ? { code: request?.code ?? '' } : undefined}
       onApply={code => setRequest({ code })} onRemove={() => { setRequest(null); saveCoupon(''); }} />
     {!signedOut && current?.discount && <p role="status" className="m-0 mb-3 flex items-center justify-between gap-2 text-sm"><span>{ar ? 'خصم الرمز المقدّر' : 'Estimated coupon savings'}</span><strong>−{money(current.discount / 100, locale)}</strong></p>}
