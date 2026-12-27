@@ -40,9 +40,9 @@ for (const width of [360, 390, 768, 1280]) test(`Next checkout at ${width}px con
 });
 test('checkout offers email and WhatsApp opt-ins unticked, and sends them only when ticked', async ({ page, request }) => {
   await prepare(page);
-  const email = page.getByRole('checkbox', { name: 'Email me offers and health tips', exact: true }), whatsapp = page.getByRole('checkbox', { name: 'Send me offers on WhatsApp', exact: true });
+  const email = page.getByRole('checkbox', { name: 'Email me price drops and offers', exact: true }), whatsapp = page.getByRole('checkbox', { name: 'WhatsApp me price drops and offers', exact: true });
   await expect(email).not.toBeChecked(); await expect(whatsapp).not.toBeChecked();
-  await expect(page.getByText('Flash deals and restock alerts to +971 50 123 4567.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Coupon codes, flash deals and restocks to +971 50 123 4567.', { exact: false })).toBeVisible();
   await whatsapp.check();
   const submitted = page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname === '/api/checkout');
   await page.getByRole('button', { name: 'Place order — AED 40.00', exact: true }).click();
@@ -372,6 +372,33 @@ test('a signed-in customer is not asked again for details we hold, and can place
   await expect(page.getByRole('heading', { name: 'Order received' })).toBeVisible();
   await expect(page.getByText('Order placed', { exact: true })).toBeVisible();
   expect((await state(request)).orders).toHaveLength(1);
+});
+
+for (const answer of ['yes', 'no'] as const) test(`after the order, a signed-in customer can say ${answer} to offers, and nothing is ticked for them`, async ({ page }) => {
+  await page.context().addCookies([{ name: 'almina_customer', value: 'a'.repeat(43), url: origin }]);
+  await page.route('**/api/customer/me', route => route.fulfill({ json: { data: { id: 'c1', email: 'member@example.test', name: 'Member Name', mobile: '0501234567', marketingWhatsapp: true } } }));
+  await page.route('**/api/customer/addresses', route => route.fulfill({ json: { data: [{ id: 'a1', label: 'Home', name: 'Member Name', mobile: '0501234567', emirate: 'Ras al-Khaimah', city: 'Al Ghubb',
+    address: 'Al Ghubb, Ras Al Khaimah, UAE', buildingname: 'Villa 4', flatno: '', note: '', maplink: '', isDefault: true, coordinates: { latitude: 25.79, longitude: 55.94 } }] } }));
+  const saved: unknown[] = [];
+  await page.route('**/api/customer/preferences', route => { saved.push(route.request().postDataJSON()); return route.fulfill({ json: { data: { ok: true } } }); });
+  await page.goto(origin + '/checkout?guest=1');
+  await page.evaluate(id => localStorage.setItem('almina.cart.v1', JSON.stringify([{ id, quantity: 2 }])), productId);
+  await page.reload();
+  await page.getByRole('button', { name: 'Review order', exact: true }).click();
+  await page.getByRole('button', { name: 'Place order — AED 40.00', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Order received' })).toBeVisible();
+  const email = page.getByRole('checkbox', { name: 'Email me price drops and offers', exact: true }), agree = page.getByRole('button', { name: 'Keep me posted', exact: true });
+  // WhatsApp is already on, so only the missing channel is asked about, and agreeing needs a tick.
+  await expect(email).not.toBeChecked(); await expect(agree).toBeDisabled();
+  await expect(page.getByRole('checkbox', { name: 'WhatsApp me price drops and offers', exact: true })).toHaveCount(0);
+  if (answer === 'yes') {
+    await email.check(); await agree.click();
+    await expect(page.getByText('You’re on the list.', { exact: false })).toBeVisible();
+    expect(saved).toEqual([{ marketingEmail: true }]);
+  } else {
+    await page.getByRole('button', { name: 'No, thanks', exact: true }).click();
+    await expect(email).toHaveCount(0); expect(saved).toEqual([]);
+  }
 });
 
 test('a pin dropped before choosing the emirate stays on the order', async ({ page }) => {

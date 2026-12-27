@@ -1,6 +1,7 @@
 'use client';
 import { useState, useRef, type FormEvent } from 'react';
 import { accountRequest } from '../lib/account/request';
+import { track } from '../lib/analytics/client';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Field, FieldLabel, FieldDescription } from './ui/field';
@@ -36,6 +37,7 @@ export function CustomerContactForm({ customer, onSaved, onCancel }: { onCancel?
       // Saved after the mobile, because WhatsApp consent is bound to the number on the account. A failure here leaves both
       // channels off (the safe default) and never blocks the shopper; they can opt in later in their account.
       if (welcome && (marketingEmail || marketingWhatsapp)) await accountRequest('preferences', { marketingEmail, marketingWhatsapp }).catch(() => undefined);
+      if (welcome) track('offers_choice', { offers_place: 'signup', offers_email: marketingEmail, offers_whatsapp: marketingWhatsapp });
       await onSaved({ ...contact, whatsapp: contact.whatsapp });
     }
     catch { setError(ar ? 'تعذر حفظ التفاصيل. حاول مجدداً.' : 'Could not save your details. Please try again.'); }

@@ -26,7 +26,7 @@ const io = require('socket.io')(server, { cors: { origin: origins, credentials: 
   allowRequest: (req, callback) => callback(null, origins.includes(req.headers.origin)) });
 app.locals.localWrites = localWrites;
 app.locals.io = secureRealtime(io, app.locals.auth, origins, development);
-let stripeWorker, worker, staffEmailWorker, pushWorker, fcmWorker, metaWorker, reminderWorker, reviewWorker, campaignWorker, searchWorker, merchantWorker, alertWorker, wake;
+let stripeWorker, worker, staffEmailWorker, pushWorker, fcmWorker, metaWorker, reminderWorker, reviewWorker, campaignWorker, automationWorker, searchWorker, merchantWorker, alertWorker, wake;
 let shutdown;
 database.connect().then(async () => {
   if (app.locals.draining) return database.close();
@@ -55,6 +55,7 @@ database.connect().then(async () => {
   // The day after dispatch, one Google review request per retail order. Off until an administrator turns it on in Admin → Branches.
   if (process.env.GROWTH_EMAIL_ENABLED === 'true' && process.env.EMAIL_PROVIDER === 'resend' && origins.includes(reminderOrigin)) reviewWorker = domain.reviewRequestWorker(async () => database.getDb(), { local: localWrites, origin: reminderOrigin, onFailure: () => console.error(JSON.stringify({ level: 'error', service: 'api', event: 'review_request_failed' })) });
   if (process.env.MARKETING_EMAIL_ENABLED === 'true') campaignWorker = domain.marketingWorker(async () => database.getDb(), { local: localWrites });
+  if (process.env.MARKETING_EMAIL_ENABLED === 'true') automationWorker = domain.marketingAutomationWorker(async () => database.getDb(), { onFailure: () => console.error(JSON.stringify({ level: 'error', service: 'api', event: 'marketing_automation_failed' })) });
   await domain.prepareStripeStorage(database.getDb(), app.locals.stripePayments.enabled);
   stripeWorker = domain.stripeReconciler(app.locals.stripePayments, () => console.error('Stripe test reconciliation failed'), { local: localWrites });
   searchWorker = domain.searchEmbeddingWorker(() => database.getDb(), process.env, { local: localWrites });
@@ -79,7 +80,7 @@ function stop() {
       io.close(() => resolve());
       server.closeIdleConnections();
     }),
-    stopWorkers: async () => { await Promise.all([staffEmailWorker?.stop(), alertWorker?.stop(),merchantWorker?.stop(), stripeWorker?.stop(), worker?.stop(), pushWorker?.stop(), fcmWorker?.stop(), metaWorker?.stop(), wake?.shutdown(), reminderWorker?.stop(), reviewWorker?.stop(), campaignWorker?.stop(), searchWorker?.stop()]); },
+    stopWorkers: async () => { await Promise.all([staffEmailWorker?.stop(), alertWorker?.stop(),merchantWorker?.stop(), stripeWorker?.stop(), worker?.stop(), pushWorker?.stop(), fcmWorker?.stop(), metaWorker?.stop(), wake?.shutdown(), reminderWorker?.stop(), reviewWorker?.stop(), campaignWorker?.stop(), automationWorker?.stop(), searchWorker?.stop()]); },
     closeDatabase: async () => { await database.close(); },
     forceConnections: () => { io.disconnectSockets(true); server.closeAllConnections(); },
   }).catch(() => { console.error('Retained shutdown deadline failed'); process.exit(1); });

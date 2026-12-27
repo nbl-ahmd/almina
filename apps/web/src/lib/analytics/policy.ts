@@ -84,7 +84,7 @@ const events = new Set(['$pageview', '$pageleave', '$web_vitals', 'product_viewe
   'campaign_viewed', 'campaign_clicked', 'contact_clicked', 'not_found_viewed', 'assist_page_viewed', '$exception', '$snapshot', '$rageclick', '$dead_click',
   'checkout_started', 'search_result_clicked', 'cart_viewed', 'product_removed_from_cart', 'customer_signed_in', 'product_saved',
   'checkout_signin_required', 'checkout_guest_continued', 'checkout_quote_shown', 'checkout_payment_step', 'review_survey_offered',
-  'checkout_details_blocked', 'coupon_refused', 'reminder_requested']);
+  'checkout_details_blocked', 'coupon_refused', 'reminder_requested', 'offers_choice']);
 
 /** Set by the SDK: identifiers, device description and scroll depth. None carries page content. */
 const sdkKeys = new Set(['token', 'distinct_id', '$device_id', '$session_id', '$window_id', '$lib', '$lib_version', '$insert_id', '$time',
@@ -104,6 +104,8 @@ const shopKeys: Record<string, (value: unknown) => unknown> = {
   payment_method: matching(/^[a-z_]{1,20}$/), error_code: matching(/^[A-Z_]{1,40}$/), campaign: matching(/^[a-z0-9-]{1,100}$/),
   channel: matching(/^(phone|whatsapp|email)$/),
   // Which checkout box stopped the shopper: its name from this list, never what was typed.
+  // Whether the offers question was answered yes, by channel and by the screen that asked. Never who answered.
+  offers_place: matching(/^(signup|checkout|order)$/), offers_email: flag, offers_whatsapp: flag,
   blocked_field: matching(/^(name|mobile|whatsapp|email|emirate|city|address|buildingname|coordinates)$/), reminder_kind: matching(/^(cart|restock|price-drop|replenishment)$/),
   // Where the shopper was stopped and the words of the address they came to (letters, digits and spaces, 60 at most): the owner sees which
   // dead links bring demand. Never the message, number or full address.

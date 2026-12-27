@@ -25,6 +25,7 @@ async function handle(
       "contacts",
       "whatsapp-audience",
       "campaigns",
+      "automations",
       "test",
     ].includes(path) ||
     (!["products", "template"].includes(path) && request.nextUrl.search) ||
@@ -46,6 +47,7 @@ async function handle(
     if (
       (path === "contacts" ||
         path === "whatsapp-audience" ||
+        path === "automations" ||
         (path === "campaigns" && request.method === "POST")) &&
       user.role !== "admin"
     )

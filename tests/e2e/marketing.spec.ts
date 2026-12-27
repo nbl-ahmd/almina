@@ -146,3 +146,22 @@ test("administrators can download the WhatsApp opt-in list, read-only", async ({
   expect((await page.request.post(adminOrigin + "/api/marketing/whatsapp-audience", { headers: { origin: adminOrigin, "X-CSRF-Protection": "1" }, data: {} })).status()).toBe(404);
   expect((await page.request.get(adminOrigin + "/api/marketing/whatsapp-audience?limit=1")).status()).toBe(404);
 });
+test("automatic emails stay off until a template is chosen, then keep the choice", async ({ page }) => {
+  await login(page);
+  await page.goto(adminOrigin + "/admin/marketing");
+  await expect(page.locator(".gjs-editor")).toBeVisible();
+  await page.getByRole("button", { name: "Save template", exact: true }).click();
+  await expect(page.getByText(/saved/i).first()).toBeVisible();
+  await page.getByRole("button", { name: "Automatic emails", exact: true }).click();
+  const box = page.getByRole("checkbox", { name: "Switch on the welcome email", exact: true });
+  await expect(box).not.toBeChecked();
+  await expect(box).toBeDisabled();
+  await expect(page.getByText("Nothing is sent until email sending is set up.", { exact: false })).toBeVisible();
+  await page.getByRole("combobox", { name: "Template", exact: true }).first().selectOption({ index: 1 });
+  await box.check();
+  await page.getByRole("button", { name: "Save automatic emails", exact: true }).click();
+  await expect(page.getByText("Automatic emails saved.", { exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Automatic emails", exact: true }).click();
+  await expect(box).toBeChecked();
+});

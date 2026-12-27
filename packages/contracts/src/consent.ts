@@ -3,7 +3,7 @@
  *  on their next sign-in, because the sign-in screen shows the clickwrap statement beside every continue button.
  *  Bump `marketingConsentVersion` whenever the wording of an opt-in changes, so the ledger shows which wording was agreed to. */
 export const customerTermsVersion = 'terms-2026-10-25+privacy-2026-12-07';
-export const marketingConsentVersion = 'marketing-2026-12-07';
+export const marketingConsentVersion = 'marketing-2026-12-27';
 export const consentSubjects = ['terms', 'email', 'whatsapp'] as const;
 export type ConsentSubject = (typeof consentSubjects)[number];
 export const consentSources = ['signin', 'signup', 'account', 'checkout', 'email-unsubscribe', 'whatsapp-reply', 'mobile-changed'] as const;

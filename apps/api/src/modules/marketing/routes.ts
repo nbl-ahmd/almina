@@ -16,6 +16,7 @@ import {
   unsubscribeMarketing,
 } from "./repository.js";
 import { marketingConnections } from "./delivery.js";
+import { readAutomations, saveAutomations } from "./automations.js";
 import { whatsappAudience } from "../growth/consent.js";
 import { customerMutationQuota } from "../growth/limits.js";
 export function installMarketingRoutes(
@@ -152,6 +153,14 @@ export function installMarketingRoutes(
       queueMarketing(db, req.body, user.id),
     ),
   );
+  router.get(
+    "/admin/marketing/automations",
+    handler(true, false, async (_req, db) => readAutomations(db)),
+  );
+  router.post(
+    "/admin/marketing/automations",
+    handler(true, true, (req, db, user) => saveAutomations(db, req.body, user.id)),
+  );
   router.post(
     "/admin/marketing/test",
     handler(false, true, (req, db, user) =>
@@ -165,6 +174,7 @@ export function installMarketingRoutes(
     "contacts",
     "whatsapp-audience",
     "campaigns",
+    "automations",
     "test",
   ])
     router.all("/admin/marketing/" + name, (_req, _res, next) =>

@@ -41,3 +41,12 @@ export const marketingTestSchema = z
     email: z.email().max(254),
   })
   .strict();
+
+/** Emails that send themselves, to people who asked for offers and nobody else. Each needs a saved template and is off until switched on. */
+const automation = z.object({ enabled: z.boolean().default(false), templateId: z.string().uuid().nullable().default(null) }).strict();
+export const marketingAutomationsSchema = z.object({
+  revision: z.number().int().nonnegative().default(0),
+  welcome: automation.prefault({}),
+  winback: automation.extend({ days: z.number().int().min(30).max(365).default(60) }).strict().prefault({}),
+}).strict().refine(value => [value.welcome, value.winback].every(item => !item.enabled || item.templateId), { message: 'Choose a template before switching an email on.' });
+export type MarketingAutomations = z.infer<typeof marketingAutomationsSchema>;
