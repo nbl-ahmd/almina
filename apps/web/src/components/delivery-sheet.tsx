@@ -276,7 +276,7 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
         <div className="relative min-h-0 flex-1">
           <LocationPinMap start={start} target={target} locale={locale} onMoving={() => { setLookup(current => current.state === 'ok' ? { state: 'loading' } : current); }} onSettle={next => { latestCenter.current = next; setCenter(next); }} hint={{ title: c.hereTitle, detail: c.hereHint }} />
           <button type="button" disabled={working} onClick={() => { void locate(false); }}
-            className="absolute bottom-6 left-1/2 z-[700] inline-flex min-h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border bg-white px-4 text-sm font-semibold shadow-md">{working ? <ArrowPathIcon className="size-5 motion-safe:animate-spin" aria-hidden="true" /> : <CrosshairIcon className="size-5" aria-hidden="true" />}{c.useLocation}</button>
+            className="absolute bottom-6 left-1/2 z-[700] inline-flex h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border bg-white px-4 text-sm font-semibold shadow-md">{working ? <ArrowPathIcon className="size-5 motion-safe:animate-spin" aria-hidden="true" /> : <CrosshairIcon className="size-5" aria-hidden="true" />}{c.useLocation}</button>
         </div>
         <div className="grid gap-3 border-t bg-white px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
           {guidancePanel}

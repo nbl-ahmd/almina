@@ -157,3 +157,13 @@ test('Stripe authorization or rate-limit errors preserve the original payment ke
   await page.route('https://checkout.stripe.com/**',route=>route.fulfill({contentType:'text/html',body:'<h1>Synthetic Stripe Checkout</h1>'}));
   await page.getByRole('button',{name:'Try payment again'}).click();await expect(page.getByRole('heading',{name:'Synthetic Stripe Checkout'})).toBeVisible();
 });
+
+test('Leave at the door is offered with card payment only and is dropped when the shopper goes back to cash',async({page})=>{
+  await nextCheckoutPage(page);const door=page.getByRole('button',{name:'Leave at the door',exact:true});
+  await expect(page.getByRole('button',{name:'Don’t ring the bell',exact:true})).toBeVisible();await expect(door).toHaveCount(0);
+  await page.getByRole('radio',{name:/Credit or debit card/}).check();await door.click();await expect(door).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('radio',{name:/Cash on delivery/}).check();await expect(door).toHaveCount(0);
+  const submitted=page.waitForRequest(req=>req.method()==='POST'&&new URL(req.url()).pathname==='/api/checkout');
+  await page.getByRole('button',{name:'Place order — AED 40.00',exact:true}).click();
+  expect((await submitted).postDataJSON().customer.note).not.toContain('Leave at the door');
+});

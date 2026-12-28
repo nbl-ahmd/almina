@@ -456,6 +456,7 @@ for (const lang of ['en', 'ar']) test(`the pin is drawn on the spot that is save
     return Math.max(Math.abs(map.x + map.width / 2 - (tip.x + tip.width / 2)), Math.abs(map.y + map.height / 2 - (tip.y + tip.height))); }).toBeLessThanOrEqual(1.5);
   // The "my location" button and the zoom buttons keep to their own sides.
   const mine = (await page.locator('.delivery-map-sheet button.rounded-full.shadow-md').boundingBox())!, zoom = (await page.locator('.leaflet-control-zoom').boundingBox())!;
+  expect(mine.height).toBeGreaterThanOrEqual(44);
   expect(mine.x + mine.width <= zoom.x || zoom.x + zoom.width <= mine.x).toBe(true);
 });
 
@@ -589,22 +590,21 @@ test('a separate WhatsApp number from another country reaches the staff order pa
 for (const lang of ['en', 'ar']) test(`delivery reads as free and instructions reach staff in English (${lang})`, async ({ page, context }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await prepare(page);
-  await page.locator('input[name="note"]').evaluate((field: HTMLInputElement) => { field.value = 'Blue gate'; });
-  if (lang === 'ar') {
-    // The draft keeps the typed details when the language changes.
-    await context.addCookies([{ name: 'almina_lang', value: 'ar', url: origin }]);
-    await page.reload();
-    await page.locator('input[name="note"]').evaluate((field: HTMLInputElement) => { field.value = 'Blue gate'; });
-    await page.locator('button[type="submit"]:visible').last().click();
-  }
+  if (lang === 'ar') { await context.addCookies([{ name: 'almina_lang', value: 'ar', url: origin }]); await page.reload(); }
+  else await page.getByRole('button', { name: 'Back', exact: true }).click();
+  const note = page.locator('input[name="note"]');
+  if (!await note.isVisible()) await page.locator('.checkout-unfold').first().click();
+  await note.fill('Blue gate');
+  await page.locator('button[type="submit"]:visible').last().click();
   const ar = lang === 'ar';
   await expect(page.locator('.checkout-bill dd').filter({ hasText: ar ? 'مجاني' : 'FREE' })).toBeVisible();
   const choices = page.getByRole('group', { name: ar ? 'تعليمات التوصيل (اختياري)' : 'Delivery instructions (optional)' });
   await expect(choices.getByRole('button')).toHaveCount(2);
+  expect((await choices.getByRole('button').first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await choices.getByRole('button').first().click();
   await expect(choices.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: `../adland/instructions-${lang}.png`, fullPage: true });
   const submitted = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === '/api/checkout');
   await page.locator('.checkout-mobile-action button').click();
-  expect((await submitted).postDataJSON().customer.note).toContain('Do not ring the bell | ');
+  expect((await submitted).postDataJSON().customer.note).toBe('Do not ring the bell | Blue gate');
 });
