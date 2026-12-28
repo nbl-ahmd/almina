@@ -89,11 +89,12 @@ test('order search finds a number however it was stored', () => {
   }
 });
 
-test('a new delivery needs a building and a pin inside the UAE', () => {
+test('a new delivery needs a building; a pin is optional but must be inside the UAE', () => {
   const pin = { latitude: 25.2, longitude: 55.27 };
   assert.deepEqual(deliveryDetailsMissing({ buildingname: 'Villa 9', coordinates: pin }), []);
   assert.deepEqual(deliveryDetailsMissing({ buildingname: ' - ', coordinates: { latitude: 19.07, longitude: 72.87 } }), ['buildingname', 'coordinates']);
   assert.deepEqual(deliveryDetailsMissing({}), ['buildingname', 'coordinates']);
-  assert.ok(detailErrors(customer, 'en').buildingname && detailErrors(customer, 'en').coordinates);
+  assert.ok(detailErrors(customer, 'en').buildingname); assert.equal(detailErrors(customer, 'en').coordinates, undefined);
+  assert.ok(detailErrors({ ...customer, coordinates: { latitude: 19.07, longitude: 72.87 } }, 'en').coordinates);
   assert.equal(detailErrors({ ...customer, buildingname: 'برج ١', coordinates: pin }, 'ar').buildingname, undefined);
 });

@@ -12,6 +12,8 @@ export function normalizeContactNumbers(data:Record<string,unknown>){
   return data;
 }
 export function detailError(field: DetailField, value: unknown, locale: Locale): string | undefined {
+  // A pin helps the rider but a full written address is enough. One left outside the UAE is still a mistake worth stopping for.
+  if (field === 'coordinates' && !value) return;
   if (field === 'buildingname' || field === 'coordinates') {
     if (!deliveryDetailsMissing({ [field]: value } as Parameters<typeof deliveryDetailsMissing>[0]).includes(field)) return;
   } else if (customerInputSchema.shape[field].safeParse(value).success) return;
@@ -28,6 +30,10 @@ export function detailError(field: DetailField, value: unknown, locale: Locale):
   };
   return labels[field][locale === 'ar' ? 1 : 0];
 }
+/** For the one case that needs a pin: the pharmacy's own delivery areas are on and the server asks where the address is. */
+export const pinNeeded = (locale: Locale) => locale === 'ar'
+  ? 'نحتاج موقعك على الخريطة للتأكد من أننا نوصل إلى عنوانك: استخدم موقعك الحالي أو اختره على الخريطة.'
+  : 'We need your spot on the map to check we deliver there: use your current location or choose it on the map.';
 export function detailErrors(values: Record<string, unknown>, locale: Locale) {
   const errors: Partial<Record<DetailField, string>> = {};
   for (const field of detailFields) { const message = detailError(field, values[field], locale); if (message) errors[field] = message; }

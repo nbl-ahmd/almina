@@ -142,10 +142,7 @@ for (const code of [1, 2, 3]) test(`GPS failure ${code} leaves the map picker av
   await expect(page.locator('input[name="maplink"]')).toHaveValue('');
   await expect(page.locator('.qc-choices + .checkout-location-status')).toHaveAttribute('data-tone', 'error');
   await review(page);
-  // Without a pin the order cannot be reviewed; the map picker is the way through when the device gives no location.
-  await expect(page.locator('#checkout-error-coordinates')).toBeVisible();
-  await dropPin(page);
-  await review(page);
+  // The written address is enough when the device gives no location.
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
 });
 test('GPS permission prompt timeout ignores late results and lets the customer review manually', async ({ page }) => {
@@ -163,13 +160,10 @@ test('GPS permission prompt timeout ignores late results and lets the customer r
   await page.clock.runFor(21000);
   await expect(page.getByText('Location timed out.', { exact: false })).toBeVisible();
   await review(page);
-  // Without a pin the order cannot be reviewed; the map picker is the way through when the device gives no location.
-  await expect(page.locator('#checkout-error-coordinates')).toBeVisible();
-  await dropPin(page, 25.5, 55.5);
-  await review(page);
+  // The written address is enough when the device gives no location.
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
   await page.evaluate(() => (window as unknown as { lateGps: () => void }).lateGps());
-  await expect(page.locator('input[name="maplink"]')).toHaveValue(/25\.5,55\.5/);
+  await expect(page.locator('input[name="maplink"]')).toHaveValue('');
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
 });
 test('checkout works without browser geolocation support', async ({ page, request }) => {
@@ -182,10 +176,7 @@ test('checkout works without browser geolocation support', async ({ page, reques
   await page.getByRole('button', { name: 'Use my current location', exact: true }).click();
   await expect(page.getByText('Location is unavailable in this browser.', { exact: false })).toBeVisible();
   await review(page);
-  // Without a pin the order cannot be reviewed; the map picker is the way through when the device gives no location.
-  await expect(page.locator('#checkout-error-coordinates')).toBeVisible();
-  await dropPin(page);
-  await review(page);
+  // The written address is enough when the device gives no location.
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
 });
 test('editing a detected delivery address clears its pin and requires review', async ({ page, context }) => {
@@ -215,7 +206,6 @@ for (const [status, code] of [[422, 'LOCATION_OUTSIDE_UAE'], [503, 'SERVICE_UNAV
   await expect(page.getByLabel('City / area', { exact: true })).toHaveValue(customer.city);
   const outside = code === 'LOCATION_OUTSIDE_UAE';
   await expect(page.locator('input[name="maplink"]')).toHaveValue(outside ? '' : /query=25\.789%2C55\.943/);
-  if (outside) await dropPin(page);
   await page.getByRole('button', { name: 'Review order', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
 });
@@ -399,6 +389,50 @@ for (const answer of ['yes', 'no'] as const) test(`after the order, a signed-in 
     await page.getByRole('button', { name: 'No, thanks', exact: true }).click();
     await expect(email).toHaveCount(0); expect(saved).toEqual([]);
   }
+});
+
+test('a full written address is enough: no pin is needed, and staff are told to confirm the spot', async ({ page, request }) => {
+  await unpinned(page);
+  await review(page);
+  const submitted = page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname === '/api/checkout');
+  await page.getByRole('button', { name: 'Place order — AED 40.00', exact: true }).click();
+  expect((await submitted).postDataJSON().customer.coordinates).toBeUndefined();
+  await expect(page.getByRole('heading', { name: 'Order received' })).toBeVisible();
+  expect((await state(request)).orders).toHaveLength(1);
+  expect(await page.evaluate(() => sessionStorage.getItem('almina.checkout.draft.v1'))).toBeNull();
+  await login(page, 'synthetic-admin', 'dashboard');
+  await page.goto(adminOrigin + '/admin/orders?status=pending');
+  await page.locator('a[href^="/admin/orders/"]').first().click();
+  await expect(page.getByRole('region', { name: 'Order summary', exact: true })).toContainText('No map pin');
+});
+
+test('when delivery areas need a pin, the shopper is asked for it where it is set', async ({ page }) => {
+  await page.route('**/api/checkout/quote', route => route.fulfill({ status: 422, json: { error: { code: 'DELIVERY_LOCATION_REQUIRED' } } }));
+  await unpinned(page);
+  await review(page);
+  await expect(page.locator('#checkout-error-coordinates')).toContainText('We need your spot on the map');
+  await expect(page.locator('[data-location-action]')).toBeFocused();
+  await dropPin(page);
+  await expect(page.locator('#checkout-error-coordinates')).toHaveCount(0);
+});
+
+test('going back to the basket keeps the typed details and the pin; a newer saved spot wins', async ({ page }) => {
+  await unpinned(page);
+  await dropPin(page);
+  await review(page);
+  await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
+  await page.goto(origin + '/cart');
+  await page.goto(origin + '/checkout?guest=1');
+  await expect(page.locator('input[name="name"]')).toHaveValue(customer.name);
+  await expect(page.locator('input[name="buildingname"]')).toHaveValue(customer.buildingname);
+  await expect(page.locator('input[name="maplink"]')).toHaveValue(/25\.789,55\.943/);
+  await review(page);
+  await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
+  await page.goto(origin + '/cart');
+  await page.evaluate(() => localStorage.setItem('almina.delivery-point.v1', JSON.stringify({ latitude: 25.71, longitude: 55.82, address: 'Newer street, Ras Al Khaimah, UAE', emirate: 'Ras al-Khaimah', city: 'Newer area', building: 'Newer villa', flat: '', note: '', label: 'Home' })));
+  await page.goto(origin + '/checkout?guest=1');
+  await expect(page.locator('input[name="maplink"]')).toHaveValue(/25\.71,55\.82/);
+  await expect(page.locator('input[name="name"]')).toHaveValue(customer.name);
 });
 
 test('a pin dropped before choosing the emirate stays on the order', async ({ page }) => {

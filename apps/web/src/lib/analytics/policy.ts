@@ -116,7 +116,7 @@ const shopKeys: Record<string, (value: unknown) => unknown> = {
   // The link or site that brought the visit an order was placed in. Counted with the order's value, never saved with the order from here.
   order_source: campaignTag, order_medium: campaignTag, order_campaign: campaignTag, order_referrer: domain,
   purchase_id: matching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
-  delivery_fee_aed: amount, free_delivery: flag, delivery_emirate: matching(/^[A-Za-z ]{2,40}$/),
+  delivery_fee_aed: amount, free_delivery: flag, has_pin: flag, delivery_emirate: matching(/^[A-Za-z ]{2,40}$/),
   test_payment: flag, product_otc: flag, sign_in_method: matching(/^(email|google)$/), search_term: value => searchTerm(value),
 };
 

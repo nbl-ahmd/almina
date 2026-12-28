@@ -9,7 +9,7 @@ import type { DeliveryPoint } from '@almina/contracts';
 import {searchAttributions,reportSearchEvent} from '../lib/search/attribution';
 import { orderSource } from '../lib/attribution/order-source';
 import { track, metaSignalForOrder } from '../lib/analytics/client';
-import { clearPending, readPending, saveDraft, savePending, takeDraft, wasPaid } from '../lib/checkout/pending';
+import { clearDraft, clearPending, readPending, saveDraft, savePending, takeDraft, wasPaid } from '../lib/checkout/pending';
 import { CheckoutFailure, sendCheckoutRequest as send } from '../lib/checkout/send';
 import { Input } from './ui/input';
 import { GoogleCustomerReviews } from './google-customer-reviews';
@@ -18,7 +18,7 @@ import { Button } from './ui/button';
 import { CheckoutProgress, PaymentChoices, SecureCheckoutLabel, ConfirmationMark } from './checkout-ui';
 import { ProductImage } from './product-image';
 import { loadCart } from '../app/(storefront)/cart/actions';
-import { detailErrors, detailError, detailFields, normalizeContactNumbers, type DetailField } from '../lib/checkout/validation';
+import { detailErrors, pinNeeded, detailError, detailFields, normalizeContactNumbers, type DetailField } from '../lib/checkout/validation';
 import { ContactNumbers, contactNumbers, type ContactNumbersValue } from './phone-field';
 import { formatPhone } from '@almina/contracts/phone';
 import { CheckIcon, UserCircleIcon, ChevronDownIcon, ChevronRightIcon, CrosshairIcon, MapIcon, MapPinIcon, LockClosedIcon, ArrowLeftIcon, TruckIcon, ArrowPathIcon, CheckCircleIcon, ExclamationTriangleIcon } from './storefront-icons';
@@ -67,6 +67,8 @@ const inputMessages = (locale: Locale): Record<InputCode, string> => ({
   CART_CHANGED: t(locale, 'checkoutErrorCartChanged'),
 });
 const currencyFormat = (locale: Locale) => new Intl.NumberFormat(locale === 'ar' ? 'ar-AE' : 'en-AE', { style: 'currency', currency: 'AED' });
+/** The delivery spot saved on this device, as one comparable value. */
+const placeKey = () => { const point = savedPoint(); return point ? `${point.latitude},${point.longitude}` : ''; };
 const acknowledgment = z.object({ quote: quoteDtoSchema, quoteHash: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 type Reviewed = z.infer<typeof acknowledgment> & { customer: CheckoutInput['customer']; items: CheckoutInput['items'];voucherCode?:string; couponCode?:string };
 type SavedDeliveryAddress={coordinates?:DeliveryPoint;id:string;label:string;name:string;mobile:string;whatsapp?:string;emirate:string;city:string;address:string;buildingname:string;flatno:string;note:string;maplink:string;isDefault:boolean};
@@ -233,9 +235,10 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
           if (value.customer.payment === 'stripe') { window.location.replace('/checkout/stripe'); return; }
           setAttempt(value); setNumbers(contactNumbers(value.customer)); setStage('payment'); setPaymentMethod(value.customer.payment); setDelivery({address:value.customer.address,emirate:value.customer.emirate,city:value.customer.city});setMaplink(value.customer.maplink);setCoordinates(value.customer.coordinates??null);
         } else {
-          const kept = takeDraft();
+          const draft = takeDraft(), kept = draft?.customer;
           if (!kept) applySavedPoint(false);
-          if (kept) { setAddressDetails([kept.buildingname,kept.flatno,kept.note].filter(Boolean).join(', '));setDraft(kept); setNumbers(contactNumbers(kept)); setPaymentMethod(kept.payment); setDelivery({address:kept.address,emirate:kept.emirate,city:kept.city});setMaplink(kept.maplink);setCoordinates(kept.coordinates??null); }
+          if (kept) { setAddressDetails([kept.buildingname,kept.flatno,kept.note].filter(Boolean).join(', '));setDraft(kept); setNumbers(contactNumbers(kept)); setPaymentMethod(kept.payment); setDelivery({address:kept.address,emirate:kept.emirate,city:kept.city});setMaplink(kept.maplink);setCoordinates(kept.coordinates??null);
+            if (draft?.place !== undefined && savedPoint() && draft.place !== placeKey()) applySavedPoint(true); }
         }
       } catch { setRecoveryBlocked(true);setError(t(locale, 'checkoutRecoverError')); }
       setReady(true);
@@ -401,8 +404,10 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       // A cart modified in another tab cannot become a stale payable review.
       if(JSON.stringify(input.items)!==JSON.stringify(storedCart().map(line=>({productId:line.id,quantity:line.quantity}))))throw new InputError('CART_CHANGED');
       setReviewed({...response,...input});setOrderExpanded(true);
+      // Leaving to change the basket must not cost the typed address.
+      saveDraft(input.customer,input.customer.payment,placeKey());
       recordCommerceEvent('checkout_reviewed',undefined,{payment_method:input.customer.payment});
-      track('checkout_quote_shown',{delivery_fee_aed:response.quote.deliveryFeeMinor/100,free_delivery:response.quote.deliveryFeeMinor===0,value_aed:response.quote.totalMinor/100,item_count:response.quote.lines.reduce((sum,line)=>sum+line.quantity,0),payment_method:input.customer.payment});return true;
+      track('checkout_quote_shown',{delivery_fee_aed:response.quote.deliveryFeeMinor/100,free_delivery:response.quote.deliveryFeeMinor===0,has_pin:!!input.customer.coordinates,value_aed:response.quote.totalMinor/100,item_count:response.quote.lines.reduce((sum,line)=>sum+line.quantity,0),payment_method:input.customer.payment});return true;
     }catch(failure){
       // A coupon that does not apply is not a failed checkout: counted apart, so real failures stand out.
       if(couponOverride&&failure instanceof CheckoutFailure&&failure.code.startsWith('COUPON_'))track('coupon_refused',failureDetails(failure));
@@ -410,6 +415,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       // A refused code changes nothing about the order: keep the confirmed total, so it can still be placed without the code.
       const refusal=couponOverride&&confirmed&&!confirmed.couponCode&&failure instanceof CheckoutFailure?(failure.code==='RATE_LIMITED'?couponRateLimited(locale):couponIssue(failure.code)):'';
       if(refusal&&JSON.stringify(confirmed!.items)===JSON.stringify(storedCart().map(line=>({productId:line.id,quantity:line.quantity})))){setReviewed(confirmed);setCouponRefusal(refusal);return false;}
+      // The delivery areas are on and the written address cannot be placed in one: ask for the pin where it is set.
+      if(failure instanceof CheckoutFailure&&failure.code==='DELIVERY_LOCATION_REQUIRED'){setFieldErrors({coordinates:pinNeeded(locale)});setStage('details');setValidationAttempt(value=>value+1);return false;}
       setError(failure instanceof CheckoutFailure?(couponIssue(failure.code) || errors[failure.code] || t(locale,'checkoutErrorReviewGeneric')):failure instanceof InputError?inputs[failure.code]:t(locale,'checkoutErrorCheckDetails'));return false;}
     finally{busy.current=false;setWorking(false);}
   }
@@ -461,7 +468,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
         address: `${input.customer.address}, ${input.customer.city}`, payment: input.customer.payment, minutes: reviewed?.quote.delivery?.estimatedMinutes, customerName: input.customer.name, email: input.customer.email });
       setResult(committed); setCelebrating(true); setAttempt(null); setReviewed(null);
       recordCommerceEvent('checkout_confirmed',undefined,purchaseDetails(committed.totals,input.customer.payment,committed.orderId,input.metaSignal?.eventId));
-      clearPending();
+      clearPending(); clearDraft();
       try {
         const purchased = new Map(input.items.map(item => [item.productId, item.quantity]));
         saveCart(storedCart().map(line => ({ id: line.id, quantity: Math.max(0, line.quantity - (purchased.get(line.id) ?? 0)) })).filter(line => line.quantity > 0));
@@ -593,12 +600,12 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
               {savedAddresses.length&&!hasPlace?<div className="pf-saved mb-3" role="group" aria-label={t(locale,'checkoutSavedAddress')}>{savedAddresses.map(address=><button key={address.id} type="button" className="pf-saved-item" aria-pressed={selectedSaved===address.id} disabled={working||locating||!!attempt} onClick={()=>applySavedAddress(address.id)}><strong>{address.label}{address.isDefault?` · ${t(locale,'checkoutDefault')}`:''}</strong><span>{address.city}, {address.address}</span></button>)}</div>:null}
               {hasPlace?<div className="qc-place mb-2"><MapPinIcon className="qc-place-icon" aria-hidden="true"/><div className="qc-place-text"><p className="qc-place-title"><span>{ar?'التوصيل إلى':'Delivering to'}</span> <strong>{pointLabel?labelNames[pointLabel]:delivery.city}</strong></p><p className="qc-place-address">{addressDetails?`${addressDetails} · `:''}{pointLabel?`${delivery.city} · `:''}{delivery.address}</p></div><button type="button" className="pf-link-button" disabled={working||locating||!!attempt} onClick={()=>window.dispatchEvent(new Event(openDeliveryEvent))}>{ar?'تغيير':'Change'}</button></div>
               :<div className="qc-choices mb-2">
-                <button data-location-action type="button" className="qc-choice" disabled={locating} onClick={locate} aria-busy={locating} aria-label={locating?t(locale,'checkoutLocating'):t(locale,'checkoutUseLocation')}>{locating?<ArrowPathIcon className="qc-choice-icon motion-safe:animate-spin" aria-hidden="true"/>:<CrosshairIcon className="qc-choice-icon" aria-hidden="true"/>}<span className="qc-choice-text"><strong>{locating?t(locale,'checkoutLocating'):t(locale,'checkoutUseLocation')}</strong><small>{ar?'يُشارك مع فريقنا ليصلك طلبك.':'Shared with our team so your order reaches you.'}</small></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true"/></button>
+                <button data-location-action type="button" className="qc-choice" disabled={locating} onClick={locate} aria-busy={locating} aria-label={locating?t(locale,'checkoutLocating'):t(locale,'checkoutUseLocation')}>{locating?<ArrowPathIcon className="qc-choice-icon motion-safe:animate-spin" aria-hidden="true"/>:<CrosshairIcon className="qc-choice-icon" aria-hidden="true"/>}<span className="qc-choice-text"><strong>{locating?t(locale,'checkoutLocating'):t(locale,'checkoutUseLocation')}</strong><small>{ar?'يعبّئ عنوانك، ويُشارك مع فريقنا ليصلك طلبك.':'Fills in your address. Shared with our team so your order reaches you.'}</small></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true"/></button>
                 <button type="button" className="qc-choice" disabled={locating||working} onClick={()=>window.dispatchEvent(new Event(openDeliveryEvent))}><MapIcon className="qc-choice-icon" aria-hidden="true"/><span className="qc-choice-text"><strong>{ar?'اختيار على الخريطة':'Choose on map'}</strong><small>{ar?'ابحث عن منطقتك أو حرّك الدبوس.':'Search your area or move the pin.'}</small></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true"/></button></div>}
               {pinIssue?<p id="checkout-error-coordinates" role="alert" className="field-error mb-2">{pinIssue}</p>:null}
               {locationMessage?<div role="status" data-tone={locationTone} className="checkout-location-status">{locationTone==='success'?<CheckCircleIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true"/>:locationTone==='info'?(locating?<ArrowPathIcon className="mt-0.5 size-5 shrink-0 motion-safe:animate-spin" aria-hidden="true"/>:<Icon name="pin"/>):<ExclamationTriangleIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true"/>}<span className="min-w-0">{locationMessage}{locationTone==='error'?<span className="mt-1 block text-xs">{ar?'حدّد موقعك على الخريطة بدلاً من ذلك.':'Choose your location on the map instead.'}</span>:null}{locationGuidance?<ol className="m-0 mt-2 grid list-decimal gap-1 ps-5 text-[13px] leading-5">{locationGuidance.steps.map(step=><li key={step}>{step}</li>)}</ol>:null}</span></div>:null}
               <input type="hidden" name="maplink" value={maplink}/>
-              {manualOnTop?<div className="checkout-manual mb-5">{!hasPlace?<p className="checkout-or" aria-hidden="true"><span />{ar?'ثم أضف عنوانك':'and add your address'}<span /></p>:null}{manualFields}</div>:null}
+              {manualOnTop?<div className="checkout-manual mb-5">{!hasPlace?<p className="checkout-or" aria-hidden="true"><span />{ar?'أو اكتب عنوانك':'or type your address'}<span /></p>:null}{manualFields}</div>:null}
               {detailsFolded?<button type="button" className="checkout-unfold" disabled={working||!!attempt} onClick={()=>{setDetailsOpen(true);requestAnimationFrame(()=>document.getElementById('checkout-form-field-8')?.focus());}}>{ar?'تعديل المبنى أو الشقة أو الملاحظة':'Edit building, flat or note'}</button>:null}
               <div className={detailsFolded?'hidden':'grid grid-cols-2 gap-4'}>
                 <Field className="col-span-2 sm:col-span-1"><FieldLabel htmlFor="checkout-form-field-8">{t(locale,'checkoutBuilding')}</FieldLabel><Input id="checkout-form-field-8" name="buildingname" defaultValue={attempt?.customer.buildingname??draft?.buildingname} required maxLength={200} autoComplete="address-line2" placeholder={t(locale,'checkoutBuildingPlaceholder')} {...fieldState('buildingname')}/>{fieldIssue('buildingname')}</Field>
