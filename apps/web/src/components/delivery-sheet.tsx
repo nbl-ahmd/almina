@@ -8,14 +8,25 @@ import { Field, FieldLabel, FieldGroup } from './ui/field';
 import { t, emirateLabel, type Locale } from '../lib/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
-import { deliveryEmirates, reverseLocationDtoSchema, deliveryCoverageDtoSchema, type ReverseLocation, type DeliveryCoverage } from '@almina/contracts';
+import { deliveryDetailsMissing, deliveryEmirates, reverseLocationDtoSchema, deliveryCoverageDtoSchema, type ReverseLocation, type DeliveryCoverage } from '@almina/contracts';
 import { areaEvent, savedArea, saveArea, savedPoint, savePoint, clearPoint, skipLocationPrompt, type DeliveryArea, type SavedPoint, type OpenDelivery } from '../lib/location/browser';
 import { approximateMeters, browserEnvironment, guidanceFor, requestPosition, type Guidance } from '../lib/location/access';
 import type { MapSettle, MapTarget } from './location-pin-map';
 import { Icon } from './storefront-icon';
 import { ArrowLeftIcon, ArrowPathIcon, CheckCircleIcon, ChevronRightIcon, CrosshairIcon, ExclamationTriangleIcon, MapIcon, MapPinIcon } from './storefront-icons';
-/** Ras Al Khaimah city, inland, close enough to read street names (the lookup needs zoom 15 or more). */
-const defaultView = { latitude: 25.7915, longitude: 55.9655, zoom: 14 };
+/** Where the map opens when the shopper's own spot is unknown: on land in the middle of their emirate. Never a spot to deliver to,
+ *  so it cannot be confirmed until the shopper moves the map. */
+const emirateViews: Record<DeliveryArea['emirate'], { latitude: number; longitude: number; zoom: number }> = {
+  'Ras al-Khaimah': { latitude: 25.7915, longitude: 55.9755, zoom: 14 }, 'Abu Dhabi': { latitude: 24.4539, longitude: 54.3773, zoom: 12 }, Dubai: { latitude: 25.205, longitude: 55.27, zoom: 12 },
+  Sharjah: { latitude: 25.3463, longitude: 55.4209, zoom: 12 }, Ajman: { latitude: 25.4052, longitude: 55.5136, zoom: 13 }, 'Umm al-Quwain': { latitude: 25.5647, longitude: 55.5553, zoom: 13 }, Fujairah: { latitude: 25.1288, longitude: 56.3265, zoom: 13 },
+};
+const defaultView = emirateViews['Ras al-Khaimah'];
+/** Further than a map that merely zoomed or settled, nearer than the next building. */
+const movedMeters = 8;
+const metersApart = (a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) => {
+  const y = (a.latitude - b.latitude) * 111320, x = (a.longitude - b.longitude) * 111320 * Math.cos(a.latitude * Math.PI / 180);
+  return Math.hypot(x, y);
+};
 const LocationPinMap = dynamic(() => import('./location-pin-map'), { ssr: false, loading: () => <div className="h-full min-h-60 w-full animate-pulse bg-surface motion-reduce:animate-none" aria-hidden="true" /> });
 const copy = (ar: boolean) => ({
   useLocation: ar ? 'استخدام موقعي الحالي' : 'Use current location',
@@ -27,6 +38,11 @@ const copy = (ar: boolean) => ({
   browse: ar ? 'التصفح أولاً' : 'Browse first',
   pinOnlyTitle: ar ? 'هل الدبوس على المبنى الصحيح؟' : 'Is the pin on the right building?',
   confirmTitle: ar ? 'تأكيد موقع التوصيل' : 'Confirm delivery location',
+  hereTitle: ar ? 'سيصلك طلبك هنا' : 'Your order will be delivered here',
+  hereHint: ar ? 'حرّك الخريطة إلى موقعك بالضبط' : 'Move the map to your exact spot',
+  placeFirst: ar ? 'حرّك الخريطة إلى مبناك' : 'Move the map to your building',
+  askingLocation: ar ? 'اسمح بالوصول إلى موقعك لننقلك إليه مباشرة…' : 'Allow location and we’ll take you straight there…',
+  locationOff: ar ? 'تعذر تحديد موقعك. حرّك الخريطة إلى مبناك.' : 'We couldn’t get your location. Move the map to your building.',
   back: ar ? 'رجوع' : 'Back',
   confirm: ar ? 'تأكيد الموقع' : 'Confirm location',
   zoomIn: ar ? 'قرّب الخريطة أكثر لتحديد موقعك بدقة.' : 'Zoom in more to place the pin exactly.',
@@ -36,6 +52,7 @@ const copy = (ar: boolean) => ({
   looking: ar ? 'جارٍ البحث عن العنوان…' : 'Finding the address…',
   outside: ar ? 'نوصل داخل الإمارات فقط. حرّك الدبوس إلى عنوان في الإمارات.' : 'We deliver within the UAE only. Move the pin to a UAE address.',
   busy: ar ? 'خدمة العنوان مشغولة. حاول مرة أخرى بعد لحظات.' : 'Address lookup is busy. Try again in a moment.',
+  pinKept: ar ? 'لا يمكننا عرض اسم الشارع الآن. إذا كان الدبوس على مبناك، أكّد الموقع وسنستخدم العنوان الذي كتبته.' : 'We can’t show the street name right now. If the pin is on your building, confirm it and we’ll use the address you typed.',
   failed: ar ? 'تعذر قراءة هذا العنوان. حرّك الدبوس قليلاً أو أدخل منطقتك يدوياً.' : 'We could not read this address. Nudge the pin or enter your area manually.',
   retry: ar ? 'إعادة المحاولة' : 'Try again',
   recenter: ar ? 'العودة إلى موقعي' : 'Go to my location',
@@ -43,7 +60,6 @@ const copy = (ar: boolean) => ({
     ? `نوصل إلى هنا${minutes ? ` · حوالي ${minutes} دقيقة` : ''}${fee ? ` · رسوم التوصيل ${(fee / 100).toFixed(2)} د.إ` : fee === 0 ? ' · توصيل مجاني' : ''}`
     : `We deliver here${minutes ? ` · about ${minutes} min` : ''}${fee ? ` · delivery AED ${(fee / 100).toFixed(2)}` : fee === 0 ? ' · free delivery' : ''}`,
   freeIn: (km: number) => ar ? `توصيل مجاني هنا (ضمن ${km} كم)` : `Free delivery to this spot (within ${km} km)`,
-  freeOut: (km: number) => ar ? `التوصيل مجاني ضمن ${km} كم من المتجر` : `Delivery is free within ${km} km of our store`,
   notCovered: ar ? 'هذا الموقع خارج منطقة التوصيل حالياً. حرّك الدبوس أو اختر منطقة أخرى.' : 'This spot is outside our delivery area right now. Move the pin or pick another area.',
   myAddresses: ar ? 'عناويني المحفوظة' : 'Your saved addresses',
   detailsTitle: ar ? 'تفاصيل العنوان' : 'Add address details',
@@ -91,20 +107,44 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
   const [start, setStart] = useState(defaultView);
   const [target, setTarget] = useState<MapTarget | undefined>();
   const [center, setCenter] = useState<MapSettle | null>(null);
+  /** Where the app itself put the map. Until the shopper moves away from it (or it is their own location) nothing can be confirmed. */
+  const [anchor, setAnchor] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [asking, setAsking] = useState<'idle' | 'asking' | 'failed'>('idle');
+  const latestCenter = useRef<MapSettle | null>(null);
   const [lookup, setLookup] = useState<Lookup>({ state: 'idle' });
   const [coverage, setCoverage] = useState<Coverage | null>(null);
   const cache = useRef(new Map<string, ReverseLocation>());
   const [draft, setDraft] = useState<{ label: 'Home' | 'Work' | 'Other'; building: string; flat: string; note: string }>({ label: 'Home', building: '', flat: '', note: '' });
   const [pending, setPending] = useState<SavedPoint | null>(null);
   const [book, setBook] = useState<BookAddress[]>([]);
+  /** Delivery apps ask for the location as the map opens and move there. A spot already chosen is shown as it is. */
+  function showMap(spot: { latitude: number; longitude: number } | null | undefined, near: DeliveryArea['emirate'] = 'Ras al-Khaimah') {
+    const view = spot ? { latitude: spot.latitude, longitude: spot.longitude, zoom: 17 } : emirateViews[near] ?? defaultView;
+    setGuidance(null); setMessage(''); setApproximate(false); setAsking('idle');
+    latestCenter.current = null; setStart(view); setAnchor(spot ? null : view); setCenter(null); setLookup({ state: spot ? 'loading' : 'zoom' }); setView('map');
+    if (!spot) askForLocation(view);
+  }
+  /** Started in the same task as the tap that opened the map, so the browser may show its prompt. A refusal is not an error here. */
+  function askForLocation(from: { latitude: number; longitude: number }) {
+    const id = ++request.current;
+    setAsking('asking');
+    void requestPosition().then(found => {
+      if (id !== request.current) return;
+      const now = latestCenter.current;
+      // Someone who already moved the map knows where they want it.
+      if (now && metersApart(now, from) > movedMeters) { setAsking('idle'); return; }
+      if (!found.ok) { setAsking('failed'); return; }
+      setAsking('idle'); setAnchor(null); setApproximate(found.accuracy > approximateMeters);
+      setTarget({ latitude: found.latitude, longitude: found.longitude, zoom: 17, nonce: Date.now() });
+    });
+  }
   function open() {
     const current=++addressRequest.current;setBook([]);
     const saved = savedArea(); setEmirate(saved?.emirate ?? 'Ras al-Khaimah'); setCity(saved?.city ?? '');
     setMessage(''); setGuidance(null); setView('choose'); setLookup({ state: 'idle' }); setDraft({ label: 'Home', building: '', flat: '', note: '' }); setPending(null);
     if (wanted.pinOnly) {
       // Straight to the map: the spot checkout already holds, else the saved one, else the city.
-      const spot = wanted.start ?? savedPoint();
-      setApproximate(false); setStart(spot ? { latitude: spot.latitude, longitude: spot.longitude, zoom: 17 } : defaultView); setCenter(null); setLookup({ state: spot ? 'loading' : 'zoom' }); setView('map');
+      showMap(wanted.start ?? savedPoint(), wanted.emirate ?? saved?.emirate);
     }
     dialog.current?.showModal();
     void customerRead('/api/customer/addresses').then(async response => { const rows=response.ok?bookFrom(await response.json()):[];if(current===addressRequest.current&&dialog.current?.open)setBook(rows); }).catch(() => {if(current===addressRequest.current)setBook([]);});
@@ -119,6 +159,8 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
   // Each new signal from the header chip (or the first-visit prompt) opens the sheet once.
   // `wanted` arrives with the signal, so the signal alone decides when to open.
   useEffect(() => { if (openSignal > 0) queueMicrotask(open); }, [openSignal]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The pin is somewhere the shopper chose, not just where the map happened to open. */
+  const placed = !anchor || !!center && metersApart(center, anchor) > movedMeters;
   // Address lookup for whatever sits under the pin, once the map has been still for a moment (the lookup service allows one request a second).
   useEffect(() => {
     if (view !== 'map' || !center) return;
@@ -165,27 +207,30 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
   /** Runs inside the tap handler, so the browser is allowed to show its native permission prompt. */
   async function locate(toMap: boolean) {
     if (working) return;
-    const id = ++request.current;
+    const id = ++request.current; setAsking('idle');
     setWorking(true); setMessage(c.finding); setGuidance(null);
     const found = await requestPosition();
     if (id !== request.current) return;
     setWorking(false); setMessage('');
     if (!found.ok) { explainFailure(found.failure); return; }
-    setApproximate(found.accuracy > approximateMeters);
+    setApproximate(found.accuracy > approximateMeters); setAnchor(null);
     if (toMap) { setStart({ latitude: found.latitude, longitude: found.longitude, zoom: 17 }); setCenter(null); setLookup({ state: 'loading' }); setView('map'); }
     else setTarget({ latitude: found.latitude, longitude: found.longitude, zoom: 17, nonce: Date.now() });
   }
   function chooseOnMap() {
-    setGuidance(null); setMessage(''); setApproximate(false);
-    setStart(point ? { latitude: point.latitude, longitude: point.longitude, zoom: 17 } : defaultView);
-    setCenter(null); setLookup({ state: point ? 'loading' : 'zoom' }); setView('map');
+    showMap(point, emirate);
   }
   function chooseBookAddress(item: BookAddress) {
     try { savePoint({ latitude: item.latitude, longitude: item.longitude, address: item.address, emirate: item.emirate, city: item.city,building:item.building??'',flat:item.flat??'',note:item.note??'' }); close(); } catch { setMessage(t(locale, 'areaSaveError')); }
   }
+  /** The street name is a courtesy: the rider follows the pin. When checkout already holds a typed address, a lookup that is down or busy
+   *  must not stop the order. A spot the service places outside the UAE is still refused. */
+  const written = wanted.pinOnly && center && (lookup.state === 'busy' || lookup.state === 'failed')
+    && !deliveryDetailsMissing({ coordinates: center }).includes('coordinates') ? wanted.written : undefined;
+  const named = lookup.state === 'ok' ? lookup.result : written;
   function confirm() {
-    if (!center || lookup.state !== 'ok' || !lookup.result) return;
-    const spot = { latitude: center.latitude, longitude: center.longitude, address: lookup.result.address, emirate: lookup.result.emirate, city: lookup.result.city };
+    if (!center || !canConfirm || !named) return;
+    const spot = { latitude: center.latitude, longitude: center.longitude, address: named.address, emirate: named.emirate, city: named.city };
     if (wanted.pinOnly) { try { savePoint(spot); close(); } catch { setMessage(t(locale, 'areaSaveError')); } return; }
     setPending(spot);
     setView('details');
@@ -200,7 +245,7 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
     ? 'delivery-map-sheet fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-hidden rounded-none border-0 bg-white p-0 text-ink open:flex'
     // Zomato-style bottom sheet on phones (full width, floating close above), centred dialog from 600px. Sizing lives in storefront-system.css.
     : 'qc-sheet delivery-area-sheet';
-  const canConfirm = lookup.state === 'ok' && !!lookup.result && coverage?.status !== 'outside';
+  const canConfirm = placed && !!named && coverage?.status !== 'outside';
   const guidancePanel = guidance ? <div role="alert" className="mb-4 grid gap-2 rounded-xl bg-tint p-3 text-sm text-ink">
     <p className="m-0 flex items-start gap-2 font-semibold"><ExclamationTriangleIcon className="mt-0.5 size-5 shrink-0 text-pressed" aria-hidden="true" />{guidance.title}</p>
     <ol className="m-0 grid gap-1.5 ps-9 text-[13px] leading-5">{guidance.steps.map(step => <li key={step}>{step}</li>)}</ol>
@@ -230,7 +275,7 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
           <Button variant="ghost" size="icon" shape="pill" type="button" onClick={close} aria-label={t(locale,'areaClose')}><Icon name="close" /></Button>
         </div>
         <div className="relative min-h-0 flex-1">
-          <LocationPinMap start={start} target={target} locale={locale} onMoving={() => { setLookup(current => current.state === 'ok' ? { state: 'loading' } : current); }} onSettle={setCenter} />
+          <LocationPinMap start={start} target={target} locale={locale} onMoving={() => { setLookup(current => current.state === 'ok' ? { state: 'loading' } : current); }} onSettle={next => { latestCenter.current = next; setCenter(next); }} hint={{ title: c.hereTitle, detail: c.hereHint }} />
           <button type="button" disabled={working} onClick={() => { void locate(false); }} aria-label={c.recenter}
             className="absolute start-3 bottom-4 z-[700] grid size-11 place-items-center rounded-full border bg-white shadow-md">{working ? <ArrowPathIcon className="size-5 motion-safe:animate-spin" aria-hidden="true" /> : <Icon name="pin" />}</button>
         </div>
@@ -239,19 +284,20 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
           <div role="status" className="flex min-h-12 items-start gap-3 text-sm">
             <span aria-hidden="true" className="mt-0.5 shrink-0 text-action-text">{lookup.state === 'ok' ? <CheckCircleIcon className="size-5" /> : lookup.state === 'loading' ? <ArrowPathIcon className="size-5 motion-safe:animate-spin" /> : <Icon name="pin" />}</span>
             <span className="min-w-0">{lookup.state === 'ok' && lookup.result ? <><strong className="block text-[15px]">{lookup.result.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{lookup.result.address}</span></>
-              : lookup.state === 'loading' ? c.looking : lookup.state === 'outside' ? c.outside : lookup.state === 'busy' ? c.busy : lookup.state === 'failed' ? c.failed : lookup.state === 'zoom' ? c.zoomIn : c.move}</span>
+              : lookup.state === 'loading' ? c.looking : lookup.state === 'outside' ? c.outside : written ? c.pinKept : lookup.state === 'busy' ? c.busy : lookup.state === 'failed' ? c.failed : lookup.state === 'zoom' ? c.zoomIn : c.move}</span>
           </div>
           {lookup.state === 'zoom' && center ? <Button variant="outline" type="button" onClick={() => setTarget({ latitude: center.latitude, longitude: center.longitude, zoom: 17, nonce: Date.now() })}>{c.zoomHere}</Button> : null}
+          {asking !== 'idle' && !placed ? <p role="status" className="m-0 text-[13px] text-muted">{asking === 'asking' ? c.askingLocation : c.locationOff}</p> : null}
           {approximate && lookup.state !== 'zoom' ? <p role="status" className="m-0 text-[13px] text-muted">{c.approximate}</p> : null}
           {lookup.state === 'ok' && coverage?.status === 'serviceable' ? <p role="status" className="m-0 text-[13px] font-medium text-action-text">{c.covered(coverage.estimatedMinutes, coverage.deliveryFeeMinor)}</p> : null}
-          {lookup.state === 'ok' && coverage?.freeDelivery && lookup.result?.emirate === coverage.freeDelivery.emirate ? <p role="status" className="m-0 text-[13px] font-medium text-action-text">{coverage.freeDelivery.inside ? c.freeIn(coverage.freeDelivery.radiusKm) : c.freeOut(coverage.freeDelivery.radiusKm)}</p> : null}
+          {lookup.state === 'ok' && coverage?.freeDelivery?.inside && lookup.result?.emirate === coverage.freeDelivery.emirate ? <p role="status" className="m-0 text-[13px] font-medium text-action-text">{c.freeIn(coverage.freeDelivery.radiusKm)}</p> : null}
           {coverage?.status === 'outside' ? <p role="alert" className="m-0 text-[13px] font-medium text-error">{c.notCovered}</p> : null}
           {lookup.state === 'busy' || lookup.state === 'failed' ? <div className="flex flex-wrap gap-2">
             {lookup.state === 'busy' ? <Button variant="outline" type="button" onClick={() => setCenter(current => current ? { ...current } : current)}>{c.retry}</Button> : null}
-            <Button variant="ghost" type="button" onClick={() => setView('choose')}>{c.manualInstead}</Button>
+            {written ? null : <Button variant="ghost" type="button" onClick={() => setView('choose')}>{c.manualInstead}</Button>}
           </div> : null}
           {message ? <p role="status" className="m-0 text-sm">{message}</p> : null}
-          <Button type="button" className="min-h-12 w-full rounded-xl" disabled={!canConfirm} onClick={confirm}>{c.confirm}</Button>
+          <Button type="button" className="min-h-12 w-full rounded-xl" disabled={!canConfirm} onClick={confirm}>{placed ? c.confirm : c.placeFirst}</Button>
         </div>
       </> : <div className="qc-sheet-body">
         <div aria-hidden="true" className="qc-sheet-grabber" />

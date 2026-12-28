@@ -403,7 +403,14 @@ test('a missing pin opens the map itself, and the typed address stays as written
   await unpinned(page);
   await review(page);
   await expect(pinMap(page)).toBeVisible();
+  // The browser gave no location, so the map opened on the city: that is nobody's address and cannot be confirmed.
+  await expect(pinMap(page).getByText('We couldn’t get your location.', { exact: false })).toBeVisible();
   await page.getByRole('button', { name: 'Zoom in here', exact: true }).click();
+  const place = pinMap(page).getByRole('button', { name: 'Move the map to your building', exact: true });
+  await page.waitForTimeout(1500);
+  await expect(place).toBeDisabled();
+  await pinMap(page).getByRole('application').focus();
+  await page.keyboard.press('ArrowRight');
   await pinMap(page).getByRole('button', { name: 'Confirm location', exact: true }).click();
   await expect(pinMap(page)).toBeHidden();
   await expect(page.getByText('Location set.', { exact: false })).toBeVisible();
@@ -412,6 +419,72 @@ test('a missing pin opens the map itself, and the typed address stays as written
   await expect(page.locator('input[name="buildingname"]')).toHaveValue(customer.buildingname);
   await review(page);
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
+});
+
+test('the map asks for the location as it opens and goes there, like the delivery apps', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation'], { origin });
+  await context.setGeolocation({ latitude: 25.789, longitude: 55.943, accuracy: 10 });
+  await unpinned(page);
+  await review(page);
+  await pinMap(page).getByRole('button', { name: 'Confirm location', exact: true }).click();
+  await expect(page.locator('input[name="maplink"]')).toHaveValue(/query=25\.789/);
+});
+
+test('a location that arrives late does not pull the map from someone who already moved it', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'geolocation', { value: { getCurrentPosition: (ok: (position: unknown) => void) => { (window as unknown as { late: () => void }).late = () => ok({ coords: { latitude: 25.6, longitude: 55.8, accuracy: 10 } }); } } }));
+  await unpinned(page);
+  await review(page);
+  await page.getByRole('button', { name: 'Zoom in here', exact: true }).click();
+  await pinMap(page).getByRole('application').focus();
+  await page.keyboard.press('ArrowRight');
+  const confirm = pinMap(page).getByRole('button', { name: 'Confirm location', exact: true });
+  await expect(confirm).toBeEnabled();
+  await page.evaluate(() => (window as unknown as { late: () => void }).late());
+  await page.waitForTimeout(500);
+  await confirm.click();
+  await expect(page.locator('input[name="maplink"]')).toHaveValue(/query=25\.79/);
+});
+
+for (const lang of ['en', 'ar']) test(`the pin is drawn on the spot that is saved (${lang})`, async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await context.addCookies([{ name: 'almina_lang', value: lang, url: origin }]);
+  await unpinned(page);
+  await page.locator('button[type="submit"]:visible').last().click();
+  const surface = page.locator('.location-map-surface'), pin = page.locator('.location-map-pin svg');
+  await expect(pin).toBeVisible();
+  await expect.poll(async () => { const map = (await surface.boundingBox())!, tip = (await pin.boundingBox())!;
+    return Math.max(Math.abs(map.x + map.width / 2 - (tip.x + tip.width / 2)), Math.abs(map.y + map.height / 2 - (tip.y + tip.height))); }).toBeLessThanOrEqual(1.5);
+  // The "my location" button and the zoom buttons keep to their own sides.
+  const mine = (await page.locator('.delivery-map-sheet button.rounded-full.shadow-md').boundingBox())!, zoom = (await page.locator('.leaflet-control-zoom').boundingBox())!;
+  expect(mine.x + mine.width <= zoom.x || zoom.x + zoom.width <= mine.x).toBe(true);
+});
+
+for (const [status, code] of [[503, 'SERVICE_UNAVAILABLE'], [429, 'RATE_LIMITED']] as const) test(`a pin can still be confirmed when the street name lookup answers ${status}`, async ({ page }) => {
+  await page.route('**/api/checkout/location', route => route.fulfill({ status, json: { error: { code } } }));
+  await unpinned(page);
+  const typed = await page.locator('input[name="address"]').inputValue();
+  await review(page);
+  await page.getByRole('button', { name: 'Zoom in here', exact: true }).click();
+  await expect(pinMap(page).getByText('We can’t show the street name right now.', { exact: false })).toBeVisible();
+  await expect(pinMap(page).getByRole('button', { name: 'Move the map to your building', exact: true })).toBeDisabled();
+  await pinMap(page).getByRole('application').focus();
+  await page.keyboard.press('ArrowRight');
+  await pinMap(page).getByRole('button', { name: 'Confirm location', exact: true }).click();
+  await expect(page.locator('input[name="maplink"]')).toHaveValue(/query=25\.79/);
+  await expect(page.locator('input[name="address"]')).toHaveValue(typed);
+});
+
+test('a spot outside the UAE is refused even when an address is typed', async ({ page }) => {
+  await page.route('**/api/checkout/location', route => route.fulfill({ status: 422, json: { error: { code: 'LOCATION_OUTSIDE_UAE' } } }));
+  await unpinned(page);
+  await review(page);
+  await page.getByRole('button', { name: 'Zoom in here', exact: true }).click();
+  await pinMap(page).getByRole('application').focus();
+  await page.keyboard.press('ArrowRight');
+  const confirm = pinMap(page).getByRole('button', { name: 'Confirm location', exact: true });
+  await expect(confirm).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(confirm).toBeDisabled();
 });
 
 test('the map does not open while other details are missing', async ({ page }) => {
