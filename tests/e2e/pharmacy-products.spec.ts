@@ -81,6 +81,12 @@ test('an administrator sees which pharmacy turned a product off, and the pharmac
   await page.goto(adminOrigin + '/admin/products'); await streamSettled(page);
   await expect(page.getByRole('table', { name: 'Product inventory' })).toContainText('Turned off by Synthetic Pharmacy');
   await page.setViewportSize({ width: 1440, height: 900 }); await page.screenshot({ path: '.verification-results/pharmacy-products-admin-1440.png', fullPage: true });
+  // "Publish the next hidden ones too" leaves it on Draft as well.
+  await page.evaluate(key => sessionStorage.setItem(key, '1'), 'almina-editor-keep-publishing');
+  expect((await page.request.put(`${adminOrigin}/api/admin/products/${productId}`, { headers, data: { brand: 'Acme', productType: 'general' } })).status()).toBe(200);
+  await page.goto(`${adminOrigin}/admin/products/${productId}`); await streamSettled(page);
+  await page.waitForTimeout(500); await expect(page.getByRole('switch', { name: /^Draft/ })).not.toBeChecked();
+  await page.goto(adminOrigin + '/admin/products'); await streamSettled(page);
   // Adding a photo with "go live" on does not sell again what a pharmacy turned off.
   await page.getByRole('switch', { name: 'Go live after adding a photo' }).click();
   await page.getByLabel('Photos for Synthetic care product', { exact: true }).setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: art });
@@ -90,6 +96,9 @@ test('an administrator sees which pharmacy turned a product off, and the pharmac
   await pharmacy.getByRole('switch', { name: 'Turn on Synthetic care product' }).click();
   await expect(pharmacy.getByText('An administrator now controls this product.', { exact: false })).toBeVisible();
   await expect(pharmacy.getByRole('table', { name: 'Products and stock' })).not.toContainText('Synthetic care product');
+  // Hidden by the administrator it is an ordinary hidden product again, so the remembered choice applies.
+  await page.goto(`${adminOrigin}/admin/products/${productId}`); await streamSettled(page);
+  await expect(page.getByRole('switch', { name: /^Published/ })).toBeChecked();
   await context.close();
 });
 
@@ -126,5 +135,17 @@ test('hide and publish do what was chosen when the page is out of date', async (
   await page.getByRole('switch', { name: /^Draft/ }).click();
   await page.getByRole('button', { name: 'Save & publish', exact: true }).click();
   await expect(page.getByText('Saved and live')).toBeVisible(); expect(await shown()).toBe(true);
+  // Put on Draft again by hand while somebody else published it: the choice is sent, although the page loaded it as hidden.
+  await elsewhere(false); await page.reload(); await streamSettled(page);
+  await elsewhere(true);
+  await page.getByRole('switch', { name: /^Draft/ }).click(); await page.getByRole('switch', { name: /^Published/ }).click();
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect(page.getByText('Saved as draft')).toBeVisible(); expect(await shown()).toBe(false);
+  // Marked Prescription on a page that still shows it hidden, while on sale: it ends hidden, as the message says.
+  await page.reload(); await streamSettled(page); await elsewhere(true);
+  await page.getByRole('switch', { name: /^Draft/ }).click();
+  await page.getByRole('group', { name: /^Type/ }).getByText('Prescription', { exact: false }).first().click();
+  await page.getByRole('button', { name: 'Save & publish', exact: true }).click();
+  await expect(page.getByText('saved as a draft', { exact: false })).toBeVisible(); expect(await shown()).toBe(false);
   expect(flips, 'no admin page sends the request that flips').toEqual([]);
 });

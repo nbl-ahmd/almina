@@ -32,6 +32,7 @@ pharmacy had just turned off.
 - Hide on a product a pharmacy already turned off takes it over ("Kept a product hidden"). It is not a hide or a publish in the counts.
 - Hiding no longer depends on the price being valid. Publishing keeps the single switch's rules.
 - Editor: an untouched switch follows the saved record. Saving other fields never changes on/off, and says when someone else changed it.
+  A switch that was used is always sent. "Publish the next hidden ones too" leaves out products a pharmacy turned off.
 - The bulk actions already sent a state. The flip address stays for an older website; no current page uses it for products.
 - Showing and hiding a **category** still flips (`PUT /api/category/disable/:id`). Pharmacies cannot reach it; two administrators could collide.
 
@@ -42,6 +43,8 @@ Releases, either order:
 | new | new | Fixed. |
 | new | old | Fixed. The API answers 404, and the gateway sends `POST /products/visibility` for that one product, which also sets a state. Its publish rules are stricter, so an old product without a type is refused until the API is updated. |
 | old | new | Works as before; the old weakness remains until the website is updated. |
+
+An admin page left open from before the website release keeps the old switch: reload open admin pages after the release.
 
 ## Data
 

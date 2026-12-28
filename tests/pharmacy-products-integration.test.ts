@@ -207,6 +207,13 @@ test('the staff counts and entries read the administrator\'s switch, and leave o
     assert.deepEqual((await log()).map(item => item.action).sort(), ['Hid a product', 'Kept a product hidden', 'Made a product live']);
     const { totals } = await readActivitySummary(db, range);
     assert.deepEqual([totals.live, (totals.liveAgain ?? 0) - (before.liveAgain ?? 0), totals.productSaves - before.productSaves], [before.live, 1, 3]);
+    // A draft published with this switch counts once as made live, however often it is sent.
+    for (const changed of [true, false]) assert.equal((await (await put('draft', true)).json()).changed, changed);
+    assert.equal((await readActivitySummary(db, range)).totals.live, (before.live ?? 0) + 1);
+    // The editor is told that a pharmacy keeps a product off, and nothing about who.
+    const detail = async (key: string) => (await (await fetch(`${origin}products/${id[key]}`, { headers })).json()) as Record<string, unknown>;
+    assert.equal((await detail('old')).turnedOffByPharmacy, false); await setPharmacyAvailability(db, { id: id.old, available: false }, pharmacy);
+    assert.deepEqual([(await detail('old')).turnedOffByPharmacy, 'pharmacyOff' in await detail('old')], [true, false]);
     // A website that is newer than the API reaches the same result through the request the older API already has.
     const older = (path: string, init: RequestInit) => fetch(origin + path, { ...init, headers });
     for (const [live, changed] of [[false, false], [true, true], [true, false]] as const) {

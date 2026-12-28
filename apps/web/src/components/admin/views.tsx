@@ -467,6 +467,7 @@ export function ProductForm({
       label="Save & publish"
       publishDefault={edit ? product.disabled !== true : true}
       productLive={edit ? product.disabled !== true : true}
+      pharmacyOff={product?.turnedOffByPharmacy === true}
       {...(queue ? { queue } : {})}
       {...(edit ? { mediaRevision: Number(product.mediaRevision ?? 0) } : {})}
       typeUnconfirmed={typeUnconfirmed}

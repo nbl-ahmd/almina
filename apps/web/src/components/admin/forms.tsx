@@ -498,6 +498,7 @@ export function AdminForm({
   productChecks,
   publishDefault = true,
   productLive,
+  pharmacyOff = false,
   queue,
   mediaRevision = 0,
   typeUnconfirmed = false,
@@ -521,6 +522,8 @@ export function AdminForm({
   publishDefault?: boolean;
   /** Whether the saved record is currently live. Defaults to publishDefault. */
   productLive?: boolean;
+  /** A pharmacy took this product off sale, so "publish the next ones too" leaves it off. */
+  pharmacyOff?: boolean;
   /** Product editor: the list being worked through and, when the page could read it, the product that follows. */
   queue?: { context: CatalogueContext; nextId: string | null };
   /** Gallery revision of the product being edited, for uploading chosen photos with the save. */
@@ -574,15 +577,17 @@ export function AdminForm({
   // choice for this browser tab, shown beside the switch.
   const [keepPublishing, setKeepPublishing] = useState(false);
   const wasHidden = Boolean(productId) && !liveAtLoad;
+  // Only a product that was hidden when it was opened: one that somebody hides meanwhile is not offered for publishing.
+  const [openedHidden] = useState(wasHidden);
   const prescription = fields.find(field => field.name === 'productType')?.value === 'prescription';
   useEffect(() => {
-    if (!wasHidden || prescription || typeUnconfirmed) return;
+    if (!openedHidden || pharmacyOff || prescription || typeUnconfirmed) return;
     let wanted = false;
     try { wanted = sessionStorage.getItem(keepPublishingKey) === '1'; } catch { /* private browsing */ }
     if (!wanted) return;
     const timer = window.setTimeout(() => { setKeepPublishing(true); setPublished(true); }, 0);
     return () => window.clearTimeout(timer);
-  }, [wasHidden, prescription, typeUnconfirmed]);
+  }, [openedHidden, pharmacyOff, prescription, typeUnconfirmed]);
   function rememberPublishing(next: boolean) {
     setKeepPublishing(next);
     try { if (next) sessionStorage.setItem(keepPublishingKey, '1'); else sessionStorage.removeItem(keepPublishingKey); } catch { /* private browsing */ }
@@ -711,9 +716,11 @@ export function AdminForm({
             toast.error(`Product saved, but photos were not added: ${reason} Add them on the product page.`);
           }
         }
-        if (publish !== liveAtLoad) await setProductLive(savedProductId, publish);
+        // A choice is sent even when it matches what this page loaded: the product may have changed since, and a repeat does nothing.
+        const chosen = publishChoice !== null || Boolean(downgraded) || publish !== liveAtLoad;
+        if (chosen) await setProductLive(savedProductId, publish);
         // Not switched here: the answer says how the product stands now, which another person may have changed meanwhile.
-        const stands = publish === liveAtLoad && path !== 'products' && result && typeof result === 'object' && 'disabled' in result && typeof result.disabled === 'boolean' ? !result.disabled : publish;
+        const stands = !chosen && path !== 'products' && result && typeof result === 'object' && 'disabled' in result && typeof result.disabled === 'boolean' ? !result.disabled : publish;
         toast.success(downgraded || (stands !== publish ? `Saved. Someone else ${stands ? 'published' : 'hid'} this product meanwhile; that was not changed.` : publish ? 'Saved and live' : 'Saved as draft'));
         if (mode === 'next' && productId) await openNext(productId);
         else if (mode === 'another') router.push(adminHref('/admin/products/new'));
@@ -758,7 +765,7 @@ export function AdminForm({
             if (!same && current.revision !== partialSave.terms.revision) throw Error('Wholesale pricing changed elsewhere. Open the product again to review the current rates.');
             pricing.saved(same ? current : (await wholesaleRequest<TradeTerms>('admin/terms', partialSave.terms)).data);
             setPartialSave(null); setError(''); setMessage('Product and channel prices saved.');
-            if (published !== liveAtLoad) await setProductLive(partialSave.terms.productId, published);
+            if (publishChoice !== null || published !== liveAtLoad) await setProductLive(partialSave.terms.productId, published);
             router.push(adminHref(`/admin/products?saved=${published ? 'published' : 'draft'}`));
             router.refresh();
           } catch (failure) { setError(failure instanceof Error ? failure.message : 'Wholesale pricing could not be saved.'); }
