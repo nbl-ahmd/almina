@@ -280,7 +280,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
     pinFilledEmirate.current = false; setReviewed(null); setManualOpen(true);
     say(ar ? 'تم تحديد موقعك. راجع الطلب للمتابعة.' : 'Location set. Review your order to continue.', 'success');
   }
-  function askForPin() { pinOnly.current = true; openDelivery({ pinOnly: true, ...(coordinates ? { start: coordinates } : {}) }); }
+  function askForPin() { pinOnly.current = true; const emirate = deliveryEmirates.find(name => name === delivery.emirate); const address = delivery.address.trim(), city = delivery.city.trim(); openDelivery({ pinOnly: true, ...(coordinates ? { start: coordinates } : {}), ...(emirate ? { emirate } : {}), ...(emirate && address && city ? { written: { address, city, emirate } } : {}) }); }
   useEffect(() => { const onChange = () => placeChanged(); window.addEventListener(areaEvent, onChange); return () => window.removeEventListener(areaEvent, onChange); }, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{let active=true;
     void customerRead('/api/customer/me').then(async response=>{if(!response.ok)return;const payload=await response.json() as {data?:{email?:string;name?:string;mobile?:string;whatsapp?:string;marketingEmail?:boolean;marketingWhatsapp?:boolean}};if(active&&typeof payload.data?.email==='string')setAccount({email:payload.data.email,...(payload.data.name?{name:payload.data.name}:{}),...(payload.data.mobile?{mobile:payload.data.mobile}:{}),...(payload.data.whatsapp?{whatsapp:payload.data.whatsapp}:{}),marketingEmail:payload.data.marketingEmail===true,marketingWhatsapp:payload.data.marketingWhatsapp===true});}).catch(()=>{}).finally(()=>{if(active)setAccountChecked(true);});

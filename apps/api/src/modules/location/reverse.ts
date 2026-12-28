@@ -97,6 +97,8 @@ export function createReverseLocationService(getDb: GetDb, supplied?: LocationOp
           signal: AbortSignal.timeout(5000), redirect: 'error', cache: 'no-store' });
         if (!response.ok) {
           cooldown = response.status === 429 ? 60000 : 10000;
+          // The provider's own answer (blocked, busy or down) is the only way to tell why shoppers see no street name. Never the coordinates.
+          console.warn(JSON.stringify({ event: 'geocoder_refused', provider: options.provider ?? 'nominatim', status: response.status }));
           throw new HttpError(response.status === 429 ? 429 : 503, response.status === 429 ? 'RATE_LIMITED' : 'SERVICE_UNAVAILABLE');
         }
         const reader = response.body?.getReader(); if (!reader) throw new HttpError(503, 'SERVICE_UNAVAILABLE');
@@ -105,7 +107,8 @@ export function createReverseLocationService(getDb: GetDb, supplied?: LocationOp
           if (size > 65536) { await reader.cancel(); throw new HttpError(503, 'SERVICE_UNAVAILABLE'); } chunks.push(part.value); }
         const raw:unknown=JSON.parse(Buffer.concat(chunks).toString('utf8'));
         if(options.provider==='geoapify'){const result=z.object({results:z.array(z.object({formatted:z.string(),country_code:z.string(),state:z.string().optional(),state_code:z.string().optional(),city:z.string().optional(),suburb:z.string().optional(),town:z.string().optional(),village:z.string().optional(),district:z.string().optional()}))}).parse(raw).results[0];if(!result)throw new HttpError(502,'LOCATION_NOT_FOUND');const {formatted,...fields}=result;address=normalizeLocation({display_name:formatted,address:{...fields,...(fields.state_code?{'ISO3166-2-lvl4':fields.state_code.startsWith('AE-')?fields.state_code:'AE-'+fields.state_code}:{})}});}else address = normalizeLocation(raw);
-      } catch (error) { if (error instanceof HttpError) throw error; cooldown = 10000; throw new HttpError(503, 'SERVICE_UNAVAILABLE'); }
+      } catch (error) { if (error instanceof HttpError) throw error; cooldown = 10000;
+        console.warn(JSON.stringify({ event: 'geocoder_unreachable', provider: options.provider ?? 'nominatim', reason: error instanceof Error ? error.name : 'unknown' })); throw new HttpError(503, 'SERVICE_UNAVAILABLE'); }
       const result = reverseLocationDtoSchema.parse({ ...address, maplink: map.href });
       await cache.updateOne({ _id: cacheKey }, { $set: { address, expiresAt: new Date(now() + 86400000) } }, { ...queryOptions, upsert: true });
       return result;
