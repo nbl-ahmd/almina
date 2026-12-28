@@ -2,7 +2,8 @@
 .location-map-surface { position: absolute; inset: 0; }
 .location-map-surface:focus-visible { outline: 3px solid var(--color-forest, #173C25); outline-offset: -3px; }
 /* What the pin means, above it, as delivery apps show it. Fades while the map moves so the street stays readable. */
-.location-map-hint { position: absolute; inset-block-end: calc(100% + 8px); left: 50%; transform: translateX(-50%); display: grid; gap: 1px; inline-size: max-content; max-inline-size: 250px; padding: 8px 12px; border-radius: 10px; background: #1A241D; color: #fff; font-size: .75rem; line-height: 1.35; text-align: center; transition: opacity 140ms ease-out; }
+.location-map-hint { position: absolute; inset-block-end: calc(100% + 11px); left: 50%; transform: translateX(-50%); display: grid; gap: 1px; inline-size: max-content; max-inline-size: 250px; padding: 8px 12px; border-radius: 10px; background: #1A241D; color: #fff; font-size: .75rem; line-height: 1.35; text-align: center; transition: opacity 140ms ease-out; }
+.location-map-hint::after { content: ''; position: absolute; inset-block-start: 100%; left: 50%; border: 7px solid transparent; border-block-start-color: #1A241D; border-block-end: 0; transform: translateX(-50%); }
 .location-map-hint b { font-size: .8125rem; }
 .location-map[data-moving] .location-map-hint { opacity: 0; }
 /* The tip of the pin sits exactly on the centre of the map. `left`, not inline-start: the shift back by half its width is physical, so in
@@ -13,6 +14,11 @@
 .location-map[data-moving] .location-map-pin { transform: translate(-50%, calc(-100% - 10px)); }
 .location-map[data-moving] .location-map-pin-shadow { transform: translateX(-50%) scale(.7); opacity: .6; }
 .location-map-error { position: absolute; inset-inline: 16px; inset-block-start: 16px; z-index: 600; margin: 0; padding: 12px 14px; border-radius: 12px; background: #FFF0EE; color: #A62832; font-size: .875rem; }
+/* The panel's rounded top lies over the last 20px of the map, so what sits at the bottom, the map credit included, moves clear of it. */
+.location-map .leaflet-bottom { inset-block-end: 20px; }
+/* Phones pinch or double-tap, as in delivery apps. A mouse keeps its buttons. */
+@media (hover: none) and (pointer: coarse) { .location-map .leaflet-control-zoom { display: none; } }
+.delivery-map-panel { position: relative; z-index: 1; margin-block-start: -20px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: #fff; box-shadow: 0 -4px 20px rgb(26 36 29 / .12); }
 .location-map .leaflet-control-zoom a { inline-size: 44px; block-size: 44px; line-height: 44px; }
 @media (prefers-reduced-motion: reduce) { .location-map-pin, .location-map-pin-shadow { transition: none; } }
 .delivery-map-sheet::backdrop { background: rgb(26 36 29 / 40%); }

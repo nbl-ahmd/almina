@@ -456,6 +456,7 @@ for (const lang of ['en', 'ar']) test(`the pin is drawn on the spot that is save
     return Math.max(Math.abs(map.x + map.width / 2 - (tip.x + tip.width / 2)), Math.abs(map.y + map.height / 2 - (tip.y + tip.height))); }).toBeLessThanOrEqual(1.5);
   // The "my location" button and the zoom buttons keep to their own sides.
   const mine = (await page.locator('.delivery-map-sheet button.rounded-full.shadow-md').boundingBox())!, zoom = (await page.locator('.leaflet-control-zoom').boundingBox())!;
+  expect(mine.height).toBeGreaterThanOrEqual(44);
   expect(mine.x + mine.width <= zoom.x || zoom.x + zoom.width <= mine.x).toBe(true);
 });
 
@@ -465,10 +466,10 @@ for (const [status, code] of [[503, 'SERVICE_UNAVAILABLE'], [429, 'RATE_LIMITED'
   const typed = await page.locator('input[name="address"]').inputValue();
   await review(page);
   await page.getByRole('button', { name: 'Zoom in here', exact: true }).click();
-  await expect(pinMap(page).getByText('We can’t show the street name right now.', { exact: false })).toBeVisible();
   await expect(pinMap(page).getByRole('button', { name: 'Move the map to your building', exact: true })).toBeDisabled();
   await pinMap(page).getByRole('application').focus();
   await page.keyboard.press('ArrowRight');
+  await expect(pinMap(page).getByText('We can’t show the street name right now.', { exact: false })).toBeVisible();
   await pinMap(page).getByRole('button', { name: 'Confirm location', exact: true }).click();
   await expect(page.locator('input[name="maplink"]')).toHaveValue(/query=25\.79/);
   await expect(page.locator('input[name="address"]')).toHaveValue(typed);
@@ -485,6 +486,22 @@ test('a spot outside the UAE is refused even when an address is typed', async ({
   await expect(confirm).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(confirm).toBeDisabled();
+});
+
+test('on a phone the map has one main button, no zoom buttons, and shows where the shopper is', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, permissions: ['geolocation'], geolocation: { latitude: 25.789, longitude: 55.943, accuracy: 10 } });
+  const page = await context.newPage();
+  await unpinned(page);
+  await review(page);
+  await expect(pinMap(page).locator('.location-map-me')).toBeVisible();
+  await expect(pinMap(page).locator('.leaflet-control-zoom')).toBeHidden();
+  await expect(pinMap(page).locator('.delivery-map-panel button')).toHaveCount(1);
+  // The map credit is a condition of using the map, so the panel must not cover it.
+  const credit = (await pinMap(page).locator('.leaflet-control-attribution').boundingBox())!, panel = (await pinMap(page).locator('.delivery-map-panel').boundingBox())!;
+  expect(credit.y + credit.height).toBeLessThanOrEqual(panel.y + 1);
+  await pinMap(page).getByRole('button', { name: 'Confirm location', exact: true }).click();
+  await expect(page.locator('input[name="maplink"]')).toHaveValue(/query=25\.789/);
+  await context.close();
 });
 
 test('the map does not open while other details are missing', async ({ page }) => {
@@ -584,4 +601,26 @@ test('a separate WhatsApp number from another country reaches the staff order pa
   await expect(summary).toContainText('WhatsApp: +44 791 112 3456');
   await expect(summary.getByRole('link', { name: 'WhatsApp', exact: true })).toHaveAttribute('href', 'https://wa.me/447911123456');
   await expect(summary.getByRole('link', { name: 'Call', exact: true })).toHaveAttribute('href', 'tel:+971501234567');
+});
+
+for (const lang of ['en', 'ar']) test(`delivery reads as free and instructions reach staff in English (${lang})`, async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepare(page);
+  if (lang === 'ar') { await context.addCookies([{ name: 'almina_lang', value: 'ar', url: origin }]); await page.reload(); }
+  else await page.getByRole('button', { name: 'Back', exact: true }).click();
+  const note = page.locator('input[name="note"]');
+  if (!await note.isVisible()) await page.locator('.checkout-unfold').first().click();
+  await note.fill('Blue gate');
+  await page.locator('button[type="submit"]:visible').last().click();
+  const ar = lang === 'ar';
+  await expect(page.locator('.checkout-bill dd').filter({ hasText: ar ? 'مجاني' : 'FREE' })).toBeVisible();
+  const choices = page.getByRole('group', { name: ar ? 'تعليمات التوصيل (اختياري)' : 'Delivery instructions (optional)' });
+  await expect(choices.getByRole('button')).toHaveCount(2);
+  expect((await choices.getByRole('button').first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await choices.getByRole('button').first().click();
+  await expect(choices.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: `../adland/instructions-${lang}.png`, fullPage: true });
+  const submitted = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === '/api/checkout');
+  await page.locator('.checkout-mobile-action button').click();
+  expect((await submitted).postDataJSON().customer.note).toBe('Do not ring the bell | Blue gate');
 });
