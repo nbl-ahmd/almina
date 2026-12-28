@@ -1,6 +1,7 @@
 # Search that understands misspellings, joined names and Arabic — 2026-12-29
 
-Status: on branch `claude/search-typo-tolerance`, not deployed.
+Status: live since 2026-12-28 20:45 UTC (pull request 289). The rule for unlisted medicines under "Medicine safety" followed on
+branch `claude/search-medicine-lookalikes` and is not deployed.
 
 ## What was going wrong
 
@@ -44,6 +45,9 @@ A wrong medicine is worse than no result, so:
   word, nothing is changed.
 - A word used only by medicines is offered only when the consonants match (one wrong vowel, "citrizin"), the letters are swapped,
   or a plural "s" differs. One different consonant is a different medicine (betaserc is not betasept).
+- When a search names one of them and the shop does not list it, Atlas typo matching is switched off for that search and its
+  suggestions (`unlistedMedicine`). Before this, `betaserc` showed Betasept mouthwash and `ultram` showed 42 "Ultra" products,
+  and neither reached the no-result report. Medicines the shop lists are searched as before.
 - If part of an Arabic search is not understood, only reviewed general-sale products are shown, as "No exact match".
 - "fucidin cream" never becomes "any cream".
 - Dropped-word results still require reviewed general-sale products.
@@ -66,5 +70,5 @@ The medicine rules were measured on 148 further names before those were added to
 ("ultram" to "ultra") and none to another medicine. A medicine missing from the list can therefore still be matched to an ordinary
 word now and then. The page always says what it searched and offers the original.
 
-The corrected words were run against the live search endpoint and returned the products above. The complete new path has not run
-against Atlas; `npm run search:test:atlas` needs a staging cluster. After deploying, repeat the table above on the live site.
+The table above was repeated on the live site after deploying and matched. After the unlisted-medicine rule deploys, `betaserc` and
+`ultram` should find nothing, and a listed medicine such as `panadol` should be unchanged.

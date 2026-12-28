@@ -128,6 +128,12 @@ function closestWord(typed: string, vocabulary: Vocabulary): string | undefined 
 /** "cream" and "creams": picking either finds the same products. */
 const sameWord = (a: string, b: string) => a === b + 's' || b === a + 's' || a === b + 'es' || b === a + 'es';
 
+/** Known medicine names in the text. `typing` also counts an unfinished last word ("alphag"). */
+export function medicinesNamed(text: string, typing = false): string[] {
+  const tokens = text.split(' ').filter(Boolean), last = tokens.at(-1) ?? '';
+  return [...tokens.filter(token => medicineNames.has(token)), ...(typing && last.length >= 4 ? [...medicineNames].filter(name => name !== last && name.startsWith(last)) : [])];
+}
+
 export type SpellingResult = { text: string; changed: boolean; /** Words the shop does not use and that could not be corrected. */ unknown: string[] };
 
 /** Rewrites only the words the shop does not know. `typing` is for suggestions, where the last word may be unfinished.

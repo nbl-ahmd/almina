@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import type { Document } from 'mongodb';
+import type { Db, Document } from 'mongodb';
 import {searchQuerySchema,searchResponseSchema,searchRuleSchema} from '@almina/contracts/search';
 import {SearchService} from '../apps/api/src/modules/search/search-service';
 import {emptySuggestions} from '../apps/api/src/modules/search/atlas-provider';
-import {lexicalStage} from '../apps/api/src/modules/search/atlas-provider';
+import {AtlasSearchProvider,lexicalStage} from '../apps/api/src/modules/search/atlas-provider';
 import {readSearchEnvironment} from '../apps/api/src/modules/search/config';
 import {seedSynonyms} from '../apps/api/src/modules/search/synonyms';
 import {knownBrands} from '../apps/api/src/modules/search/query-intent';
@@ -97,4 +97,11 @@ test('a sentence query is expanded from its cleaned words, not only from what wa
  await new SearchService(provider({search:async request=>{seen=request.expansions;return [candidate(0)];}}),configuration).search(searchQuerySchema.parse({q:'best toothpaste for kids in dubai'}));
  assert.ok(seen.includes('tooth paste kids'),'expansions: '+seen.join(' | '));
  assert.ok(!seen[0]!.includes('best'),'cleaned-text expansions come first');
+});
+
+test('exact words leave typo matching out of results and suggestions',async()=>{
+ const stages=async(exactWords:boolean)=>{const seen:string[]=[];const db={collection:()=>({aggregate:(pipeline:unknown[])=>{seen.push(JSON.stringify(pipeline));return {toArray:async()=>[]};}})} as unknown as Db;
+ const provider=new AtlasSearchProvider(db,readSearchEnvironment({})),input=searchQuerySchema.parse({q:'betaserc'});
+ await provider.search({input,text:'betaserc',intent:{concerns:[]},expansions:[],exactWords});await provider.suggest(input,[],exactWords);return {count:seen.length,typo:seen.filter(stage=>stage.includes('"fuzzy"')).length};};
+ assert.deepEqual(await stages(true),{count:3,typo:0});assert.deepEqual(await stages(false),{count:4,typo:2});
 });

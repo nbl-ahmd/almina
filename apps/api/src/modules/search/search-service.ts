@@ -6,7 +6,7 @@ import { normalizeSearch,exactIdentifier,wordsInsideCode } from './query-normali
 import { queryIntent,relaxationQueries } from './query-intent.js';
 import { expandSynonyms } from './synonyms.js';
 import { searchExpansions,compoundWords } from './query-variants.js';
-import { correctSpelling } from './spelling.js';
+import { correctSpelling,medicinesNamed } from './spelling.js';
 import { translateArabic } from './arabic.js';
 import { emptyVocabulary,type Vocabulary } from './vocabulary.js';
 import { rankCandidates } from './ranking.js';
@@ -36,6 +36,12 @@ export class SearchService{
  const spelled=correctSpelling(start,vocabulary,{typing,also});
  return {query:spelled.text.slice(0,80),unknown:spelled.unknown,partial:Boolean(translated?.unknown.length)};
  }
+ /** The text names a medicine the shop does not list. Typo matching would answer with a product whose name only looks similar
+ *  (Betaserc, Betasept), so only the words as typed and their synonyms may match. */
+ private async unlistedMedicine(text:string,typing=false):Promise<boolean>{
+ const named=medicinesNamed(normalizeSearch(text),typing);if(!named.length)return false;
+ const {words}=await this.vocabulary().catch(()=>emptyVocabulary);return named.some(name=>!words.has(name));
+ }
  async search(input:SearchInput):Promise<SearchExecution>{
  const started=performance.now(),deadline=Date.now()+4500,searchId=randomUUID(),normalizedQuery=normalizeSearch(input.q),config=await this.configuration();
  const typed=queryIntent(input,config.brands),{text}=typed;let {intent}=typed;const expansions=input.literal?[]:[...new Set([...(text&&text!==normalizedQuery?searchExpansions(text,config.synonyms,input.locale):[]),...searchExpansions(input.q,config.synonyms,input.locale)])].slice(0,10);
@@ -46,7 +52,8 @@ export class SearchService{
  const parseMs=performance.now()-started,lexicalStarted=performance.now();
  let lexical:Candidate[]=[],semantic:Candidate[]=[],relaxed=false,interpretedQuery=text,unavailable=false,corrected:string|null=null,related=expansions;
  try{
- lexical=await this.provider.search({input,text,intent,expansions,deadline});
+ const exactWords=await this.unlistedMedicine(input.q);
+ lexical=await this.provider.search({input,text,intent,expansions,exactWords,deadline});
  // Nothing, or only loose spelling matches: work out what was meant and search that too. Runs after the typed words, so a query
  // that already works is never second-guessed.
  let wanted=input,wantedText=text,wantedIntent=intent,unknown:string[]=[];
@@ -58,7 +65,7 @@ export class SearchService{
  // Prices, stock and offers are read from the typed words, which the rewritten text no longer contains.
  wantedText=read.text;wantedIntent={...intent,...read.intent,identifier:undefined,concerns:[...new Set([...intent.concerns,...read.intent.concerns])]};
  const meantExpansions=searchExpansions(wantedText,config.synonyms,input.locale);
- try{let found=await this.provider.search({input:wanted,text:wantedText,intent:wantedIntent,expansions:meantExpansions,relaxed:rewritten.partial,deadline});
+ try{let found=await this.provider.search({input:wanted,text:wantedText,intent:wantedIntent,expansions:meantExpansions,relaxed:rewritten.partial,exactWords,deadline});
  // The word left out may be a medicine, so the same rule as relaxation applies.
  if(rewritten.partial)found=found.filter(c=>semanticAllowed(c.product));
  if(found.length){const seen=new Set(found.map(c=>String(c.product._id)));lexical=[...found,...lexical.filter(c=>!seen.has(String(c.product._id)))].map((c,index)=>({...c,lexicalRank:index+1}));
@@ -66,7 +73,7 @@ export class SearchService{
  }catch(error){/* Loose matches for the typed words are still worth showing. */if(!lexical.length)throw error;}
  }}
  if(!lexical.length&&!input.literal&&!wantedIntent.identifier){for(const relaxedQuery of relaxationQueries(wantedText,wantedIntent,unknown)){
- const candidates=await this.provider.search({input:wanted,text:relaxedQuery,intent:wantedIntent,expansions:searchExpansions(relaxedQuery,config.synonyms,input.locale),relaxed:true,deadline});
+ const candidates=await this.provider.search({input:wanted,text:relaxedQuery,intent:wantedIntent,expansions:searchExpansions(relaxedQuery,config.synonyms,input.locale),relaxed:true,exactWords,deadline});
  // Relaxation must not invent medication substitution. Only reviewed general-sale products qualify.
  lexical=candidates.filter(c=>semanticAllowed(c.product));if(lexical.length){relaxed=true;interpretedQuery=relaxedQuery;intent=wantedIntent;break;}}
  }
@@ -98,7 +105,7 @@ export class SearchService{
  private async suggestMeaning(input:SearchInput,config:SearchConfiguration,rules:SearchRule[]):Promise<{query:string;suggestions:SearchSuggestions}|null>{
  const typed=normalizeSearch(input.q),{query,partial}=await this.rewrite(typed,config,true);if(!query||partial)return null;
  const meant={...input,q:query};
- if(query!==typed){const suggestions=await this.provider.suggest(meant,rules);if(suggestions.products.length)return {query,suggestions};}
+ if(query!==typed){const suggestions=await this.provider.suggest(meant,rules,await this.unlistedMedicine(query,true));if(suggestions.products.length)return {query,suggestions};}
  if(!query.includes(' '))return null;
  const hidden=new Set(rules.filter(r=>r.type==='hide').map(r=>r.productId));
  const rows=await this.provider.search({input:{...meant,literal:true},text:query,intent:{concerns:[]},expansions:[],deadline:Date.now()+900});
@@ -110,7 +117,7 @@ export class SearchService{
  const config:SearchConfiguration=await this.configuration().catch(()=>{configurationUnavailable=true;return {synonyms:[],rules:[],brands:[]};});
  const rules=config.rules.filter(r=>r.enabled&&normalizeSearch(r.query)===normalizeSearch(input.q)&&(!r.startsAt||r.startsAt<=new Date().toISOString())&&(!r.endsAt||r.endsAt>new Date().toISOString()));
  let meant:string|null=null;
- try{response=configurationUnavailable?{...emptySuggestions(),unavailable:true}:await this.provider.suggest(input,rules);
+ try{response=configurationUnavailable?{...emptySuggestions(),unavailable:true}:await this.provider.suggest(input,rules,!input.literal&&await this.unlistedMedicine(input.q,true));
  if(!response.products.length&&!response.unavailable&&!input.literal&&!exactIdentifier(input.q)){try{const found=await this.suggestMeaning(input,config,rules);if(found){meant=found.query;response=found.suggestions;}}catch{/* An empty list is still a valid answer. */}}
  }catch{response={...emptySuggestions(),unavailable:true};}
  for(const n of config.navigation??[]){if(n.locale!=='both'&&n.locale!==input.locale||!n.match.includes(meant??normalizeSearch(input.q)))continue;const group=n.kind==='brand'?response.brands:n.kind==='category'?response.categories:response.collections;const existing=group.find(b=>normalizeSearch(b.name)===n.match);if(existing)existing.href=n.href;else if(group.length<3)group.push({name:n.name,href:n.href});}
