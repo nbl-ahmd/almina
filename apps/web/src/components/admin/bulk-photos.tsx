@@ -97,7 +97,9 @@ export function BulkPhotoUpload() {
           const result = await uploadWithReceipt(product._id, row.files, product.mediaRevision, onWait);
           uploaded++;
           let note = 'Uploaded';
-          if (goLive && !product.live) {
+          // A photo is no reason to sell again what a pharmacy turned off.
+          if (goLive && product.pharmacyOff) note = `Uploaded, still off: turned off by ${product.pharmacyOff.by}`;
+          else if (goLive && !product.live) {
             const { results } = await withRateLimitRetry(() => adminRequest('products/visibility', 'POST', { ids: [product._id], live: true }) as Promise<CatalogueVisibilityResult>, onWait);
             if (results[0]?.ok) { madeLive++; note = 'Uploaded and live'; } else note = `Uploaded, still hidden: ${results[0]?.reason ?? 'not changed'}`;
           }

@@ -20,7 +20,7 @@ pharmacy's "off" applies to the **whole shop**: no customer can buy the product 
 
 An administrator's decision wins: publishing, hiding or archiving a product removes the pharmacy's mark, so the pharmacy can no longer turn
 it on. Hiding a product that a pharmacy already turned off does the same. "Ready to go live" leaves out products a pharmacy turned off, so
-"Make all ready live" does not put them back. Administrators see "Turned off by …" on the product list.
+"Make all ready live" does not put them back, and neither do the "go live after adding a photo" options. Administrators see "Turned off by …" on the product list.
 
 ## Data
 

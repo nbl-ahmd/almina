@@ -180,7 +180,9 @@ export function ProductsTable({ products, admin, context, readyTotal, subcategor
     try {
       await uploadWithReceipt(product._id, files, product.mediaRevision, pause);
       let message = `Photo added: ${product.name}`;
-      if (publishAfterPhoto && !product.live) {
+      // A photo is no reason to sell again what a pharmacy turned off.
+      if (publishAfterPhoto && product.pharmacyOff) message = `Photo added. ${product.name} stays off: turned off by ${product.pharmacyOff.by}`;
+      else if (publishAfterPhoto && !product.live) {
         const { results } = await setVisibility([product._id], true);
         message = results[0]?.ok ? `Photo added and live: ${product.name}` : `Photo added. ${product.name} stays hidden: ${results[0]?.reason}`;
       }

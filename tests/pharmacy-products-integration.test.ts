@@ -115,7 +115,8 @@ test('a pharmacy cannot publish a draft, undo an administrator, or restore somet
   // Changed while it was off: prescription, switched off elsewhere, or archived.
   await setPharmacyAvailability(db, { id: id.old, available: false }, pharmacy);
   const set = (fields: object) => db.collection('products').updateOne({ _id: new ObjectId(id.old) }, { $set: fields });
-  await set({ productType: 'prescription' }); await assert.rejects(setPharmacyAvailability(db, { id: id.old, available: true }, pharmacy), { code: 'CATALOG_REVIEW_REQUIRED' });
+  await set({ sale: true }); await assert.rejects(setPharmacyAvailability(db, { id: id.old, available: true }, pharmacy), { code: 'CATALOG_REVIEW_REQUIRED' }, 'an offer without an offer price');
+  await set({ sale: false, productType: 'prescription' }); await assert.rejects(setPharmacyAvailability(db, { id: id.old, available: true }, pharmacy), { code: 'CATALOG_REVIEW_REQUIRED' });
   await set({ productType: 'general', active: false }); await assert.rejects(setPharmacyAvailability(db, { id: id.old, available: true }, pharmacy), { code: 'PRODUCT_UNAVAILABLE' });
   await archiveEntity(db, 'products', id.old!, admin);
   assert.equal((await product(shop, 'old'))!.pharmacyOff, undefined);

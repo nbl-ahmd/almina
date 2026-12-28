@@ -75,7 +75,8 @@ export async function setPharmacyAvailability(db: Db, raw: unknown, actor: strin
         // A draft, or hidden by an administrator: not a pharmacy's to publish.
         if (!product.pharmacyOff || product.active === false) throw new HttpError(409, 'PRODUCT_UNAVAILABLE');
         // The record may have changed while it was off. The same rules as the administrator's single switch.
-        assertProductPrice(product);
+        // A price or offer that cannot be charged needs an administrator, not another attempt.
+        try { assertProductPrice(product); } catch { throw new HttpError(409, 'CATALOG_REVIEW_REQUIRED'); }
         if (product.productType === 'prescription' || (product.catalogManaged === true && storePublicationIssues(product).length)) throw new HttpError(409, 'CATALOG_REVIEW_REQUIRED');
       }
       const now = new Date(), fields = { disabled: !available, published: available };
