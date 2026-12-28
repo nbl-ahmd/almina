@@ -5,6 +5,9 @@ const parsePoint = (value: unknown) => { const point = savedPointFrom(value); if
 const key = 'almina.delivery-area.v1';
 export const areaEvent = 'almina-delivery-area-change';
 export const openDeliveryEvent = 'almina-open-delivery-area';
+/** `pinOnly`: checkout already holds the written address and wants just the spot, so the sheet opens on the map and asks nothing else. */
+export type OpenDelivery = { pinOnly?: boolean; start?: { latitude: number; longitude: number } };
+export function openDelivery(detail: OpenDelivery = {}) { window.dispatchEvent(new CustomEvent<OpenDelivery>(openDeliveryEvent, { detail })); }
 /** Pages where the delivery question may open by itself. Never on a product page, where shoppers arrive from an advert or a search
  *  to look at one thing, nor on the way to paying: the header asks when they want it and checkout always confirms the address. */
 export const deliveryPromptAllowed = (pathname: string) => !/^(?:\/ar)?\/(?:products\/[^/]|(?:checkout|cart|admin|account)(?:\/|$))/.test(pathname);

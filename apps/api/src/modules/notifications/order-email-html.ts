@@ -247,7 +247,7 @@ export function staffOrderEmail(order: EmailOrder, options: { adminOrigin?: stri
   const info = [`<strong>${escapeHtml(order.customerName || 'Customer')}</strong>`, escapeHtml(order.address || order.area || 'Delivery area not set'),
     order.area && order.address ? `<span style="color:${MUTED}">Area: ${escapeHtml(order.area)}</span>` : '',
     order.note ? `<span style="color:${MUTED}">Note: ${escapeHtml(order.note)}</span>` : '',
-    order.mapLink ? `<a href="${escapeHtml(order.mapLink)}" style="color:${ACTION};font-weight:600">Open location in Maps</a>` : ''].filter(Boolean).join('<br>');
+    order.mapLink ? `<a href="${escapeHtml(order.mapLink)}" style="color:${ACTION};font-weight:600">Open location in Maps</a>` : `<strong style="color:${ACTION}">No map pin. Confirm the location with the customer before dispatch.</strong>`].filter(Boolean).join('<br>');
   const itemCount = order.lines.reduce((sum, line) => sum + line.quantity, 0);
   const body = section('Deliver to', panel(info)) + section(`Items (${itemCount})`, itemsTable(order) + summaryTable(order))
     + `<tr><td style="padding:22px 28px 0">${link ? button(link, 'Open order inbox') : `<div style="font:14px/22px ${FONT};color:${MUTED}">Open the admin order inbox to confirm it.</div>`}</td></tr>`
@@ -256,7 +256,7 @@ export function staffOrderEmail(order: EmailOrder, options: { adminOrigin?: stri
   const area = order.area || 'delivery area not set';
   const text = [reminder ? `REMINDER: order ${order.orderId} has waited ${reminder.waitingMinutes} min without confirmation` : `New order ${order.orderId}: ${aed(order.totalMinor) || 'total unavailable'}`,
     ...(reminder ? [`Total: ${aed(order.totalMinor) || 'total unavailable'}`] : []), `Area: ${area}`, `Payment: ${order.paymentLabel}`,
-    ...(order.customerName ? [`Customer: ${order.customerName}`] : []), ...(order.address ? [`Address: ${order.address}`] : []), ...(order.note ? [`Note: ${order.note}`] : []), ...(order.mapLink ? [`Map: ${order.mapLink}`] : []), '',
+    ...(order.customerName ? [`Customer: ${order.customerName}`] : []), ...(order.address ? [`Address: ${order.address}`] : []), ...(order.note ? [`Note: ${order.note}`] : []), order.mapLink ? `Map: ${order.mapLink}` : 'No map pin: confirm the location with the customer before dispatch.', '',
     ...order.lines.map((line) => `${line.quantity} x ${line.name}${line.lineMinor !== undefined ? `  ${aed(line.lineMinor)}` : ''}`),
     ...(order.hiddenLines ? [`and ${order.hiddenLines} more`] : []), '', link ? `Open the order inbox: ${link}` : 'Open the admin order inbox to confirm it.'].join('\n');
   return { html: shell({ preheader: `${order.orderId} · ${aed(order.totalMinor)} · ${area}`, ...(options.storefrontOrigin ? { origin: options.storefrontOrigin } : {}), header, body, footer }), text, area };

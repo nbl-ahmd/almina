@@ -95,5 +95,6 @@ test('a new delivery needs a building and a pin inside the UAE', () => {
   assert.deepEqual(deliveryDetailsMissing({ buildingname: ' - ', coordinates: { latitude: 19.07, longitude: 72.87 } }), ['buildingname', 'coordinates']);
   assert.deepEqual(deliveryDetailsMissing({}), ['buildingname', 'coordinates']);
   assert.ok(detailErrors(customer, 'en').buildingname && detailErrors(customer, 'en').coordinates);
+  assert.ok(detailErrors({ ...customer, coordinates: { latitude: 19.07, longitude: 72.87 } }, 'en').coordinates);
   assert.equal(detailErrors({ ...customer, buildingname: 'برج ١', coordinates: pin }, 'ar').buildingname, undefined);
 });

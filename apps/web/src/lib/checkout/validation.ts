@@ -28,6 +28,10 @@ export function detailError(field: DetailField, value: unknown, locale: Locale):
   };
   return labels[field][locale === 'ar' ? 1 : 0];
 }
+/** For the one case that needs a pin: the pharmacy's own delivery areas are on and the server asks where the address is. */
+export const pinNeeded = (locale: Locale) => locale === 'ar'
+  ? 'نحتاج موقعك على الخريطة للتأكد من أننا نوصل إلى عنوانك: استخدم موقعك الحالي أو اختره على الخريطة.'
+  : 'We need your spot on the map to check we deliver there: use your current location or choose it on the map.';
 export function detailErrors(values: Record<string, unknown>, locale: Locale) {
   const errors: Partial<Record<DetailField, string>> = {};
   for (const field of detailFields) { const message = detailError(field, values[field], locale); if (message) errors[field] = message; }

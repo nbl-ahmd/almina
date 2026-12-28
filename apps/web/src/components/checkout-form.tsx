@@ -9,7 +9,7 @@ import type { DeliveryPoint } from '@almina/contracts';
 import {searchAttributions,reportSearchEvent} from '../lib/search/attribution';
 import { orderSource } from '../lib/attribution/order-source';
 import { track, metaSignalForOrder } from '../lib/analytics/client';
-import { clearPending, readPending, saveDraft, savePending, takeDraft, wasPaid } from '../lib/checkout/pending';
+import { clearDraft, clearPending, readPending, saveDraft, savePending, takeDraft, wasPaid } from '../lib/checkout/pending';
 import { CheckoutFailure, sendCheckoutRequest as send } from '../lib/checkout/send';
 import { Input } from './ui/input';
 import { GoogleCustomerReviews } from './google-customer-reviews';
@@ -18,7 +18,7 @@ import { Button } from './ui/button';
 import { CheckoutProgress, PaymentChoices, SecureCheckoutLabel, ConfirmationMark } from './checkout-ui';
 import { ProductImage } from './product-image';
 import { loadCart } from '../app/(storefront)/cart/actions';
-import { detailErrors, detailError, detailFields, normalizeContactNumbers, type DetailField } from '../lib/checkout/validation';
+import { detailErrors, pinNeeded, detailError, detailFields, normalizeContactNumbers, type DetailField } from '../lib/checkout/validation';
 import { ContactNumbers, contactNumbers, type ContactNumbersValue } from './phone-field';
 import { formatPhone } from '@almina/contracts/phone';
 import { CheckIcon, UserCircleIcon, ChevronDownIcon, ChevronRightIcon, CrosshairIcon, MapIcon, MapPinIcon, LockClosedIcon, ArrowLeftIcon, TruckIcon, ArrowPathIcon, CheckCircleIcon, ExclamationTriangleIcon } from './storefront-icons';
@@ -35,7 +35,7 @@ import { primeAudio } from '../lib/ui/celebration';
 import Link from './app-link';
 import { customerInputSchema, deliveryDetailsMissing, checkoutDtoSchema, stripeCheckoutDtoSchema, quoteDtoSchema, type CheckoutInput, type Quote } from '@almina/contracts';
 import { Icon } from './storefront-icon';
-import { areaEvent, openDeliveryEvent, savedArea, savedPoint, savePoint } from '../lib/location/browser';
+import { areaEvent, openDelivery, savedArea, savedPoint, savePoint } from '../lib/location/browser';
 import { browserEnvironment, guidanceFor, requestPosition, type Guidance } from '../lib/location/access';
 import { z } from 'zod';
 import { storedCart, saveCart } from '../lib/catalog/browser-cart';
@@ -67,6 +67,8 @@ const inputMessages = (locale: Locale): Record<InputCode, string> => ({
   CART_CHANGED: t(locale, 'checkoutErrorCartChanged'),
 });
 const currencyFormat = (locale: Locale) => new Intl.NumberFormat(locale === 'ar' ? 'ar-AE' : 'en-AE', { style: 'currency', currency: 'AED' });
+/** The delivery spot saved on this device, as one comparable value. */
+const placeKey = () => { const point = savedPoint(); return point ? `${point.latitude},${point.longitude}` : ''; };
 const acknowledgment = z.object({ quote: quoteDtoSchema, quoteHash: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 type Reviewed = z.infer<typeof acknowledgment> & { customer: CheckoutInput['customer']; items: CheckoutInput['items'];voucherCode?:string; couponCode?:string };
 type SavedDeliveryAddress={coordinates?:DeliveryPoint;id:string;label:string;name:string;mobile:string;whatsapp?:string;emirate:string;city:string;address:string;buildingname:string;flatno:string;note:string;maplink:string;isDefault:boolean};
@@ -158,6 +160,14 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   const [attempt, setAttempt] = useState<CheckoutInput | null>(null);
   // Details brought back from a card payment that did not go through; they only pre-fill the form.
   const [draft, setDraft] = useState<CheckoutInput['customer'] | null>(null);
+  /** The shopper could not set a pin and chose to have the pharmacy confirm the spot. Offered only after a try has failed. */
+  const [pinHelp, setPinHelp] = useState(false);
+  /** The pin came from the device, which can be a street off, or be where the shopper is rather than where the order goes. */
+  const [devicePin, setDevicePin] = useState(false);
+  /** The map was opened just for the pin: what is typed stays. */
+  const pinOnly = useRef(false);
+  /** Saving the device's own spot announces a change of place too; that one still needs checking. */
+  const savingDevicePin = useRef(false);
   const [result, setResult] = useState<z.infer<typeof checkoutDtoSchema> | null>(null);
   type Receipt = { lines: { productId: string; name: string; variantLabel?: string | null | undefined; quantity: number; lineTotalMinor: number; image: string }[]; address: string; payment: string; minutes?: number | undefined; customerName: string; email: string };
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -233,9 +243,12 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
           if (value.customer.payment === 'stripe') { window.location.replace('/checkout/stripe'); return; }
           setAttempt(value); setNumbers(contactNumbers(value.customer)); setStage('payment'); setPaymentMethod(value.customer.payment); setDelivery({address:value.customer.address,emirate:value.customer.emirate,city:value.customer.city});setMaplink(value.customer.maplink);setCoordinates(value.customer.coordinates??null);
         } else {
-          const kept = takeDraft();
+          const draft = takeDraft(), kept = draft?.customer;
           if (!kept) applySavedPoint(false);
-          if (kept) { setAddressDetails([kept.buildingname,kept.flatno,kept.note].filter(Boolean).join(', '));setDraft(kept); setNumbers(contactNumbers(kept)); setPaymentMethod(kept.payment); setDelivery({address:kept.address,emirate:kept.emirate,city:kept.city});setMaplink(kept.maplink);setCoordinates(kept.coordinates??null); }
+          if (kept) { setAddressDetails([kept.buildingname,kept.flatno,kept.note].filter(Boolean).join(', '));setDraft(kept); setNumbers(contactNumbers(kept)); setPaymentMethod(kept.payment); setDelivery({address:kept.address,emirate:kept.emirate,city:kept.city});setMaplink(kept.maplink);setCoordinates(kept.coordinates??null);
+            // Reviewed without a pin before: that was already settled.
+            if (draft?.place !== undefined && !kept.coordinates) setPinHelp(true);
+            if (draft?.place !== undefined && savedPoint() && draft.place !== placeKey()) applySavedPoint(true); }
         }
       } catch { setRecoveryBlocked(true);setError(t(locale, 'checkoutRecoverError')); }
       setReady(true);
@@ -255,7 +268,20 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
     }
     window.addEventListener('pageshow', restored); return () => window.removeEventListener('pageshow', restored);
   }, []);
-  useEffect(() => { const onChange = () => applySavedPoint(true); window.addEventListener(areaEvent, onChange); return () => window.removeEventListener(areaEvent, onChange); }, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The spot chosen for an address that is already written. Another emirate means another place, so that one replaces the address. */
+  function placeChanged() {
+    const spot = savedPoint();
+    setDevicePin(savingDevicePin.current); savingDevicePin.current = false;
+    if (!pinOnly.current) { applySavedPoint(true); return; }
+    if (!spot || attempt) return;
+    pinOnly.current = false;
+    if (spot.emirate !== form.current?.querySelector<HTMLSelectElement>('[name="emirate"]')?.value) { applySavedPoint(true); return; }
+    setCoordinates({ latitude: spot.latitude, longitude: spot.longitude }); setMaplink(`https://www.google.com/maps/search/?api=1&query=${spot.latitude},${spot.longitude}`);
+    pinFilledEmirate.current = false; setReviewed(null); setManualOpen(true);
+    say(ar ? 'تم تحديد موقعك. راجع الطلب للمتابعة.' : 'Location set. Review your order to continue.', 'success');
+  }
+  function askForPin() { pinOnly.current = true; openDelivery({ pinOnly: true, ...(coordinates ? { start: coordinates } : {}) }); }
+  useEffect(() => { const onChange = () => placeChanged(); window.addEventListener(areaEvent, onChange); return () => window.removeEventListener(areaEvent, onChange); }, [attempt]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{let active=true;
     void customerRead('/api/customer/me').then(async response=>{if(!response.ok)return;const payload=await response.json() as {data?:{email?:string;name?:string;mobile?:string;whatsapp?:string;marketingEmail?:boolean;marketingWhatsapp?:boolean}};if(active&&typeof payload.data?.email==='string')setAccount({email:payload.data.email,...(payload.data.name?{name:payload.data.name}:{}),...(payload.data.mobile?{mobile:payload.data.mobile}:{}),...(payload.data.whatsapp?{whatsapp:payload.data.whatsapp}:{}),marketingEmail:payload.data.marketingEmail===true,marketingWhatsapp:payload.data.marketingWhatsapp===true});}).catch(()=>{}).finally(()=>{if(active)setAccountChecked(true);});
     void customerRead('/api/customer/addresses').then(async response=>{if(!response.ok)return;const payload=await response.json() as {data?:SavedDeliveryAddress[]};if(active&&Array.isArray(payload.data))setSavedAddresses(payload.data);}).catch(()=>{}).finally(()=>{if(active)setAddressesLoaded(true);});
@@ -318,7 +344,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       // The pin is what the rider follows, so keep it even if the address lookup fails; the customer then types the address.
       const link = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${latitude},${longitude}`)}`;
       const pinned = !deliveryDetailsMissing({ coordinates: { latitude, longitude } }).includes('coordinates');
-      if (pinned) { setCoordinates({ latitude, longitude }); setMaplink(link); pinFilledEmirate.current=false; }
+      if (pinned) { setDevicePin(true); setCoordinates({ latitude, longitude }); setMaplink(link); pinFilledEmirate.current=false; }
       void send('/api/checkout/location', { latitude, longitude }).then(raw => {
         const result = reverseLocationDtoSchema.parse(raw);
         const lowAccuracy = accuracy > 100;
@@ -326,7 +352,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
         setDelivery({ address: result.address, emirate: result.emirate, city: result.city });
         setMaplink(result.maplink);setCoordinates({latitude,longitude});pinFilledEmirate.current=true;
         const get=(name:string)=>{const field=form.current?.elements.namedItem(name);return field instanceof HTMLInputElement?field.value:'';};
-        try{savePoint({latitude,longitude,address:result.address,emirate:result.emirate,city:result.city,building:get('buildingname'),flat:get('flatno'),note:get('note')});}catch{/* Checkout still works if device storage is unavailable. */}
+        pinOnly.current=false;savingDevicePin.current=true;
+        try{savePoint({latitude,longitude,address:result.address,emirate:result.emirate,city:result.city,building:get('buildingname'),flat:get('flatno'),note:get('note')});}catch{savingDevicePin.current=false;/* Checkout still works if device storage is unavailable. */}
         setMaplink(result.maplink);say(t(locale, lowAccuracy ? 'checkoutLocationFilledLowAccuracy' : 'checkoutLocationFilled'),lowAccuracy?'warning':'success');
       }).catch(failure => {
         const outside = failure instanceof CheckoutFailure && failure.code === 'LOCATION_OUTSIDE_UAE';
@@ -375,8 +402,11 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   // The map pin is not a form control, so it joins the typed values here.
   function values() { return {...Object.fromEntries(new FormData(form.current!)),coordinates}; }
   function validateDetails() {
-    const next=detailErrors(values(),locale);setFieldErrors(next);
-    if(Object.keys(next).length){track('checkout_details_blocked',{blocked_field:detailFields.find(name=>next[name]),item_count:Object.keys(next).length});setStage('details');setValidationAttempt(value=>value+1);return false;}return true;
+    const next=detailErrors(values(),locale);if(pinHelp&&!coordinates)delete next.coordinates;setFieldErrors(next);
+    if(Object.keys(next).length){track('checkout_details_blocked',{blocked_field:detailFields.find(name=>next[name]),item_count:Object.keys(next).length});setStage('details');setValidationAttempt(value=>value+1);
+      // Everything else is filled in: show the map itself rather than only a message about it.
+      if(next.coordinates&&Object.keys(next).length===1)askForPin();
+      return false;}return true;
   }
   function validateField(target: EventTarget) {
     if(!(target instanceof HTMLInputElement||target instanceof HTMLSelectElement))return;
@@ -401,8 +431,10 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       // A cart modified in another tab cannot become a stale payable review.
       if(JSON.stringify(input.items)!==JSON.stringify(storedCart().map(line=>({productId:line.id,quantity:line.quantity}))))throw new InputError('CART_CHANGED');
       setReviewed({...response,...input});setOrderExpanded(true);
+      // Leaving to change the basket must not cost the typed address.
+      saveDraft(input.customer,input.customer.payment,placeKey());
       recordCommerceEvent('checkout_reviewed',undefined,{payment_method:input.customer.payment});
-      track('checkout_quote_shown',{delivery_fee_aed:response.quote.deliveryFeeMinor/100,free_delivery:response.quote.deliveryFeeMinor===0,value_aed:response.quote.totalMinor/100,item_count:response.quote.lines.reduce((sum,line)=>sum+line.quantity,0),payment_method:input.customer.payment});return true;
+      track('checkout_quote_shown',{delivery_fee_aed:response.quote.deliveryFeeMinor/100,free_delivery:response.quote.deliveryFeeMinor===0,has_pin:!!input.customer.coordinates,value_aed:response.quote.totalMinor/100,item_count:response.quote.lines.reduce((sum,line)=>sum+line.quantity,0),payment_method:input.customer.payment});return true;
     }catch(failure){
       // A coupon that does not apply is not a failed checkout: counted apart, so real failures stand out.
       if(couponOverride&&failure instanceof CheckoutFailure&&failure.code.startsWith('COUPON_'))track('coupon_refused',failureDetails(failure));
@@ -410,6 +442,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       // A refused code changes nothing about the order: keep the confirmed total, so it can still be placed without the code.
       const refusal=couponOverride&&confirmed&&!confirmed.couponCode&&failure instanceof CheckoutFailure?(failure.code==='RATE_LIMITED'?couponRateLimited(locale):couponIssue(failure.code)):'';
       if(refusal&&JSON.stringify(confirmed!.items)===JSON.stringify(storedCart().map(line=>({productId:line.id,quantity:line.quantity})))){setReviewed(confirmed);setCouponRefusal(refusal);return false;}
+      // The delivery areas are on and the written address cannot be placed in one: ask for the pin where it is set.
+      if(failure instanceof CheckoutFailure&&failure.code==='DELIVERY_LOCATION_REQUIRED'){setPinHelp(false);setFieldErrors({coordinates:pinNeeded(locale)});setStage('details');setValidationAttempt(value=>value+1);return false;}
       setError(failure instanceof CheckoutFailure?(couponIssue(failure.code) || errors[failure.code] || t(locale,'checkoutErrorReviewGeneric')):failure instanceof InputError?inputs[failure.code]:t(locale,'checkoutErrorCheckDetails'));return false;}
     finally{busy.current=false;setWorking(false);}
   }
@@ -461,7 +495,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
         address: `${input.customer.address}, ${input.customer.city}`, payment: input.customer.payment, minutes: reviewed?.quote.delivery?.estimatedMinutes, customerName: input.customer.name, email: input.customer.email });
       setResult(committed); setCelebrating(true); setAttempt(null); setReviewed(null);
       recordCommerceEvent('checkout_confirmed',undefined,purchaseDetails(committed.totals,input.customer.payment,committed.orderId,input.metaSignal?.eventId));
-      clearPending();
+      clearPending(); clearDraft();
       try {
         const purchased = new Map(input.items.map(item => [item.productId, item.quantity]));
         saveCart(storedCart().map(line => ({ id: line.id, quantity: Math.max(0, line.quantity - (purchased.get(line.id) ?? 0)) })).filter(line => line.quantity > 0));
@@ -521,6 +555,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   const addressErrors=!!(fieldErrors.emirate||fieldErrors.city||fieldErrors.address);
   // A pin set any way clears its message at once.
   const pinIssue=coordinates?undefined:fieldErrors.coordinates;
+  // The delivery areas themselves need the spot, so there is no way round it.
+  const needsPin=pinIssue===pinNeeded(locale);
   const manualVisible=manualOpen||!hasPlace||addressErrors;
   // Fields the customer is working in stay where they are: a pin dropped on the map or typing after one must not move them.
   const manualOnTop=!hasPlace||manualOpen;
@@ -560,7 +596,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   // Address fields: open under a divider until a place is chosen, then behind "Edit address details".
   const manualFields=<>
                 <div className="grid gap-5 py-3">
-                  {manualVisible?<DeliveryPinPicker value={coordinates} geolocate={false} locale={locale} disabled={working||locating||!!attempt} onChange={point=>{pinFilledEmirate.current=false;setManualOpen(true);setCoordinates(point);setMaplink(point?`https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}`:'');setReviewed(null);}} onAddress={address=>{pinFilledEmirate.current=true;setDelivery({address:address.address,emirate:address.emirate,city:address.city});setReviewed(null);}} />:null}
+                  {manualVisible?<DeliveryPinPicker value={coordinates} geolocate={false} locale={locale} disabled={working||locating||!!attempt} onChange={point=>{setDevicePin(false);pinFilledEmirate.current=false;setManualOpen(true);setCoordinates(point);setMaplink(point?`https://www.google.com/maps/search/?api=1&query=${point.latitude},${point.longitude}`:'');setReviewed(null);}} onAddress={address=>{pinFilledEmirate.current=true;setDelivery({address:address.address,emirate:address.emirate,city:address.city});setReviewed(null);}} />:null}
                   {maplink?<div className="checkout-pin-meta"><a href={maplink} target="_blank" rel="noopener noreferrer" aria-label={t(locale,'checkoutCheckPinAria')}>{t(locale,'checkoutViewPin')}</a>{!coordinates?<button type="button" onClick={()=>{setMaplink('');setCoordinates(null);say(t(locale,'checkoutPinRemoved'));setReviewed(null);}}>{t(locale,'checkoutRemovePin')}</button>:null}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">{t(locale,'checkoutOsmCredit')}</a></div>:null}
                   <div className="checkout-address-grid grid gap-5 sm:grid-cols-2"><Field><FieldLabel htmlFor={fieldIds.emirate}>{labels.emirate}</FieldLabel><NativeSelect id={fieldIds.emirate} name="emirate" value={delivery.emirate} disabled={locating} onChange={event=>editDelivery('emirate',event.target.value)} required autoComplete="address-level1" {...fieldState('emirate')}>{emirates.map(value=><option key={value} value={value}>{emirateLabel(locale,value)}</option>)}</NativeSelect>{fieldIssue('emirate')}</Field>
                     <Field><FieldLabel htmlFor={fieldIds.city}>{labels.city}</FieldLabel><Input id={fieldIds.city} name="city" value={delivery.city} disabled={locating} onChange={event=>editDelivery('city',event.target.value)} required maxLength={200} autoComplete="address-level2" list={delivery.emirate==='Ras al-Khaimah'?'checkout-rak-areas':undefined} placeholder={t(locale,'checkoutCityPlaceholder')} {...fieldState('city')}/>{delivery.emirate==='Ras al-Khaimah'?<datalist id="checkout-rak-areas">{rakDeliveryAreas.map(area=><option key={area.id} value={area.name}/>)}</datalist>:null}{fieldIssue('city')}</Field>
@@ -591,12 +627,15 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
             {!account&&!attempt?<p className="checkout-signin"><UserCircleIcon aria-hidden="true"/><span>{ar?'لديك حساب؟ استخدم تفاصيلك المحفوظة.':'Have an account? Use your saved details.'}</span><Link href="/account?checkout=1" onClick={keepForSignIn}>{ar?'تسجيل الدخول':'Sign in'}</Link></p>:null}
             <section className="checkout-form-section" aria-labelledby="delivery-details-heading"><h3 id="delivery-details-heading" className="mb-3 text-base font-semibold">{t(locale,'checkoutDeliveryAddress')}</h3>
               {savedAddresses.length&&!hasPlace?<div className="pf-saved mb-3" role="group" aria-label={t(locale,'checkoutSavedAddress')}>{savedAddresses.map(address=><button key={address.id} type="button" className="pf-saved-item" aria-pressed={selectedSaved===address.id} disabled={working||locating||!!attempt} onClick={()=>applySavedAddress(address.id)}><strong>{address.label}{address.isDefault?` · ${t(locale,'checkoutDefault')}`:''}</strong><span>{address.city}, {address.address}</span></button>)}</div>:null}
-              {hasPlace?<div className="qc-place mb-2"><MapPinIcon className="qc-place-icon" aria-hidden="true"/><div className="qc-place-text"><p className="qc-place-title"><span>{ar?'التوصيل إلى':'Delivering to'}</span> <strong>{pointLabel?labelNames[pointLabel]:delivery.city}</strong></p><p className="qc-place-address">{addressDetails?`${addressDetails} · `:''}{pointLabel?`${delivery.city} · `:''}{delivery.address}</p></div><button type="button" className="pf-link-button" disabled={working||locating||!!attempt} onClick={()=>window.dispatchEvent(new Event(openDeliveryEvent))}>{ar?'تغيير':'Change'}</button></div>
+              {hasPlace?<div className="qc-place mb-2"><MapPinIcon className="qc-place-icon" aria-hidden="true"/><div className="qc-place-text"><p className="qc-place-title"><span>{ar?'التوصيل إلى':'Delivering to'}</span> <strong>{pointLabel?labelNames[pointLabel]:delivery.city}</strong></p><p className="qc-place-address">{addressDetails?`${addressDetails} · `:''}{pointLabel?`${delivery.city} · `:''}{delivery.address}</p></div><button type="button" className="pf-link-button" disabled={working||locating||!!attempt} onClick={()=>{pinOnly.current=false;openDelivery();}}>{ar?'تغيير':'Change'}</button></div>
               :<div className="qc-choices mb-2">
-                <button data-location-action type="button" className="qc-choice" disabled={locating} onClick={locate} aria-busy={locating} aria-label={locating?t(locale,'checkoutLocating'):t(locale,'checkoutUseLocation')}>{locating?<ArrowPathIcon className="qc-choice-icon motion-safe:animate-spin" aria-hidden="true"/>:<CrosshairIcon className="qc-choice-icon" aria-hidden="true"/>}<span className="qc-choice-text"><strong>{locating?t(locale,'checkoutLocating'):t(locale,'checkoutUseLocation')}</strong><small>{ar?'يُشارك مع فريقنا ليصلك طلبك.':'Shared with our team so your order reaches you.'}</small></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true"/></button>
-                <button type="button" className="qc-choice" disabled={locating||working} onClick={()=>window.dispatchEvent(new Event(openDeliveryEvent))}><MapIcon className="qc-choice-icon" aria-hidden="true"/><span className="qc-choice-text"><strong>{ar?'اختيار على الخريطة':'Choose on map'}</strong><small>{ar?'ابحث عن منطقتك أو حرّك الدبوس.':'Search your area or move the pin.'}</small></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true"/></button></div>}
+                <button data-location-action type="button" className="qc-choice" disabled={locating} onClick={locate} aria-busy={locating} aria-label={locating?t(locale,'checkoutLocating'):t(locale,'checkoutUseLocation')}>{locating?<ArrowPathIcon className="qc-choice-icon motion-safe:animate-spin" aria-hidden="true"/>:<CrosshairIcon className="qc-choice-icon" aria-hidden="true"/>}<span className="qc-choice-text"><strong>{locating?t(locale,'checkoutLocating'):t(locale,'checkoutUseLocation')}</strong><small>{ar?'يعبّئ عنوانك، ويُشارك مع فريقنا ليصلك طلبك.':'Fills in your address. Shared with our team so your order reaches you.'}</small></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true"/></button>
+                <button type="button" className="qc-choice" disabled={locating||working} onClick={()=>{pinOnly.current=false;openDelivery();}}><MapIcon className="qc-choice-icon" aria-hidden="true"/><span className="qc-choice-text"><strong>{ar?'اختيار على الخريطة':'Choose on map'}</strong><small>{ar?'حرّك الخريطة إلى مبناك.':'Move the map to your building.'}</small></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true"/></button></div>}
+              {devicePin&&coordinates&&!attempt&&!locating?<button type="button" className="checkout-unfold" disabled={working||locating} onClick={askForPin}>{ar?'هل الدبوس على المبنى الصحيح؟ تحقق على الخريطة':'Is the pin on the right building? Check on the map'}</button>:null}
               {pinIssue?<p id="checkout-error-coordinates" role="alert" className="field-error mb-2">{pinIssue}</p>:null}
               {locationMessage?<div role="status" data-tone={locationTone} className="checkout-location-status">{locationTone==='success'?<CheckCircleIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true"/>:locationTone==='info'?(locating?<ArrowPathIcon className="mt-0.5 size-5 shrink-0 motion-safe:animate-spin" aria-hidden="true"/>:<Icon name="pin"/>):<ExclamationTriangleIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true"/>}<span className="min-w-0">{locationMessage}{locationTone==='error'?<span className="mt-1 block text-xs">{ar?'حدّد موقعك على الخريطة بدلاً من ذلك.':'Choose your location on the map instead.'}</span>:null}{locationGuidance?<ol className="m-0 mt-2 grid list-decimal gap-1 ps-5 text-[13px] leading-5">{locationGuidance.steps.map(step=><li key={step}>{step}</li>)}</ol>:null}</span></div>:null}
+              {!coordinates&&!attempt&&pinHelp?<p role="status" className="mb-2 text-sm leading-6">{ar?'لا بأس. اكتب عنوانك كاملاً، وسنؤكد الموقع معك عبر واتساب أو الهاتف قبل التوصيل.':'No problem. Type your full address and we’ll confirm the spot with you on WhatsApp or by phone before delivery.'}</p>
+                :!coordinates&&!attempt&&!needsPin&&(pinIssue||locationTone==='error'&&locationMessage)?<button type="button" className="checkout-unfold" disabled={working||locating} onClick={()=>{setPinHelp(true);setFieldErrors(previous=>{const next={...previous};delete next.coordinates;return next;});}}>{ar?'لا أستطيع تحديد موقعي':'I can’t set my location'}</button>:null}
               <input type="hidden" name="maplink" value={maplink}/>
               {manualOnTop?<div className="checkout-manual mb-5">{!hasPlace?<p className="checkout-or" aria-hidden="true"><span />{ar?'ثم أضف عنوانك':'and add your address'}<span /></p>:null}{manualFields}</div>:null}
               {detailsFolded?<button type="button" className="checkout-unfold" disabled={working||!!attempt} onClick={()=>{setDetailsOpen(true);requestAnimationFrame(()=>document.getElementById('checkout-form-field-8')?.focus());}}>{ar?'تعديل المبنى أو الشقة أو الملاحظة':'Edit building, flat or note'}</button>:null}

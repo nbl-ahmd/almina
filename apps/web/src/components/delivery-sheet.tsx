@@ -9,7 +9,7 @@ import { t, emirateLabel, type Locale } from '../lib/i18n';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import dynamic from 'next/dynamic';
 import { deliveryEmirates, reverseLocationDtoSchema, deliveryCoverageDtoSchema, type ReverseLocation, type DeliveryCoverage } from '@almina/contracts';
-import { areaEvent, savedArea, saveArea, savedPoint, savePoint, clearPoint, skipLocationPrompt, type DeliveryArea, type SavedPoint } from '../lib/location/browser';
+import { areaEvent, savedArea, saveArea, savedPoint, savePoint, clearPoint, skipLocationPrompt, type DeliveryArea, type SavedPoint, type OpenDelivery } from '../lib/location/browser';
 import { approximateMeters, browserEnvironment, guidanceFor, requestPosition, type Guidance } from '../lib/location/access';
 import type { MapSettle, MapTarget } from './location-pin-map';
 import { Icon } from './storefront-icon';
@@ -25,6 +25,7 @@ const copy = (ar: boolean) => ({
   lede: ar ? 'نعرض لك خيارات التوصيل المتاحة في منطقتك.' : 'We show the delivery options available where you are.',
   saved: ar ? 'موقع التوصيل الحالي' : 'Current delivery location',
   browse: ar ? 'التصفح أولاً' : 'Browse first',
+  pinOnlyTitle: ar ? 'هل الدبوس على المبنى الصحيح؟' : 'Is the pin on the right building?',
   confirmTitle: ar ? 'تأكيد موقع التوصيل' : 'Confirm delivery location',
   back: ar ? 'رجوع' : 'Back',
   confirm: ar ? 'تأكيد الموقع' : 'Confirm location',
@@ -73,7 +74,7 @@ function bookFrom(raw: unknown): BookAddress[] {
 }
 type Lookup = { state: 'idle' | 'zoom' | 'loading' | 'ok' | 'outside' | 'busy' | 'failed'; result?: ReverseLocation };
 /** Loaded on demand by DeliveryLocation; each new `openSignal` opens the sheet. */
-export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: Locale; openSignal: number }) {
+export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }: { locale?: Locale; openSignal: number; wanted?: OpenDelivery }) {
   const ar = locale === 'ar', c = copy(ar);
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef(0);
@@ -99,7 +100,13 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
   function open() {
     const current=++addressRequest.current;setBook([]);
     const saved = savedArea(); setEmirate(saved?.emirate ?? 'Ras al-Khaimah'); setCity(saved?.city ?? '');
-    setMessage(''); setGuidance(null); setView('choose'); setLookup({ state: 'idle' }); setDraft({ label: 'Home', building: '', flat: '', note: '' }); setPending(null); dialog.current?.showModal();
+    setMessage(''); setGuidance(null); setView('choose'); setLookup({ state: 'idle' }); setDraft({ label: 'Home', building: '', flat: '', note: '' }); setPending(null);
+    if (wanted.pinOnly) {
+      // Straight to the map: the spot checkout already holds, else the saved one, else the city.
+      const spot = wanted.start ?? savedPoint();
+      setApproximate(false); setStart(spot ? { latitude: spot.latitude, longitude: spot.longitude, zoom: 17 } : defaultView); setCenter(null); setLookup({ state: spot ? 'loading' : 'zoom' }); setView('map');
+    }
+    dialog.current?.showModal();
     void customerRead('/api/customer/addresses').then(async response => { const rows=response.ok?bookFrom(await response.json()):[];if(current===addressRequest.current&&dialog.current?.open)setBook(rows); }).catch(() => {if(current===addressRequest.current)setBook([]);});
   }
   useEffect(() => {
@@ -110,7 +117,8 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
   }, []);
   useEffect(()=>{const changed=()=>{addressRequest.current++;setBook([]);};window.addEventListener(customerSessionEvent,changed);return()=>window.removeEventListener(customerSessionEvent,changed);},[]);
   // Each new signal from the header chip (or the first-visit prompt) opens the sheet once.
-  useEffect(() => { if (openSignal > 0) queueMicrotask(open); }, [openSignal]);
+  // `wanted` arrives with the signal, so the signal alone decides when to open.
+  useEffect(() => { if (openSignal > 0) queueMicrotask(open); }, [openSignal]); // eslint-disable-line react-hooks/exhaustive-deps
   // Address lookup for whatever sits under the pin, once the map has been still for a moment (the lookup service allows one request a second).
   useEffect(() => {
     if (view !== 'map' || !center) return;
@@ -177,7 +185,9 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
   }
   function confirm() {
     if (!center || lookup.state !== 'ok' || !lookup.result) return;
-    setPending({ latitude: center.latitude, longitude: center.longitude, address: lookup.result.address, emirate: lookup.result.emirate, city: lookup.result.city });
+    const spot = { latitude: center.latitude, longitude: center.longitude, address: lookup.result.address, emirate: lookup.result.emirate, city: lookup.result.city };
+    if (wanted.pinOnly) { try { savePoint(spot); close(); } catch { setMessage(t(locale, 'areaSaveError')); } return; }
+    setPending(spot);
     setView('details');
   }
   function saveDetails(withDetails: boolean) {
@@ -216,7 +226,7 @@ export default function DeliverySheet({ locale = 'en', openSignal }: { locale?: 
       </div> : view === 'map' ? <>
         <div className="flex items-center gap-2 border-b bg-white px-2 py-2 ps-1">
           <Button variant="ghost" size="icon" shape="pill" type="button" onClick={() => { setView('choose'); setGuidance(null); }} aria-label={c.back}><ArrowLeftIcon className="size-5 rtl:rotate-180" aria-hidden="true" /></Button>
-          <h2 id="delivery-area-heading" className="m-0 min-w-0 flex-1 truncate text-base font-semibold">{c.confirmTitle}</h2>
+          <h2 id="delivery-area-heading" className="m-0 min-w-0 flex-1 truncate text-base font-semibold">{wanted.pinOnly ? c.pinOnlyTitle : c.confirmTitle}</h2>
           <Button variant="ghost" size="icon" shape="pill" type="button" onClick={close} aria-label={t(locale,'areaClose')}><Icon name="close" /></Button>
         </div>
         <div className="relative min-h-0 flex-1">
