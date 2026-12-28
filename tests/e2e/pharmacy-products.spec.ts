@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
 import { test, expect, reset, login, streamSettled, adminOrigin, commerceOrigin, productId, customer } from './fixtures';
 
 const headers = { origin: adminOrigin, 'x-csrf-protection': '1' };
@@ -61,8 +62,16 @@ test('a pharmacy finds a product, turns it off for every customer and turns it b
   expect((await page.request.get(`${adminOrigin}/api/admin/products/catalogue`)).status()).toBe(403);
 });
 
-test('an administrator sees which pharmacy turned a product off, and the pharmacy is told when it is no longer theirs', async ({ page, browser }) => {
+test('an administrator sees which pharmacy turned a product off, and the pharmacy is told when it is no longer theirs', async ({ page, browser, request }) => {
   test.setTimeout(120000);
+  // Stands in for Cloudinary, as in admin-workflows.spec.ts.
+  await page.route('https://api.cloudinary.com/**', async route => {
+    const publicId = /name="public_id"\r\n\r\n([^\r]+)/.exec(route.request().postData() ?? '')?.[1] ?? '';
+    await request.post(`${commerceOrigin}/__fixture/media-asset?publicId=${encodeURIComponent(publicId)}`);
+    await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '{}' });
+  });
+  const sharp = createRequire(`${process.cwd()}/package.json`)('./backend/node_modules/sharp');
+  const art: Buffer = await sharp({ create: { width: 24, height: 24, channels: 3, background: '#c0262f' } }).png().toBuffer();
   await login(page);
   expect((await page.request.post(adminOrigin + '/api/admin/auth/branches', { headers, data: { revision: 0, branch: { id: randomUUID(), name: 'Synthetic Pharmacy', enabled: false, areaIds: [] }, login: { username: 'synthetic-pharmacy', password: 'synthetic-test-password' } } })).ok()).toBeTruthy();
   const context = await browser.newContext(), pharmacy = await context.newPage();
@@ -72,6 +81,11 @@ test('an administrator sees which pharmacy turned a product off, and the pharmac
   await page.goto(adminOrigin + '/admin/products'); await streamSettled(page);
   await expect(page.getByRole('table', { name: 'Product inventory' })).toContainText('Turned off by Synthetic Pharmacy');
   await page.setViewportSize({ width: 1440, height: 900 }); await page.screenshot({ path: '.verification-results/pharmacy-products-admin-1440.png', fullPage: true });
+  // Adding a photo with "go live" on does not sell again what a pharmacy turned off.
+  await page.getByRole('switch', { name: 'Go live after adding a photo' }).click();
+  await page.getByLabel('Photos for Synthetic care product', { exact: true }).setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: art });
+  await expect(page.getByText('stays off: turned off by Synthetic Pharmacy', { exact: false })).toBeVisible();
+  await expect(page.getByRole('switch', { name: 'Publish Synthetic care product' })).not.toBeChecked();
   expect((await page.request.post(adminOrigin + '/api/admin/products/visibility', { headers, data: { ids: [productId], live: false } })).ok()).toBeTruthy();
   await pharmacy.getByRole('switch', { name: 'Turn on Synthetic care product' }).click();
   await expect(pharmacy.getByText('An administrator now controls this product.', { exact: false })).toBeVisible();
