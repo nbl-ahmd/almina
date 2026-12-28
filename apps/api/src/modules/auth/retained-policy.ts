@@ -6,6 +6,8 @@ export const routePolicies = [
   ['GET', '/api/products/needs-action', 'admin'],
   // Listed before '/api/products/:id' so these names are never read as an identifier.
   ['GET', '/api/products/catalogue', 'staff'], ['GET', '/api/products/queue', 'admin'], ['POST', '/api/products/visibility', 'admin'], ['POST', '/api/products/type', 'admin'],
+  // Pharmacy logins only: the service refuses every other account.
+  ['GET', '/api/products/pharmacy/list', 'staff'], ['POST', '/api/products/pharmacy/availability', 'staff'],
   ['GET', '/api/products/quality', 'admin'], ['GET', '/api/products/enrichment', 'admin'], ['GET', '/api/products/enrichment/export', 'admin'],
   ['POST', '/api/products/enrichment/preview', 'admin'], ['POST', '/api/products/enrichment/apply', 'admin'], ['POST', '/api/products/gtin-from-barcode', 'admin'],
   ['GET', '/api/operations', 'admin'],
@@ -30,7 +32,7 @@ export const routePolicies = [
   ['POST', '/api/products', 'admin'], ['GET', '/api/products', 'public'], ['GET', '/api/products/search', 'public'],
   ['GET', '/api/products/images/:filename', 'public'], ['GET', '/api/products/category/:categoryId', 'public'],
   ['GET', '/api/products/details/:productId', 'public'], ['GET', '/api/products/:id', 'public'],
-  ['DELETE', '/api/products/:id', 'admin'], ['PUT', '/api/products/publish/:productId', 'admin'], ['PUT', '/api/products/:id', 'admin'],
+  ['DELETE', '/api/products/:id', 'admin'], ['PUT', '/api/products/publish/:productId', 'admin'], ['PUT', '/api/products/live/:productId', 'admin'], ['PUT', '/api/products/:id', 'admin'],
   ['POST', '/api/category', 'admin'], ['GET', '/api/category', 'public'],
   ['GET', '/api/category/images/:filename', 'public'], ['GET', '/api/category/:id', 'public'],
   ['PUT', '/api/category/disable/:id', 'admin'], ['PUT', '/api/category/:id', 'admin'], ['DELETE', '/api/category/:id', 'admin'],

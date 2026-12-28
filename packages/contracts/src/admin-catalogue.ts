@@ -54,6 +54,8 @@ export const catalogueItemSchema = z.object({
   /** How many extra places the product is listed in besides its main category. Sent only to a website that asks with the
    *  `x-catalog-places` header, and optional so the website and the API can deploy in either order. */
   extraPlaces: count.optional(),
+  /** Which pharmacy took the product off sale. Sent only to a website that asks with the `x-catalog-pharmacy` header. */
+  pharmacyOff: z.object({ by: z.string(), at: z.iso.datetime() }).strict().optional(),
   vat: z.object({ applies: z.boolean(), amountMinor: count.nullable(), included: z.boolean() }).strict().optional(),
 }).strict();
 export type CatalogueItem = z.infer<typeof catalogueItemSchema>;
@@ -72,6 +74,10 @@ export const catalogueQueueSchema = z.object({
 export type CatalogueQueue = z.infer<typeof catalogueQueueSchema>;
 
 export const catalogueVisibilityLimit = 50;
+/** The state an administrator chose for one product, never "flip": a list can be out of date, and a request can be repeated. */
+export const productLiveSchema = z.object({ live: z.boolean() }).strict();
+export const productLiveResultSchema = z.object({ id: objectId, live: z.boolean(), changed: z.boolean() }).strict();
+export type ProductLiveResult = z.infer<typeof productLiveResultSchema>;
 export const catalogueVisibilitySchema = z.object({
   ids: z.array(objectId).min(1).max(catalogueVisibilityLimit).refine(ids => new Set(ids).size === ids.length),
   live: z.boolean(),

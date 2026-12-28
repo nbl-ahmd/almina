@@ -29,6 +29,7 @@ export * from './modules/operations/snapshot.js';
 export * from './modules/catalog/compatibility-reads.js';
 export * from './modules/catalog/needs-action.js';
 export * from './modules/catalog/admin-catalogue.js';
+export { pharmacyProducts, setPharmacyAvailability } from './modules/catalog/pharmacy.js';
 export * from './modules/catalog/quality.js';
 export * from './modules/catalog/enrichment-import.js';
 export * from './modules/auth/administration.js';

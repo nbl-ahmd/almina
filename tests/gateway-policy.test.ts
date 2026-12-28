@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isProductFamilyConflict, catalogMutationTags, readAdminBody, GatewayBodyTooLarge } from '../apps/web/src/lib/admin/gateway-policy';
+import { isProductFamilyConflict, catalogMutationTags, liveSwitchFallback, readAdminBody, GatewayBodyTooLarge } from '../apps/web/src/lib/admin/gateway-policy';
 import { adminBodyLimit } from '../apps/web/src/lib/admin/upload-limits';
 import { orderLinePresentation } from '../apps/web/src/lib/admin/order-lines';
 import { projectAdminResponse } from '../apps/web/src/lib/admin/policy';
@@ -24,7 +24,7 @@ test('only reviewed successful mutation destinations affect presentation cache t
     assert.deepEqual(catalogMutationTags('POST', path), ['catalog:categories', 'catalog:products']);
   }
   assert.deepEqual(catalogMutationTags('DELETE', `banners/${id}`), ['catalog:banners']);
-  for (const path of ['products', `products/${id}`, `products/publish/${id}`]) assert.deepEqual(catalogMutationTags('PUT', path), ['catalog:products']);
+  for (const path of ['products', `products/${id}`, `products/publish/${id}`, `products/live/${id}`]) assert.deepEqual(catalogMutationTags('PUT', path), ['catalog:products']);
   for (const path of ['orders', 'auth/login', 'products/../orders', 'category/../orders', 'banners/invalid']) assert.deepEqual(catalogMutationTags('PUT', path), []);
   assert.deepEqual(catalogMutationTags('GET', 'category'), []);
 });
@@ -107,4 +107,22 @@ test('staff screens receive the separate WhatsApp number of an order', () => {
     const projected = [projectAdminResponse(path, body)].flat()[0] as { customer: unknown };
     assert.deepEqual(projected.customer, customer);
   }
+});
+
+test('before the API knows the chosen-state switch, the website uses the request that sets a state and never the one that flips', async () => {
+  const id = 'a'.repeat(24), sent: { path: string; method: unknown; body: unknown }[] = [];
+  const api = (results: object[], status = 200) => async (path: string, init: RequestInit) => { sent.push({ path, method: init.method, body: JSON.parse(String(init.body)) }); return Response.json({ results }, { status }); };
+  const ask = async (send: ReturnType<typeof api>, live: unknown, method = 'PUT', path = `products/live/${id}`) => {
+    const answer = await liveSwitchFallback(send, method, path, Buffer.from(JSON.stringify({ live }))); return answer && [answer.status, await answer.json()];
+  };
+  assert.deepEqual(await ask(api([{ id, ok: true, changed: true }]), false), [200, { id, live: false, changed: true }]);
+  assert.deepEqual(await ask(api([{ id, ok: true, changed: false }]), true), [200, { id, live: true, changed: false }]);
+  assert.deepEqual(sent, [false, true].map(live => ({ path: 'products/visibility', method: 'POST', body: { ids: [id], live } })));
+  assert.deepEqual(await ask(api([{ id, ok: false, changed: false, reason: 'Needs a complete name.' }]), true), [409, { code: 'CATALOG_REVIEW_REQUIRED' }]);
+  assert.equal((await ask(api([{ id, ok: false, changed: false, reason: 'Product not found.' }]), true))?.[0], 404);
+  assert.equal((await ask(api([], 503), false))?.[0], 503);
+  sent.length = 0;
+  assert.equal((await ask(api([]), 'false'))?.[0], 400);
+  assert.equal(await ask(api([]), false, 'PUT', `products/publish/${id}`), null); assert.equal(await ask(api([]), false, 'POST'), null);
+  assert.deepEqual(sent, []);
 });

@@ -6,9 +6,9 @@
 |---|---|---|---|
 | Owner or administrator | `admin` | See how the shop is doing and what needs attention, manage catalogue, delivery, coupons, content, staff | Desktop, sometimes phone |
 | Pharmacist or catalogue reviewer | legacy staff (`user`) | Review draft products, check classification and images, view stock | Desktop |
-| Branch receiving team | branch store account | Receive, confirm and pack assigned orders, hear new-order alerts | Shared tablet or counter PC, kept open all day |
+| Branch receiving team | branch store account | Receive, confirm and pack assigned orders, hear new-order alerts, check stock and turn products off or back on | Shared tablet or counter PC, kept open all day |
 
-Branch accounts see Orders and Notifications only. Layout and copy must never imply other sections exist for them.
+Branch accounts see Orders, Products (stock and an on/off switch, no prices or editing) and Notifications only. Layout and copy must never imply other sections exist for them.
 
 ## Questions the console must answer fast
 

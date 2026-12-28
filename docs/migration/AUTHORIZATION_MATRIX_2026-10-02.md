@@ -23,6 +23,8 @@ Inventory of all application HTTP handlers, Next actions, media mounts and realt
 | DELETE | `/api/auth/users/:id` | Admin |
 | POST | `/api/products` | Admin |
 | GET | `/api/products` | Public; state changes require Origin/CSRF header |
+| GET | `/api/products/pharmacy/list` | Pharmacy (branch) login only; checked again in the service |
+| POST | `/api/products/pharmacy/availability` | Pharmacy (branch) login only; checked again in the service |
 | GET | `/api/products/search` | Public; state changes require Origin/CSRF header |
 | GET | `/api/products/images/:filename` | Public; state changes require Origin/CSRF header |
 | GET | `/api/products/category/:categoryId` | Public; state changes require Origin/CSRF header |
@@ -30,6 +32,7 @@ Inventory of all application HTTP handlers, Next actions, media mounts and realt
 | GET | `/api/products/:id` | Public; state changes require Origin/CSRF header |
 | DELETE | `/api/products/:id` | Admin |
 | PUT | `/api/products/publish/:productId` | Admin |
+| PUT | `/api/products/live/:productId` | Admin |
 | PUT | `/api/products/:id` | Admin |
 | POST | `/api/category` | Admin |
 | GET | `/api/category` | Public; state changes require Origin/CSRF header |

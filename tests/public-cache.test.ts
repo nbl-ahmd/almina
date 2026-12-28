@@ -79,7 +79,7 @@ test('the session hint cookie is readable by scripts but never the credential', 
 const cachedPageTags: string[] = [catalogContentTags.categories, catalogContentTags.products, catalogContentTags.growth];
 test('every staff change that can alter a cached page purges a tag those pages carry', () => {
   const changes: [string, string][] = [
-    ['PUT', 'products/' + 'a'.repeat(24)], ['POST', 'products/visibility'], ['POST', 'products/publish/' + 'a'.repeat(24)], ['POST', 'batch'],
+    ['PUT', 'products/' + 'a'.repeat(24)], ['POST', 'products/visibility'], ['POST', 'products/publish/' + 'a'.repeat(24)], ['PUT', 'products/live/' + 'a'.repeat(24)], ['POST', 'batch'],
     ['PUT', 'category/' + 'a'.repeat(24)], ['POST', 'category/disable/' + 'a'.repeat(24)], ['POST', 'taxonomy/anything'], ['POST', 'media/artwork/commit'],
     ['POST', 'orders/cancel/' + 'a'.repeat(24)], ['PUT', 'orders/edit/' + 'a'.repeat(24)], ['POST', 'catalog-import/commit'],
   ];

@@ -109,8 +109,9 @@ export async function retainedProductDetail(db: Db, identifier: { id: string } |
   const filter = 'id' in identifier ? { _id: new ObjectId(validate(mongo, identifier.id)) }
     : { product_id: validate(productBusinessIdSchema, identifier.productId) };
   const products = await db.collection('products').aggregate([{ $match: { ...filter, archivedAt: { $exists: false }, ...(staff ? {} : published) } },
+    // Whether a pharmacy keeps it off sale, so the editor never offers to publish it by itself.
     // Staff always get the list (empty when none): the admin editor reads it to know the API supports extra places.
-    ...categoryJoin(staff), { $limit: 1 }, { $project: staff ? { ...compatibilityProductProjection, placements: { $ifNull: ['$placements', []] } } : compatibilityProductProjection }], options).toArray();
+    ...categoryJoin(staff), { $limit: 1 }, { $project: staff ? { ...compatibilityProductProjection, placements: { $ifNull: ['$placements', []] }, turnedOffByPharmacy: { $eq: [{ $type: '$pharmacyOff' }, 'object'] } } : compatibilityProductProjection }], options).toArray();
   const product = products[0]; if (!product) throw new HttpError(404, 'NOT_FOUND');
   if ('id' in identifier) return { ...product, category: product.category?._id ?? null };
   // Recommendations are merchandising only: reviewed general-sale products in the same category.
