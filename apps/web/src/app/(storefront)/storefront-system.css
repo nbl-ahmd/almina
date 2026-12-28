@@ -1378,7 +1378,19 @@ html:has(.storefront-shell) { scroll-padding-block-start: 84px; }
   /* One question at a time: wait while the delivery sheet or any other dialog is open. */
   :scope:has(dialog[open], [role="dialog"][data-state="open"]) .consent-banner { display: none; }
 }
-@media (max-width: 899px) { @scope (.storefront-shell) { :scope:has(.purchase-dock-controls.is-docked, .cart-mobile-bar) .consent-banner { display: none; } } }
+@media (max-width: 899px) { @scope (.storefront-shell) {
+  /* One slim row while it asks, so a product's price and Add button stay in view. Both answers keep the same size and weight. */
+  .consent-banner[data-asking="true"] { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding-block: 7px; }
+  .consent-banner[data-asking="true"] :is(.consent-banner-text, .consent-full) { display: none; }
+  .consent-banner[data-asking="true"] .consent-banner-actions { position: static; margin: 0; padding: 0; gap: 6px; }
+  .consent-banner[data-asking="true"] .consent-banner-actions button { box-sizing: border-box; block-size: 44px; padding: 0 12px; font-size: var(--qc-fs-13); }
+  .consent-banner-brief { line-height: 1.35 !important; }
+  .consent-banner-brief button { position: relative; min-block-size: 0; padding: 0; border: 0; color: var(--qc-ink); background: transparent; font-size: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .consent-banner-brief button::after { content: ""; position: absolute; inset: -12px -8px; }
+  :scope:has(.purchase-dock-controls.is-docked, .cart-mobile-bar) .consent-banner { display: none; }
+} }
+@media (max-width: 899px) and (max-height: 720px) { @scope (.storefront-shell) { .gallery-stage { block-size: clamp(176px, 27svh, 340px); } } }
+@media (min-width: 900px) { @scope (.storefront-shell) { .consent-banner :is(.consent-banner-brief, .consent-brief) { display: none; } } }
 @media (min-width: 900px) { @scope (.storefront-shell) {
   /* Bottom left in both directions: the WhatsApp button keeps the bottom right. */
   .consent-banner, :scope:has(.qc-cart-bar) .consent-banner { inset-inline: auto; left: 24px; right: auto; inset-block-end: 24px; inline-size: min(440px, calc(100vw - 48px)); border: 1px solid var(--qc-line-strong); border-radius: var(--qc-r-lg); padding: 16px; }

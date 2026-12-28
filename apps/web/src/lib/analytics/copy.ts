@@ -25,6 +25,11 @@ export function consentCopy(locale: Locale, cookieless: boolean, searchReports =
       'ملفات تعريف الارتباط الأساسية تُبقي المتجر يعمل. وبموافقتك نستخدم أيضاً التحليلات ونقيس أداء إعلاناتنا.')
       : t('Essential cookies keep the shop running. If you agree, we also use analytics to improve it.',
         'ملفات تعريف الارتباط الأساسية تُبقي المتجر يعمل. وبموافقتك نستخدم أيضاً التحليلات لتحسينه.'),
+    /** The one-row version on phones, where the full sentence hid the price and the Add button. The rest is one tap away, under Details. */
+    brief: ads ? t('OK to use analytics and ad cookies?', 'هل تسمح بقياس الزيارات والإعلانات؟') : t('OK to use analytics cookies?', 'هل تسمح بقياس الزيارات؟'),
+    details: t('Details', 'التفاصيل'),
+    acceptBrief: t('Accept', 'قبول'),
+    rejectBrief: t('Reject', 'رفض'),
     ads: ads ? t('The same permission lets Meta (Facebook and Instagram) show our ads to people likely to shop with us and count the sales they bring. Meta never receives medicines, search words or contact details.',
       'ويتيح الإذن نفسه لشركة Meta (فيسبوك وإنستغرام) عرض إعلاناتنا لمن يُحتمل أن يتسوقوا لدينا وإحصاء المبيعات الناتجة عنها. لا تتلقى Meta الأدوية أو كلمات البحث أو بيانات الاتصال إطلاقاً.') : '',
     body: [t('We use essential cookies to make Al Mina Pharmacy work properly. With your permission, we also use analytics to understand how visitors use our website and improve your shopping experience.',
