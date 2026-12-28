@@ -624,3 +624,41 @@ for (const lang of ['en', 'ar']) test(`delivery reads as free and instructions r
   await page.locator('.checkout-mobile-action button').click();
   expect((await submitted).postDataJSON().customer.note).toBe('Do not ring the bell | Blue gate');
 });
+
+/** What a tab opened before an update meets: files it has not fetched yet are gone. */
+const dropNewFiles = (page: Parameters<typeof nextCheckoutPage>[0]) => page.route(/\/_next\/static\/.*\.(js|css)/, route => route.fulfill({ status: 404, body: 'gone' }));
+
+test('a map that cannot be downloaded never takes the page down, and a refresh keeps the typed details', async ({ page }) => {
+  await unpinned(page);
+  const typed = await page.locator('input[name="address"]').inputValue();
+  await dropNewFiles(page);
+  await review(page);
+  const failure = page.getByRole('dialog', { name: 'The map couldn’t load' });
+  await expect(failure).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Unable to load this page' })).toHaveCount(0);
+  await page.unrouteAll();
+  await failure.getByRole('button', { name: 'Refresh page', exact: true }).click();
+  await expect(page.locator('input[name="address"]')).toHaveValue(typed);
+  await review(page);
+  await expect(pinMap(page)).toBeVisible();
+});
+
+test('the delivery sheet stays usable when only the map file is missing', async ({ page }) => {
+  await page.goto(origin + '/');
+  await page.getByRole('button', { name: /^Deliver to/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Where are we delivering?' });
+  await expect(sheet).toBeVisible();
+  await dropNewFiles(page);
+  await sheet.getByRole('button', { name: 'Choose on map', exact: true }).click();
+  await expect(page.getByText('The map couldn’t load')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Unable to load this page' })).toHaveCount(0);
+});
+
+test('a file dropped once by a weak connection is fetched again', async ({ page }) => {
+  await unpinned(page);
+  const dropped = new Set<string>();
+  await page.route(/\/_next\/static\/.*\.js/, route => { const url = route.request().url(); if (dropped.has(url)) return route.fallback(); dropped.add(url); return route.abort(); });
+  await review(page);
+  await expect(pinMap(page).getByRole('application')).toBeVisible();
+  expect(dropped.size).toBeGreaterThan(0);
+});

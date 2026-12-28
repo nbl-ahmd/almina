@@ -17,3 +17,7 @@ What UAE sites do (seen 28 Dec 2026): myAster asks for the location on arrival, 
 - Zoom buttons show with a mouse only; phones pinch or double-tap. The OpenStreetMap credit stays visible above the panel.
 - Until the shopper has chosen a spot, the panel says how to choose one and never shows the address of the default spot.
 - No search box yet: it needs a provider that allows it (see `GOOGLE_MAPS_PLAN_2026-12-28.md`).
+
+## Parts loaded on demand (29 Dec 2026)
+
+A tab opened before an update, or a weak connection, can fail to download the map's file. That error used to replace the whole page with "Unable to load this page". Parts loaded on demand now go through `loadPart`: one retry, then a small message with a refresh button in that part only. Checkout saves complete typed details before that refresh.

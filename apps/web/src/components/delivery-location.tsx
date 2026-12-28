@@ -1,13 +1,16 @@
 'use client';
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
+import { loadPart } from '../lib/load-part';
+import { DeliverySheetFailure } from './load-failure';
+import type { DeliverySheetProps } from './delivery-sheet';
 import { t, emirateLabel, type Locale } from '../lib/i18n';
 import { areaEvent, openDeliveryEvent as openEvent, savedArea, deliveryPromptAllowed, locationPromptSkipped, type DeliveryArea, type OpenDelivery } from '../lib/location/browser';
 import { Icon } from './storefront-icon';
 import { ChevronDownIcon } from './storefront-icons';
 // The sheet (map, address forms, response validation) is fetched only when a customer opens it or the first-visit prompt is due,
 // so the header chip on every page stays light.
-const DeliverySheet = dynamic(() => import('./delivery-sheet'), { ssr: false });
+const DeliverySheet = dynamic(loadPart<{ default: ComponentType<DeliverySheetProps> }>(() => import('./delivery-sheet'), { default: DeliverySheetFailure }), { ssr: false });
 const promptKey = 'almina.delivery-prompt.v1';
 export function DeliveryAreaPrompt({ locale = 'en' }: { locale?: Locale }) {
   const [show, setShow] = useState(false);
