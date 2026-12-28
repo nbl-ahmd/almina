@@ -289,14 +289,15 @@ for (const width of [360, 412, 1280]) test(`the choice bar fits at ${width}px wi
   const box = (await banner.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(0);
   // One short question, not a page of text, and refusing is exactly as easy as accepting.
-  // On the narrowest phones the sentence takes a third line. ad-landing.spec.ts relies on the 412px figure.
-  expect(box.height).toBeLessThanOrEqual(width < 400 ? 170 : 150);
+  // Phones get one slim row: anything taller hid the price and the Add button from people arriving from an advert.
+  expect(box.height).toBeLessThanOrEqual(width < 900 ? 64 : 150);
   // Read together: the banner may still be rising into place.
   const [accept, reject] = await banner.getByRole('button', { name: /^(Accept all|Reject optional)$/ }).evaluateAll(buttons => buttons.map(button => {
     const { width: w, height: h, y } = button.getBoundingClientRect(); return { w: Math.round(w), h: Math.round(h), y: Math.round(y) };
   }));
   expect(accept).toBeTruthy();
   expect(accept).toEqual(reject);
+  if (width < 900) expect(accept!.h).toBeGreaterThanOrEqual(44);
   const basket = page.locator('.qc-cart-bar');
   // It rests low: just above the basket bar on phones, near the bottom edge on wider screens.
   const clearance = async () => {
@@ -306,7 +307,8 @@ for (const width of [360, 412, 1280]) test(`the choice bar fits at ${width}px wi
   await expect.poll(clearance).toBeGreaterThanOrEqual(0);
   await expect.poll(clearance).toBeLessThanOrEqual(26);
   await page.screenshot({ path: `.verification-results/analytics-banner-${width}.png` });
-  await banner.getByRole('button', { name: 'Customize', exact: true }).click();
+  await banner.getByRole('button', { name: width < 900 ? 'Details' : 'Customize', exact: true }).click();
+  await expect(banner).toContainText('Always active'); await expect(banner.getByRole('link', { name: 'Privacy Policy' })).toBeVisible();
   expect((await banner.boundingBox())!.y).toBeGreaterThanOrEqual(0);
   await expect.poll(clearance).toBeGreaterThanOrEqual(0);
   await page.screenshot({ path: `.verification-results/analytics-banner-custom-${width}.png` });
@@ -330,6 +332,18 @@ test('the choice is offered in Arabic, right to left', async ({ page }) => {
   }).toBeLessThanOrEqual(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
   await page.screenshot({ path: '.verification-results/analytics-banner-ar.png' });
+});
+
+for (const lang of ['en', 'ar']) for (const [width, height] of [[360, 640], [360, 680], [390, 664], [412, 760]] as const) test(`at ${width}x${height} in ${lang} the cookie question leaves the price and the Add button in view`, async ({ page }) => {
+  await provider(page);
+  const pages = await products(page);
+  await page.setViewportSize({ width, height });
+  await page.context().addCookies([{ name: 'almina_lang', value: lang, url: origin }]);
+  await page.goto(pages.general);
+  const banner = page.locator('.consent-banner');
+  await expect(banner).toBeVisible();
+  const controls = page.locator('.purchase-dock-controls');
+  await expect.poll(async () => { const top = (await banner.boundingBox())!.y, buy = (await controls.boundingBox())!; return top - (buy.y + buy.height); }).toBeGreaterThanOrEqual(0);
 });
 
 test.describe('a brand new phone visitor', () => {
