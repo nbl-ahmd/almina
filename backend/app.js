@@ -86,7 +86,7 @@ function createLegacyApp(options) {
   app.use((error, req, res, _next) => {
     if (typeof error?.name === 'string' && error.name.startsWith('Mongo')) app.locals.operationsMetrics.databaseError();
     if (res.headersSent) return res.destroy();
-    const proposedStatus = (typeof error.code === 'string' && error.code.startsWith('LIMIT_')) ? 413 : error.statusCode ?? error.status;
+    const proposedStatus = (typeof error.code === 'string' && error.code.startsWith('LIMIT_')) ? 413 : error.statusCode ?? error.status ?? (domain.databaseBusy(error) ? 503 : undefined);
     const status = proposedStatus >= 400 && proposedStatus < 600 ? proposedStatus : 500;
     if (status >= 500) void options.errorReports?.error(error, { route: req.path, method: req.method, status });
     if (status === 429) res.set('Retry-After', '900');

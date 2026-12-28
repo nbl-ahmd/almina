@@ -2,6 +2,8 @@ import { defaultHomeLayout, homeLayoutAdminSchema, homeLayoutSaveSchema, homeLay
 import type { Db } from 'mongodb';
 import { HttpError } from '../../errors.js';
 import { retailAudienceFilter } from '../catalog/audience.js';
+import { visibleCategoryIds } from '../catalog/visible-categories.js';
+import { keptRead } from '../operations/kept-read.js';
 
 /** One row per language: `sections` is the draft the editor works on, `live` is the published copy customers see (null = built-in
  *  homepage). Rows saved before the two were separated have no `live` field; their `published` flag says whether `sections` is live. */
@@ -69,13 +71,15 @@ export async function catalogueBrandNames(db: Db) {
 
 /** Brand names shoppers can actually see: published retail products in an active category. Safe to expose publicly. */
 export async function publicBrandNames(db: Db) {
+  const visible = await visibleCategoryIds(db);
   const rows = await db.collection('products').aggregate<{ _id: string }>([
-    { $match: { $and: [retailAudienceFilter, { disabled: { $ne: true }, published: { $ne: false }, active: { $ne: false }, archivedAt: { $exists: false } }] } },
-    { $project: { category: 1, name: { $trim: { input: { $convert: { input: { $cond: [{ $gt: [{ $ifNull: ['$brand', ''] }, ''] }, '$brand', { $ifNull: ['$familyBrand', ''] }] }, to: 'string', onError: '', onNull: '' } } } } } },
+    { $match: { $and: [retailAudienceFilter, { category: { $in: visible }, disabled: { $ne: true }, published: { $ne: false }, active: { $ne: false }, archivedAt: { $exists: false } }] } },
+    { $project: { name: { $trim: { input: { $convert: { input: { $cond: [{ $gt: [{ $ifNull: ['$brand', ''] }, ''] }, '$brand', { $ifNull: ['$familyBrand', ''] }] }, to: 'string', onError: '', onNull: '' } } } } } },
     { $match: { name: { $ne: '' } } },
-    { $lookup: { from: 'categories', localField: 'category', foreignField: '_id', as: 'category', pipeline: [{ $match: { disabled: { $ne: true }, archivedAt: { $exists: false } } }, { $project: { _id: 1 } }] } },
-    { $match: { 'category.0': { $exists: true } } },
     { $group: { _id: '$name' } }, { $sort: { _id: 1 } }, { $limit: 2000 },
   ], options).toArray();
   return [...new Map(rows.map(row => [row._id.toLowerCase(), row._id])).values()];
 }
+const brands = keptRead(publicBrandNames, { freshMs: 60000, staleMs: 3600000 });
+/** The same list as the last read, refreshed behind the scenes once a minute, so a slow database does not fail the home page. */
+export const publicBrands = (db: Db) => brands.read(db);

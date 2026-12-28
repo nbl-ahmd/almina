@@ -6,6 +6,8 @@ export * from './modules/recovery/catalog.js';
 export { recoveryTemplate } from './modules/recovery/csv.js';
 export * from './modules/inventory/adjustments.js';
 export * from './modules/operations/lifecycle.js';
+export { warmStorefront } from './modules/operations/warm-up.js';
+export { databaseBusy } from './http/errors.js';
 export * from './modules/notifications/outbox.js';
 export { fcmOrderOutbox } from './modules/notifications/fcm-outbox.js';
 export { metaPurchaseWorker, metaCapiEnabled, readMetaCapi, createMetaSender } from './modules/notifications/meta-purchase.js';

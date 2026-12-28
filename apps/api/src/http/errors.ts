@@ -6,6 +6,13 @@ import type { ErrorReporter } from '@almina/config/error-report';
 import { HttpError, errorMessages } from '../errors.js';
 import type { OperationalMetrics } from '../modules/operations/metrics.js';
 
+/** The database was too slow, out of reach or had no connection free. The request was fine and can be tried again, so it is a 503. */
+export function databaseBusy(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null || !('name' in error)) return false;
+  return ['MongoNetworkError', 'MongoNetworkTimeoutError', 'MongoWaitQueueTimeoutError', 'MongoServerSelectionError', 'MongoPoolClearedError', 'MongoPoolClearedOnNetworkError', 'MongoOperationTimeoutError'].includes(String(error.name))
+    || error.name === 'MongoServerError' && 'code' in error && error.code === 50;
+}
+
 /** Refusals worth charting: they are why a shopper could not finish. */
 const checkoutPath = /^\/api\/v1\/(checkout|payments\/stripe|growth\/coupon-preview)(\/|$)/;
 

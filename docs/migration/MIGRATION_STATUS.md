@@ -1,3 +1,9 @@
+## 2026-12-29 — Storefront errors after releases and slow queries (not deployed)
+
+Product, brand and sitemap reads no longer look up a category for every product; search keeps its last good set-up when a refresh is slow;
+the API warms up before accepting visitors; shoppers using the map in the same second take turns. No data, index, contract or price change.
+See [storefront errors](STOREFRONT_ERRORS_2026-12-29.md).
+
 ## 2026-12-28 — Products for pharmacy logins (not yet deployed)
 
 A pharmacy login can check stock, turn a product off for the whole shop, and turn back on a product that a pharmacy turned off. One additive

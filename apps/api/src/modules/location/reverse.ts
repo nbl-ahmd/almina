@@ -37,7 +37,7 @@ export function normalizeLocation(raw: unknown): Omit<ReverseLocation, 'maplink'
   if (!emirate || !city) throw new HttpError(502, 'LOCATION_NOT_FOUND');
   return { address: parsed.data.display_name, emirate, city };
 }
-export interface LocationOptions { provider?: 'nominatim'|'geoapify'; apiKey?:string; endpoint: string; userAgent: string; dailyLimit: number; enabled: boolean; fetch?: typeof fetch; now?: () => number }
+export interface LocationOptions { provider?: 'nominatim'|'geoapify'; apiKey?:string; endpoint: string; userAgent: string; dailyLimit: number; enabled: boolean; fetch?: typeof fetch; now?: () => number; wait?: (ms: number) => Promise<void> }
 export function readLocationOptions(source: Readonly<Record<string, string | undefined>>): LocationOptions {
   const provider=source.GEOCODING_PROVIDER??'nominatim';if(!['nominatim','geoapify'].includes(provider))throw new Error('Invalid GEOCODING_PROVIDER');
   const apiKey=source.GEOAPIFY_API_KEY; if(provider==='geoapify'&&(!apiKey?.trim()||apiKey.length>300))throw new Error('Geoapify configuration missing');
@@ -51,6 +51,9 @@ export function readLocationOptions(source: Readonly<Record<string, string | und
   if (source.GEOCODING_ENABLED && !['true', 'false'].includes(source.GEOCODING_ENABLED)) throw new Error('Invalid GEOCODING_ENABLED');
   return { provider:provider as 'nominatim'|'geoapify', ...(provider==='geoapify'?{apiKey:apiKey!}:{}), endpoint, userAgent, dailyLimit, enabled: source.GEOCODING_ENABLED !== 'false' };
 }
+/** How long a shopper's lookup may wait for its turn. The provider allows one request a second for the whole shop. */
+const turnBudgetMs = 2500, pollMs = 250;
+const pause = (ms: number) => new Promise<void>(resolve => { setTimeout(resolve, ms); });
 export function createReverseLocationService(getDb: GetDb, supplied?: LocationOptions) {
   return { async lookup(raw: unknown): Promise<ReverseLocation> {
     const parsed = reverseLocationInputSchema.safeParse(raw);
@@ -75,12 +78,22 @@ export function createReverseLocationService(getDb: GetDb, supplied?: LocationOp
     await limits.updateOne({ _id: 'provider' }, { $setOnInsert: { leaseUntil: new Date(0), nextAllowedAt: new Date(0) } }, { ...queryOptions, upsert: true });
     const owner = randomUUID();
     // MongoDB's clock avoids host-clock skew when Render scales to multiple instances.
-    const instant = options.now ? new Date(time) : '$$NOW';
-    const lease = await limits.findOneAndUpdate({ _id: 'provider', $expr: { $and: [
+    const current = () => options.now ? new Date(now()) : '$$NOW';
+    const takeTurn = (instant: Date | '$$NOW') => limits.findOneAndUpdate({ _id: 'provider', $expr: { $and: [
       { $lte: ['$leaseUntil', instant] }, { $lte: ['$nextAllowedAt', instant] },
     ] } }, [{ $set: { owner, leaseUntil: { $add: [instant, 15000] }, nextAllowedAt: { $add: [instant, 1100] } } }], { ...queryOptions, returnDocument: 'after' });
-    if (!lease) throw new HttpError(429, 'RATE_LIMITED');
-    let cooldown = 1100;
+    // Two shoppers on the map in the same second is ordinary, so wait for the turn instead of refusing the second one.
+    for (let waited = 0; !await takeTurn(current());) {
+      const instant = current();
+      const [state] = await limits.aggregate<{ leased: boolean; failing: boolean; readyInMs: number }>([{ $match: { _id: 'provider' } }, { $project: { _id: 0,
+        leased: { $gt: ['$leaseUntil', instant] }, failing: { $gt: [{ $ifNull: ['$failingUntil', new Date(0)] }, instant] }, readyInMs: { $subtract: ['$nextAllowedAt', instant] } } }], queryOptions).toArray();
+      // Still inside the pause after a provider failure: say the service is down, not that this shopper asked too often.
+      if (state?.failing) throw new HttpError(503, 'SERVICE_UNAVAILABLE');
+      const next = state?.leased ? pollMs : Math.max(50, Number(state?.readyInMs ?? 0) + 20);
+      if (waited + next > turnBudgetMs) throw new HttpError(429, 'RATE_LIMITED');
+      await (options.wait ?? pause)(next); waited += next;
+    }
+    let cooldown = 1100, failing = false;
     try {
       const day = Math.floor(time / 86400000);
       const usage = await limits.findOneAndUpdate({ _id: `day:${day}` },
@@ -96,7 +109,7 @@ export function createReverseLocationService(getDb: GetDb, supplied?: LocationOp
         const response = await (options.fetch ?? fetch)(url, { headers: { Accept: 'application/json', 'User-Agent': options.userAgent },
           signal: AbortSignal.timeout(5000), redirect: 'error', cache: 'no-store' });
         if (!response.ok) {
-          cooldown = response.status === 429 ? 60000 : 10000;
+          cooldown = response.status === 429 ? 60000 : 10000; failing = response.status !== 429;
           // The provider's own answer (blocked, busy or down) is the only way to tell why shoppers see no street name. Never the coordinates.
           console.warn(JSON.stringify({ event: 'geocoder_refused', provider: options.provider ?? 'nominatim', status: response.status }));
           throw new HttpError(response.status === 429 ? 429 : 503, response.status === 429 ? 'RATE_LIMITED' : 'SERVICE_UNAVAILABLE');
@@ -107,14 +120,14 @@ export function createReverseLocationService(getDb: GetDb, supplied?: LocationOp
           if (size > 65536) { await reader.cancel(); throw new HttpError(503, 'SERVICE_UNAVAILABLE'); } chunks.push(part.value); }
         const raw:unknown=JSON.parse(Buffer.concat(chunks).toString('utf8'));
         if(options.provider==='geoapify'){const result=z.object({results:z.array(z.object({formatted:z.string(),country_code:z.string(),state:z.string().optional(),state_code:z.string().optional(),city:z.string().optional(),suburb:z.string().optional(),town:z.string().optional(),village:z.string().optional(),district:z.string().optional()}))}).parse(raw).results[0];if(!result)throw new HttpError(502,'LOCATION_NOT_FOUND');const {formatted,...fields}=result;address=normalizeLocation({display_name:formatted,address:{...fields,...(fields.state_code?{'ISO3166-2-lvl4':fields.state_code.startsWith('AE-')?fields.state_code:'AE-'+fields.state_code}:{})}});}else address = normalizeLocation(raw);
-      } catch (error) { if (error instanceof HttpError) throw error; cooldown = 10000;
+      } catch (error) { if (error instanceof HttpError) throw error; cooldown = 10000; failing = true;
         console.warn(JSON.stringify({ event: 'geocoder_unreachable', provider: options.provider ?? 'nominatim', reason: error instanceof Error ? error.name : 'unknown' })); throw new HttpError(503, 'SERVICE_UNAVAILABLE'); }
       const result = reverseLocationDtoSchema.parse({ ...address, maplink: map.href });
       await cache.updateOne({ _id: cacheKey }, { $set: { address, expiresAt: new Date(now() + 86400000) } }, { ...queryOptions, upsert: true });
       return result;
     } finally {
-      const finishedAt = options.now ? new Date(now()) : '$$NOW';
-      await limits.updateOne({ _id: 'provider', owner }, [{ $set: { leaseUntil: new Date(0), nextAllowedAt: { $add: [finishedAt, cooldown] } } }, { $unset: 'owner' }], queryOptions);
+      const finishedAt = current(), nextAllowedAt = { $add: [finishedAt, cooldown] };
+      await limits.updateOne({ _id: 'provider', owner }, [{ $set: { leaseUntil: new Date(0), nextAllowedAt, failingUntil: failing ? nextAllowedAt : new Date(0) } }, { $unset: 'owner' }], queryOptions);
     }
   } };
 }
