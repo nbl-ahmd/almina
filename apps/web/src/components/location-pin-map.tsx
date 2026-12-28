@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import type { Map as LeafletMap } from 'leaflet';
+import type { LayerGroup, Map as LeafletMap } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './location-pin-map.css';
 
@@ -9,9 +9,9 @@ export type MapTarget = { latitude: number; longitude: number; zoom?: number; no
 
 /** Delivery-app style picker: the pin stays fixed in the middle and the customer moves the map underneath it. The chosen point is
  *  whatever sits under the pin when the map stops, so there is nothing small to tap or drag. */
-export default function LocationPinMap({ start, target, onMoving, onSettle, hint, locale = 'en' }: {
+export default function LocationPinMap({ start, target, onMoving, onSettle, hint, me, locale = 'en' }: {
   start: { latitude: number; longitude: number; zoom: number }; target?: MapTarget | undefined;
-  onMoving?: () => void; onSettle: (center: MapSettle) => void; hint?: { title: string; detail: string }; locale?: 'en' | 'ar';
+  onMoving?: () => void; onSettle: (center: MapSettle) => void; hint?: { title: string; detail?: string }; me?: { latitude: number; longitude: number; accuracy: number } | null; locale?: 'en' | 'ar';
 }) {
   const ar = locale === 'ar';
   const element = useRef<HTMLDivElement>(null), map = useRef<LeafletMap | null>(null);
@@ -41,11 +41,25 @@ export default function LocationPinMap({ start, target, onMoving, onSettle, hint
     map.current.setView([target.latitude, target.longitude], Math.max(map.current.getZoom(), target.zoom ?? 17), { animate: false });
   // `ready`: a location the browser already knows can arrive before the map has loaded.
   }, [target, ready]);
+  // Where the device says the shopper is, apart from the pin, so they can see how far they have moved it.
+  useEffect(() => {
+    const on = map.current;
+    if (!me || !on) return;
+    let stopped = false, layer: LayerGroup | undefined;
+    void import('leaflet').then(L => {
+      if (stopped || map.current !== on) return;
+      layer = L.layerGroup([
+        L.circle([me.latitude, me.longitude], { radius: Math.min(me.accuracy, 500), stroke: false, fillColor: '#2563EB', fillOpacity: .14, interactive: false }),
+        L.circleMarker([me.latitude, me.longitude], { radius: 8, color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1, interactive: false, className: 'location-map-me' }),
+      ]).addTo(on);
+    });
+    return () => { stopped = true; layer?.remove(); };
+  }, [me, ready]);
   return <div className="location-map" data-moving={moving || undefined}>
     <div ref={element} className="location-map-surface" role="application" tabIndex={0}
       aria-label={ar ? 'خريطة اختيار موقع التوصيل. حرّك الخريطة ليستقر الدبوس على موقعك.' : 'Delivery location map. Move the map so the pin sits on your spot.'} />
     {ready ? <span className="location-map-pin" aria-hidden="true">
-      {hint ? <span className="location-map-hint"><b>{hint.title}</b>{hint.detail}</span> : null}
+      {hint ? <span className="location-map-hint"><b>{hint.title}</b>{hint.detail ?? null}</span> : null}
       <svg viewBox="0 0 32 44" width="36" height="50"><path d="M16 0C7.2 0 0 7 0 15.7 0 27.4 16 44 16 44s16-16.6 16-28.3C32 7 24.8 0 16 0Z" fill="#D63D44" /><circle cx="16" cy="15.5" r="6" fill="#fff" /></svg>
       <i className="location-map-pin-shadow" />
     </span> : null}

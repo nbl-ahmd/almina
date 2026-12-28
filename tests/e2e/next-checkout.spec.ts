@@ -466,10 +466,10 @@ for (const [status, code] of [[503, 'SERVICE_UNAVAILABLE'], [429, 'RATE_LIMITED'
   const typed = await page.locator('input[name="address"]').inputValue();
   await review(page);
   await page.getByRole('button', { name: 'Zoom in here', exact: true }).click();
-  await expect(pinMap(page).getByText('We can’t show the street name right now.', { exact: false })).toBeVisible();
   await expect(pinMap(page).getByRole('button', { name: 'Move the map to your building', exact: true })).toBeDisabled();
   await pinMap(page).getByRole('application').focus();
   await page.keyboard.press('ArrowRight');
+  await expect(pinMap(page).getByText('We can’t show the street name right now.', { exact: false })).toBeVisible();
   await pinMap(page).getByRole('button', { name: 'Confirm location', exact: true }).click();
   await expect(page.locator('input[name="maplink"]')).toHaveValue(/query=25\.79/);
   await expect(page.locator('input[name="address"]')).toHaveValue(typed);
@@ -486,6 +486,22 @@ test('a spot outside the UAE is refused even when an address is typed', async ({
   await expect(confirm).toBeVisible();
   await page.waitForTimeout(1500);
   await expect(confirm).toBeDisabled();
+});
+
+test('on a phone the map has one main button, no zoom buttons, and shows where the shopper is', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, permissions: ['geolocation'], geolocation: { latitude: 25.789, longitude: 55.943, accuracy: 10 } });
+  const page = await context.newPage();
+  await unpinned(page);
+  await review(page);
+  await expect(pinMap(page).locator('.location-map-me')).toBeVisible();
+  await expect(pinMap(page).locator('.leaflet-control-zoom')).toBeHidden();
+  await expect(pinMap(page).locator('.delivery-map-panel button')).toHaveCount(1);
+  // The map credit is a condition of using the map, so the panel must not cover it.
+  const credit = (await pinMap(page).locator('.leaflet-control-attribution').boundingBox())!, panel = (await pinMap(page).locator('.delivery-map-panel').boundingBox())!;
+  expect(credit.y + credit.height).toBeLessThanOrEqual(panel.y + 1);
+  await pinMap(page).getByRole('button', { name: 'Confirm location', exact: true }).click();
+  await expect(page.locator('input[name="maplink"]')).toHaveValue(/query=25\.789/);
+  await context.close();
 });
 
 test('the map does not open while other details are missing', async ({ page }) => {
