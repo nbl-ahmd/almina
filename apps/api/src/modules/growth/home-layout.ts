@@ -80,6 +80,7 @@ export async function publicBrandNames(db: Db) {
   ], options).toArray();
   return [...new Map(rows.map(row => [row._id.toLowerCase(), row._id])).values()];
 }
-const brands = keptRead(publicBrandNames, { freshMs: 60000, staleMs: 3600000 });
-/** The same list as the last read, refreshed behind the scenes once a minute, so a slow database does not fail the home page. */
+const brands = keptRead(publicBrandNames, { freshMs: 0, staleMs: 0 });
+/** Always the current list, so a staff change shows at once. The last one is used only when the read fails, so a slow database does not
+ *  fail the home page. */
 export const publicBrands = (db: Db) => brands.read(db);
