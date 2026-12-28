@@ -5,6 +5,7 @@ import type { z } from 'zod';
 import { HttpError } from '../../errors.js';
 import { readDeliveryPolicy } from '../growth/delivery.js';
 import { listedIn } from './placements.js';
+import { readOrderRouting } from '../orders/routing.js';
 
 function parse<T extends z.ZodType>(schema: T, raw: unknown): z.infer<T> {
   const result = schema.safeParse(raw);
@@ -16,7 +17,7 @@ const options = { maxTimeMS: 5000, allowDiskUse: false };
 const photoValue = { $type: 'string', $regex: '\\S', $not: /^\s*\/?product-placeholder\.svg\s*$/ };
 const filled = { $type: 'string', $regex: '\\S' };
 const hasPhoto: Document = { $or: [{ image: photoValue }, { images: { $elemMatch: photoValue } }, { cloudinaryImages: { $elemMatch: photoValue } }] };
-const live: Document = { published: { $ne: false }, disabled: { $ne: true }, active: { $ne: false } };
+export const live: Document = { published: { $ne: false }, disabled: { $ne: true }, active: { $ne: false } };
 const hidden: Document = { $or: [{ published: false }, { disabled: true }, { active: false }] };
 const incompleteName: Document = { $or: [{ name: { $not: { $type: 'string' } } }, { name: { $not: /\S/ } }, { name: incompleteProductNamePattern }] };
 
@@ -27,8 +28,9 @@ const filterMatch: Record<CatalogueFilter, Document> = {
   all: {},
   'missing-photo': { $nor: hasPhoto.$or as Document[] },
   'has-photo': hasPhoto,
-  // Hidden, but nothing stops an administrator from putting it on sale.
-  ready: { $and: [hidden, hasPhoto, { $nor: [incompleteName] }, { productType: { $in: ['general', 'otc'] } }, { price: { $gt: 0 } }] },
+  // Hidden, but nothing stops an administrator from putting it on sale. A product a pharmacy turned off is waiting for stock, not for
+  // review, so "Make all ready live" must not put it back.
+  ready: { $and: [hidden, { pharmacyOff: { $exists: false } }, hasPhoto, { $nor: [incompleteName] }, { productType: { $in: ['general', 'otc'] } }, { price: { $gt: 0 } }] },
   identity: incompleteName,
   classification: { productType: { $nin: ['general', 'otc', 'prescription'] } },
   prescription: { productType: 'prescription' },
@@ -43,7 +45,14 @@ const filterMatch: Record<CatalogueFilter, Document> = {
 const literal = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Archived products never appear; search and category narrow every view and count. */
-function baseMatch(context: Pick<CatalogueContext, 'q' | 'category' | 'subcategory'>): Document {
+/** Which pharmacy keeps a product off, and since when; null when none does. */
+export function turnedOff(product: Document, names: Map<string, string>): { by: string; at: string } | null {
+  const mark = product.pharmacyOff;
+  if (!mark || !(mark.at instanceof Date)) return null;
+  return { by: names.get(mark.branchId) ?? 'A removed pharmacy', at: mark.at.toISOString() };
+}
+
+export function baseMatch(context: Pick<CatalogueContext, 'q' | 'category' | 'subcategory'>): Document {
   return { $and: [
     { archivedAt: { $exists: false } },
     // "Listed in": the main place or an extra place. "Not in a subcategory" is about the main place only.
@@ -56,7 +65,7 @@ function contextMatch(context: Pick<CatalogueContext, 'view' | 'filter'>): Docum
   return { $and: [viewMatch[context.view], filterMatch[context.filter]] };
 }
 const projection = { _id: 1, product_id: 1, name: 1, brand: 1, familyBrand: 1, category: 1, price: 1, salePrice: 1, sale: 1, stock: 1, disabled: 1,
-  published: 1, active: 1, productType: 1, image: 1, images: 1, cloudinaryImages: 1, mediaRevision: 1, barcode: 1, gtin: 1, vat: 1 };
+  published: 1, active: 1, productType: 1, image: 1, images: 1, cloudinaryImages: 1, mediaRevision: 1, barcode: 1, gtin: 1, vat: 1, pharmacyOff: 1 };
 /** Everything the filters, counts and rows read. Narrowing the documents before the counts keeps the whole catalogue
  *  within the aggregation memory and time limits. */
 const counted = { ...projection, archivedAt: 1, description: { $cond: [{ $in: [{ $ifNull: ['$description', ''] }, ['']] }, '', 'present'] },
@@ -82,7 +91,7 @@ export function catalogueItem(product: Document, vat?: VatPolicy | null, places 
   return {
     _id: String(product._id), productId: text(product.product_id), name: text(product.name), brand: text(product.brand) || text(product.familyBrand),
     category: text(product.categoryName), price, salePrice: product.sale === true ? amount(product.salePrice) : null, stock: amount(product.stock),
-    productType: text(product.productType), live: isLive, missingPhoto, ready: !isLive && !missingPhoto && !issues.length && !!price && price > 0, issues,
+    productType: text(product.productType), live: isLive, missingPhoto, ready: !isLive && !product.pharmacyOff && !missingPhoto && !issues.length && !!price && price > 0, issues,
     image: cdn[0] ?? single[0] ?? drive[0] ?? null, photos: cdn.length || new Set([...single, ...drive]).size,
     mediaRevision: Number.isSafeInteger(product.mediaRevision) && product.mediaRevision >= 0 ? Number(product.mediaRevision) : 0,
     barcode: text(product.barcode), gtin: text(product.gtin),
@@ -99,10 +108,11 @@ const countOf = (match: Document): Document[] => [{ $match: match }, { $count: '
 
 /** One bounded page of the admin product list with the counts its tabs show. Catalogue order is `_id`: it never changes when a
  *  product is edited, so pages and the editor queue stay stable while staff work through them. */
-export async function adminCatalogue(db: Db, raw: unknown, include: { vat?: boolean; places?: boolean } = {}): Promise<CatalogueList> {
+export async function adminCatalogue(db: Db, raw: unknown, include: { vat?: boolean; places?: boolean; pharmacy?: boolean } = {}): Promise<CatalogueList> {
   const query = parse(catalogueListQuerySchema, raw);
   // The list still opens without a commerce policy; VAT amounts are then left blank.
   const policy = include.vat ? await readDeliveryPolicy(db).catch(() => null) : undefined;
+  const branches = include.pharmacy ? new Map((await readOrderRouting(db)).branches.map(branch => [branch.id, branch.name])) : null;
   const codes = query.codes?.split(',');
   const match = codes
     ? { archivedAt: { $exists: false }, $or: [{ product_id: { $in: codes.map(code => new RegExp(`^${literal(code)}$`, 'i')) } }, { barcode: { $in: codes } }, { gtin: { $in: codes } }] }
@@ -119,7 +129,10 @@ export async function adminCatalogue(db: Db, raw: unknown, include: { vat?: bool
   ], options).toArray();
   const total = (key: string) => Number(result?.[key]?.[0]?.total ?? 0);
   return {
-    items: ((result?.items ?? []) as Document[]).map(product => catalogueItem(product, policy, include.places === true)), total: total('total'), offset: query.offset,
+    items: ((result?.items ?? []) as Document[]).map(product => {
+      const item = catalogueItem(product, policy, include.places === true), pharmacyOff = branches && !item.live ? turnedOff(product, branches) : null;
+      return pharmacyOff ? { ...item, pharmacyOff } : item;
+    }), total: total('total'), offset: query.offset,
     counts: {
       views: Object.fromEntries(catalogueViews.map(view => [view, total(`view_${view}`)])) as Record<CatalogueView, number>,
       filters: Object.fromEntries(catalogueFilters.map(filter => [filter, total(`filter_${filter.replace('-', '_')}`)])) as Record<CatalogueFilter, number>,

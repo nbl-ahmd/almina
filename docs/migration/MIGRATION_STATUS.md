@@ -1,3 +1,11 @@
+## 2026-12-28 — Products for pharmacy logins (not yet deployed)
+
+A pharmacy login can check stock, turn a product off for the whole shop, and turn back on a product that a pharmacy turned off. One additive
+product field; no price, stock, order or URL change, no migration and no new index. The API and the website can go live in either order.
+The administrator's hide/publish switch now sends the state that was chosen (`PUT /api/products/live/:id`) instead of flipping it, so an
+out-of-date list can no longer put a hidden product back on sale. The fix takes effect with the website release, before or after the API.
+Rules, records and rollback: `PHARMACY_PRODUCTS_2026-12-28.md`.
+
 ## 2026-12-24 — Staff activity: products made live (not yet deployed)
 
 The owner-only page now leads with products made live, in total and per person, day and calendar month, with a list and download of the

@@ -4,7 +4,7 @@ import { activityCountsSchema, activityEntriesQuerySchema, activityEntriesSchema
 import { HttpError } from '../../errors.js';
 import { queryOptions } from '../../database.js';
 import { isWaiting, readProductWork } from './live.js';
-import { actionText, areaExpression, isPreparation, isSignIn, keyExpression, kindMatch, productKeys, productWorkOf, withoutPreparation, workKey, type Area } from './kinds.js';
+import { liveSwitch, actionText, areaExpression, isPreparation, isSignIn, keyExpression, kindMatch, pharmacySwitch, productKeys, productWorkOf, withoutPreparation, workKey, type Area } from './kinds.js';
 
 const timezone = 'Asia/Dubai';
 const empty = (): ActivityCounts => activityCountsSchema.parse({});
@@ -155,7 +155,13 @@ const targetTypes: Record<NonNullable<ReturnType<typeof groupOf>>, Target['type'
 
 /** Whether a publish switch put the product on sale or hid it. Older bulk switches did not record it. */
 function visibilityOf(key: string, doc: Document): string | null {
+  if (key === pharmacySwitch) return typeof doc.live === 'boolean' ? doc.live ? 'Turned a product back on' : 'Turned a product off' : null;
   if (key === 'POST /products/visibility') return typeof doc.live === 'boolean' ? doc.live ? 'Made products live' : 'Hid products' : null;
+  if (key === liveSwitch && typeof doc.live === 'boolean') {
+    // Hidden already, by a pharmacy: the administrator took it over, and customers saw no change.
+    if (Array.isArray(doc.changed) && !doc.changed.some((field: string) => field === 'disabled' || field === 'published')) return 'Kept a product hidden';
+    return doc.live ? 'Made a product live' : 'Hid a product';
+  }
   if (key !== 'PUT /products/publish/:id' || !Array.isArray(doc.changes)) return null;
   const change = doc.changes.find((item: Document) => item.field === 'published' || item.field === 'disabled');
   return change ? (change.field === 'published' ? change.to === true : change.to !== true) ? 'Made a product live' : 'Hid a product' : null;

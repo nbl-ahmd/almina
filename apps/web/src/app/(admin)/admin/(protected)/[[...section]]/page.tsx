@@ -71,6 +71,9 @@ import { ProductsTable } from '../../../../../components/admin/products-table';
 import { placementOptions, readAdminTaxonomy } from '../../../../../lib/admin/taxonomy-options';
 import { CategoryManager } from '../../../../../components/admin/category-manager';
 import type { Taxonomy } from '@almina/contracts';
+import { PharmacyProducts } from '../../../../../components/admin/pharmacy-products';
+import { pharmacyHref, pharmacyParams, readPharmacyQuery } from '../../../../../lib/admin/pharmacy-links';
+import type { PharmacyProductList } from '@almina/contracts';
 import { OrdersToolbar } from '../../../../../components/admin/orders-toolbar';
 import { OrdersTable } from '../../../../../components/admin/orders-table';
 import { ChangeOwnPassword, ResetStaffPassword } from '../../../../../components/admin/password-forms';
@@ -193,6 +196,13 @@ export default async function AdminPage({
   })));
   if (section === "dashboard") {
     return <AdminDashboard user={user} days={reportDays(query.days)} />;
+  }
+  if (section === "products" && user.accountType === "branch") {
+    // A pharmacy login has its own list, without prices, editing or drafts. It has no product pages of its own.
+    if (detail) notFound();
+    const pharmacyQuery = readPharmacyQuery(query);
+    const list = await adminReadIfServed("products/pharmacy/list", pharmacyParams(pharmacyQuery)) as PharmacyProductList | undefined;
+    return <PharmacyProducts key={pharmacyHref(pharmacyQuery)} list={list} query={pharmacyQuery} thumbs={Object.fromEntries((list?.items ?? []).map(item => [item.id, linePicture(item.image)]))} />;
   }
   if (section === "products") {
     if (detail && user.role !== "admin")
@@ -536,7 +546,7 @@ export default async function AdminPage({
         />
         <Callout><p>Each branch has its own store login. <Link href="/admin/branches">Manage branches and store logins</Link>.</p></Callout>
         <CreatePanel summary="Add administrator"><Card title="Add administrator"><AdminForm path="auth/signup" label="Create administrator" fields={[{name:'name',label:'Name',required:true},{name:'username',label:'Username',required:true},{name:'password',label:'Password (at least 12 characters)',type:'password',required:true},{name:'role',label:'Role',type:'hidden',value:'admin'},{name:'cities',label:'Cities',type:'hidden',value:''}]} /></Card></CreatePanel>
-        <Card title="Store accounts" description="Created with each branch. Store accounts can receive and fulfil assigned orders; business settings remain administrator-only.">
+        <Card title="Store accounts" description="Created with each branch. Store accounts can receive and fulfil assigned orders, check stock, and turn products off or back on for the whole shop; prices and business settings remain administrator-only.">
           <Table caption="Branch store accounts" data={workspace.logins.map(login=>({...login, name:routing.branches.find(branch=>branch.id===login.branchId)?.name??'Branch unavailable'}))} columns={[{key:'name',label:'Branch'},{key:'username',label:'Store login'},{key:'disabled',label:'Access',render:item=>item.disabled?'Paused':'Can sign in'}]} actions={()=> <Link href="/admin/branches">Manage in Branches</Link>} />
         </Card>
         <Card title="Administrators" description="Business-wide access to catalogue, settings, accounts and all orders.">

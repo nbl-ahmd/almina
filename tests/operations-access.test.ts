@@ -13,8 +13,8 @@ test('store accounts have the same fulfilment boundary at the gateway and persis
   for(const [method,path] of [['GET','image-review'],['POST','image-review/decide'],['GET','marketing/status'],['POST','media/marketing'],['GET','auth/branches'],['PUT','store/status'],['POST','auth/signup']]){
     assert.equal(storeAccountRouteAllowed(method!,path!),false);assert.equal(canAccessAdminRoute(store,method!,path!),false);
   }
-  for(const section of ['dashboard','users','marketing','products','branches','settings','image-review'])assert.equal(canVisit('user',section,'branch'),false);
-  assert.equal(canVisit('user','orders','branch'),true);assert.equal(canVisit('user','notifications','branch'),true);
+  for(const section of ['dashboard','users','marketing','branches','settings','image-review'])assert.equal(canVisit('user',section,'branch'),false);
+  assert.equal(canVisit('user','orders','branch'),true);assert.equal(canVisit('user','notifications','branch'),true);assert.equal(canVisit('user','products','branch'),true);
   assert.equal(canVisit('admin','branches'),true);
 });
 test('receiving alerts accept bounded signals and calculate overdue time without customer data',()=>{

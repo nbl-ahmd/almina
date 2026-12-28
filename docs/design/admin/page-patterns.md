@@ -23,6 +23,8 @@ Title and primary action, filter chips, search field, table with footer paginati
   missing photo, type, name, details, prescription), search and category, clickable thumbnail that accepts dropped photos, bulk
   upload, bulk go-live, bulk product type behind a confirming dialog, numbered pagination. Each price carries its VAT caption (see
   Price with VAT in components.md) for administrators and staff. The former Needs action screen is this list with filters.
+- **Products, pharmacy login**: the same list pattern reduced to four tabs (All, Turned on, Turned off, Out of stock), search, category,
+  stock and one labelled switch. Turning off always asks first and says it affects every customer. No prices, chips, bulk actions or editor.
 - **Categories and banners**: image thumbnail column; banners show which eight are live in the carousel.
 
 ## Category tree

@@ -22,7 +22,7 @@ import { selectClass } from './shadcn/styles';
 import { DataTable, selectColumn } from './shadcn/data-table';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './shadcn/dropdown-menu';
 import { editorHref, listHref } from '../../lib/admin/catalogue-links';
-import { withRateLimitRetry } from '../../lib/admin/catalogue-client';
+import { setProductLive, withRateLimitRetry } from '../../lib/admin/catalogue-client';
 import { imageFiles, photoTypes, uploadWithReceipt } from '../../lib/admin/photo-upload';
 
 export type ProductRow = CatalogueItem & { thumb: string | null };
@@ -55,7 +55,7 @@ function PublishSwitch({ product }: { product: ProductRow }) {
   async function change(next: boolean) {
     setPending(next);
     try {
-      await withRateLimitRetry(() => adminRequest(`products/publish/${product._id}`, 'PUT'), pause);
+      await withRateLimitRetry(() => setProductLive(product._id, next), pause);
       toast.success(next ? `${product.name} is live` : `${product.name} is hidden`); router.refresh();
     } catch (error) {
       setPending(null);
@@ -125,6 +125,7 @@ function TypeSelect({ product, onChoose }: { product: ProductRow; onChoose: (typ
 
 function Status({ product }: { product: ProductRow }) {
   const tags: { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }[] = [];
+  if (product.pharmacyOff) tags.push({ label: `Turned off by ${product.pharmacyOff.by}`, tone: 'warning' });
   if (product.missingPhoto) tags.push({ label: 'No photo', tone: 'warning' });
   if (product.issues.some(issue => issue.startsWith('Complete product name'))) tags.push({ label: 'Name incomplete', tone: 'warning' });
   if (product.productType === 'prescription') tags.push({ label: 'Not sold online', tone: 'danger' });
@@ -179,7 +180,9 @@ export function ProductsTable({ products, admin, context, readyTotal, subcategor
     try {
       await uploadWithReceipt(product._id, files, product.mediaRevision, pause);
       let message = `Photo added: ${product.name}`;
-      if (publishAfterPhoto && !product.live) {
+      // A photo is no reason to sell again what a pharmacy turned off.
+      if (publishAfterPhoto && product.pharmacyOff) message = `Photo added. ${product.name} stays off: turned off by ${product.pharmacyOff.by}`;
+      else if (publishAfterPhoto && !product.live) {
         const { results } = await setVisibility([product._id], true);
         message = results[0]?.ok ? `Photo added and live: ${product.name}` : `Photo added. ${product.name} stays hidden: ${results[0]?.reason}`;
       }

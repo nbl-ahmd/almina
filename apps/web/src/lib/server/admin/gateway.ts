@@ -52,7 +52,7 @@ export async function upstream(path: string, init: RequestInit = {}) {
         "x-csrf-protection": "1",
         ...visitorIdentity(await headers()),
         // Asks the product list for each row's VAT details; an API that predates them ignores the header.
-        ...(path.startsWith("products/catalogue") ? { "x-catalog-vat": "1", "x-catalog-places": "1" } : {}),
+        ...(path.startsWith("products/catalogue") ? { "x-catalog-vat": "1", "x-catalog-places": "1", "x-catalog-pharmacy": "1" } : {}),
         ...init.headers,
       },
     });
