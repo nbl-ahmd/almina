@@ -1,9 +1,13 @@
 'use client';
+import type { ComponentProps, ComponentType } from 'react';
+import type DeliveryMap from './delivery-map';
+import { loadPart } from '../lib/load-part';
+import { MapLoadFailure } from './load-failure';
 import dynamic from 'next/dynamic';
 import { useState, useRef, useEffect } from 'react';
 import { browserEnvironment, guidanceFor, requestPosition } from '../lib/location/access';
 import { deliveryPointSchema, type DeliveryPoint, reverseLocationDtoSchema, type ReverseLocation } from '@almina/contracts';
-const Map=dynamic(()=>import('./delivery-map'),{ssr:false,loading:()=> <div className="h-72 animate-pulse rounded-xl motion-reduce:animate-none" aria-hidden="true" />});
+const Map=dynamic(loadPart<{default:ComponentType<ComponentProps<typeof DeliveryMap>>}>(()=>import('./delivery-map'),{default:MapLoadFailure}),{ssr:false,loading:()=> <div className="h-72 animate-pulse rounded-xl motion-reduce:animate-none" aria-hidden="true" />});
 export function DeliveryPinPicker({value,onChange,onAddress,disabled=false,geolocate=true,locale='en'}:{value:DeliveryPoint|null;onChange:(point:DeliveryPoint|null)=>void;onAddress?:(address:ReverseLocation)=>void;disabled?:boolean;geolocate?:boolean;locale?:'en'|'ar'}){
  const ar=locale==='ar',[open,setOpen]=useState(false),[busyAt,setBusyAt]=useState<{value:DeliveryPoint|null}|null>(null),[message,setMessage]=useState(''),[text,setText]=useState({reference:value,latitude:value?String(value.latitude):'',longitude:value?String(value.longitude):''});const generation=useRef(0);const busy=busyAt!==null&&busyAt.value===value;function setBusy(active:boolean){setBusyAt(active?{value}:null);}
  if(text.reference!==value)setText({reference:value,latitude:value?String(value.latitude):'',longitude:value?String(value.longitude):''});

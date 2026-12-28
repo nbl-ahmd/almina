@@ -7,12 +7,14 @@ import './location-pin-map.css';
 export type MapSettle = { latitude: number; longitude: number; zoom: number };
 export type MapTarget = { latitude: number; longitude: number; zoom?: number; nonce: number };
 
-/** Delivery-app style picker: the pin stays fixed in the middle and the customer moves the map underneath it. The chosen point is
- *  whatever sits under the pin when the map stops, so there is nothing small to tap or drag. */
-export default function LocationPinMap({ start, target, onMoving, onSettle, hint, me, locale = 'en' }: {
+export type LocationPinMapProps = {
   start: { latitude: number; longitude: number; zoom: number }; target?: MapTarget | undefined;
   onMoving?: () => void; onSettle: (center: MapSettle) => void; hint?: { title: string; detail?: string }; me?: { latitude: number; longitude: number; accuracy: number } | null; locale?: 'en' | 'ar';
-}) {
+};
+
+/** Delivery-app style picker: the pin stays fixed in the middle and the customer moves the map underneath it. The chosen point is
+ *  whatever sits under the pin when the map stops, so there is nothing small to tap or drag. */
+export default function LocationPinMap({ start, target, onMoving, onSettle, hint, me, locale = 'en' }: LocationPinMapProps) {
   const ar = locale === 'ar';
   const element = useRef<HTMLDivElement>(null), map = useRef<LeafletMap | null>(null);
   const latest = useRef({ onMoving, onSettle }); useEffect(() => { latest.current = { onMoving, onSettle }; }, [onMoving, onSettle]);
@@ -52,7 +54,7 @@ export default function LocationPinMap({ start, target, onMoving, onSettle, hint
         L.circle([me.latitude, me.longitude], { radius: Math.min(me.accuracy, 500), stroke: false, fillColor: '#2563EB', fillOpacity: .14, interactive: false }),
         L.circleMarker([me.latitude, me.longitude], { radius: 8, color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1, interactive: false, className: 'location-map-me' }),
       ]).addTo(on);
-    });
+    }).catch(() => undefined);
     return () => { stopped = true; layer?.remove(); };
   }, [me, ready]);
   return <div className="location-map" data-moving={moving || undefined}>

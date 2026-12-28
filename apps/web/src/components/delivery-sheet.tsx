@@ -6,12 +6,14 @@ import { Input } from './ui/input';
 import { Field, FieldLabel, FieldGroup } from './ui/field';
 
 import { t, emirateLabel, type Locale } from '../lib/i18n';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react';
+import { loadPart } from '../lib/load-part';
+import { MapLoadFailure } from './load-failure';
 import dynamic from 'next/dynamic';
 import { deliveryDetailsMissing, deliveryEmirates, reverseLocationDtoSchema, deliveryCoverageDtoSchema, type ReverseLocation, type DeliveryCoverage } from '@almina/contracts';
 import { areaEvent, savedArea, saveArea, savedPoint, savePoint, clearPoint, skipLocationPrompt, type DeliveryArea, type SavedPoint, type OpenDelivery } from '../lib/location/browser';
 import { approximateMeters, browserEnvironment, guidanceFor, requestPosition, type Guidance } from '../lib/location/access';
-import type { MapSettle, MapTarget } from './location-pin-map';
+import type { LocationPinMapProps, MapSettle, MapTarget } from './location-pin-map';
 import { Icon } from './storefront-icon';
 import { ArrowLeftIcon, ArrowPathIcon, ChevronRightIcon, CrosshairIcon, ExclamationTriangleIcon, MapIcon, MapPinIcon } from './storefront-icons';
 /** Where the map opens when the shopper's own spot is unknown: on land in the middle of their emirate. Never a spot to deliver to,
@@ -27,7 +29,7 @@ const metersApart = (a: { latitude: number; longitude: number }, b: { latitude: 
   const y = (a.latitude - b.latitude) * 111320, x = (a.longitude - b.longitude) * 111320 * Math.cos(a.latitude * Math.PI / 180);
   return Math.hypot(x, y);
 };
-const LocationPinMap = dynamic(() => import('./location-pin-map'), { ssr: false, loading: () => <div className="h-full min-h-60 w-full animate-pulse bg-surface motion-reduce:animate-none" aria-hidden="true" /> });
+const LocationPinMap = dynamic(loadPart<{ default: ComponentType<LocationPinMapProps> }>(() => import('./location-pin-map'), { default: MapLoadFailure }), { ssr: false, loading: () => <div className="h-full min-h-60 w-full animate-pulse bg-surface motion-reduce:animate-none" aria-hidden="true" /> });
 const copy = (ar: boolean) => ({
   useLocation: ar ? 'استخدام موقعي الحالي' : 'Use current location',
   finding: ar ? 'جارٍ تحديد موقعك…' : 'Finding your location…',
@@ -88,8 +90,9 @@ function bookFrom(raw: unknown): BookAddress[] {
   return found.sort((a, b) => Number(b.isDefault) - Number(a.isDefault)).slice(0, 3);
 }
 type Lookup = { state: 'idle' | 'zoom' | 'loading' | 'ok' | 'outside' | 'busy' | 'failed'; result?: ReverseLocation };
+export type DeliverySheetProps = { locale?: Locale; openSignal: number; wanted?: OpenDelivery };
 /** Loaded on demand by DeliveryLocation; each new `openSignal` opens the sheet. */
-export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }: { locale?: Locale; openSignal: number; wanted?: OpenDelivery }) {
+export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }: DeliverySheetProps) {
   const ar = locale === 'ar', c = copy(ar);
   const dialog = useRef<HTMLDialogElement>(null);
   const request = useRef(0);
