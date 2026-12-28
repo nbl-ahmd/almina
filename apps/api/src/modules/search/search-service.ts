@@ -23,7 +23,8 @@ export function facets(candidates:Candidate[]):SearchResponse['facets']{
  audiences:counts(p=>p.searchDocument?.audience),bodyAreas:counts(p=>p.searchDocument?.bodyArea),concerns:counts(p=>p.searchDocument?.concerns),features:counts(p=>p.searchDocument?.features),inStock:products.filter(p=>p.stock>0).length,price:prices.length?{min:Math.min(...prices),max:Math.max(...prices)}:null};
 }
 const compounds=compoundWords.flatMap(([first,second])=>[first,second,first+second]);
-type Rewrite={query:string;unknown:string[]};
+/** `partial`: an Arabic word was not understood and is missing from `query`, so results are related at best, never a match. */
+type Rewrite={query:string;unknown:string[];partial:boolean};
 export class SearchService{
  constructor(private provider:SearchProvider,private configuration:()=>Promise<SearchConfiguration>,private observe:(measurement:SearchDiagnostic)=>void=()=>{},private vocabulary:()=>Promise<Vocabulary>=async()=>emptyVocabulary){}
  /** What the shopper most likely meant, in the shop's own words: Arabic translated, then spelling corrected. `query` equals the
@@ -33,7 +34,7 @@ export class SearchService{
  const vocabulary=await this.vocabulary().catch(()=>emptyVocabulary);
  const also=new Set([...compounds,...config.synonyms.filter(entry=>entry.enabled).flatMap(entry=>[...entry.inputs,...entry.outputs]).flatMap(phrase=>normalizeSearch(phrase).split(' '))]);
  const spelled=correctSpelling(start,vocabulary,{typing,also});
- return {query:spelled.text.slice(0,80),unknown:spelled.unknown};
+ return {query:spelled.text.slice(0,80),unknown:spelled.unknown,partial:Boolean(translated?.unknown.length)};
  }
  async search(input:SearchInput):Promise<SearchExecution>{
  const started=performance.now(),deadline=Date.now()+4500,searchId=randomUUID(),normalizedQuery=normalizeSearch(input.q),config=await this.configuration();
@@ -43,7 +44,7 @@ export class SearchService{
  const rules=config.rules.filter(rule=>rule.enabled&&normalizeSearch(rule.query)===normalizedQuery&&(!rule.startsAt||rule.startsAt<=new Date().toISOString())&&(!rule.endsAt||rule.endsAt>new Date().toISOString()));
  const categoryIntent=(config.navigation??[]).find(n=>n.kind==='category'&&n.categoryId&&n.match===normalizedQuery);if(categoryIntent){intent.category=categoryIntent.categoryId;intent.categoryName=categoryIntent.name;}
  const parseMs=performance.now()-started,lexicalStarted=performance.now();
- let lexical:Candidate[]=[],semantic:Candidate[]=[],relaxed=false,interpretedQuery=text,unavailable=false,corrected:string|null=null;
+ let lexical:Candidate[]=[],semantic:Candidate[]=[],relaxed=false,interpretedQuery=text,unavailable=false,corrected:string|null=null,related=expansions;
  try{
  lexical=await this.provider.search({input,text,intent,expansions,deadline});
  // Nothing, or only loose spelling matches: work out what was meant and search that too. Runs after the typed words, so a query
@@ -56,9 +57,12 @@ export class SearchService{
  wanted={...input,q:rewritten.query};const read=queryIntent(wanted,config.brands);
  // Prices, stock and offers are read from the typed words, which the rewritten text no longer contains.
  wantedText=read.text;wantedIntent={...intent,...read.intent,identifier:undefined,concerns:[...new Set([...intent.concerns,...read.intent.concerns])]};
- try{const found=await this.provider.search({input:wanted,text:wantedText,intent:wantedIntent,expansions:searchExpansions(wantedText,config.synonyms,input.locale),deadline});
+ const meantExpansions=searchExpansions(wantedText,config.synonyms,input.locale);
+ try{let found=await this.provider.search({input:wanted,text:wantedText,intent:wantedIntent,expansions:meantExpansions,relaxed:rewritten.partial,deadline});
+ // The word left out may be a medicine, so the same rule as relaxation applies.
+ if(rewritten.partial)found=found.filter(c=>semanticAllowed(c.product));
  if(found.length){const seen=new Set(found.map(c=>String(c.product._id)));lexical=[...found,...lexical.filter(c=>!seen.has(String(c.product._id)))].map((c,index)=>({...c,lexicalRank:index+1}));
- interpretedQuery=wantedText;intent=wantedIntent;corrected=wantedText;}
+ interpretedQuery=wantedText;intent=wantedIntent;related=meantExpansions;if(rewritten.partial)relaxed=true;else corrected=wantedText;}
  }catch(error){/* Loose matches for the typed words are still worth showing. */if(!lexical.length)throw error;}
  }}
  if(!lexical.length&&!input.literal&&!wantedIntent.identifier){for(const relaxedQuery of relaxationQueries(wantedText,wantedIntent,unknown)){
@@ -85,14 +89,14 @@ export class SearchService{
  if(exactUnavailable&&semanticAllowed(exactUnavailable.product)&&this.provider.alternatives){try{const hidden=new Set(rules.filter(r=>r.type==='hide').map(r=>r.productId));alternatives=(await this.provider.alternatives(exactUnavailable.product,input)).filter(p=>!hidden.has(String(p._id))).map(p=>({name:String(p.name),href:productLink(p)}));}catch{/* Alternatives never block exact results. */}}
  const response:SearchResponse={searchId,query:input.q,normalizedQuery,interpretedQuery,interpretation:intent,correction,relaxed,unavailable,
  products:page.flatMap(c=>{const p=publicSearchProduct(c.product);return p?[p]:[];}),categories:suggestions.categories,brands:suggestions.brands,collections:collections.slice(0,3),
- querySuggestions:expansions.slice(0,5).map(name=>({name,href:'/search?'+new URLSearchParams({q:name})})),alternatives,facets:facets(ranked),
+ querySuggestions:related.slice(0,5).map(name=>({name,href:'/search?'+new URLSearchParams({q:name})})),alternatives,facets:facets(ranked),
  pagination:{page:Math.floor(offset/input.limit)+1,hasNext:ranked.length>offset+input.limit&&offset+input.limit<300,resultCount:ranked.length,bounded:lexical.length>=300}};
  const diagnostic:SearchDiagnostic={searchId,locale:input.locale,queryHash:semanticHash(normalizedQuery),operation:'search',lexical:lexical.length,semantic:semantic.length,resultCount:ranked.length,relaxed,corrected:Boolean(correction),unavailable,parseMs,lexicalMs,vectorMs,fusionMs:performance.now()-fusionStarted,durationMs:performance.now()-started};
  this.observe(diagnostic);return {response,candidates:ranked,diagnostic};
  }
  /** Suggestions for the corrected or translated words, then for products that carry every word anywhere in them. */
  private async suggestMeaning(input:SearchInput,config:SearchConfiguration,rules:SearchRule[]):Promise<{query:string;suggestions:SearchSuggestions}|null>{
- const typed=normalizeSearch(input.q),{query}=await this.rewrite(typed,config,true);if(!query)return null;
+ const typed=normalizeSearch(input.q),{query,partial}=await this.rewrite(typed,config,true);if(!query||partial)return null;
  const meant={...input,q:query};
  if(query!==typed){const suggestions=await this.provider.suggest(meant,rules);if(suggestions.products.length)return {query,suggestions};}
  if(!query.includes(' '))return null;

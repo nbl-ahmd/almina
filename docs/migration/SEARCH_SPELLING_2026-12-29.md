@@ -40,9 +40,11 @@ process. New products and brands are therefore understood without anyone maintai
 
 A wrong medicine is worse than no result, so:
 
-- Known medicine names are never corrected. When one is closer to what was typed than any stocked word, nothing is changed.
-- A word used only by medicines is offered for one wrong letter or the same consonants, never two different letters
-  (prednisone does not become prednisolone).
+- About 680 known medicine names, whole or half typed, are never corrected. When one is closer to what was typed than any stocked
+  word, nothing is changed.
+- A word used only by medicines is offered only when the consonants match (one wrong vowel, "citrizin"), the letters are swapped,
+  or a plural "s" differs. One different consonant is a different medicine (betaserc is not betasept).
+- If part of an Arabic search is not understood, only reviewed general-sale products are shown, as "No exact match".
 - "fucidin cream" never becomes "any cream".
 - Dropped-word results still require reviewed general-sale products.
 
@@ -57,7 +59,12 @@ A wrong medicine is worse than no result, so:
 
 ## Verified
 
-`tests/search-spelling.test.ts` checks the failed queries, 43 searches for medicines the shop does not list, and that all 1,873 public product
-names pass through the corrector unchanged. The corrected words were also run against the live search endpoint and returned the
-products above. The complete new path has not run against Atlas; `npm run search:test:atlas` needs a staging cluster. After
-deploying, repeat the table above on the live site.
+`tests/search-spelling.test.ts` checks the failed queries, every protected medicine name and each half-typed form of it, and that all
+1,873 public product names pass through the corrector unchanged.
+
+The medicine rules were measured on 148 further names before those were added to the list: 4 were changed, all to ordinary words
+("ultram" to "ultra") and none to another medicine. A medicine missing from the list can therefore still be matched to an ordinary
+word now and then. The page always says what it searched and offers the original.
+
+The corrected words were run against the live search endpoint and returned the products above. The complete new path has not run
+against Atlas; `npm run search:test:atlas` needs a staging cluster. After deploying, repeat the table above on the live site.

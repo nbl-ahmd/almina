@@ -32,7 +32,7 @@ const details: Record<string, string> = {
   'اقراص': 'tablets', 'حبوب': 'tablets', 'كبسولات': 'capsules', 'ماسك': 'mask', 'رول': 'roll on',
   'وجه': 'face', 'جسم': 'body', 'شعر': 'hair', 'يد': 'hand', 'يدين': 'hand', 'قدم': 'foot', 'قدمين': 'foot', 'عين': 'eye', 'عيون': 'eye', 'عينين': 'eye', 'انف': 'nasal', 'اذن': 'ear', 'شفاه': 'lip', 'شفايف': 'lip', 'فم': 'mouth', 'اسنان': 'teeth', 'اظافر': 'nail', 'بشرة': 'skin', 'بشره': 'skin',
   'اطفال': 'kids', 'طفل': 'baby', 'رضع': 'baby', 'بيبي': 'baby', 'رجال': 'men', 'رجالي': 'men', 'نساء': 'women', 'نسائي': 'women', 'حوامل': 'pregnancy',
-  'جافة': 'dry', 'جاف': 'dry', 'دهنية': 'oily', 'دهني': 'oily', 'حساسة': 'sensitive', 'شمس': 'sun', 'ليلي': 'night', 'سي': 'c', 'دي': 'd', 'بي': 'b', 'اي': 'e',
+  'جافة': 'dry', 'جاف': 'dry', 'دهنية': 'oily', 'دهني': 'oily', 'حساسة': 'sensitive', 'شمس': 'sun', 'ليلي': 'night', 'سي': 'c', 'دي': 'd', 'بي': 'b', 'اي': 'e', 'ج': 'c', 'د': 'd', 'ب': 'b', 'ه': 'e', 'اكسترا': 'extra', 'ادفانس': 'advance', 'نايت': 'night',
 };
 /** Words that carry no product meaning on their own. */
 const filler = new Set(['من', 'في', 'على', 'مع', 'عن', 'و', 'او', 'ال', 'ل', 'اريد', 'ابغي', 'افضل', 'احسن', 'رخيص', 'علاج', 'منتجات', 'منتج', 'ضد', 'رايحة', 'رائحة'].map(normalizeSearch));

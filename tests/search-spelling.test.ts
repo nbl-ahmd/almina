@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import type { Db } from 'mongodb';
 import { searchQuerySchema, searchResponseSchema, searchSuggestionsSchema } from '@almina/contracts/search';
 import { buildVocabulary, catalogueVocabulary, emptyVocabulary } from '../apps/api/src/modules/search/vocabulary';
-import { correctSpelling } from '../apps/api/src/modules/search/spelling';
+import { correctSpelling, medicineNames } from '../apps/api/src/modules/search/spelling';
 import { translateArabic } from '../apps/api/src/modules/search/arabic';
 import { queryIntent, relaxationQueries } from '../apps/api/src/modules/search/query-intent';
 import { normalizeSearch, wordsInsideCode } from '../apps/api/src/modules/search/query-normalizer';
@@ -46,6 +46,8 @@ test('searches that found nothing in December 2026 now ask for the right product
   assert.deepEqual([cerave.products.length, cerave.relaxed, cerave.interpretedQuery], [1, true, 'cerave facial']);
   const lips = await shop({ moisturizer: [candidate(0)] }).search('مرطب للوجه والشفاه');
   assert.deepEqual([lips.products.length, lips.relaxed], [1, true]);
+  assert.ok(searchExpansions('hemoroid cream', seedSynonyms).includes('hemorrhoid cream'));
+  assert.ok(searchExpansions('accucheck', seedSynonyms).includes('accu chek'));
   assert.ok(searchExpansions('piles cream', seedSynonyms).includes('hemorrhoid cream'));
 });
 
@@ -54,7 +56,7 @@ test('common misspellings, joined names and split names reach the catalogue spel
     ['larocheposay', 'la roche posay'], ['la rosh posay cream', 'la roche posay cream'], ['cera ve cleanser', 'cerave cleanser'], ['seravee', 'cerave'],
     ['biodrma', 'bioderma'], ['cetafil', 'cetaphil'], ['sebamid shampoo', 'sebamed shampoo'], ['pandol extra', 'panadol extra'], ['pampars', 'pampers'],
     ['magnisium', 'magnesium'], ['listrine', 'listerine'], ['sensodine', 'sensodyne'], ['whey protien', 'whey protein'], ['aerncia vitamin c', 'arencia vitamin c'],
-    ['sunscren', 'sunscreen'], ['diapper', 'diaper'], ['accucheck', 'accu chek'],
+    ['sunscren', 'sunscreen'], ['diapper', 'diaper'],
   ] as const) assert.equal(correctSpelling(typed, vocabulary).text, meant);
 });
 
@@ -72,6 +74,35 @@ test('a medicine the shop does not list is never turned into something else', as
   const similar = buildVocabulary([{ name: 'Prednisolone tablets', productType: 'otc' }, { name: 'Zolmin tablets', productType: 'otc' }]);
   assert.equal(correctSpelling('prednisone', similar).changed, false);
   assert.equal(correctSpelling('zolpimin', similar).changed, false, 'two letters apart is too far for a medicine');
+  // Neither name is on the protected list: the rule itself must hold. One different consonant is a different medicine.
+  const rule = buildVocabulary([{ name: 'Tranolin tablets', brand: 'Tranolin', productType: 'otc' }]);
+  assert.equal(correctSpelling('tramolin', rule).changed, false);
+  assert.equal(correctSpelling('tranulin', rule).text, 'tranolin');
+});
+
+test('whole and half-typed medicine names are left alone, both while typing and when searched', () => {
+  for (const name of medicineNames) {
+    if (vocabulary.words.has(name)) continue;
+    for (let end = 4; end <= name.length; end++) for (const typing of [true, false])
+      assert.equal(correctSpelling(name.slice(0, end), vocabulary, { typing }).changed, false, `${name.slice(0, end)} (${name})`);
+  }
+});
+
+test('an Arabic word that is not understood makes results related at best, and never offers pharmacy medicines for it', async () => {
+  const medicine = candidate(0, 4, { productType: 'otc' }), general = candidate(1);
+  const { search, service } = shop({ 'cough syrup': [medicine, general] }), response = await search('شراب كحة توبلكسيل');
+  assert.deepEqual(response.products.map(p => p.product_id), [searchProducts[1]!.product_id]);
+  assert.equal(response.relaxed, true); assert.equal(response.correction, null);
+  assert.equal((await shop({ 'cough syrup': [medicine] }).search('شراب كحة توبلكسيل')).products.length, 0);
+  assert.equal((await service.suggest(searchQuerySchema.parse({ q: 'شراب كحة توبلكسيل' }))).products.length, 0);
+  assert.equal((await shop({ 'cough syrup': [medicine] }).search('شراب كحة')).products.length, 1, 'fully understood words still find pharmacy products');
+  assert.deepEqual(translateArabic('بنادول اكسترا'), { text: 'panadol extra', unknown: [] });
+  assert.deepEqual(translateArabic('فيتامين د'), { text: 'vitamin d', unknown: [] });
+});
+
+test('related searches on a corrected page come from the corrected words', async () => {
+  const response = await shop({ 'piles cream': [candidate(0)] }).search('pailes cream');
+  assert.ok(response.querySuggestions.some(item => item.name === 'hemorrhoid cream')); assert.ok(response.querySuggestions.every(item => !item.name.includes('pailes')));
 });
 
 test('known words, numbers, codes and unstocked goods are left as typed', () => {

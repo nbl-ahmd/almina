@@ -1353,5 +1353,5 @@ See [branch order routing](BRANCH_ORDER_ROUTING_2026-12-06.md) for the design, r
 ## 2026-12-29 — Search understands misspellings, joined names and Arabic (not deployed)
 
 When the typed words find nothing solid, search corrects them against the shop's own current product, brand and category words,
-translates Arabic shopping words, and says what it searched instead. Medicines the shop does not list are never swapped for a
-similar name. No data, index or contract change. See [search spelling](SEARCH_SPELLING_2026-12-29.md).
+translates Arabic shopping words, and says what it searched instead. Known medicine names the shop does not list are
+left as typed, not swapped for a similar one. No data, index or contract change. See [search spelling](SEARCH_SPELLING_2026-12-29.md).
