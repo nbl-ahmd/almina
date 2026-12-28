@@ -15,6 +15,15 @@ test('correction, relaxation, zero recovery, filters and reload remain usable',a
  await page.goto('/search?q=Daily+Care&minPrice=10&maxPrice=25&sort=price-asc');await page.reload();await expect(page.locator('.product-card')).toHaveCount(1);await expect(page.locator('input[type="number"][name="minPrice"]')).toHaveValue('10');
  const robots=await page.locator('meta[name="robots"]').getAttribute('content');expect(robots).toContain('noindex');
 });
+test('a corrected search shows its products at once and says what was searched',async({page})=>{
+ await page.goto('/search?q=dailycare&minPrice=10');await expect(page.locator('.product-card')).toHaveCount(1);
+ await expect(page.getByText('Showing results for daily care')).toBeVisible();await expect(page.getByText('Did you mean')).toHaveCount(0);
+ await page.screenshot({path:'.verification-results/search-corrected.png'});
+ await page.getByRole('link',{name:'Search only for “dailycare”'}).click();await expect(page).toHaveURL(/literal=true/);await expect(page).toHaveURL(/minPrice=10/);
+ await expect(page.getByRole('heading',{name:'No products found.',exact:true})).toBeVisible();
+ await page.setViewportSize({width:360,height:800});await page.goto('/search?q=dailycare');await expect(page.getByText('Showing results for daily care')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.screenshot({path:'.verification-results/search-corrected-360.png'});
+});
 test('mobile, Arabic, loading and suggestion failure preserve accessible search',async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.goto('/');
  await page.route('**/api/search/suggest?*',async route=>{await new Promise(resolve=>setTimeout(resolve,500));await route.fulfill({json:{products:[],categories:[],unavailable:true}});});

@@ -7,7 +7,7 @@ export const knownBrands=['CeraVe','Cetaphil','Bioderma','Pampers','Accu-Chek',"
 export function queryIntent(input:Pick<SearchInput,'q'|'minPrice'|'maxPrice'|'inStock'|'offers'>,brands:string[]=knownBrands):{intent:SearchIntent;text:string}{
  const normalized=normalizeSearch(input.q),identifier=exactIdentifier(input.q),intent:SearchIntent={concerns:[]};
  if(identifier)return {intent:{...intent,identifier},text:input.q.trim()};
- const brand=brands.find(b=>` ${normalized} `.includes(` ${normalizeSearch(b)} `));if(brand)intent.brand=brand;
+ const brand=brands.filter(b=>` ${normalized} `.includes(` ${normalizeSearch(b)} `)).reduce((longest,b)=>b.length>longest.length?b:longest,'');if(brand)intent.brand=brand;
  const price=normalized.match(/(?:under|below|less than|اقل من|تحت)\s*(\d+(?:\.\d{1,2})?)/);
  if(price)intent.maxPrice=Math.min(999999,Number(price[1]));
  const above=normalized.match(/(?:above|over|اكثر من)\s*(\d+(?:\.\d{1,2})?)/);if(above)intent.minPrice=Math.min(999999,Number(above[1]));
@@ -33,9 +33,12 @@ export function queryIntent(input:Pick<SearchInput,'q'|'minPrice'|'maxPrice'|'in
  const plain=text.replace(/\b(?:i need|i want|i am looking for|looking for|where to buy|where can i buy|please|best|good|top|buy|online|available|uae|dubai|sharjah|ajman|abu dhabi|ras al khaimah|rak|near me|price of|price|in)\b/g,' ').replace(/\bsize\s+(\d+)\b/g,'$1').replace(/\s+/g,' ').trim();
  return {intent,text:plain||text};
 }
-export function relaxationQueries(text:string,intent:SearchIntent){
+/** `unknown` are words the shop does not use and that could not be corrected. They are left out only when a recognised brand or
+ *  product type remains to search for, so "cerave pm lotion" still finds CeraVe while "fucidin cream" never becomes any cream. */
+export function relaxationQueries(text:string,intent:SearchIntent,unknown:string[]=[]):string[]{
  if(intent.identifier)return [];
- const queries:string[]=[];
+ const queries:string[]=[],known=unknown.length&&(intent.brand||intent.productKind)?text.split(' ').filter(word=>!unknown.includes(word)).join(' '):'';
+ if(known&&known!==text)return [...new Set([known,...relaxationQueries(known,intent)])].slice(0,5);
  if(intent.size)queries.push(text.replace(intent.size,'').replace(/\s+/g,' ').trim());
  if(intent.brand&&intent.productKind)queries.push(`${normalizeSearch(intent.brand)} ${intent.productKind}`);
  if(intent.productKind)queries.push(intent.productKind);
@@ -46,5 +49,7 @@ export function relaxationQueries(text:string,intent:SearchIntent){
  if(words.length>=3)queries.push(words.slice(0,-1).join(' '));
  if(words.length>=4)queries.push(words.slice(0,-2).join(' '));
  }
+ // Nothing carries the whole phrase, but the shop does sell the brand.
+ if(intent.brand&&!intent.productKind)queries.push(normalizeSearch(intent.brand));
  return [...new Set(queries)].filter(q=>q&&q!==text).slice(0,5);
 }
