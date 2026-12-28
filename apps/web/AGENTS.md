@@ -18,6 +18,43 @@ Always inspect the installed framework version before relying on framework-speci
 
 Use version-matched Next.js documentation.
 
+Paths below are relative to the repository root.
+
+Before implementing framework-specific behavior:
+
+1. inspect the installed Next.js version
+2. use documentation matching that version
+3. do not rely on remembered behavior from older Next.js releases
+
+For this workspace, run `npm run docs:next` from the root to print the installed
+Next.js version and resolve `next/dist/docs` from `apps/web`. Read the relevant
+bundled documentation before framework edits; it is matched to the installed
+version and updates with the dependency. Use `rg --files` in that directory to
+find the appropriate App Router guide/API reference. Do not assume `next` is
+physically installed in `apps/web/node_modules` (npm may hoist it).
+
+If bundled docs are unavailable, install from the committed lockfile first.
+Any framework upgrade must recheck stable patched 16.x releases, React/Node
+compatibility, migration notes and bundled docs, then update the lockfile and
+`docs/migration/FOUNDATION_2026-10-02.md`. Verify the running Turbopack application
+through `/_next/mcp` and browser checks; `.mcp.json` configures the pinned local
+Next.js DevTools MCP.
+
+Use:
+
+- App Router
+- Server Components by default
+- Client Components only when browser APIs, local interactive state, or event handlers are required
+- `next/image`
+- `next/font`
+- Next.js Metadata APIs
+- route `loading`, `error`, and `not-found` conventions
+- server-side data access where appropriate
+
+Avoid unnecessary global client providers.
+
+Do not automatically add `"use client"` to resolve errors without understanding the component boundary.
+
 ---
 
 # Rendering Strategy

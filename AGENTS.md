@@ -4,21 +4,6 @@
 
 This repository contains the production Al Mina Pharmacy e-commerce application.
 
-The legacy production application includes:
-
-- React / Create React App storefront and admin UI
-- Express backend
-- MongoDB / Mongoose
-- product and category management
-- inventory
-- checkout and order management
-- admin users and roles
-- WhatsApp integration
-- email notifications
-- push/realtime notifications
-- product and banner media
-- production customer and order data
-
 The application is already used by real users.
 
 Treat every migration task as production work.
@@ -186,27 +171,6 @@ Do not skip directly to UI redesign when security or commerce integrity issues r
 
 # Architecture Direction
 
-Target structure:
-
-apps/
-  web/
-  api/
-
-packages/
-  contracts/
-  ui/
-  config/
-
-scripts/
-  migrations/
-  backfill/
-  media/
-
-docs/
-  migration/
-
-The exact structure may evolve when justified by the audit.
-
 Avoid premature microservices.
 
 Use clear modules within the API before splitting services.
@@ -230,46 +194,16 @@ The target frontend uses Next.js 16 App Router.
 
 Use the latest stable security-patched Next.js 16.x release available at execution time.
 
-Before implementing framework-specific behavior:
+Detailed Next.js rules (version-matched docs, upgrades, component conventions) live in
+`apps/web/AGENTS.md`; read it before any Next.js work or framework upgrade.
 
-1. inspect the installed Next.js version
-2. use documentation matching that version
-3. do not rely on remembered behavior from older Next.js releases
-
-For this workspace, run `npm run docs:next` from the root to print the installed
-Next.js version and resolve `next/dist/docs` from `apps/web`. Read the relevant
-bundled documentation before framework edits; it is matched to the installed
-version and updates with the dependency. Use `rg --files` in that directory to
-find the appropriate App Router guide/API reference. Do not assume `next` is
-physically installed in `apps/web/node_modules` (npm may hoist it).
-
-If bundled docs are unavailable, install from the committed lockfile first.
-Any framework upgrade must recheck stable patched 16.x releases, React/Node
-compatibility, migration notes and bundled docs, then update the lockfile and
-`docs/migration/FOUNDATION_2026-10-02.md`. Verify the running Turbopack application
-through `/_next/mcp` and browser checks; `.mcp.json` configures the pinned local
-Next.js DevTools MCP. Never expose development diagnostics on production hosts.
+Never expose development diagnostics on production hosts.
 
 The additive foundation uses npm workspaces (`apps/*`, `packages/*`), Node 24 LTS
 from `.nvmrc`, and `npm run build:foundation`. The root `build`/`start` commands
 remain legacy deployment contracts pending verification of production hosting.
 Do not import legacy startup, inherit `backend/.env`, or connect a database during
-install/build/tests. See the foundation document for configuration and isolation.
-
-Use:
-
-- App Router
-- Server Components by default
-- Client Components only when browser APIs, local interactive state, or event handlers are required
-- `next/image`
-- `next/font`
-- Next.js Metadata APIs
-- route `loading`, `error`, and `not-found` conventions
-- server-side data access where appropriate
-
-Avoid unnecessary global client providers.
-
-Do not automatically add `"use client"` to resolve errors without understanding the component boundary.
+install/build/tests. See `docs/migration/FOUNDATION_2026-10-02.md` for configuration and isolation.
 
 Keep inventory-sensitive and user-specific data dynamic unless a deliberate caching design says otherwise.
 
