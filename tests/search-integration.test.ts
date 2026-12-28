@@ -37,6 +37,14 @@ test('search current-document policy, attribution, commerce and RBAC on disposab
  }
  await db.collection('categories').updateOne({_id:categoryId},{$set:{disabled:true}});assert.deepEqual(await provider().search(request),[]);assert.deepEqual((await provider().suggest(input)).products,[]);await db.collection('categories').updateOne({_id:categoryId},{$unset:{disabled:1}});
  });
+ await t.test('spelling vocabulary comes only from products and categories shoppers can see',async()=>{
+ const {catalogueVocabulary}=await import('../apps/api/src/modules/search/vocabulary');
+ await db.collection('products').insertOne({_id:new ObjectId(),name:'Hiddenword Tablets',brand:'Secretbrand',disabled:true,price:1,stock:1,category:categoryId});
+ await db.collection('categories').insertOne({_id:new ObjectId(),name:'Retiredsection',disabled:true});
+ const words=(await catalogueVocabulary(db)).words;assert.ok(words.has('cerave')&&words.has('personal'));
+ for(const word of ['hiddenword','secretbrand','retiredsection'])assert.ok(!words.has(word),word);
+ await db.collection('products').deleteOne({name:'Hiddenword Tablets'});await db.collection('categories').deleteOne({name:'Retiredsection'});
+ });
  await t.test('cached navigation metadata cannot expose a newly disabled category',async()=>{
  const first=await searchConfiguration(db);assert.ok(first.navigation?.some(n=>n.categoryId===String(categoryId)));
  await db.collection('categories').updateOne({_id:categoryId},{$set:{disabled:true}});assert.ok(!(await searchConfiguration(db)).navigation?.some(n=>n.categoryId===String(categoryId)));

@@ -1349,3 +1349,9 @@ Administrators choose how new orders reach branches: by area, nearest branch, al
 default branch, branch priorities and a deterministic fallback to administrators. Every new order stores its branch, rule and reason;
 administrators can reassign with an audit trail. Additive and off until a mode is saved; outside-zone orders are a separate owner opt-in.
 See [branch order routing](BRANCH_ORDER_ROUTING_2026-12-06.md) for the design, rollout, rollback and the optional backfill.
+
+## 2026-12-29 — Search understands misspellings, joined names and Arabic (not deployed)
+
+When the typed words find nothing solid, search corrects them against the shop's own current product, brand and category words,
+translates Arabic shopping words, and says what it searched instead. Medicines the shop does not list are never swapped for a
+similar name. No data, index or contract change. See [search spelling](SEARCH_SPELLING_2026-12-29.md).

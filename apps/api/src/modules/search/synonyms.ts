@@ -9,6 +9,9 @@ export const seedSynonyms:SearchSynonym[]=[
  {key:'johnsons-brand',type:'brand_alias',inputs:['johnsons'],outputs:["johnson's"]},
  {key:'diaper-arabic',type:'category_alias',inputs:['حفاضات'],outputs:['diaper']},
  {key:'sunscreen-arabic',type:'category_alias',inputs:['واقي شمس','واقي الشمس'],outputs:['sunscreen']},
+ {key:'hemorrhoid-names',type:'equivalent',inputs:['piles','haemorrhoid','haemorrhoids','hemoroid','hemorroid','hemroid'],outputs:['hemorrhoid','hemorrhoids']},
+ {key:'blood-pressure-device',type:'customer_language',inputs:['bp machine','bp monitor','blood pressure machine'],outputs:['blood pressure monitor']},
+ {key:'accu-chek-spelling',type:'brand_alias',inputs:['accu check','accucheck','accuchek'],outputs:['accu chek']},
  {key:'dry-skin',type:'customer_language',inputs:['cream for dry skin','dry skin cream'],outputs:['moisturizing cream']},
 ].map(v=>({...v,type:v.type as SearchSynonym['type'],enabled:true,locale:'both'}));
 export function expandSynonyms(query:string,entries:SearchSynonym[],locale='en'){

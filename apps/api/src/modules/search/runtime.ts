@@ -9,6 +9,7 @@ import { SearchService,type SearchConfiguration } from './search-service.js';
 import type { SearchProvider,RetrievalInput,SearchDiagnostic } from './search-types.js';
 import {normalizeSearch} from './query-normalizer.js';
 import { seedSynonyms } from './synonyms.js';
+import { catalogueVocabulary } from './vocabulary.js';
 class LegacySearchProvider implements SearchProvider{
  constructor(private db:Db){}
  async search({input}:RetrievalInput){const parsed=retainedCatalogQuery({q:input.q,limit:'100',groupFamilies:String(input.groupFamilies),sort:input.sort,
@@ -26,7 +27,7 @@ export async function searchConfiguration(db:Db):Promise<SearchConfiguration>{
  const value=(async()=>{const [synonyms,rules,brands,pages,categories]=await Promise.all([
  db.collection('search_synonyms').find({},{maxTimeMS:1000,projection:{_id:0}}).limit(501).toArray(),
  db.collection('search_rules').find({},{maxTimeMS:1000,projection:{_id:0}}).limit(201).toArray(),
- db.collection('products').aggregate<{_id:string}>([{$match:{brand:{$type:'string'},disabled:{$ne:true},published:{$ne:false},archivedAt:{$exists:false}}},{$sort:{brand:1,_id:1}},{$limit:20000},{$group:{_id:'$brand'}},{$sort:{_id:1}},{$limit:300}],{maxTimeMS:1000}).toArray(),
+ db.collection('products').aggregate<{_id:string}>([{$match:{brand:{$type:'string'},disabled:{$ne:true},published:{$ne:false},archivedAt:{$exists:false}}},{$sort:{brand:1,_id:1}},{$limit:20000},{$group:{_id:'$brand'}},{$sort:{_id:1}},{$limit:1500}],{maxTimeMS:1000}).toArray(),
  db.collection('growth_pages').find({published:true,kind:{$in:['brand','collection','category']},healthContent:{$ne:true}},{maxTimeMS:1000,projection:{kind:1,slug:1,locale:1,title:1,query:1,startsAt:1,endsAt:1}}).sort({slug:1}).limit(200).toArray(),
  db.collection('categories').find({disabled:{$ne:true},archivedAt:{$exists:false},name:{$type:'string'}},{maxTimeMS:1000,projection:{name:1}}).sort({name:1}).limit(1000).toArray()]);
  if(synonyms.length>500||rules.length>200)throw Error('Search configuration requires size review');
@@ -35,7 +36,7 @@ export async function searchConfiguration(db:Db):Promise<SearchConfiguration>{
  return {synonyms:cleanSynonyms,rules:rules.flatMap(row=>{const parsed=searchRuleSchema.safeParse(row);return parsed.success?[parsed.data]:[];}),brands:brands.map(b=>b._id),navigation:[...categories.map(p=>({name:String(p.name),match:normalizeSearch(String(p.name)),locale:'both',kind:'category',categoryId:String(p._id),href:categoryLink(p)})),...pages.filter(p=>(!p.startsAt||p.startsAt<=new Date().toISOString())&&(!p.endsAt||p.endsAt>new Date().toISOString())&&/^[a-z0-9][a-z0-9-]*$/.test(String(p.slug))).map(p=>({name:String(p.title),match:normalizeSearch(String(p.query||p.title)),locale:String(p.locale??'en'),kind:String(p.kind),sourceId:String(p._id),href:`${p.locale==='ar'?'/ar':''}/${p.kind==='brand'?'brands':p.kind==='category'?'shop':'routines'}/${p.slug}`}))]};
  })();cached.set(db,{expires:Date.now()+searchLimits.configTtlMs,value});try{return await visibleConfiguration(db,await value);}catch(error){cached.delete(db);throw error;}
 }
-export function searchService(db:Db,observe?:(measurement:SearchDiagnostic)=>void):SearchService{const env=readSearchEnvironment(process.env);return new SearchService(env.SEARCH_PROVIDER==='atlas'?new AtlasSearchProvider(db,env):new LegacySearchProvider(db),()=>searchConfiguration(db),observe);}
+export function searchService(db:Db,observe?:(measurement:SearchDiagnostic)=>void):SearchService{const env=readSearchEnvironment(process.env);return new SearchService(env.SEARCH_PROVIDER==='atlas'?new AtlasSearchProvider(db,env):new LegacySearchProvider(db),()=>searchConfiguration(db),observe,()=>catalogueVocabulary(db));}
 
 async function visibleConfiguration(db:Db,configuration:SearchConfiguration):Promise<SearchConfiguration>{
  const navigation=configuration.navigation??[],categoryIds=navigation.flatMap(n=>n.categoryId?[new ObjectId(n.categoryId)]:[]),pageIds=navigation.flatMap(n=>n.sourceId?[n.sourceId]:[]),now=new Date().toISOString();
