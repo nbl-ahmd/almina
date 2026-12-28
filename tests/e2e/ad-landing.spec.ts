@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 const address = '/products/synthetic-vitamin-c-booster-shot-30ml--LANDING_1?utm_source=facebook&utm_medium=paid_social&fbclid=synthetic';
 const pixel7 = { width: 412, height: 839 };
 /** The first-visit cookie question is at most this tall on a phone (checked in analytics.spec.ts), and rests on the 65px tab bar. */
-const cookieQuestion = 150;
+const cookieQuestion = 64;
 // A first visit: unlike the other specs, no answer to the delivery question is stored.
 test.use({ storageState: { cookies: [], origins: [] } });
 

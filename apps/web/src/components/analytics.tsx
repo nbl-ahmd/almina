@@ -63,7 +63,9 @@ export function Analytics({ config, locale = 'en', orderSource = false, searchRe
     if (!chooseUsage(value)) { setFailed(true); setAsk(false); return; }
     if (orderSource) chooseOrderSource(value === 'allowed');
   };
-  return <section className="consent-banner" aria-label={copy.region}>
+  return <section className="consent-banner" data-asking={!customizing} aria-label={copy.region}>
+    {/* Phones show this one row; wider screens show the full text. CSS picks one, so only one is ever read out. */}
+    {customizing ? null : <p className="consent-banner-brief">{copy.brief} <button type="button" onClick={() => setCustomizing(true)}>{copy.details}</button></p>}
     <div className="consent-banner-text">
       <div className="consent-banner-heading">
         <h2>{copy.title}</h2>
@@ -88,8 +90,8 @@ export function Analytics({ config, locale = 'en', orderSource = false, searchRe
         <button type="button" onClick={() => choose(wanted ? 'allowed' : 'declined')}>{copy.save}</button>
         <button type="button" onClick={() => choose('allowed')}>{copy.accept}</button>
       </> : <>
-        <button type="button" onClick={() => choose('allowed')}>{copy.accept}</button>
-        <button type="button" onClick={() => choose('declined')}>{copy.reject}</button>
+        <button type="button" aria-label={copy.accept} onClick={() => choose('allowed')}><span className="consent-full">{copy.accept}</span><span className="consent-brief">{copy.acceptBrief}</span></button>
+        <button type="button" aria-label={copy.reject} onClick={() => choose('declined')}><span className="consent-full">{copy.reject}</span><span className="consent-brief">{copy.rejectBrief}</span></button>
       </>}
     </div>
   </section>;
