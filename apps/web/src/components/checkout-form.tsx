@@ -166,6 +166,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   const [devicePin, setDevicePin] = useState(false);
   /** The map was opened just for the pin: what is typed stays. */
   const pinOnly = useRef(false);
+  /** Saving the device's own spot announces a change of place too; that one still needs checking. */
+  const savingDevicePin = useRef(false);
   const [result, setResult] = useState<z.infer<typeof checkoutDtoSchema> | null>(null);
   type Receipt = { lines: { productId: string; name: string; variantLabel?: string | null | undefined; quantity: number; lineTotalMinor: number; image: string }[]; address: string; payment: string; minutes?: number | undefined; customerName: string; email: string };
   const [receipt, setReceipt] = useState<Receipt | null>(null);
@@ -269,7 +271,7 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   /** The spot chosen for an address that is already written. Another emirate means another place, so that one replaces the address. */
   function placeChanged() {
     const spot = savedPoint();
-    setDevicePin(false);
+    setDevicePin(savingDevicePin.current); savingDevicePin.current = false;
     if (!pinOnly.current) { applySavedPoint(true); return; }
     if (!spot || attempt) return;
     pinOnly.current = false;
@@ -350,7 +352,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
         setDelivery({ address: result.address, emirate: result.emirate, city: result.city });
         setMaplink(result.maplink);setCoordinates({latitude,longitude});pinFilledEmirate.current=true;
         const get=(name:string)=>{const field=form.current?.elements.namedItem(name);return field instanceof HTMLInputElement?field.value:'';};
-        try{savePoint({latitude,longitude,address:result.address,emirate:result.emirate,city:result.city,building:get('buildingname'),flat:get('flatno'),note:get('note')});}catch{/* Checkout still works if device storage is unavailable. */}
+        pinOnly.current=false;savingDevicePin.current=true;
+        try{savePoint({latitude,longitude,address:result.address,emirate:result.emirate,city:result.city,building:get('buildingname'),flat:get('flatno'),note:get('note')});}catch{savingDevicePin.current=false;/* Checkout still works if device storage is unavailable. */}
         setMaplink(result.maplink);say(t(locale, lowAccuracy ? 'checkoutLocationFilledLowAccuracy' : 'checkoutLocationFilled'),lowAccuracy?'warning':'success');
       }).catch(failure => {
         const outside = failure instanceof CheckoutFailure && failure.code === 'LOCATION_OUTSIDE_UAE';
@@ -627,12 +630,12 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
               {hasPlace?<div className="qc-place mb-2"><MapPinIcon className="qc-place-icon" aria-hidden="true"/><div className="qc-place-text"><p className="qc-place-title"><span>{ar?'التوصيل إلى':'Delivering to'}</span> <strong>{pointLabel?labelNames[pointLabel]:delivery.city}</strong></p><p className="qc-place-address">{addressDetails?`${addressDetails} · `:''}{pointLabel?`${delivery.city} · `:''}{delivery.address}</p></div><button type="button" className="pf-link-button" disabled={working||locating||!!attempt} onClick={()=>{pinOnly.current=false;openDelivery();}}>{ar?'تغيير':'Change'}</button></div>
               :<div className="qc-choices mb-2">
                 <button data-location-action type="button" className="qc-choice" disabled={locating} onClick={locate} aria-busy={locating} aria-label={locating?t(locale,'checkoutLocating'):t(locale,'checkoutUseLocation')}>{locating?<ArrowPathIcon className="qc-choice-icon motion-safe:animate-spin" aria-hidden="true"/>:<CrosshairIcon className="qc-choice-icon" aria-hidden="true"/>}<span className="qc-choice-text"><strong>{locating?t(locale,'checkoutLocating'):t(locale,'checkoutUseLocation')}</strong><small>{ar?'يعبّئ عنوانك، ويُشارك مع فريقنا ليصلك طلبك.':'Fills in your address. Shared with our team so your order reaches you.'}</small></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true"/></button>
-                <button type="button" className="qc-choice" disabled={locating||working} onClick={()=>{pinOnly.current=false;openDelivery();}}><MapIcon className="qc-choice-icon" aria-hidden="true"/><span className="qc-choice-text"><strong>{ar?'اختيار على الخريطة':'Choose on map'}</strong><small>{ar?'ابحث عن منطقتك أو حرّك الدبوس.':'Search your area or move the pin.'}</small></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true"/></button></div>}
-              {devicePin&&coordinates&&!attempt?<button type="button" className="checkout-unfold" disabled={working||locating} onClick={askForPin}>{ar?'هل الدبوس على المبنى الصحيح؟ تحقق على الخريطة':'Is the pin on the right building? Check on the map'}</button>:null}
+                <button type="button" className="qc-choice" disabled={locating||working} onClick={()=>{pinOnly.current=false;openDelivery();}}><MapIcon className="qc-choice-icon" aria-hidden="true"/><span className="qc-choice-text"><strong>{ar?'اختيار على الخريطة':'Choose on map'}</strong><small>{ar?'حرّك الخريطة إلى مبناك.':'Move the map to your building.'}</small></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true"/></button></div>}
+              {devicePin&&coordinates&&!attempt&&!locating?<button type="button" className="checkout-unfold" disabled={working||locating} onClick={askForPin}>{ar?'هل الدبوس على المبنى الصحيح؟ تحقق على الخريطة':'Is the pin on the right building? Check on the map'}</button>:null}
               {pinIssue?<p id="checkout-error-coordinates" role="alert" className="field-error mb-2">{pinIssue}</p>:null}
+              {locationMessage?<div role="status" data-tone={locationTone} className="checkout-location-status">{locationTone==='success'?<CheckCircleIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true"/>:locationTone==='info'?(locating?<ArrowPathIcon className="mt-0.5 size-5 shrink-0 motion-safe:animate-spin" aria-hidden="true"/>:<Icon name="pin"/>):<ExclamationTriangleIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true"/>}<span className="min-w-0">{locationMessage}{locationTone==='error'?<span className="mt-1 block text-xs">{ar?'حدّد موقعك على الخريطة بدلاً من ذلك.':'Choose your location on the map instead.'}</span>:null}{locationGuidance?<ol className="m-0 mt-2 grid list-decimal gap-1 ps-5 text-[13px] leading-5">{locationGuidance.steps.map(step=><li key={step}>{step}</li>)}</ol>:null}</span></div>:null}
               {!coordinates&&!attempt&&pinHelp?<p role="status" className="mb-2 text-sm leading-6">{ar?'لا بأس. اكتب عنوانك كاملاً، وسنؤكد الموقع معك عبر واتساب أو الهاتف قبل التوصيل.':'No problem. Type your full address and we’ll confirm the spot with you on WhatsApp or by phone before delivery.'}</p>
                 :!coordinates&&!attempt&&!needsPin&&(pinIssue||locationTone==='error'&&locationMessage)?<button type="button" className="checkout-unfold" disabled={working||locating} onClick={()=>{setPinHelp(true);setFieldErrors(previous=>{const next={...previous};delete next.coordinates;return next;});}}>{ar?'لا أستطيع تحديد موقعي':'I can’t set my location'}</button>:null}
-              {locationMessage?<div role="status" data-tone={locationTone} className="checkout-location-status">{locationTone==='success'?<CheckCircleIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true"/>:locationTone==='info'?(locating?<ArrowPathIcon className="mt-0.5 size-5 shrink-0 motion-safe:animate-spin" aria-hidden="true"/>:<Icon name="pin"/>):<ExclamationTriangleIcon className="mt-0.5 size-5 shrink-0" aria-hidden="true"/>}<span className="min-w-0">{locationMessage}{locationTone==='error'?<span className="mt-1 block text-xs">{ar?'حدّد موقعك على الخريطة بدلاً من ذلك.':'Choose your location on the map instead.'}</span>:null}{locationGuidance?<ol className="m-0 mt-2 grid list-decimal gap-1 ps-5 text-[13px] leading-5">{locationGuidance.steps.map(step=><li key={step}>{step}</li>)}</ol>:null}</span></div>:null}
               <input type="hidden" name="maplink" value={maplink}/>
               {manualOnTop?<div className="checkout-manual mb-5">{!hasPlace?<p className="checkout-or" aria-hidden="true"><span />{ar?'ثم أضف عنوانك':'and add your address'}<span /></p>:null}{manualFields}</div>:null}
               {detailsFolded?<button type="button" className="checkout-unfold" disabled={working||!!attempt} onClick={()=>{setDetailsOpen(true);requestAnimationFrame(()=>document.getElementById('checkout-form-field-8')?.focus());}}>{ar?'تعديل المبنى أو الشقة أو الملاحظة':'Edit building, flat or note'}</button>:null}
