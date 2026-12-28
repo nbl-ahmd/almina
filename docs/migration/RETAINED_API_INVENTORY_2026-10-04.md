@@ -17,6 +17,8 @@ The temporary `/api/image-review` routes were retired on 29 November 2026 (see [
 | POST | /api/catalog-import/rollback | admin | checksum-protected rollback of unchanged drafts; archives new drafts, preserves journal and inventory audits |
 | GET | /api/products/catalogue | staff | maintained catalog/admin-catalogue.ts; bounded admin product page with view/filter counts and exact code lookup; read-only (2026-11-25) |
 | GET | /api/products/queue | admin | maintained catalog/admin-catalogue.ts; previous/next product inside the same fixed list filters; read-only (2026-11-25) |
+| GET | /api/products/pharmacy/list | staff | maintained catalog/pharmacy.ts; pharmacy logins only (others 403 in the service); stock and on/off, no prices; read-only (2026-12-28) |
+| POST | /api/products/pharmacy/availability | staff | maintained catalog/pharmacy.ts; pharmacy logins only; explicit on/off for one product, idempotent, audited; never writes stock or price (2026-12-28) |
 | POST | /api/products/type | admin | maintained media/metadata.ts; confirmed product type for at most 50 products without one; never overwrites; prescription also hides; audit rows (2026-11-25) |
 | GET | /api/products/quality | admin | maintained catalog/quality.ts; catalogue completeness, Google feed readiness, identifier health, unreadable live products; bounded read-only (2026-11-26) |
 | GET | /api/products/enrichment | admin | maintained catalog/quality.ts; incomplete products ranked by 90-day order units, stock and visibility; fixed query, paged, read-only (2026-11-26) |

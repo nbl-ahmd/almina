@@ -120,6 +120,12 @@ export async function toggleCatalogVisibility(db: Db, collection: 'products' | '
   await changeCatalogVisibility(db, collection, id, actor);
   return { message: collection === 'products' ? 'Product updated successfully' : 'category updated successfully' };
 }
+/** A product with a price or offer checkout would refuse cannot be switched. */
+export function assertProductPrice(product: Document) {
+  const regular = moneyMinor(product.price);
+  if ((product.salePrice !== undefined && moneyMinor(product.salePrice) > regular) || (product.sale === true && product.salePrice === undefined)
+    || (product.sale !== undefined && typeof product.sale !== 'boolean')) throw new HttpError(400, 'INVALID_REQUEST');
+}
 /** `live` undefined flips the current state (the single switch); a value sets that state and reports whether it changed. */
 async function changeCatalogVisibility(db: Db, collection: 'products' | 'categories', id: string, actor: string, live?: boolean): Promise<boolean> {
   if (!['products', 'categories'].includes(collection) || !ObjectId.isValid(id) || !ObjectId.isValid(actor)) throw new HttpError(400, 'INVALID_REQUEST');
@@ -133,14 +139,18 @@ async function changeCatalogVisibility(db: Db, collection: 'products' | 'categor
       if (document.archivedAt) throw new HttpError(409, 'PRODUCT_UNAVAILABLE');
       if (document.disabled !== undefined && typeof document.disabled !== 'boolean') throw new HttpError(409, 'COMMERCE_UNAVAILABLE');
       if (collection === 'products') {
-        const regular = moneyMinor(document.price);
-        if (document.salePrice !== undefined && moneyMinor(document.salePrice) > regular) throw new HttpError(400, 'INVALID_REQUEST');
-        if (document.sale === true && document.salePrice === undefined) throw new HttpError(400, 'INVALID_REQUEST');
-        if (document.sale !== undefined && typeof document.sale !== 'boolean') throw new HttpError(400, 'INVALID_REQUEST');
+        assertProductPrice(document);
       }
       if (live !== undefined) {
         const shown = document.disabled !== true && document.published !== false;
-        if (shown === live) return;
+        if (shown === live) {
+          // An administrator hiding a product that a pharmacy turned off takes it over: the pharmacy can no longer put it back.
+          if (live || document.pharmacyOff === undefined) return;
+          await db.collection(collection).updateOne({ _id: document._id }, { $unset: { pharmacyOff: '' } }, { session });
+          await db.collection('catalog_audit').insertOne({ entityId: document._id, collection, actor, before: { pharmacyOff: document.pharmacyOff }, after: { pharmacyOff: null },
+            reason: 'Kept hidden by administrator', createdAt: new Date() }, { session });
+          changed = true; return;
+        }
         if (live && (storePublicationIssues(document).length || moneyMinor(document.price) <= 0 || document.active === false)) throw new HttpError(409, 'CATALOG_REVIEW_REQUIRED');
       }
       const target = live ?? Boolean(document.disabled);
@@ -162,7 +172,7 @@ async function changeCatalogVisibility(db: Db, collection: 'products' | 'categor
       } : {};
       const fields = { disabled: !target, ...(collection === 'products' ? { published: target } : {}), ...reviewed };
       // A section switched by hand is no longer restored automatically with its main category.
-      await db.collection(collection).updateOne({ _id: document._id }, { $set: fields, ...(collection === 'categories' ? { $unset: { hiddenWithMain: '' } } : {}) }, { session });
+      await db.collection(collection).updateOne({ _id: document._id }, { $set: fields, $unset: collection === 'categories' ? { hiddenWithMain: '' } : { pharmacyOff: '' } }, { session });
       await db.collection('catalog_audit').insertOne({ entityId: document._id, collection, actor, before: { disabled: document.disabled, published: document.published },
         after: fields, reason: `${live === undefined ? 'Visibility toggle' : 'Bulk visibility change'}${goingLive && Object.keys(reviewed).length ? ' (marked reviewed)' : ''}`, createdAt: new Date() }, { session });
       changed = true;

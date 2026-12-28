@@ -62,6 +62,8 @@ export async function adminRequest(
   if (result.status === 409 && path === 'orders/notifications/rules') throw new Error('Stock rules changed on another device. Reload to review the latest settings.');
   if (result.status === 409) {
     const failure: unknown = await result.json().catch(() => null);
+    if (path === 'products/pharmacy/availability') throw new Error(failure && typeof failure === 'object' && 'error' in failure && failure.error === 'CATALOG_REVIEW_REQUIRED'
+      ? 'This product needs an administrator to check its details before it can be sold again.' : 'An administrator now controls this product. Ask them to put it on sale.');
     if (failure && typeof failure === 'object' && 'error' in failure && failure.error === 'CATALOG_REVIEW_REQUIRED') throw new Error('Choose the product type (General or Pharmacy medicine) and give it a complete name before publishing. Prescription items are never sold online.');
     if (failure && typeof failure === 'object' && 'error' in failure && failure.error === 'DUPLICATE_BARCODE') throw new Error('Another product already uses this barcode. Search Products for it, or check the number. Nothing was saved.');
     if (failure && typeof failure === 'object' && 'error' in failure && failure.error === 'BRANCH_LOGIN_CONFLICT') throw new AdminConflictError('BRANCH_LOGIN_CONFLICT', 'This login is already in use. Choose another username; existing credentials were not changed.');

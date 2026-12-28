@@ -125,6 +125,7 @@ function TypeSelect({ product, onChoose }: { product: ProductRow; onChoose: (typ
 
 function Status({ product }: { product: ProductRow }) {
   const tags: { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }[] = [];
+  if (product.pharmacyOff) tags.push({ label: `Turned off by ${product.pharmacyOff.by}`, tone: 'warning' });
   if (product.missingPhoto) tags.push({ label: 'No photo', tone: 'warning' });
   if (product.issues.some(issue => issue.startsWith('Complete product name'))) tags.push({ label: 'Name incomplete', tone: 'warning' });
   if (product.productType === 'prescription') tags.push({ label: 'Not sold online', tone: 'danger' });

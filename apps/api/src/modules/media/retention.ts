@@ -21,7 +21,7 @@ export async function archiveEntity(db: Db, collection: MediaCollection, id: str
       const fields = { archivedAt: new Date(), archivedBy: actor, disabled: true,
         ...(collection === 'products' ? { published: false } : {}) };
       await recordMediaHistory(db, collection, document, { ...document, ...fields }, actor, 'Archive; retain all references', session);
-      await db.collection(collection).updateOne({ _id: document._id }, { $set: fields }, { session });
+      await db.collection(collection).updateOne({ _id: document._id }, { $set: fields, ...(collection === 'products' ? { $unset: { pharmacyOff: '' } } : {}) }, { session });
     }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } });
   } finally { await session.endSession(); }
   return { success: true, message: 'Archived. Historical records and images are retained.' };

@@ -54,6 +54,8 @@ export const catalogueItemSchema = z.object({
   /** How many extra places the product is listed in besides its main category. Sent only to a website that asks with the
    *  `x-catalog-places` header, and optional so the website and the API can deploy in either order. */
   extraPlaces: count.optional(),
+  /** Which pharmacy took the product off sale. Sent only to a website that asks with the `x-catalog-pharmacy` header. */
+  pharmacyOff: z.object({ by: z.string(), at: z.iso.datetime() }).strict().optional(),
   vat: z.object({ applies: z.boolean(), amountMinor: count.nullable(), included: z.boolean() }).strict().optional(),
 }).strict();
 export type CatalogueItem = z.infer<typeof catalogueItemSchema>;

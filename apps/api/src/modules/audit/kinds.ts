@@ -9,6 +9,7 @@ const productWork: Record<string, { work: Work; bulk?: true }> = {
   'POST /products': { work: 'added' }, 'PUT /products/:id': { work: 'edited' }, 'DELETE /products/:id': { work: 'removed' },
   'POST /media/products/:id': { work: 'photos' }, 'POST /media/products/:id/commit': { work: 'photos' },
   'PUT /products/publish/:id': { work: 'visibility' }, 'POST /products/visibility': { work: 'visibility', bulk: true },
+  'POST /products/pharmacy/availability': { work: 'visibility' },
   'POST /products/type': { work: 'edited', bulk: true }, 'POST /products/enrichment/apply': { work: 'edited', bulk: true },
   'POST /products/gtin-from-barcode': { work: 'edited', bulk: true }, 'POST /taxonomy/products': { work: 'edited', bulk: true },
   'POST /taxonomy/placements': { work: 'edited', bulk: true }, 'POST /taxonomy/move': { work: 'edited', bulk: true }, 'POST /taxonomy/move/undo': { work: 'edited', bulk: true },
@@ -67,6 +68,7 @@ export const exactLabels: Record<string, string> = {
   'POST /batch': 'Imported products from a file', 'POST /catalog-import/commit': 'Imported products', 'POST /recovery/commit': 'Imported recovered products',
   'POST /catalog-import/rollback': 'Undid a product import', 'POST /catalog-import/preview': 'Checked an import file', 'POST /recovery/preview': 'Checked an import file',
   'POST /catalog-import/report': 'Read an import report', 'POST /products/enrichment/preview': 'Checked a details file',
+  'POST /products/pharmacy/availability': 'Turned a product on or off',
   'POST /products/visibility': 'Showed or hid several products', 'POST /products/type': 'Set the type of several products',
   'POST /products/enrichment/apply': 'Updated product details from a file', 'POST /products/gtin-from-barcode': 'Used barcodes as GTIN for several products',
   'POST /taxonomy/products': 'Set the subcategory of several products', 'POST /taxonomy/placements': 'Changed where several products are listed',
@@ -81,12 +83,14 @@ const ids = (value: unknown): string[] => [...new Set((Array.isArray(value) ? va
 const whole = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
 type Fields = Record<string, unknown>;
 const object = (value: unknown): Fields => value && typeof value === 'object' && !Array.isArray(value) ? value as Fields : {};
+export const pharmacySwitch = 'POST /products/pharmacy/availability';
 /** Whether the answer of this request says which products it changed, so it is worth reading. */
-export const reportsResult = (key: string) => key === 'POST /products' || productWork[key]?.bulk === true;
+export const reportsResult = (key: string) => key === 'POST /products' || key === pharmacySwitch || productWork[key]?.bulk === true;
 /** Which products a request really changed, taken from its answer: identifiers and counts only, nothing else is kept. */
 export function resultOf(key: string, body: unknown, answer: unknown): { targetId?: string; targetIds?: string[]; items?: number; dryRun?: true; live?: boolean } {
   const reply = object(answer), input = object(body);
   if (key === 'POST /products') { const [created] = ids([object(reply.product)._id]); return created ? { targetId: created } : {}; }
+  if (key === pharmacySwitch) { const [id] = ids([reply.id]); return id && reply.changed === true && typeof reply.available === 'boolean' ? { targetId: id, live: reply.available } : {}; }
   if (key === 'POST /batch') return { items: whole(reply.count) };
   if (key === 'POST /recovery/commit') return { items: reply.replayed === true ? 0 : whole(reply.created) };
   // `processed` is a running total across the steps of one import, so each step reports its own rows.

@@ -5,6 +5,7 @@ import { staffAlertQuerySchema,staffAlertFeedSchema,staffAlertPreferencesSchema,
 import {searchQuerySchema,searchAdminSchema,searchTestSchema} from '@almina/contracts/search';
 import { catalogueListQuerySchema, catalogueQueueQuerySchema, catalogueListSchema, catalogueQueueSchema, catalogueVisibilityResultSchema, productContentNames, subcategoryAssignResultSchema, productMoveResultSchema, starterPreviewSchema, starterStepSchema, isTaxonomyConflict } from '@almina/contracts';
 import { customerListQuerySchema, customerListSchema, orderSourceSchema } from '@almina/contracts';
+import { pharmacyListQuerySchema, pharmacyProductListSchema, pharmacyAvailabilityResultSchema } from '@almina/contracts';
 import { z } from "zod";
 import { orderFulfilmentSchema, orderPaymentSchema, reviewRequestSettingsSchema, taxIssuersSchema } from '@almina/contracts';
 import { branchLoginAvailabilitySchema,branchLoginAvailabilityQuerySchema,storeAccountRouteAllowed, operationsSnapshotSchema,branchWorkspaceSchema } from '@almina/contracts';
@@ -57,7 +58,7 @@ export function canVisit(role: Identity["role"], section: string, accountType?: 
   // Owners see the log. While no owner is named, administrators see the setup steps instead.
   if (section === "activity") return owner === true || (owner === undefined && role === "admin" && accountType !== "branch");
   if (owner === false && ownerOnlySections.has(section)) return false;
-  if (accountType === "branch") return ["orders", "notifications"].includes(section);
+  if (accountType === "branch") return ["orders", "products", "notifications"].includes(section);
   return (
     role === "admin" ||
     ["dashboard", "products", "orders", "notifications", "marketing"].includes(section)
@@ -82,6 +83,7 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ['GET','search','admin'],['GET','search/test','admin'],...['synonyms','rules','enrichment','query'].map(kind=>['POST','search/'+kind,'admin'] as [string,string,'admin']),
   ['GET', 'products/needs-action', 'admin'],
   ['GET', 'products/catalogue', 'staff'], ['GET', 'products/queue', 'admin'], ['POST', 'products/visibility', 'admin'], ['POST', 'products/type', 'admin'],
+  ['GET', 'products/pharmacy/list', 'staff'], ['POST', 'products/pharmacy/availability', 'staff'],
   ['GET', 'products/quality', 'admin'], ['GET', 'products/enrichment', 'admin'], ['GET', 'products/enrichment/export', 'admin'],
   ['POST', 'products/enrichment/preview', 'admin'], ['POST', 'products/enrichment/apply', 'admin'], ['POST', 'products/gtin-from-barcode', 'admin'],
   ['GET', 'operations', 'admin'],
@@ -186,6 +188,7 @@ export function upstreamQuery(path: string, input: URLSearchParams): string {
     const parsed = (path.endsWith('/export') ? enrichmentExportQuerySchema : enrichmentQuerySchema).parse(values);
     return new URLSearchParams(Object.entries(parsed).map(([key, value]) => [key, String(value)])).toString();
   }
+  if (path === 'products/pharmacy/list') return new URLSearchParams(Object.entries(pharmacyListQuerySchema.parse(values)).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])).toString();
   if (path === 'products/quality') { if (input.size) throw new Error('Invalid query'); return ''; }
   if (path === 'products/catalogue' || path === 'products/queue') {
     const parsed = (path === 'products/queue' ? catalogueQueueQuerySchema : catalogueListQuerySchema).parse(values);
@@ -427,6 +430,8 @@ export function projectAdminResponse(path: string, value: unknown): unknown {
   if(path==='activity')return z.object({data:staffActivityPageSchema,requestId:z.uuid()}).strict().parse(value).data;
   if(path==='activity/products')return z.object({data:activityProductsSchema,requestId:z.uuid()}).strict().parse(value).data;
   if(path==='activity/summary'||path==='activity/entries')return z.object({data:path==='activity/summary'?activitySummarySchema:activityEntriesSchema,requestId:z.uuid()}).strict().parse(value).data;
+  if(path==='products/pharmacy/list')return pharmacyProductListSchema.parse(value);
+  if(path==='products/pharmacy/availability')return pharmacyAvailabilityResultSchema.parse(value);
   if(path==='products/quality')return qualityReportSchema.parse(value);
   if(path==='products/enrichment')return enrichmentQueueSchema.parse(value);
   if(path==='products/gtin-from-barcode')return barcodeGtinResultSchema.parse(value);
@@ -460,8 +465,16 @@ export function categoryConflict(path:string,body:unknown):string|null{if(!/^(?:
 /** Return only reviewed, non-sensitive setup conflict codes for their own routes. */
 export function branchSetupConflict(path:string,body:unknown):string|null{if(!body||typeof body!=='object'||!('code' in body))return null;const code=body.code;if(code==='BRANCH_LOGIN_CONFLICT'&&['auth/branches','auth/branch-login'].includes(path))return code;if(code==='BRANCH_STOCK_CONFLICT'&&(path==='auth/branch-inventory'||/^products\/[a-f0-9]{24}$/i.test(path)))return code;if(code==='DELIVERY_SETUP_REQUIRED'&&path==='auth/delivery-settings')return code;if(path==='auth/order-routing'&&['INVALID_TRANSITION','IDEMPOTENCY_CONFLICT','DELIVERY_SETUP_REQUIRED'].includes(String(code)))return String(code);if(/^orders\/[a-f0-9]{24}\/branch$/i.test(path)&&['INVALID_TRANSITION','IDEMPOTENCY_CONFLICT','PRICE_CHANGED'].includes(String(code)))return String(code);return null;}
 
+/** Why a pharmacy's switch was refused: only the two reviewed reasons, never an upstream message. */
+export function pharmacySwitchConflict(path: string, body: unknown): string | null {
+  if (path !== 'products/pharmacy/availability' || !body || typeof body !== 'object' || !('code' in body)) return null;
+  return body.code === 'PRODUCT_UNAVAILABLE' || body.code === 'CATALOG_REVIEW_REQUIRED' ? body.code : null;
+}
+
 export function canAccessAdminRoute(user: Identity, method: string, path: string) {
   const policy = accessPolicy(method, path);
+  // The pharmacy list and switch belong to pharmacy logins; everyone else has the full product pages, or none.
+  if (path.startsWith('products/pharmacy/') && user.accountType !== 'branch') return false;
   if (/^activity(?:\/|$)/.test(path) && user.owner !== true) return false;
   if (user.owner === false && ownerOnlyPath.test(path)) return false;
   return Boolean(policy && (policy !== "admin" || user.role === "admin") && (user.accountType !== "branch" || storeAccountRouteAllowed(method, path)));

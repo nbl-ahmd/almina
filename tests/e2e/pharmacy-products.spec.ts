@@ -1,0 +1,80 @@
+import { randomUUID } from 'node:crypto';
+import { test, expect, reset, login, streamSettled, adminOrigin, commerceOrigin, productId, customer } from './fixtures';
+
+const headers = { origin: adminOrigin, 'x-csrf-protection': '1' };
+test.beforeEach(async ({ request }) => { await reset(request); });
+
+test('a pharmacy finds a product, turns it off for every customer and turns it back on', async ({ page, request }) => {
+  test.setTimeout(120000);
+  await login(page);
+  const created = await page.request.post(adminOrigin + '/api/admin/auth/branches', { headers, data: { revision: 0, branch: { id: randomUUID(), name: 'Synthetic Pharmacy', enabled: false, areaIds: [] }, login: { username: 'synthetic-pharmacy', password: 'synthetic-test-password' } } });
+  expect(created.ok(), await created.text()).toBeTruthy();
+  expect((await page.request.post(adminOrigin + '/api/admin/auth/logout', { headers })).ok()).toBeTruthy();
+  await login(page, 'synthetic-pharmacy', 'orders');
+
+  // Reached from the phone's own tab bar, with a full-size target.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(adminOrigin + '/admin/orders?status=pending'); await streamSettled(page);
+  await page.getByRole('link', { name: 'Products', exact: true }).last().click();
+  await expect(page.getByRole('heading', { name: 'Products', exact: true })).toBeVisible();
+  const table = page.getByRole('table', { name: 'Products and stock' });
+  await expect(table).toContainText('Synthetic care product'); await expect(table).toContainText('4');
+  for (const text of ['AED', 'Price', 'Add product', 'VAT']) await expect(page.locator('#admin-main')).not.toContainText(text);
+
+  await page.getByRole('searchbox', { name: 'Search products' }).fill('nothing like this'); await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByText('No products match', { exact: true }).first()).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search products' }).fill('PD0001'); await page.getByRole('button', { name: 'Search', exact: true }).click();
+
+  // Cancel changes nothing.
+  const off = page.getByRole('switch', { name: 'Turn off Synthetic care product' });
+  await off.click(); await expect(page.getByRole('alertdialog')).toContainText('every customer, at every pharmacy');
+  await page.screenshot({ path: '.verification-results/pharmacy-products-confirm-390.png' });
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click(); await expect(off).toBeChecked();
+  await off.click(); await page.getByRole('button', { name: 'Turn off', exact: true }).click();
+  await expect(page.getByText('Synthetic care product is turned off')).toBeVisible();
+  await expect(table).toContainText('by Synthetic Pharmacy');
+  const order = () => request.post(commerceOrigin + '/api/orders', { headers: { origin: commerceOrigin, 'x-csrf-protection': '1' }, data: { idempotencyKey: randomUUID(), items: [{ productId, quantity: 1 }], customer } });
+  expect((await order()).status()).toBe(409);
+  expect((await request.get(`${commerceOrigin}/api/products/${productId}`)).status()).toBe(404);
+
+  await page.getByRole('link', { name: /^Turned off/ }).click(); await expect(page).toHaveURL(/view=off/);
+  await page.reload(); await streamSettled(page);
+  for (const width of [320, 360, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 }); await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `no sideways scroll at ${width}`).toBeTruthy();
+    if (width === 360 || width === 390) expect((await page.locator('label', { has: page.getByRole('switch') }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.screenshot({ path: `.verification-results/pharmacy-products-${width}.png`, fullPage: true });
+  }
+  await page.getByRole('switch', { name: 'Turn on Synthetic care product' }).click();
+  await expect(page.getByText('Synthetic care product is turned on')).toBeVisible();
+  const placed = await order(); expect(placed.ok(), await placed.text()).toBeTruthy();
+
+  // Quick search offers only what this login may open, and its product search lands on this list.
+  await page.getByRole('button', { name: 'Quick search' }).click();
+  await expect(page.getByText('Add a product', { exact: true })).toHaveCount(0);
+  await page.keyboard.type('care'); await page.getByText('Search products for “care”').click();
+  await expect(page).toHaveURL(/\/admin\/products\?q=care/); await expect(table).toContainText('Synthetic care product');
+
+  // No product pages, and no other product power, through the browser's own gateway.
+  for (const path of ['new', productId]) { await page.goto(`${adminOrigin}/admin/products/${path}`); await expect(page.getByRole('heading', { name: /^(Edit|Create) product$/ })).toHaveCount(0); }
+  expect((await page.request.put(`${adminOrigin}/api/admin/products/publish/${productId}`, { headers })).status()).toBe(403);
+  expect((await page.request.get(`${adminOrigin}/api/admin/products/catalogue`)).status()).toBe(403);
+});
+
+test('an administrator sees which pharmacy turned a product off, and the pharmacy is told when it is no longer theirs', async ({ page, browser }) => {
+  test.setTimeout(120000);
+  await login(page);
+  expect((await page.request.post(adminOrigin + '/api/admin/auth/branches', { headers, data: { revision: 0, branch: { id: randomUUID(), name: 'Synthetic Pharmacy', enabled: false, areaIds: [] }, login: { username: 'synthetic-pharmacy', password: 'synthetic-test-password' } } })).ok()).toBeTruthy();
+  const context = await browser.newContext(), pharmacy = await context.newPage();
+  await login(pharmacy, 'synthetic-pharmacy', 'orders');
+  expect((await pharmacy.request.post(adminOrigin + '/api/admin/products/pharmacy/availability', { headers, data: { id: productId, available: false } })).ok()).toBeTruthy();
+  await pharmacy.goto(adminOrigin + '/admin/products'); await streamSettled(pharmacy);
+  await page.goto(adminOrigin + '/admin/products'); await streamSettled(page);
+  await expect(page.getByRole('table', { name: 'Product inventory' })).toContainText('Turned off by Synthetic Pharmacy');
+  await page.setViewportSize({ width: 1440, height: 900 }); await page.screenshot({ path: '.verification-results/pharmacy-products-admin-1440.png', fullPage: true });
+  expect((await page.request.post(adminOrigin + '/api/admin/products/visibility', { headers, data: { ids: [productId], live: false } })).ok()).toBeTruthy();
+  await pharmacy.getByRole('switch', { name: 'Turn on Synthetic care product' }).click();
+  await expect(pharmacy.getByText('An administrator now controls this product.', { exact: false })).toBeVisible();
+  await expect(pharmacy.getByRole('table', { name: 'Products and stock' })).not.toContainText('Synthetic care product');
+  await context.close();
+});

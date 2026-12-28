@@ -73,7 +73,15 @@ productRouter.get('/needs-action', async (req, res) => {
 productRouter.get('/catalogue', async (req, res) => {
   // A header, so an older website (which rejects unknown fields) never receives VAT details while both sides deploy.
   res.vary('x-catalog-vat');
-  res.json(await catalogDomain().adminCatalogue(await catalogDb(req), req.query, { vat: req.get('x-catalog-vat') === '1', places: req.get('x-catalog-places') === '1' }));
+  res.json(await catalogDomain().adminCatalogue(await catalogDb(req), req.query, { vat: req.get('x-catalog-vat') === '1', places: req.get('x-catalog-places') === '1', pharmacy: req.get('x-catalog-pharmacy') === '1' }));
+});
+// Pharmacy (branch) logins: stock, and one switch that stops or resumes sale for the whole shop.
+productRouter.get('/pharmacy/list', async (req, res) => {
+  res.json(await catalogDomain().pharmacyProducts(await catalogDb(req), req.query, req.identity.id));
+});
+productRouter.post('/pharmacy/availability', async (req, res) => {
+  if (Object.keys(req.query).length) throw require('../security/boundary.cjs').fail(400, 'INVALID_REQUEST');
+  res.json(await catalogDomain().setPharmacyAvailability(await catalogDb(req), req.body, req.identity.id));
 });
 productRouter.get('/queue', async (req, res) => {
   res.json(await catalogDomain().adminCatalogueQueue(await catalogDb(req), req.query));

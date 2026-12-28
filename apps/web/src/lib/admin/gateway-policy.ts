@@ -14,7 +14,7 @@ export function catalogMutationTags(method: string, path: string): string[] {
   // Cancelling or editing an order moves stock.
   if (/^orders\/(?:(?:cancel|edit)\/)?[a-f0-9]{24}$/i.test(path)) return [catalogContentTags.products];
   // Anything staff change about products shows on browse lists at once.
-  if (/^(?:products(?:\/(?:visibility|type|publish\/[a-f0-9]{24}|[a-f0-9]{24}))?|media\/products\/[a-f0-9]{24}(?:\/commit)?|catalog-import\/(?:commit|rollback)|products\/(?:enrichment\/apply|gtin-from-barcode))$/i.test(path)) return [catalogContentTags.products];
+  if (/^(?:products(?:\/(?:visibility|type|pharmacy\/availability|publish\/[a-f0-9]{24}|[a-f0-9]{24}))?|media\/products\/[a-f0-9]{24}(?:\/commit)?|catalog-import\/(?:commit|rollback)|products\/(?:enrichment\/apply|gtin-from-barcode))$/i.test(path)) return [catalogContentTags.products];
   return [];
 }
 export class GatewayBodyTooLarge extends Error {}
