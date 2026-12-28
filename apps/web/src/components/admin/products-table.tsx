@@ -22,7 +22,7 @@ import { selectClass } from './shadcn/styles';
 import { DataTable, selectColumn } from './shadcn/data-table';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './shadcn/dropdown-menu';
 import { editorHref, listHref } from '../../lib/admin/catalogue-links';
-import { withRateLimitRetry } from '../../lib/admin/catalogue-client';
+import { setProductLive, withRateLimitRetry } from '../../lib/admin/catalogue-client';
 import { imageFiles, photoTypes, uploadWithReceipt } from '../../lib/admin/photo-upload';
 
 export type ProductRow = CatalogueItem & { thumb: string | null };
@@ -55,7 +55,7 @@ function PublishSwitch({ product }: { product: ProductRow }) {
   async function change(next: boolean) {
     setPending(next);
     try {
-      await withRateLimitRetry(() => adminRequest(`products/publish/${product._id}`, 'PUT'), pause);
+      await withRateLimitRetry(() => setProductLive(product._id, next), pause);
       toast.success(next ? `${product.name} is live` : `${product.name} is hidden`); router.refresh();
     } catch (error) {
       setPending(null);

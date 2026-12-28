@@ -8,11 +8,12 @@ import { MongoClient, ObjectId, type Db } from 'mongodb';
 import { pharmacyProductListSchema, type Staff } from '@almina/contracts';
 import { pharmacyProducts, setPharmacyAvailability } from '../apps/api/src/modules/catalog/pharmacy';
 import { adminCatalogue } from '../apps/api/src/modules/catalog/admin-catalogue';
-import { setProductsVisibility, toggleCatalogVisibility } from '../apps/api/src/modules/media/metadata';
+import { setProductLive, setProductsVisibility, toggleCatalogVisibility } from '../apps/api/src/modules/media/metadata';
 import { archiveEntity } from '../apps/api/src/modules/media/retention';
 import { createCatalogProduct } from '../apps/api/src/modules/catalog/creation';
 import { readActivitySummary, readActivityEntries } from '../apps/api/src/modules/audit/summary';
 import { createBranch } from '../apps/api/src/modules/delivery/branches';
+import { liveSwitchFallback } from '../apps/web/src/lib/admin/gateway-policy';
 import { createCommerceService } from '../apps/api/src/modules/orders/commerce';
 import { applyIndexes } from '../apps/api/src/database/indexes';
 import { migrateCommerce } from '../scripts/migrations/commerce';
@@ -144,6 +145,77 @@ test('only an enabled pharmacy login may use it, whoever asks', { skip: !uri }, 
   await refused(pharmacy);
 }));
 
+test('an administrator\'s switch sets the state that was chosen, whatever changed meanwhile and however often it is sent', { skip: !uri }, () => withShop(async shop => {
+  const { db, admin, pharmacy, id } = shop, state = async (key: string) => { const found = (await product(shop, key))!; return [found.disabled, found.published, found.pharmacyOff !== undefined]; };
+  const set = (key: string, live: boolean) => setProductLive(db, id[key]!, { live }, admin);
+  // The list still says "on sale", but a pharmacy has turned it off. Hiding keeps it off, and takes it over from the pharmacy.
+  await setPharmacyAvailability(db, { id: id.sold, available: false }, pharmacy);
+  assert.deepEqual(await set('sold', false), { id: id.sold, live: false, changed: true });
+  assert.deepEqual(await state('sold'), [true, false, false]);
+  const kept = (await audits(shop, 'sold')).at(-1)!;
+  assert.equal(kept.reason, 'Kept hidden by administrator'); assert.equal('disabled' in kept.after || 'published' in kept.after, false);
+  await assert.rejects(setPharmacyAvailability(db, { id: id.sold, available: true }, pharmacy));
+  // Sent again, nothing moves and nothing is written.
+  let written = (await audits(shop, 'sold')).length;
+  assert.equal((await set('sold', false)).changed, false); assert.equal((await audits(shop, 'sold')).length, written);
+  // The list still says "hidden", but someone has published it. Publishing keeps it on sale.
+  assert.equal((await set('sold', true)).changed, true); written = (await audits(shop, 'sold')).length;
+  assert.equal((await set('sold', true)).changed, false);
+  assert.deepEqual(await state('sold'), [false, true, false]); assert.equal((await audits(shop, 'sold')).length, written);
+  // An explicit "publish" still replaces a pharmacy's off.
+  await setPharmacyAvailability(db, { id: id.sold, available: false }, pharmacy);
+  assert.equal((await set('sold', true)).changed, true); assert.deepEqual(await state('sold'), [false, true, false]);
+  // Two people hiding at once: one change, one record.
+  written = (await audits(shop, 'sold')).length;
+  const both = await Promise.all([set('sold', false), set('sold', false)]);
+  assert.deepEqual(both.map(item => item.changed).sort(), [false, true]); assert.deepEqual(await state('sold'), [true, false, false]);
+  const added = (await audits(shop, 'sold')).slice(written); assert.equal(added.length, 1);
+  assert.deepEqual([added[0]!.before, added[0]!.after], [{ disabled: false, published: true }, { disabled: true, published: false }]);
+  // An old document without a type can be hidden and shown again, as with the earlier switch. A wrong price never prevents hiding.
+  await set('old', false); await set('old', true); assert.deepEqual(await state('old'), [false, true, false]);
+  await db.collection('products').updateOne({ _id: new ObjectId(id.old) }, { $set: { price: 'free' } });
+  await assert.rejects(toggleCatalogVisibility(db, 'categories', id.old!, admin), { code: 'NOT_FOUND' });
+  assert.equal((await set('old', false)).changed, true); await assert.rejects(set('old', true)); assert.equal((await state('old'))[0], true);
+  await assert.rejects(set('archived', true), { code: 'PRODUCT_UNAVAILABLE' });
+  for (const body of [{}, { live: 'false' }, { live: false, price: 1 }, null]) await assert.rejects(setProductLive(db, id.sold!, body, admin), { code: 'INVALID_REQUEST' });
+  assert.deepEqual([(await product(shop, 'sold'))!.price, (await product(shop, 'sold'))!.stock], [20, 5]);
+}));
+
+test('the staff counts and entries read the administrator\'s switch, and leave out a request that changed nothing', { skip: !uri }, () => withShop(async shop => {
+  const { db, admin, pharmacy, id } = shop, require = createRequire(new URL('../backend/package.json', import.meta.url));
+  const server = createServer(require('./app.js').createLegacyApp({ getCommerceDb: () => db, origins: ['http://localhost:3000'], development: true }));
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address(); assert.ok(address && typeof address !== 'string');
+  const origin = `http://127.0.0.1:${address.port}/api/`, browser = { Origin: 'http://localhost:3000', 'X-CSRF-Protection': '1', 'Content-Type': 'application/json' };
+  try {
+    const signIn = await fetch(origin + 'auth/login', { method: 'POST', headers: browser, body: JSON.stringify({ username: 'synthetic-admin', password }) });
+    const headers = { ...browser, Cookie: signIn.headers.getSetCookie()[0]!.split(';')[0]! };
+    const put = (key: string, live: boolean, query = '') => fetch(`${origin}products/live/${id[key]}${query}`, { method: 'PUT', headers, body: JSON.stringify({ live }) });
+    assert.equal((await fetch(`${origin}products/live/${id.sold}`, { method: 'PUT', headers: browser, body: '{"live":false}' })).status, 401);
+    assert.equal((await put('sold', false, '?x=1')).status, 400);
+    const day = new Date(Date.now() + 4 * 3600000).toISOString().slice(0, 10), range = { from: day, to: day };
+    const before = (await readActivitySummary(db, range)).totals;
+    await setPharmacyAvailability(db, { id: id.sold, available: false }, pharmacy);
+    // Kept hidden, repeated, published, repeated, hidden, repeated.
+    for (const [live, changed] of [[false, true], [false, false], [true, true], [true, false], [false, true], [false, false]] as const) {
+      const response = await put('sold', live); assert.equal(response.status, 200); assert.deepEqual(await response.json(), { id: id.sold, live, changed });
+    }
+    const log = async () => (await readActivityEntries(db, { ...range, limit: '50' })).items.filter(item => item.actorId === admin && item.area === 'products' && item.outcome === 'done');
+    for (let tries = 0; tries < 50 && (await log()).length < 3; tries++) await new Promise(resolve => setTimeout(resolve, 20));
+    await new Promise(resolve => setTimeout(resolve, 200));
+    // Each record is written after its answer, so two close together may be stored in either order.
+    assert.deepEqual((await log()).map(item => item.action).sort(), ['Hid a product', 'Kept a product hidden', 'Made a product live']);
+    const { totals } = await readActivitySummary(db, range);
+    assert.deepEqual([totals.live, (totals.liveAgain ?? 0) - (before.liveAgain ?? 0), totals.productSaves - before.productSaves], [before.live, 1, 3]);
+    // A website that is newer than the API reaches the same result through the request the older API already has.
+    const older = (path: string, init: RequestInit) => fetch(origin + path, { ...init, headers });
+    for (const [live, changed] of [[false, false], [true, true], [true, false]] as const) {
+      const response = await liveSwitchFallback(older, 'PUT', `products/live/${id.sold}`, Buffer.from(JSON.stringify({ live })));
+      assert.deepEqual([response?.status, await response?.json()], [200, { id: id.sold, live, changed }]);
+    }
+  } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
+}));
+
 test('over HTTP a pharmacy login gets this list and switch and nothing else about products', { skip: !uri }, () => withShop(async shop => {
   const { db, id } = shop, require = createRequire(new URL('../backend/package.json', import.meta.url));
   const server = createServer(require('./app.js').createLegacyApp({ getCommerceDb: () => db, origins: ['http://localhost:3000'], development: true }));
@@ -166,7 +238,7 @@ test('over HTTP a pharmacy login gets this list and switch and nothing else abou
       assert.equal((await call(headers, 'POST', 'products/pharmacy/availability', off)).status, expected);
     }
     // Everything else about products stays refused, including the administrator's own switches.
-    for (const [method, path, body] of [['PUT', `products/publish/${id.sold}`], ['POST', 'products/visibility', { ids: [id.draft], live: true }], ['PUT', `products/${id.sold}`, { price: 1 }],
+    for (const [method, path, body] of [['PUT', `products/publish/${id.sold}`], ['PUT', `products/live/${id.sold}`, { live: true }], ['POST', 'products/visibility', { ids: [id.draft], live: true }], ['PUT', `products/${id.sold}`, { price: 1 }],
       ['POST', 'products', { name: 'x' }], ['DELETE', `products/${id.sold}`], ['GET', 'products/catalogue'], ['POST', 'products/type', {}], ['POST', 'catalog-import/preview', {}], ['GET', 'auth/users']] as [string, string, object?][])
       assert.equal((await call(store, method, path, body)).status, 403, `${method} ${path}`);
     assert.equal((await call({ ...store, Origin: 'https://outside.invalid' }, 'POST', 'products/pharmacy/availability', off)).status, 403);
@@ -180,12 +252,13 @@ test('over HTTP a pharmacy login gets this list and switch and nothing else abou
     const draft = await call(store, 'POST', 'products/pharmacy/availability', { id: id.draft, available: true });
     assert.equal(draft.status, 409); assert.equal((await draft.json()).code, 'PRODUCT_UNAVAILABLE');
 
+    // The switch that was sent twice is recorded once.
     // The staff activity log says who, which product and which way. It is written after the answer, so wait for it.
     const day = new Date(Date.now() + 4 * 3600000).toISOString().slice(0, 10), log = async () => (await readActivityEntries(db, { from: day, to: day, limit: '50' })).items
       .filter(item => item.actorId === shop.pharmacy && item.area === 'products' && item.outcome === 'done');
-    for (let attempt = 0; attempt < 50 && (await log()).length < 3; attempt++) await new Promise(resolve => setTimeout(resolve, 50));
+    for (let attempt = 0; attempt < 50 && (await log()).length < 2; attempt++) await new Promise(resolve => setTimeout(resolve, 50));
     assert.deepEqual((await log()).map(item => [item.action, item.actorName, item.storeAccount, item.targets.map(target => target.label)]), [
-      ['Turned a product back on', 'North pharmacy', true, ['Sunscreen lotion']], ['Turned a product on or off', 'North pharmacy', true, []], ['Turned a product off', 'North pharmacy', true, ['Sunscreen lotion']]]);
+      ['Turned a product back on', 'North pharmacy', true, ['Sunscreen lotion']], ['Turned a product off', 'North pharmacy', true, ['Sunscreen lotion']]]);
   } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
 }));
 

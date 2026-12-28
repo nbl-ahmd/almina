@@ -32,6 +32,7 @@ Inventory of all application HTTP handlers, Next actions, media mounts and realt
 | GET | `/api/products/:id` | Public; state changes require Origin/CSRF header |
 | DELETE | `/api/products/:id` | Admin |
 | PUT | `/api/products/publish/:productId` | Admin |
+| PUT | `/api/products/live/:productId` | Admin |
 | PUT | `/api/products/:id` | Admin |
 | POST | `/api/category` | Admin |
 | GET | `/api/category` | Public; state changes require Origin/CSRF header |

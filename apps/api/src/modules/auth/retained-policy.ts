@@ -32,7 +32,7 @@ export const routePolicies = [
   ['POST', '/api/products', 'admin'], ['GET', '/api/products', 'public'], ['GET', '/api/products/search', 'public'],
   ['GET', '/api/products/images/:filename', 'public'], ['GET', '/api/products/category/:categoryId', 'public'],
   ['GET', '/api/products/details/:productId', 'public'], ['GET', '/api/products/:id', 'public'],
-  ['DELETE', '/api/products/:id', 'admin'], ['PUT', '/api/products/publish/:productId', 'admin'], ['PUT', '/api/products/:id', 'admin'],
+  ['DELETE', '/api/products/:id', 'admin'], ['PUT', '/api/products/publish/:productId', 'admin'], ['PUT', '/api/products/live/:productId', 'admin'], ['PUT', '/api/products/:id', 'admin'],
   ['POST', '/api/category', 'admin'], ['GET', '/api/category', 'public'],
   ['GET', '/api/category/images/:filename', 'public'], ['GET', '/api/category/:id', 'public'],
   ['PUT', '/api/category/disable/:id', 'admin'], ['PUT', '/api/category/:id', 'admin'], ['DELETE', '/api/category/:id', 'admin'],

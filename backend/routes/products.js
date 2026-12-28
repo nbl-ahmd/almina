@@ -136,6 +136,11 @@ productRouter.delete('/:id', async (req, res) => {
   res.json(await require('../commerce/dist/service.cjs').archiveEntity(db, 'products', req.params.id, req.identity.id));
 });
 
+// Sets the chosen state. `publish` below only flips, and stays for a website that has not been updated yet.
+productRouter.put('/live/:productId', async (req, res) => {
+  if (Object.keys(req.query).length) throw require('../security/boundary.cjs').fail(400, 'INVALID_REQUEST');
+  res.json(await catalogDomain().setProductLive(await catalogDb(req), req.params.productId, req.body, req.identity.id));
+});
 productRouter.put('/publish/:productId', async (req, res) => {
   const db = await req.app.locals.getCommerceDb();
   res.json(await require('../commerce/dist/service.cjs').toggleCatalogVisibility(db, 'products', req.params.productId, req.identity.id));

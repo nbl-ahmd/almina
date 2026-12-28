@@ -92,3 +92,39 @@ test('an administrator sees which pharmacy turned a product off, and the pharmac
   await expect(pharmacy.getByRole('table', { name: 'Products and stock' })).not.toContainText('Synthetic care product');
   await context.close();
 });
+
+test('hide and publish do what was chosen when the page is out of date', async ({ page, request }) => {
+  test.setTimeout(120000);
+  await login(page);
+  const elsewhere = async (live: boolean) => expect((await page.request.post(adminOrigin + '/api/admin/products/visibility', { headers, data: { ids: [productId], live } })).ok()).toBeTruthy();
+  const shown = async () => (await request.get(`${commerceOrigin}/api/products/${productId}`)).status() === 200;
+  const flips: string[] = []; page.on('request', sent => { if (sent.url().includes('/products/publish/')) flips.push(sent.url()); });
+  await elsewhere(true); expect(await shown()).toBe(true);
+  await page.goto(adminOrigin + '/admin/products'); await streamSettled(page);
+  // The list says "Live"; the product has been hidden since. Hide keeps it hidden.
+  await elsewhere(false);
+  await page.getByRole('switch', { name: 'Hide Synthetic care product' }).click();
+  await expect(page.getByText('Synthetic care product is hidden')).toBeVisible(); expect(await shown()).toBe(false);
+  await page.reload(); await streamSettled(page);
+  // The list says "Hidden"; the product has been published since. Publish keeps it on sale.
+  await elsewhere(true);
+  await page.getByRole('switch', { name: 'Publish Synthetic care product' }).click();
+  await expect(page.getByText('Synthetic care product is live')).toBeVisible(); expect(await shown()).toBe(true);
+
+  // The editor was opened while the product was on sale. Saving something else leaves it hidden, says so, and so does the next save.
+  // The editor needs a brand and a type to publish, which the synthetic product lacks.
+  expect((await page.request.put(`${adminOrigin}/api/admin/products/${productId}`, { headers, data: { brand: 'Acme', productType: 'general' } })).status()).toBe(200);
+  await page.goto(`${adminOrigin}/admin/products/${productId}`); await streamSettled(page);
+  await expect(page.getByRole('switch', { name: /^Published/ })).toBeChecked();
+  await elsewhere(false);
+  await page.getByRole('button', { name: 'Save & publish', exact: true }).click();
+  await expect(page.getByText('Someone else hid this product meanwhile', { exact: false })).toBeVisible();
+  await expect(page.getByRole('switch', { name: /^Draft/ })).not.toBeChecked(); expect(await shown()).toBe(false);
+  await page.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await expect(page.getByText('Saved as draft')).toBeVisible(); expect(await shown()).toBe(false);
+  // Choosing "Published" there is a decision, and puts it back.
+  await page.getByRole('switch', { name: /^Draft/ }).click();
+  await page.getByRole('button', { name: 'Save & publish', exact: true }).click();
+  await expect(page.getByText('Saved and live')).toBeVisible(); expect(await shown()).toBe(true);
+  expect(flips, 'no admin page sends the request that flips').toEqual([]);
+});

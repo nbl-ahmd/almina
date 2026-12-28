@@ -22,6 +22,27 @@ An administrator's decision wins: publishing, hiding or archiving a product remo
 it on. Hiding a product that a pharmacy already turned off does the same. "Ready to go live" leaves out products a pharmacy turned off, so
 "Make all ready live" does not put them back, and neither do the "go live after adding a photo" options. Administrators see "Turned off by …" on the product list.
 
+## The administrator's hide/publish switch
+
+`PUT /api/products/live/:id {live}` sets the state the administrator chose. Before, the switch and the product editor called
+`PUT /api/products/publish/:id`, which flips whatever the state is, so "hide" on an out-of-date list could put back on sale a product a
+pharmacy had just turned off.
+
+- Hide always ends hidden and publish always ends on sale, or is refused with a reason. Repeating a request changes and records nothing.
+- Hide on a product a pharmacy already turned off takes it over ("Kept a product hidden"). It is not a hide or a publish in the counts.
+- Hiding no longer depends on the price being valid. Publishing keeps the single switch's rules.
+- Editor: an untouched switch follows the saved record. Saving other fields never changes on/off, and says when someone else changed it.
+- The bulk actions already sent a state. The flip address stays for an older website; no current page uses it for products.
+- Showing and hiding a **category** still flips (`PUT /api/category/disable/:id`). Pharmacies cannot reach it; two administrators could collide.
+
+Releases, either order:
+
+| Website | API | Result |
+|---|---|---|
+| new | new | Fixed. |
+| new | old | Fixed. The API answers 404, and the gateway sends `POST /products/visibility` for that one product, which also sets a state. Its publish rules are stricter, so an old product without a type is refused until the API is updated. |
+| old | new | Works as before; the old weakness remains until the website is updated. |
+
 ## Data
 
 One additive field, `products.pharmacyOff: { branchId, actor, at }`, present only while a pharmacy keeps the product off. No migration, no

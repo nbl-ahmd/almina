@@ -2,7 +2,7 @@ import { fromStaffOrigin } from "../../../../lib/security/admin-origin";
 import { canAccessAdminRoute } from '../../../../lib/admin/policy';
 import { NextResponse, type NextRequest } from "next/server";
 import { revalidateTag } from 'next/cache';
-import { catalogMutationTags, isProductFamilyConflict, readAdminBody, GatewayBodyTooLarge } from '../../../../lib/admin/gateway-policy';
+import { catalogMutationTags, liveSwitchFallback, isProductFamilyConflict, readAdminBody, GatewayBodyTooLarge } from '../../../../lib/admin/gateway-policy';
 export const runtime = 'nodejs';
 export const maxDuration = 30;
 import { getWebEnvironment } from "../../../../lib/server/env";
@@ -66,11 +66,12 @@ async function handle(
       throw new AdminError(415);
     if (type.startsWith("application/json") && body && body.length > (["recovery/preview","catalog-import/preview","products/enrichment/preview","products/enrichment/apply"].includes(path) ? 4 * 1024 * 1024 : 128 * 1024))
       throw new AdminError(413);
-    const result = await upstream(path + (query ? `?${query}` : ""), {
+    const answer = await upstream(path + (query ? `?${query}` : ""), {
       method: request.method,
       ...(body?.length ? { body } : {}),
       headers: { ...(type ? { "content-type": type } : {}), ...(retryKey ? { 'idempotency-key': retryKey } : {}) },
     });
+    const result = (answer.status === 404 && await liveSwitchFallback(upstream, request.method, path, body)) || answer;
     if (result.status === 429) {
       const proposed = result.headers.get('retry-after') ?? '60';
       const delay = /^\d{1,3}$/.test(proposed) && Number(proposed) >= 1 && Number(proposed) <= 300 ? proposed : '60';
@@ -81,7 +82,7 @@ async function handle(
     if (!result.ok && !acceptedRedirect) {
       const failure: unknown = result.status === 409 ? await result.json().catch(() => null) : null;
       const setupConflict=result.status===409?branchSetupConflict(path,failure)??pharmacySwitchConflict(path,failure)??categoryConflict(path,failure):null;if(setupConflict)return NextResponse.json({error:setupConflict},{status:409,headers});
-      if (result.status === 409 && failure && typeof failure === 'object' && 'code' in failure && failure.code === 'CATALOG_REVIEW_REQUIRED' && /^products(?:\/(?:publish\/)?[a-f0-9]{24})?$/i.test(path)) return NextResponse.json({error:'CATALOG_REVIEW_REQUIRED'},{status:409,headers});
+      if (result.status === 409 && failure && typeof failure === 'object' && 'code' in failure && failure.code === 'CATALOG_REVIEW_REQUIRED' && /^products(?:\/(?:(?:publish|live)\/)?[a-f0-9]{24})?$/i.test(path)) return NextResponse.json({error:'CATALOG_REVIEW_REQUIRED'},{status:409,headers});
       if (result.status === 409 && failure && typeof failure === 'object' && 'code' in failure && failure.code === 'DUPLICATE_BARCODE' && path === 'products') return NextResponse.json({ error: 'DUPLICATE_BARCODE' }, { status: 409, headers });
       if (result.status === 409 && isProductFamilyConflict(path, request.method, result.status, failure)) {
         return NextResponse.json({ error: 'PRODUCT_FAMILY_CONFLICT' }, { status: 409, headers });

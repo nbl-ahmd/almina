@@ -57,7 +57,8 @@ The temporary `/api/image-review` routes were retired on 29 November 2026 (see [
 | GET | /api/products/details/:productId | public | Maintained bounded compatibility catalog reads; anonymous publication enforced, verified staff drafts |
 | GET | /api/products/:id | public | Maintained bounded compatibility catalog reads; anonymous publication enforced, verified staff drafts |
 | DELETE | /api/products/:id | admin | maintained media/retention.ts archive; references retained |
-| PUT | /api/products/publish/:productId | admin | Maintained transactional visibility/money validation and actor audit |
+| PUT | /api/products/publish/:productId | admin | Maintained transactional visibility/money validation and actor audit. Flips the state; kept for an older website |
+| PUT | /api/products/live/:productId | admin | Sets the chosen state (`{live}`), same validation and audit; a request that changes nothing writes nothing |
 | PUT | /api/products/:id | admin | maintained inventory transaction/ledger; retained Drive upload adapter |
 | POST | /api/category | admin | Maintained media metadata/reference creation; retained Drive upload |
 | GET | /api/category | public | Maintained bounded category reads; anonymous visibility enforced, verified staff drafts |

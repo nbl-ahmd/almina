@@ -5,7 +5,7 @@ import { staffAlertQuerySchema,staffAlertFeedSchema,staffAlertPreferencesSchema,
 import {searchQuerySchema,searchAdminSchema,searchTestSchema} from '@almina/contracts/search';
 import { catalogueListQuerySchema, catalogueQueueQuerySchema, catalogueListSchema, catalogueQueueSchema, catalogueVisibilityResultSchema, productContentNames, subcategoryAssignResultSchema, productMoveResultSchema, starterPreviewSchema, starterStepSchema, isTaxonomyConflict } from '@almina/contracts';
 import { customerListQuerySchema, customerListSchema, orderSourceSchema } from '@almina/contracts';
-import { pharmacyListQuerySchema, pharmacyProductListSchema, pharmacyAvailabilityResultSchema } from '@almina/contracts';
+import { productLiveResultSchema, pharmacyListQuerySchema, pharmacyProductListSchema, pharmacyAvailabilityResultSchema } from '@almina/contracts';
 import { z } from "zod";
 import { orderFulfilmentSchema, orderPaymentSchema, reviewRequestSettingsSchema, taxIssuersSchema } from '@almina/contracts';
 import { branchLoginAvailabilitySchema,branchLoginAvailabilityQuerySchema,storeAccountRouteAllowed, operationsSnapshotSchema,branchWorkspaceSchema } from '@almina/contracts';
@@ -109,6 +109,7 @@ const rules: [string, string, "admin" | "staff" | "login"][] = [
   ["POST", `media/products/${id}/commit`, "admin"],
   ["PUT", `products/${id}`, "admin"],
   ["PUT", `products/publish/${id}`, "admin"],
+  ["PUT", `products/live/${id}`, "admin"],
   ["DELETE", `products/${id}`, "admin"],
   ["GET", "category", "admin"],
   ["GET", `category/${id}`, "admin"],
@@ -430,6 +431,7 @@ export function projectAdminResponse(path: string, value: unknown): unknown {
   if(path==='activity')return z.object({data:staffActivityPageSchema,requestId:z.uuid()}).strict().parse(value).data;
   if(path==='activity/products')return z.object({data:activityProductsSchema,requestId:z.uuid()}).strict().parse(value).data;
   if(path==='activity/summary'||path==='activity/entries')return z.object({data:path==='activity/summary'?activitySummarySchema:activityEntriesSchema,requestId:z.uuid()}).strict().parse(value).data;
+  if(/^products\/live\/[a-f0-9]{24}$/i.test(path))return productLiveResultSchema.parse(value);
   if(path==='products/pharmacy/list')return pharmacyProductListSchema.parse(value);
   if(path==='products/pharmacy/availability')return pharmacyAvailabilityResultSchema.parse(value);
   if(path==='products/quality')return qualityReportSchema.parse(value);

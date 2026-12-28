@@ -80,7 +80,7 @@ function changedNames(before: Document | null, after: Document | null): string[]
   if (!before || !after) return null;
   return Object.keys({ ...trackedProduct, ...notedProduct }).filter(field => JSON.stringify(before[field] ?? null) !== JSON.stringify(after[field] ?? null)).slice(0, 40);
 }
-const productWrite = /^\/products\/(?:publish\/)?:id$/;
+const productWrite = /^\/products\/(?:(?:publish|live)\/)?:id$/;
 
 /** Writes down who did what for every staff change, once, after the answer has gone out. It never delays or fails the change:
  *  a record that cannot be written is logged as a warning and the work goes through. Sign-in failures are recorded only for
@@ -110,7 +110,7 @@ export function staffActivity(options: { auth: { authenticate(token: string | un
         void (async () => {
           try {
             const done = res.statusCode >= 200 && res.statusCode < 400, refused = res.statusCode === 401 || res.statusCode === 403;
-            if (!done && !refused) return;
+            if ((!done && !refused) || (done && result.unchanged)) return;
             const db = await options.getDb();
             let who = actor;
             if (login) {

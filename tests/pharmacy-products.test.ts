@@ -22,7 +22,7 @@ test('the pharmacy list and switch are open to pharmacy logins only, and open no
     assert.equal(storeAccountRouteAllowed(method, '/api/' + path), true);
     assert.equal(lookupPolicy(method, '/api/' + path)?.policy, 'staff');
   }
-  for (const [method, path] of [['GET', change], ['POST', list], ['PUT', change], ['GET', 'products/catalogue'], ['PUT', `products/publish/${id}`], ['POST', 'products/visibility'], ['PUT', `products/${id}`], ['DELETE', `products/${id}`],
+  for (const [method, path] of [['GET', change], ['POST', list], ['PUT', change], ['GET', 'products/catalogue'], ['PUT', `products/publish/${id}`], ['PUT', `products/live/${id}`], ['POST', 'products/visibility'], ['PUT', `products/${id}`], ['DELETE', `products/${id}`],
     ['POST', 'products'], ['GET', 'products'], ['GET', `products/${id}`], ['POST', 'products/pharmacy/availability/extra'], ['GET', 'category'], ['POST', 'catalog-import/preview']] as const) {
     assert.equal(canAccessAdminRoute(person('user', true), method, path), false, `${method} ${path}`);
     assert.equal(storeAccountRouteAllowed(method, '/api/' + path), false, `${method} ${path}`);

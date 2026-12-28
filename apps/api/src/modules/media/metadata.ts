@@ -1,4 +1,4 @@
-import { catalogueTypeSchema, catalogueVisibilitySchema, cloudinaryImage, productTypeLabels, productTypes, storePublicationIssues, type CatalogueVisibilityResult } from '@almina/contracts';
+import { catalogueTypeSchema, catalogueVisibilitySchema, productLiveSchema, type ProductLiveResult, cloudinaryImage, productTypeLabels, productTypes, storePublicationIssues, type CatalogueVisibilityResult } from '@almina/contracts';
 import { ObjectId, type Db, type Document } from 'mongodb';
 import { z } from 'zod';
 import { HttpError } from '../../errors.js';
@@ -116,6 +116,14 @@ export async function setProductsType(db: Db, raw: unknown, actor: string): Prom
   }
   return { results };
 }
+/** Puts one product on sale or hides it, as chosen. Going live follows the rules of the single switch, which are looser than the bulk
+ *  ones, so an older product without a type can be hidden and shown again. Hiding never depends on the price being right. */
+export async function setProductLive(db: Db, id: string, raw: unknown, actor: string): Promise<ProductLiveResult> {
+  const parsed = productLiveSchema.safeParse(raw);
+  if (!parsed.success) throw new HttpError(400, 'INVALID_REQUEST');
+  return { id, live: parsed.data.live, changed: await changeCatalogVisibility(db, 'products', id, actor, parsed.data.live, false) };
+}
+/** Flips whatever the state is now. Kept for category pages and for a website older than `setProductLive`; do not use it for products. */
 export async function toggleCatalogVisibility(db: Db, collection: 'products' | 'categories', id: string, actor: string) {
   await changeCatalogVisibility(db, collection, id, actor);
   return { message: collection === 'products' ? 'Product updated successfully' : 'category updated successfully' };
@@ -127,7 +135,7 @@ export function assertProductPrice(product: Document) {
     || (product.sale !== undefined && typeof product.sale !== 'boolean')) throw new HttpError(400, 'INVALID_REQUEST');
 }
 /** `live` undefined flips the current state (the single switch); a value sets that state and reports whether it changed. */
-async function changeCatalogVisibility(db: Db, collection: 'products' | 'categories', id: string, actor: string, live?: boolean): Promise<boolean> {
+async function changeCatalogVisibility(db: Db, collection: 'products' | 'categories', id: string, actor: string, live?: boolean, bulk = true): Promise<boolean> {
   if (!['products', 'categories'].includes(collection) || !ObjectId.isValid(id) || !ObjectId.isValid(actor)) throw new HttpError(400, 'INVALID_REQUEST');
   const session = db.client.startSession();
   let changed = false;
@@ -138,8 +146,11 @@ async function changeCatalogVisibility(db: Db, collection: 'products' | 'categor
       if (!document) throw new HttpError(404, 'NOT_FOUND');
       if (document.archivedAt) throw new HttpError(409, 'PRODUCT_UNAVAILABLE');
       if (document.disabled !== undefined && typeof document.disabled !== 'boolean') throw new HttpError(409, 'COMMERCE_UNAVAILABLE');
-      if (collection === 'products') {
+      const target = live ?? Boolean(document.disabled);
+      if (collection === 'products' && target) {
         assertProductPrice(document);
+        // Switched off by an older system: publishing alone would not show it, so do not say that it did.
+        if (live && !bulk && document.active === false) throw new HttpError(409, 'CATALOG_REVIEW_REQUIRED');
       }
       if (live !== undefined) {
         const shown = document.disabled !== true && document.published !== false;
@@ -151,9 +162,8 @@ async function changeCatalogVisibility(db: Db, collection: 'products' | 'categor
             reason: 'Kept hidden by administrator', createdAt: new Date() }, { session });
           changed = true; return;
         }
-        if (live && (storePublicationIssues(document).length || moneyMinor(document.price) <= 0 || document.active === false)) throw new HttpError(409, 'CATALOG_REVIEW_REQUIRED');
+        if (bulk && live && (storePublicationIssues(document).length || moneyMinor(document.price) <= 0 || document.active === false)) throw new HttpError(409, 'CATALOG_REVIEW_REQUIRED');
       }
-      const target = live ?? Boolean(document.disabled);
       if (collection === 'categories') {
         // Joins the hierarchy lock, so a section cannot be shown while its main category is being hidden.
         await db.collection<Document & { _id: string }>('taxonomy_state').updateOne({ _id: 'tree' }, { $inc: { revision: 1 } }, { session, upsert: true });
@@ -174,7 +184,7 @@ async function changeCatalogVisibility(db: Db, collection: 'products' | 'categor
       // A section switched by hand is no longer restored automatically with its main category.
       await db.collection(collection).updateOne({ _id: document._id }, { $set: fields, $unset: collection === 'categories' ? { hiddenWithMain: '' } : { pharmacyOff: '' } }, { session });
       await db.collection('catalog_audit').insertOne({ entityId: document._id, collection, actor, before: { disabled: document.disabled, published: document.published },
-        after: fields, reason: `${live === undefined ? 'Visibility toggle' : 'Bulk visibility change'}${goingLive && Object.keys(reviewed).length ? ' (marked reviewed)' : ''}`, createdAt: new Date() }, { session });
+        after: fields, reason: `${live === undefined ? 'Visibility toggle' : bulk ? 'Bulk visibility change' : 'Visibility set by administrator'}${goingLive && Object.keys(reviewed).length ? ' (marked reviewed)' : ''}`, createdAt: new Date() }, { session });
       changed = true;
     }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } });
     return changed;
