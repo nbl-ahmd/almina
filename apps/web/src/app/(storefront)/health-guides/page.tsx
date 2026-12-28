@@ -4,7 +4,8 @@ import { growthPagePath } from '@almina/contracts';
 import { getGrowthPages } from '../../../lib/server/growth';
 import { getLocale } from '../../../lib/server/i18n';
 import { StorefrontIntro } from '../../../components/storefront-intro';
-import { ArrowRightIcon, SparklesIcon } from '../../../components/storefront-icons';
+import { ArrowRightIcon } from '../../../components/storefront-icons';
+import { Art } from '../../../components/storefront-art';
 import { metadataFor } from '../../../lib/server/seo';
 export async function generateMetadata() {
   const { items } = await getGrowthPages('guide');
@@ -18,7 +19,7 @@ export default async function GuidesPage() {
     {items.length ? <div className="info-grid">{items.map(page => <article key={page.slug} className="info-card">
       <h2 dir="auto"><Link href={growthPagePath(page)}>{page.title}</Link></h2><p dir="auto">{page.description}</p>
       <Link className="info-more" href={growthPagePath(page)}>{ar ? 'اقرأ الدليل' : 'Read guide'}<ArrowRightIcon className="rtl:-scale-x-100" aria-hidden="true" /></Link></article>)}</div>
-      : <div className="cart-empty"><span className="cart-empty-icon"><SparklesIcon className="icon" aria-hidden="true" /></span><h2>{ar ? 'نُعدّ أدلتنا الآن.' : 'Our guides are being prepared.'}</h2>
+      : <div className="cart-empty"><Art name="care" size={96} /><h2>{ar ? 'نُعدّ أدلتنا الآن.' : 'Our guides are being prepared.'}</h2>
         <p>{ar ? 'إلى ذلك الحين، يمكن للصيدلية مساعدتك في اختيار المنتج.' : 'Ask the pharmacy for help choosing a product in the meantime.'}</p>
         <div className="cart-empty-actions"><Link className="button" href="/contact">{ar ? 'تواصل مع الصيدلية' : 'Contact the pharmacy'}</Link><Link className="cart-empty-link" href="/categories">{ar ? 'تصفح الفئات' : 'Browse categories'}</Link></div></div>}
   </div>;

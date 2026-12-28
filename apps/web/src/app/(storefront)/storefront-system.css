@@ -839,8 +839,10 @@
   .coupon-entry input::placeholder { text-transform: none; letter-spacing: 0; }
   .coupon-entry .coupon-apply { position: absolute; inset-inline-end: 4px; min-block-size: 44px !important; padding: 0 16px !important; border-radius: var(--qc-r-sm) !important; color: var(--qc-action-text) !important; font-weight: 800 !important; background: transparent !important; }
   .coupon-entry .coupon-apply:disabled { color: var(--qc-muted) !important; }
-  .coupon-applied { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 6px 10px 14px; border: 1px dashed var(--qc-save); border-radius: var(--qc-r-md); background: var(--qc-save-tint); animation: qc-pop-in var(--qc-t-base) var(--qc-ease-out); }
-  .coupon-applied-code { display: block; color: var(--qc-ink); font-weight: 800; letter-spacing: .04em; }
+  .coupon-applied { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px; padding-inline-end: 6px; border: 1px dashed var(--qc-save); border-radius: var(--qc-r-md); background: var(--qc-save-tint); animation: qc-pop-in var(--qc-t-base) var(--qc-ease-out); }
+  /* fit-content keeps a Latin code beside its label in Arabic; the slimmer button leaves room for a whole code at 360px. */
+  .coupon-applied .coupon-remove { padding-inline: 12px; font-size: var(--qc-fs-13); }
+  .coupon-applied-code { display: block; inline-size: fit-content; max-inline-size: 100%; overflow-wrap: anywhere; color: var(--qc-ink); font-weight: 800; letter-spacing: .04em; }
   .coupon-applied small { display: block; color: var(--qc-save); font-size: var(--qc-fs-12); font-weight: 700; }
   .coupon-waiting { border-color: currentColor; background: transparent; } .coupon-waiting small { color: inherit; } .coupon-waiting .coupon-applied-icon { filter: grayscale(1); opacity: .7; }
   .coupon-remove { color: var(--qc-ink-2) !important; font-size: var(--qc-fs-13) !important; }
@@ -1122,6 +1124,8 @@
   .coupon-offers-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 16px; align-items: center; gap: 12px; inline-size: 100%; min-block-size: 68px; padding: 10px 20px; border: 0; border-radius: var(--qc-r-md); color: var(--qc-ink); background: linear-gradient(100deg, #ffe7d6, #fff4d8); font: inherit; text-align: start; cursor: pointer;
     -webkit-mask: radial-gradient(circle 8px at 0 50%, transparent 7.5px, #000 8px) left / 51% 100% no-repeat, radial-gradient(circle 8px at 100% 50%, transparent 7.5px, #000 8px) right / 51% 100% no-repeat;
     mask: radial-gradient(circle 8px at 0 50%, transparent 7.5px, #000 8px) left / 51% 100% no-repeat, radial-gradient(circle 8px at 100% 50%, transparent 7.5px, #000 8px) right / 51% 100% no-repeat; }
+  /* Inside the ticket: the mask that cuts the notches would also cut off a ring drawn around it. */
+  .coupon-offers-row:focus-visible { outline: 2px solid var(--qc-ink) !important; outline-offset: -5px !important; }
   .coupon-offers-row > span { display: grid; gap: 1px; min-inline-size: 0; }
   .coupon-offers-row strong { font-size: var(--qc-fs-14); font-weight: 700; }
   .coupon-offers-row small { color: var(--qc-ink-2); font-size: var(--qc-fs-12); }
@@ -1328,6 +1332,10 @@ html:has(.storefront-shell) { scroll-padding-block-start: 84px; }
   .order-filters button { flex: none; min-block-size: 44px; padding: 0 16px; border: 1px solid var(--qc-line); border-radius: var(--qc-r-pill); color: var(--qc-ink); background: var(--qc-surface); font-size: var(--qc-fs-13); font-weight: 700; }
   .order-filters button[aria-pressed="true"] { border-color: var(--qc-ink); color: var(--qc-surface); background: var(--qc-ink); }
 
+  .order-now { display: flex; align-items: center; gap: 14px; }
+  .order-now > div { display: grid; gap: 4px; min-inline-size: 0; }
+  .account-page .account-empty { justify-items: center; gap: 12px; padding-block: 28px; text-align: center; }
+
   .order-steps { display: grid; margin: 4px 0 0; padding: 0; list-style: none; }
   .order-steps li { position: relative; display: grid; gap: 2px; padding: 0 0 18px; padding-inline-start: 32px; }
   .order-steps li:last-child { padding-block-end: 0; }
@@ -1365,7 +1373,7 @@ html:has(.storefront-shell) { scroll-padding-block-start: 84px; }
   .order-bill-total { padding-block-start: 8px; border-block-start: 1px solid var(--qc-line); font-weight: 800; }
   .order-bill-saving { color: var(--qc-save); font-weight: 700; }
   .account-page a.account-help-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; justify-items: stretch; color: var(--qc-ink); text-decoration: none; }
-  .account-help-row > svg { inline-size: 22px; block-size: 22px; }
+  .account-help-row > svg { inline-size: 18px; block-size: 18px; color: var(--qc-muted); }
   .account-help-row span { display: grid; gap: 2px; }
   .account-help-row small { color: var(--qc-muted); font-size: var(--qc-fs-12); }
 

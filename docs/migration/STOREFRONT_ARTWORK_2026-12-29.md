@@ -15,7 +15,7 @@ in the folder and disagreed with the shipped shop. So everything the shop drew i
 - Checkout: drawn cash and card choices, delivery-instruction cards, connected progress steps, a picture tracker after ordering.
 - Cart: savings band, scalloped bill, ticket-shaped offers, free-delivery band, empty-cart scene.
 - Home and categories: five tile tints, coloured collection cards, drawn fallbacks for categories without a photo.
-- Product, account, sign-in, delivery sheet, contact and about use the same set.
+- Product, account, orders, saved products, empty search, sign-in, delivery sheet, contact and about use the same set.
 - Fixed on the way: the "Save" sticker no longer runs under the heart, the checkbox tick is white, selects have our own chevron,
   products without a photo show a faded Al Mina bag instead of "Image unavailable" under the "+" button.
 - `DESIGN.md` and its documents were rewritten and shortened. Removed because superseded: `design-review.md`, `references.md`,
@@ -23,4 +23,4 @@ in the folder and disagreed with the shipped shop. So everything the shop drew i
 
 ## Rollback
 
-Revert the commit. Nothing is stored.
+Revert the storefront commits on this branch. Nothing is stored.

@@ -10,6 +10,11 @@ export function Art({ name, size = 40, className = '' }: { name: ArtName; size?:
   return <img src={`/design/art/${name}.svg`} alt="" width={size} height={size} decoding="async" draggable={false} className={`qc-art ${className}`.trim()} data-art={name} />;
 }
 
+/** The picture for where an order stands: received, checked by the pharmacy, packed, on the way, or ended. */
+export function orderArt(status: string): ArtName {
+  return ({ confirmed: 'shield', packed: 'medicine', dispatched: 'rider', cancelled: 'returns', refunded: 'returns' } as Record<string, ArtName>)[status] ?? 'order';
+}
+
 /** The picture for a category without a photo of its own. */
 export function categoryArt(name: string): ArtName {
   if (/travel|سفر/i.test(name)) return 'travel';

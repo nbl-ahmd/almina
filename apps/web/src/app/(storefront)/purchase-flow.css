@@ -63,7 +63,7 @@
   .pf-saved-item { flex: none; inline-size: 168px; display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--color-control); border-radius: 12px; background: var(--color-canvas); color: inherit; font: inherit; text-align: start; cursor: pointer; scroll-snap-align: start; }
   .pf-saved-item[aria-pressed="true"] { border: 2px solid var(--color-action); padding: 9px 11px; background: var(--color-tint); }
   /* Rider instructions: one card per choice, the drawing on top, a tick when chosen. */
-  .checkout-instructions { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 10px; max-inline-size: 420px; }
+  .checkout-instructions { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; max-inline-size: 420px; }
   .checkout-instruction { position: relative; display: grid; justify-items: start; align-content: start; gap: 8px; min-block-size: 104px; padding: 12px; border: 1.5px solid var(--qc-line-strong); border-radius: var(--qc-r-lg); background: var(--qc-surface); color: var(--qc-ink); font: inherit; font-size: var(--qc-fs-13); font-weight: 700; line-height: 1.3; text-align: start; cursor: pointer;
     transition: border-color var(--qc-t-fast) var(--qc-ease-out), background-color var(--qc-t-fast) var(--qc-ease-out), transform var(--qc-t-tap) var(--qc-ease-out); }
   .checkout-instruction:active { transform: scale(.97); }

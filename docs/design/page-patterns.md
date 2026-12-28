@@ -4,8 +4,9 @@ Components: [components.md](components.md). The app in brackets is where the flo
 
 ## Home (Talabat pharmacy home)
 Header with plain "Deliver to" address text and search → campaign carousel → "Shop by care" category tiles (one swipeable row on phones, starting at the page margin) →
-shelves (one swipeable row on phones, five or six across on desktop) with "View all ›" → skincare routine (heading above; rows on
-phones, one card per step across the full width from 900px) → brand tiles → collection cards (one colour each, pack in a round window) → one help row → footer. Section descriptions are hidden on
+essentials shelf → collection cards (one colour each, pack in a round window) → more shelves (one swipeable row on phones,
+five or six across on desktop) with "View all ›" → skincare routine (heading above; rows on
+phones, one card per step across the full width from 900px) → brand tiles → one help row → footer. Section descriptions are hidden on
 phones. On phones a basket bar floats above the tabs once the cart has items.
 
 The homepage alone has a floating WhatsApp button at the bottom right in both languages, above the tabs and basket bar and under

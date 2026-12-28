@@ -4,7 +4,8 @@ import { useAccountCopy } from '../account-locale';
 import Link from '../app-link';
 import { Button } from '../ui/button';
 import { CurrencyAmount } from '../currency-amount';
-import { ArrowLeftIcon, ChatBubbleLeftRightIcon, ChevronRightIcon, StarIcon } from '../storefront-icons';
+import { ArrowLeftIcon, ChevronRightIcon, StarIcon } from '../storefront-icons';
+import { Art, orderArt } from '../storefront-art';
 import { canReorder, canReview, itemCount, orderDate, orderState, orderSteps, paymentLabels, ratingLabels, reviewStateLabels } from '../../lib/account/orders';
 import { AccountGate, useAccountSession, type AccountState } from './account-session';
 import { OrdersSkeleton } from './account-skeleton';
@@ -30,8 +31,10 @@ function Detail({ orderId, orders, ordersFailed, setOrders, user, cloudName }: A
 
     <section className="account-card" aria-labelledby="order-progress">
       <h2 id="order-progress" className="sr-only">{a('Order status')}</h2>
-      <OrderStatusBadge order={order} />
-      <p className="m-0 text-sm">{a(state.note)}</p>
+      <div className="order-now"><Art name={orderArt(order.status)} size={64} className={order.status === 'dispatched' ? 'qc-art-directional' : ''} /><div>
+        <OrderStatusBadge order={order} />
+        <p className="m-0 text-sm">{a(state.note)}</p>
+      </div></div>
       {steps.length ? <ol className="order-steps">{steps.map(step => <li key={step.status} data-state={step.state} aria-current={step.state === 'current' ? 'step' : undefined}>
         <span className="order-step-label">{a(step.label)}</span>
         {step.at ? <span className="order-step-time">{orderDate(step.at, locale, true)}</span> : null}
@@ -88,7 +91,7 @@ function Detail({ orderId, orders, ordersFailed, setOrders, user, cloudName }: A
     </section>
 
     <Link href="/contact" className="account-card account-help-row">
-      <ChatBubbleLeftRightIcon aria-hidden="true" />
+      <Art name="chat" size={44} />
       <span><strong>{a('Need help with this order?')}</strong><small>{a('Contact the pharmacy with your order number.')}</small></span>
       <ChevronRightIcon className="rtl:rotate-180" aria-hidden="true" />
     </Link>
