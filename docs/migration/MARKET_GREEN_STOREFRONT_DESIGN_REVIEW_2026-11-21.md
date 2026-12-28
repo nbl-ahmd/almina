@@ -57,7 +57,7 @@ Below 900px the labeled bottom navigation yields to cart/checkout task bars and 
 
 ## Reference translation
 
-The approved [reference mapping](../design/references.md) remains unchanged. Pharmily's search-first discovery/category/bottom-navigation anatomy appears in the phone shell. Medicare's campaign/shelf/collection rhythm appears in the desktop home composition. Electronics shopping informs gallery, choices, quantity and purchase handoff; blue pharmacy informs square pack wells and editable cart rows; muted teal informs neutral detail surfaces, summary separation and labeled payment options. Al Mina's mark, coral/forest/lime roles and fonts supply the identity. No fresh audit of Sephora, Glossier or Mobbin was performed, and reference prices, ratings or medical/service claims were not adopted as catalogue facts.
+The approved reference mapping (removed on 2026-12-29; see `docs/design/references.md` at 487df3e3) remains unchanged. Pharmily's search-first discovery/category/bottom-navigation anatomy appears in the phone shell. Medicare's campaign/shelf/collection rhythm appears in the desktop home composition. Electronics shopping informs gallery, choices, quantity and purchase handoff; blue pharmacy informs square pack wells and editable cart rows; muted teal informs neutral detail surfaces, summary separation and labeled payment options. Al Mina's mark, coral/forest/lime roles and fonts supply the identity. No fresh audit of Sephora, Glossier or Mobbin was performed, and reference prices, ratings or medical/service claims were not adopted as catalogue facts.
 
 ## Limits and drift left outside the system
 

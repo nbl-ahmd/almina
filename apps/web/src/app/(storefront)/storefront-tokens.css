@@ -1,4 +1,4 @@
-/* Al Mina Quick — design tokens (DESIGN.md, docs/design/tokens.md).
+/* Storefront design tokens (DESIGN.md, docs/design/tokens.md).
    Values are sampled from the reference screens in docs/design/references/checkout flow (Tata 1mg, Talabat, Zomato, Swiggy,
    Blinkit) and adjusted only where WCAG AA requires it. Scoped to the storefront surface; admin has its own system. */
 .storefront-shell {
@@ -31,6 +31,7 @@
   --qc-extra: #5d4b8c;         /* a product card's extra category tags */
   --qc-extra-tint: #f3f0fb;
   --qc-save: #1b7a3e;          /* "You saved", applied, discount rows */
+  --qc-save-ink: #0f5a33;      /* words on the savings band: 6.8:1 or better at both ends */
   --qc-save-tint: #e3f9ec;     /* 1mg savings strip */
   --qc-save-strong: #0e8045;   /* filled success (Zomato pay green): 5.0:1 with white */
   --qc-deal: #cfff00;          /* Talabat lime deal sticker, with ink text */

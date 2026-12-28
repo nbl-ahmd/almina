@@ -2,7 +2,7 @@ import '../app/(storefront)/content-pages.css';
 import Link from './app-link';
 import { Breadcrumb } from './storefront';
 import { StorefrontIntro } from './storefront-intro';
-import { EnvelopeIcon, MapPinIcon, PhoneIcon, TruckIcon } from './storefront-icons';
+import { Art } from './storefront-art';
 import { getLocale } from '../lib/server/i18n';
 import { businessContact } from '../lib/policies';
 
@@ -18,14 +18,14 @@ export async function ContactPage() {
       <section className="info-card" aria-labelledby="contact-ways">
         <h2 id="contact-ways">{ar ? 'اتصل أو راسلنا' : 'Call or email'}</h2>
         <address className="contact-ways">
-          <a className="contact-way" href={`tel:${businessContact.telephone}`}><PhoneIcon aria-hidden="true" /><span><small>{ar ? 'الهاتف' : 'Phone'}</small><strong dir="ltr">+971 50 482 5007</strong></span></a>
-          <a className="contact-way" href={`mailto:${businessContact.email}`}><EnvelopeIcon aria-hidden="true" /><span><small>{ar ? 'البريد الإلكتروني' : 'Email'}</small><strong dir="ltr">{businessContact.email}</strong></span></a>
-          <Link className="contact-way" href={ar ? '/ar/ras-al-khaimah' : '/ras-al-khaimah'}><MapPinIcon aria-hidden="true" /><span><small>{ar ? 'رأس الخيمة، الإمارات العربية المتحدة' : 'Ras Al Khaimah, United Arab Emirates'}</small><strong>{ar ? 'الفروع والاتجاهات' : 'Branches and directions'}</strong></span></Link>
+          <a className="contact-way" href={`tel:${businessContact.telephone}`}><Art name="phone" size={44} /><span><small>{ar ? 'الهاتف' : 'Phone'}</small><strong dir="ltr">+971 50 482 5007</strong></span></a>
+          <a className="contact-way" href={`mailto:${businessContact.email}`}><Art name="mail" size={44} /><span><small>{ar ? 'البريد الإلكتروني' : 'Email'}</small><strong dir="ltr">{businessContact.email}</strong></span></a>
+          <Link className="contact-way" href={ar ? '/ar/ras-al-khaimah' : '/ras-al-khaimah'}><Art name="pin" size={44} /><span><small>{ar ? 'رأس الخيمة، الإمارات العربية المتحدة' : 'Ras Al Khaimah, United Arab Emirates'}</small><strong>{ar ? 'الفروع والاتجاهات' : 'Branches and directions'}</strong></span></Link>
         </address>
         <p className="info-note">{ar ? 'يرجى عدم إرسال سجلات طبية أو بيانات دفع بالبريد الإلكتروني.' : 'Please do not include medical records or payment details in an email.'}</p>
       </section>
       <section id="delivery" className="info-card" aria-labelledby="contact-delivery">
-        <TruckIcon className="info-card-icon" aria-hidden="true" />
+        <Art name="rider" size={56} className="info-card-icon qc-art-directional" />
         <h2 id="contact-delivery">{ar ? 'استفسارات التوصيل' : 'Delivery enquiries'}</h2>
         <p>{ar ? 'تواصل مع الصيدلية للتحقق من التوصيل إلى منطقتك. وتؤكد صفحة إتمام الطلب رسوم التوصيل والإجمالي النهائي بالدرهم قبل تقديم الطلب.' : 'Contact the pharmacy to check delivery to your area. Checkout confirms the delivery charge and final AED total before you place an order.'}</p>
         <p>{ar ? 'قد لا يتاح الطلب أثناء إغلاق المتجر.' : 'Ordering may be unavailable while the store is closed.'}</p>

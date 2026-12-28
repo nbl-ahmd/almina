@@ -1,3 +1,9 @@
+
+## 2026-12-29 — Storefront artwork and colour (not deployed)
+
+Drawn artwork, coloured tiles, ticket coupons and a richer cart and checkout, with the design documents rewritten to match. Display only: no
+commerce, URL, API or data change. See [storefront artwork](STOREFRONT_ARTWORK_2026-12-29.md).
+
 ## 2026-12-28 — Products for pharmacy logins (not yet deployed)
 
 A pharmacy login can check stock, turn a product off for the whole shop, and turn back on a product that a pharmacy turned off. One additive

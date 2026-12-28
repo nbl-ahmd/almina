@@ -5,19 +5,19 @@ import { useAccountCopy } from "./account-locale";
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Field, FieldLabel, FieldDescription, FieldGroup } from './ui/field';
-
-
 import Link from './app-link';
 import { accountRequest, AccountRequestError } from '../lib/account/request';
-export { accountRequest, AccountRequestError } from '../lib/account/request';
 import { signInPath } from '../lib/account/signin-path';
 import Script from 'next/script';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { track } from '../lib/analytics/client';
-import { ArrowLeftIcon, ArrowRightIcon, ArrowPathIcon, CheckCircleIcon, PencilSquareIcon, TruckIcon, StarIcon, MapPinIcon } from './storefront-icons';
+import { ArrowLeftIcon, ArrowRightIcon, ArrowPathIcon, CheckCircleIcon, PencilSquareIcon } from './storefront-icons';
+import { Art } from './storefront-art';
 import CheckoutLink from './checkout-link';
 import { consentCopy } from '../lib/account/consent-copy';
 import { policyPaths } from '../lib/policies';
+
+export { accountRequest, AccountRequestError } from '../lib/account/request';
 
 type Options = { googleClientId: string | null; emailEnabled: boolean };
 type GoogleApi = { accounts: { id: {
@@ -129,9 +129,9 @@ export function CustomerSignIn({ nonce, onSignedIn, purpose='retail', checkout=f
           <p className="m-0 text-sm leading-6">{challenge ? a("Enter your six-digit sign-in code.") : purpose === 'wholesale' ? a("Use the email address on your pharmacy invitation.") : optionsFailed || (options && !options.emailEnabled && !options.googleClientId) ? a("Continue as a guest") : a("Sign in or create your account.")}</p>
         </div>
         {!challenge && purpose === 'retail' && (options?.emailEnabled || options?.googleClientId) ? <ul className="signin-benefits" aria-label={a("With an account")}>
-          <li><TruckIcon aria-hidden="true" /><span>{a("Follow every order")}</span></li>
-          <li><StarIcon aria-hidden="true" /><span>{a("Rate what you bought")}</span></li>
-          <li><MapPinIcon aria-hidden="true" /><span>{a("Check out faster")}</span></li>
+          <li><Art name="rider" size={44} className="qc-art-directional" /><span>{a("Follow every order")}</span></li>
+          <li><Art name="star" size={44} /><span>{a("Rate what you bought")}</span></li>
+          <li><Art name="pin" size={44} /><span>{a("Check out faster")}</span></li>
         </ul> : null}
         {challenge ? <div className="mb-6 flex min-w-0 items-center gap-2 rounded-xl py-2 ps-3 pe-1"><span className="min-w-0 flex-1 break-all text-sm font-medium">{email.trim()}</span><Button variant="ghost" size="icon" type="button" className="shrink-0" disabled={busy} onClick={changeEmail} aria-label={a("Change email")}><PencilSquareIcon className="size-4" /></Button></div> : null}
         {!options && !optionsFailed ? <div role="status" className="grid min-h-40 content-center gap-3 text-sm"><div className="h-12 rounded-full motion-safe:animate-pulse" /><span className="text-center">{a("Loading sign-in options…")}</span></div> : null}

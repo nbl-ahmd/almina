@@ -11,11 +11,8 @@ import { CategoryTile } from "./category-tile";
 import { localName, offeredCategories } from "../lib/catalog/taxonomy";
 import Image, { getImageProps } from "next/image";
 import Link from './app-link';
-import {
-  ChatBubbleLeftRightIcon,
-  ArrowRightIcon,
-  ChevronRightIcon,
-} from './storefront-icons';
+import { ArrowRightIcon, ChevronRightIcon } from './storefront-icons';
+import { Art } from './storefront-art';
 import {
   ProductPhoto as Photo,
   ProductPrice as Price,
@@ -148,7 +145,7 @@ export async function HomeSupport() {
   return (
     <section className="home-help" aria-label={u(locale,"Speak to Al Mina for product and order enquiries.")}>
       <Link href="/contact" className="cart-help-row">
-        <ChatBubbleLeftRightIcon className="pdp-info-icon" aria-hidden="true" />
+        <Art name="chat" size={56} />
         <span><strong>{locale === "en" ? "Questions about a product?" : "لديك سؤال عن منتج؟"}</strong><small>{u(locale,"Speak to Al Mina for product and order enquiries.")}</small></span>
         <ChevronRightIcon className="pdp-info-chevron rtl:rotate-180" aria-hidden="true" />
       </Link>

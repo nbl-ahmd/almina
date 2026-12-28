@@ -6,7 +6,7 @@ import { couponCodeSchema } from '@almina/contracts';
 import type { Locale } from '../lib/i18n';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import { TagIcon } from './storefront-icons';
+import { Art } from './storefront-art';
 import { CouponOffers } from './coupon-offers';
 import AppLink from './app-link';
 
@@ -43,10 +43,10 @@ export function CouponField({ locale, code, disabled = false, busy = false, erro
   }
   return <div className="coupon-field my-4 grid gap-2">
     {signIn?.code ? <div className="coupon-applied coupon-waiting">
-      <TagIcon className="coupon-applied-icon" aria-hidden="true" /><span className="min-w-0"><bdi dir="ltr" className="coupon-applied-code">{signIn.code}</bdi><small>{ar ? 'لم يُطبَّق بعد' : 'Not applied yet'}</small></span>
+      <Art name="coupon" size={40} className="coupon-applied-icon" /><span className="min-w-0"><bdi dir="ltr" className="coupon-applied-code">{signIn.code}</bdi><small>{ar ? 'لم يُطبَّق بعد' : 'Not applied yet'}</small></span>
       <Button type="button" variant="ghost" className="coupon-remove min-h-11" disabled={disabled} onClick={() => { setEntry(''); setInvalid(false); onRemove(); }}>{ar ? 'إزالة الرمز' : 'Remove coupon'}</Button>
     </div> : code ? <div className="coupon-applied" ref={applied}>
-      <TagIcon className="coupon-applied-icon" aria-hidden="true" /><span className="min-w-0"><bdi dir="ltr" className="coupon-applied-code">{code}</bdi><small>{ar ? 'تم تطبيق الرمز' : 'Coupon applied'}</small></span>
+      <Art name="coupon" size={40} className="coupon-applied-icon" /><span className="min-w-0"><bdi dir="ltr" className="coupon-applied-code">{code}</bdi><small>{ar ? 'تم تطبيق الرمز' : 'Coupon applied'}</small></span>
       <Button type="button" variant="ghost" className="coupon-remove min-h-11" disabled={disabled} onClick={() => { setEntry(''); setInvalid(false); onRemove(); }}>{ar ? 'إزالة الرمز' : 'Remove coupon'}</Button>
     </div> : <>
       <label htmlFor={id} className="text-sm font-medium">{label}</label>

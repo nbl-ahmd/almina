@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { publicCouponListSchema, type PublicCoupon } from '@almina/contracts';
 import type { Locale } from '../lib/i18n';
 import { money } from '../lib/catalog/model';
-import { ChevronRightIcon, TagIcon, XMarkIcon } from './storefront-icons';
+import { ChevronRightIcon, XMarkIcon } from './storefront-icons';
+import { Art } from './storefront-art';
 
 /** 1mg "Coupons & offers": a row under the coupon box opens a sheet of the codes staff chose to list.
  *  Listing is information only; applying still goes through the server preview and the checkout quote.
@@ -28,7 +29,7 @@ export function CouponOffers({ locale, onApply, disabled = false, saleOnly = fal
   const date = (iso: string) => new Intl.DateTimeFormat(ar ? 'ar-AE' : 'en-AE', { day: 'numeric', month: 'short', timeZone: 'Asia/Dubai' }).format(new Date(iso));
   return <>
     <button type="button" className="coupon-offers-row" disabled={disabled} onClick={() => dialog.current?.showModal()}>
-      <TagIcon className="coupon-offers-icon" aria-hidden="true" />
+      <Art name="coupon" size={44} className="coupon-offers-icon" />
       <span><strong>{ar ? 'عرض العروض المتاحة' : 'View available offers'}</strong><small>{ar ? `${offers.length} من الرموز للعملاء المسجّلين` : `${offers.length} ${offers.length === 1 ? 'code' : 'codes'} for signed-in customers`}</small></span>
       <ChevronRightIcon className="pdp-info-chevron rtl:rotate-180" aria-hidden="true" />
     </button>
@@ -41,6 +42,7 @@ export function CouponOffers({ locale, onApply, disabled = false, saleOnly = fal
         <ul className="coupon-offer-list">{offers.map(offer => {
           const terms = [offer.minimumMinor > 0 ? (ar ? `الحد الأدنى ${money(offer.minimumMinor / 100, locale)}` : `Minimum spend ${money(offer.minimumMinor / 100, locale)}`) : '', offer.scope !== 'all' ? (ar ? 'على منتجات مختارة' : 'Selected items only') : '', offer.excludesSaleItems ? (ar ? 'لا يشمل المنتجات التي عليها عروض' : 'Not on items already on offer') : '', offer.hasExclusions ? (ar ? 'توجد استثناءات' : 'Some items are excluded') : '', offer.endsAt ? (ar ? `ينتهي ${date(offer.endsAt)}` : `Ends ${date(offer.endsAt)}`) : ''].filter(Boolean);
           return <li key={offer.code} className="coupon-offer">
+            <Art name="coupon" size={88} className="coupon-offer-art" />
             <h3 className="coupon-offer-title" dir="auto">{offer.title || (ar ? `خصم ${value(offer)}` : `${value(offer)} off`)}</h3>
             {offer.description ? <p className="coupon-offer-text" dir="auto">{offer.description}</p> : null}
             {terms.length ? <ul className="coupon-offer-terms">{terms.map(term => <li key={term}>{term}</li>)}</ul> : null}

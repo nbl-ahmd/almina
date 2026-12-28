@@ -12,7 +12,8 @@ import { CustomerRewards } from './customer-rewards';
 import { CustomerAddressBook } from './customer-address-book';
 import { CustomerReminders } from './customer-reminders';
 import { accountRequest } from './customer-sign-in';
-import { ChatBubbleLeftRightIcon, HeartIcon, MapPinIcon, ShoppingBagIcon, ChevronRightIcon } from './storefront-icons';
+import { ChevronRightIcon } from './storefront-icons';
+import { Art } from './storefront-art';
 import { CheckoutSkeleton } from './purchase-states';
 import { AccountGate, useAccountSession, type AccountState } from './account/account-session';
 import { OrderCard } from './account/order-card';
@@ -47,10 +48,10 @@ function AccountHome({ user, setUser, orders, ordersFailed, signOut, busy, messa
   const products = useOrderProducts(recent);
   if(editingContact)return <CustomerContactForm customer={user} onCancel={()=>setEditingContact(false)} onSaved={async contact=>{setUser(current=>current?{...current,...contact}:current);setEditingContact(false);}}/>;
   const tiles = [
-    { href: '/account/orders', label: 'Orders', icon: ShoppingBagIcon },
-    { href: '/saved', label: 'Saved products', icon: HeartIcon },
-    { href: '#addresses', label: 'Addresses', icon: MapPinIcon },
-    { href: '/contact', label: 'Help', icon: ChatBubbleLeftRightIcon },
+    { href: '/account/orders', label: 'Orders', art: 'order' as const },
+    { href: '/saved', label: 'Saved products', art: 'heart' as const },
+    { href: '#addresses', label: 'Addresses', art: 'pin' as const },
+    { href: '/contact', label: 'Help', art: 'chat' as const },
   ];
   return <div className="account-column">
     <header className="account-card account-profile">
@@ -59,7 +60,7 @@ function AccountHome({ user, setUser, orders, ordersFailed, signOut, busy, messa
       <Button type="button" variant="ghost" className="col-start-2 justify-self-start" onClick={()=>setEditingContact(true)}>{locale==='ar'?'تعديل تفاصيل التواصل':'Edit contact details'}</Button>
     </header>
     {message ? <p role="status" className="account-card text-sm">{a(message)}</p> : null}
-    <nav className="account-tiles" aria-label={a('Account shortcuts')}>{tiles.map(tile => { const Icon = tile.icon; const content = <><Icon aria-hidden="true" /><span>{a(tile.label)}</span></>; return tile.href.startsWith('#') ? <a key={tile.href} href={tile.href}>{content}</a> : <Link key={tile.href} href={tile.href}>{content}</Link>; })}</nav>
+    <nav className="account-tiles" aria-label={a('Account shortcuts')}>{tiles.map(tile => { const content = <><Art name={tile.art} size={44} /><span>{a(tile.label)}</span></>; return tile.href.startsWith('#') ? <a key={tile.href} href={tile.href}>{content}</a> : <Link key={tile.href} href={tile.href}>{content}</Link>; })}</nav>
 
     <section aria-labelledby="account-orders" className="account-orders">
       <div className="account-section-head"><h2 id="account-orders" className="account-heading">{a('Recent orders')}</h2>{recent.length ? <Link href="/account/orders">{a('View all orders')}<ChevronRightIcon className="size-4 rtl:rotate-180" aria-hidden="true" /></Link> : null}</div>

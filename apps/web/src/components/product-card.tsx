@@ -3,11 +3,12 @@ import { getLocale } from '../lib/server/i18n';
 import { shopText as u } from '../lib/i18n-storefront';
 import { cn } from 'cn';
 import Link from './app-link';
-import { ArrowRightIcon, ShoppingBagIcon } from './storefront-icons';
+import { ArrowRightIcon, } from './storefront-icons';
 import { getImageProps, type ImageLoaderProps } from 'next/image';
 import { storefrontImage } from '../lib/catalog/image-delivery';
 import { AddToCart } from './cart-controls';
 import { productSignal } from '../lib/analytics/policy';
+import { Art } from './storefront-art';
 import { SaveProduct } from './save-product';
 import { getCategoryTree, productImage } from '../lib/server/catalog';
 import { productPlaceChips } from '../lib/catalog/taxonomy';
@@ -20,7 +21,7 @@ export async function ProductPhoto({ product, eager = false, priority = false }:
   const src = productImage(product);
   if (src === '/product-placeholder.svg') {
     return <span className="product-photo-fallback">
-      <ShoppingBagIcon aria-hidden="true" />
+      <Art name="order" size={72} />
       <span>{locale === 'ar' ? 'الصورة غير متاحة' : 'Image unavailable'}</span>
     </span>;
   }
@@ -37,7 +38,7 @@ export async function ProductPhoto({ product, eager = false, priority = false }:
   return <>
     {/* eslint-disable-next-line @next/next/no-img-element -- props come from getImageProps, which builds the optimised srcSet */}
     <img {...props} data-product-photo="" alt={product.name} />
-    <span hidden data-photo-fallback="" className="product-pack product-image-fallback" role="img" aria-label={product.name}><ShoppingBagIcon aria-hidden="true" /><span>{label}</span></span>
+    <span hidden data-photo-fallback="" className="product-pack product-image-fallback" role="img" aria-label={product.name}><Art name="order" size={72} /><span>{label}</span></span>
   </>;
 }
 

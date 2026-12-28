@@ -4,7 +4,6 @@ import { Button } from './ui/button';
 import { NativeSelect } from './ui/native-select';
 import { Input } from './ui/input';
 import { Field, FieldLabel, FieldGroup } from './ui/field';
-
 import { t, emirateLabel, type Locale } from '../lib/i18n';
 import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react';
 import { loadPart } from '../lib/load-part';
@@ -15,7 +14,9 @@ import { areaEvent, savedArea, saveArea, savedPoint, savePoint, clearPoint, skip
 import { approximateMeters, browserEnvironment, guidanceFor, requestPosition, type Guidance } from '../lib/location/access';
 import type { LocationPinMapProps, MapSettle, MapTarget } from './location-pin-map';
 import { Icon } from './storefront-icon';
-import { ArrowLeftIcon, ArrowPathIcon, ChevronRightIcon, CrosshairIcon, ExclamationTriangleIcon, MapIcon, MapPinIcon } from './storefront-icons';
+import { ArrowLeftIcon, ArrowPathIcon, ChevronRightIcon, CrosshairIcon, ExclamationTriangleIcon } from './storefront-icons';
+import { Art } from './storefront-art';
+
 /** Where the map opens when the shopper's own spot is unknown: on land in the middle of their emirate. Never a spot to deliver to,
  *  so it cannot be confirmed until the shopper moves the map. */
 const emirateViews: Record<DeliveryArea['emirate'], { latitude: number; longitude: number; zoom: number }> = {
@@ -264,7 +265,7 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
       {view === 'details' ? <div className="qc-sheet-body grid gap-4">
         <div className="flex items-center gap-2"><Button variant="ghost" size="icon" shape="pill" type="button" onClick={() => setView('map')} aria-label={c.back}><ArrowLeftIcon className="size-5 rtl:rotate-180" aria-hidden="true" /></Button>
           <h2 id="delivery-area-heading" className="m-0 min-w-0 flex-1 text-xl">{c.detailsTitle}</h2></div>
-        <div className="flex items-start gap-3 rounded-xl bg-surface p-3 text-sm"><span aria-hidden="true" className="mt-0.5 text-action-text"><Icon name="pin" /></span><span className="min-w-0"><strong className="block">{pending?.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{pending?.address}</span></span></div>
+        <div className="flex items-start gap-3 rounded-xl bg-surface p-3 text-sm"><Art name="pin" size={36} /><span className="min-w-0"><strong className="block">{pending?.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{pending?.address}</span></span></div>
         <p className="m-0 text-sm">{c.detailsLede}</p>
         <div role="radiogroup" aria-label={c.labelAs} className="flex gap-2">{(['Home', 'Work', 'Other'] as const).map(name => <button key={name} type="button" role="radio" aria-checked={draft.label === name} onClick={() => setDraft(current => ({ ...current, label: name }))}
           className={`min-h-11 flex-1 rounded-full border px-3 text-sm font-medium ${draft.label === name ? 'border-action bg-tint text-action-text' : 'bg-white'}`}>{c.labels[name]}</button>)}</div>
@@ -290,7 +291,7 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
         <div className="delivery-map-panel"><div className="mx-auto grid w-full max-w-lg gap-3">
           {guidancePanel}
           <div role="status" className="flex min-h-14 items-center gap-3 text-sm">
-            <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-xl bg-surface text-action-text">{lookup.state === 'loading' ? <ArrowPathIcon className="size-5 motion-safe:animate-spin" /> : <MapPinIcon className="size-6" />}</span>
+            <Art name="pin" size={44} className={lookup.state === 'loading' ? 'qc-art-pulse' : ''} />
             <span className="min-w-0">{placed && lookup.state === 'ok' && lookup.result ? <><strong className="block text-base">{lookup.result.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{lookup.result.address}</span></> : advice}</span>
           </div>
           {placed && approximate && lookup.state !== 'zoom' ? <p role="status" className="m-0 text-[13px] text-muted">{c.approximate}</p> : null}
@@ -310,17 +311,17 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
         <div aria-hidden="true" className="qc-sheet-grabber" />
         <h2 id="delivery-area-heading" className="qc-sheet-title">{t(locale,'areaHeading')}</h2>
         <p className="mt-0 text-sm">{c.lede}</p>
-        {point ? <div className="qc-place qc-sheet-current"><MapPinIcon className="qc-place-icon" aria-hidden="true" /><span className="min-w-0"><span className="block text-xs text-muted">{c.saved}</span><strong className="block">{point.label ? `${c.labels[point.label]} · ` : ''}{point.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{[point.building, point.flat].filter(Boolean).join(', ')}{point.building || point.flat ? ' · ' : ''}{point.address}</span></span><Button type="button" variant="ghost" size="sm" onClick={()=>{setPending(point);setDraft({label:point.label??'Home',building:point.building??'',flat:point.flat??'',note:point.note??''});setView('details');}}>{ar?'تعديل':'Edit'}</Button></div> : null}
+        {point ? <div className="qc-place qc-sheet-current"><Art name="pin" size={36} className="qc-place-icon" /><span className="min-w-0"><span className="block text-xs text-muted">{c.saved}</span><strong className="block">{point.label ? `${c.labels[point.label]} · ` : ''}{point.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{[point.building, point.flat].filter(Boolean).join(', ')}{point.building || point.flat ? ' · ' : ''}{point.address}</span></span><Button type="button" variant="ghost" size="sm" onClick={()=>{setPending(point);setDraft({label:point.label??'Home',building:point.building??'',flat:point.flat??'',note:point.note??''});setView('details');}}>{ar?'تعديل':'Edit'}</Button></div> : null}
         {book.length ? <div className="mb-4 grid gap-2" role="group" aria-label={c.myAddresses}>
           <span className="text-xs font-semibold text-muted">{c.myAddresses}</span>
-          {book.map(item => <button key={item.id} type="button" onClick={() => chooseBookAddress(item)} className="flex min-h-12 w-full items-start gap-3 rounded-xl border bg-white p-3 text-start text-sm">
-            <span aria-hidden="true" className="mt-0.5 text-action-text"><Icon name="pin" /></span>
+          {book.map(item => <button key={item.id} type="button" onClick={() => chooseBookAddress(item)} className="flex min-h-12 w-full items-center gap-3 rounded-xl border bg-white p-3 text-start text-sm">
+            <Art name="pin" size={36} />
             <span className="min-w-0"><strong className="block">{item.label}</strong><span className="line-clamp-2 text-[13px] text-muted">{item.address}</span></span></button>)}
         </div> : null}
         {/* Zomato "Add Address": two list rows rather than a stack of large buttons. */}
         <div className="qc-choices">
-          <button type="button" className="qc-choice" onClick={() => { void locate(true); }} disabled={working} aria-busy={working}>{working ? <ArrowPathIcon className="qc-choice-icon motion-safe:animate-spin" aria-hidden="true" /> : <CrosshairIcon className="qc-choice-icon" aria-hidden="true" />}<span className="qc-choice-text"><strong>{working ? t(locale,'areaFindingButton') : c.useLocation}</strong></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true" /></button>
-          <button type="button" className="qc-choice" onClick={chooseOnMap} disabled={working}><MapIcon className="qc-choice-icon" aria-hidden="true" /><span className="qc-choice-text"><strong>{c.chooseOnMap}</strong></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true" /></button>
+          <button type="button" className="qc-choice" onClick={() => { void locate(true); }} disabled={working} aria-busy={working}><Art name="locate" size={44} className={working ? "qc-art-pulse" : ""} /><span className="qc-choice-text"><strong>{working ? t(locale,'areaFindingButton') : c.useLocation}</strong></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true" /></button>
+          <button type="button" className="qc-choice" onClick={chooseOnMap} disabled={working}><Art name="map" size={44} /><span className="qc-choice-text"><strong>{c.chooseOnMap}</strong></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true" /></button>
         </div>
         <div className="mt-3">{guidancePanel}{message ? <p role="status" className="my-3 text-sm">{message}</p> : null}</div>
         <div className="my-4 flex items-center gap-3 text-xs text-muted" aria-hidden="true"><span className="h-px flex-1 bg-divider" />{c.orManual}<span className="h-px flex-1 bg-divider" /></div>

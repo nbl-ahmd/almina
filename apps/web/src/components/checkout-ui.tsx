@@ -1,5 +1,6 @@
 'use client';
-import { BanknotesIcon, CheckIcon, CreditCardIcon, LockClosedIcon } from './storefront-icons';
+import { CheckIcon } from './storefront-icons';
+import { Art, type ArtName } from './storefront-art';
 import { t, type Locale } from '../lib/i18n';
 
 export function CheckoutProgress({ stage, locale }: { stage: 'details' | 'payment' | 'complete'; locale: Locale }) {
@@ -15,22 +16,19 @@ export function PaymentChoices({ locale, value, online, testMode, legacyCard, on
 }) {
   const ar = locale === 'ar';
   const choices = [
-    { value: 'cash', title: t(locale, 'checkoutCash'), description: ar ? 'ادفع نقداً عند وصول طلبك.' : 'Pay when your order arrives.', icon: BanknotesIcon },
-    ...(online ? [{ value: 'stripe', title: t(locale, 'checkoutCreditDebitCard'), description: testMode ? (ar ? 'وضع الاختبار — لا تُحصّل أموال حقيقية.' : 'Test mode — no real charge.') : (ar ? 'أكمل الدفع في صفحة الدفع الآمن.' : 'Continue to secure payment.'), icon: CreditCardIcon }] : []),
-    ...(legacyCard ? [{ value: 'card', title: t(locale, 'checkoutCard'), description: ar ? 'طريقة الدفع المحفوظة لهذا الطلب.' : 'Saved payment method for this order.', icon: CreditCardIcon }] : []),
+    { value: 'cash', title: t(locale, 'checkoutCash'), description: ar ? 'ادفع نقداً عند وصول طلبك.' : 'Pay when your order arrives.', art: 'cash' as ArtName },
+    ...(online ? [{ value: 'stripe', title: t(locale, 'checkoutCreditDebitCard'), description: testMode ? (ar ? 'وضع الاختبار — لا تُحصّل أموال حقيقية.' : 'Test mode — no real charge.') : (ar ? 'أكمل الدفع في صفحة الدفع الآمن.' : 'Continue to secure payment.'), art: 'card' as ArtName }] : []),
+    ...(legacyCard ? [{ value: 'card', title: t(locale, 'checkoutCard'), description: ar ? 'طريقة الدفع المحفوظة لهذا الطلب.' : 'Saved payment method for this order.', art: 'card' as ArtName }] : []),
   ];
-  return <fieldset className="m-0 min-w-0 border-0 p-0"><legend className="mb-4 text-lg font-semibold">{t(locale, 'checkoutPaymentMethod')}</legend><div className="checkout-payment-choices">{choices.map(choice => {
-    const Glyph = choice.icon;
-    return <label key={choice.value} className="checkout-payment-choice" data-selected={value === choice.value}>
+  return <fieldset className="m-0 min-w-0 border-0 p-0"><legend className="mb-4 text-lg font-semibold">{t(locale, 'checkoutPaymentMethod')}</legend><div className="checkout-payment-choices">{choices.map(choice => <label key={choice.value} className="checkout-payment-choice" data-selected={value === choice.value}>
       <input type="radio" name="payment" value={choice.value} checked={value === choice.value} onChange={() => onChange(choice.value)} />
-      <Glyph className="checkout-payment-icon size-6" aria-hidden="true" /><span className="min-w-0"><span className="block text-sm font-semibold leading-5">{choice.title}</span><span className="mt-1 block text-xs leading-5">{choice.description}</span></span>
+      <Art name={choice.art} size={56} className="checkout-payment-icon" /><span className="checkout-payment-text"><strong>{choice.title}</strong><small>{choice.description}</small></span>
       <span className="checkout-radio-mark" aria-hidden="true">{value === choice.value ? <CheckIcon className="size-3.5" /> : null}</span>
-    </label>;
-  })}</div></fieldset>;
+    </label>)}</div></fieldset>;
 }
 
 export function SecureCheckoutLabel({ locale }: { locale: Locale }) {
-  return <span className="inline-flex items-center gap-1.5 text-xs font-medium"><LockClosedIcon className="size-4" aria-hidden="true" />{locale === 'ar' ? 'إتمام الطلب بأمان' : 'Secure checkout'}</span>;
+  return <span className="inline-flex items-center gap-1.5 text-xs font-medium"><Art name="shield" size={24} />{locale === 'ar' ? 'إتمام الطلب بأمان' : 'Secure checkout'}</span>;
 }
 
 /** Zomato "Order placed": a green disc whose tick draws itself once. Reduced motion shows it complete. */

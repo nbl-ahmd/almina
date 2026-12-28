@@ -1,8 +1,4 @@
-# Responsive, PWA and RTL layout
-
-> **2026-11-24 — Al Mina Quick.** Visual decisions live in `DESIGN.md`, `tokens.md` and `components.md`. The breakpoints, safe-area, PWA,
-> RTL and accessibility rules below still apply; any older wording about palette, lime campaigns or forest accents is superseded.
-
+# Storefront widths, fixed bars and Arabic
 
 The content container is centered with a maximum inner width of 1280px, excluding the page gutters. Below that maximum, inner width equals viewport width minus two gutters. Filter rail gaps are separate from card gaps. All measurements are CSS pixels.
 
@@ -42,7 +38,7 @@ Arabic labels and long product names grow naturally. At 200% text enlargement, 4
 
 ## Acceptance matrix
 
-Review English and Arabic at 320, 390, 768, 900, 1024 and 1440px, plus widths immediately around breakpoints. Include long names, absent/failed images, unavailable combinations, cart failures, checkout errors and pending order status. Inspect portrait/landscape PWA, open keyboard, reduced motion, keyboard-only access and screen-reader price/status pronunciation. Record browser emulation and physical-device evidence separately.
+Review English and Arabic at 320, 390, 768, 900, 1024 and 1440px, plus widths immediately around breakpoints. Include long names, absent/failed images, unavailable combinations, cart failures, checkout errors and pending order status. Inspect portrait/landscape PWA, open keyboard, reduced motion, keyboard-only access and screen-reader price/status pronunciation.
 
 ## Safe-area and sticky-action handoff
 

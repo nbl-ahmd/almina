@@ -1,4 +1,4 @@
-# Tokens — Al Mina Quick
+# Storefront tokens
 
 Source of truth: `apps/web/src/app/(storefront)/storefront-tokens.css`. Names are `--qc-<role>`. Colours were sampled from the
 reference screens (`docs/design/references/checkout flow/`) and changed only where AA required it. Contrast is WCAG relative luminance
@@ -20,17 +20,32 @@ on opaque sRGB.
 | `action` | #DA3729 | 1mg action coral #FF5443 at 4.6:1 with white — all purchase fills |
 | `action-hover` / `action-pressed` | #C42F22 / #A8261B | Fill states |
 | `action-text` | #C42F22 | Coral words — 5.6:1 on white, 5.2:1 on `bg` |
-| `action-tint` | #FFF1EE | Selected chips, coral icon tiles |
+| `action-tint` | #FFF1EE | Selected chips and choice cards |
 | `brand` | #FF5443 | Pins and icons only — never under white text (3.2:1) |
 | `price` / `price-tint` | #1F4E96 / #EBF2FC | Regular price on cards; the product's own category tag (owner's request, 3 Dec) — over 6:1 |
 | `extra` / `extra-tint` | #5D4B8C / #F3F0FB | A product card's extra category tags (owner's request, 3 Dec) — over 6:1 |
 | `save` / `save-tint` | #1B7A3E / #E3F9EC | 1mg "₹288 saved" strip — 4.9:1 |
+| `save-ink` | #0F5A33 | Words on the savings band; 6.8:1 or better at both ends |
 | `save-strong` | #0E8045 | Zomato pay green — completed steps, 5.0:1 with white |
 | `deal` | #CFFF00 | Talabat "Save 33%" lime — always with `ink` text (14.6:1) |
 | `info` / `info-tint` | #0B6E6E / #E4F4F3 | Al Mina teal — delivery info, focus ring |
 | `warning` / `warning-tint` | #7A4A00 / #FFF4D6 | 1mg yellow notices |
 | `danger` / `danger-tint` | #B3261E / #FDECEA | Errors |
 | `scrim` | ink at 50% | Sheet backdrop |
+
+## Surfaces with colour
+
+| Surface | Value |
+|---|---|
+| Savings band | 100deg, #C9F3D8 → #E4F7D9 55% → #FFF0BD, words in `save-ink` |
+| Coupon row / coupon ticket | 100deg, #FFE7D6 → #FFF4D8 / white → #FFF0DF |
+| Delivery progress | 100deg, #FFF3CF → #FFF9E8 |
+| Help row | 100deg, #DFF5F2 → #EEF9F3 → #FFF3E2 |
+| Chosen payment | 100deg, `action-tint` → white, `action` border, coral shadow at 12% |
+| Category tiles, in turn | coral #FFECE7→#FFD6CC, teal #E6F6F4→#C4EBE6, blue #E9F1FF→#CBDEFC, gold #FFF5D9→#FFE6A6, violet #F3EDFF→#DDD0FB |
+| Collection cards, in turn | coral #FFEAE4→#FFCFC3, blue #E4F0FF→#BFD9FB, green #E2F6EE→#B9E6D3 |
+
+Gradients flip direction in Arabic. The tints staff pick for homepage sections are the `--qc-section-*` tokens.
 
 ## Type (Manrope; Noto Sans Arabic for Arabic)
 

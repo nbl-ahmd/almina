@@ -1,7 +1,8 @@
 import { AssistCard } from './assist-card';
 import { richTextToPlain } from '@almina/contracts/rich-text';
 import { CurrencyAmount } from './currency-amount';
-import { TruckIcon, ChevronRightIcon, ArrowReturnIcon, BanknotesIcon, CreditCardIcon } from './storefront-icons';
+import { ChevronRightIcon } from './storefront-icons';
+import { Art } from './storefront-art';
 import { brandSlug } from '../lib/catalog/merchandising';
 import { ProductPurchaseDock } from './product-purchase-dock';
 import { GrowthActivity } from './growth-activity';
@@ -38,6 +39,7 @@ import { Icon } from './storefront-icon';
 import { AddToCart } from './cart-controls';
 import { productSignal } from '../lib/analytics/policy';
 import { productDescription, productTitle } from '../lib/seo-copy';
+
 /** The product page's content, shared by the storefront route and the cacheable twin (`shared`: no request is read, a failed read
  *  fails the render, and the query is empty because the twin never reads it). */
 export async function productMetadata(slug: string, query: Query) {
@@ -141,7 +143,7 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
               <AddToCart locale={locale} signal={signal} key={product._id} id={product._id} name={product.name} stock={product.stock} quantityPicker />
             </div>
           </ProductPurchaseDock>
-          {payments && product.stock > 0 && <p className="pdp-pay-line"><BanknotesIcon aria-hidden="true" />{payments.card && <CreditCardIcon aria-hidden="true" />}{paymentLine(locale, payments.card)}</p>}
+          {payments && product.stock > 0 && <p className="pdp-pay-line"><Art name="cash" size={28} />{payments.card && <Art name="card" size={28} />}{paymentLine(locale, payments.card)}</p>}
           {product.warnings && <p className="product-purchase-warnings text-sm leading-relaxed">{richTextToPlain(product.warnings)}</p>}
           {product.summary && !repeatsName(product.name, product.summary) && <p className="product-summary my-4 text-sm leading-relaxed">{product.summary}</p>}
 
@@ -149,9 +151,9 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
 
           {/* 1mg product page: delivery and returns as two quiet rows, each opening its policy. */}
           <ul className="pdp-info-rows" aria-label={u(locale, 'Delivery & returns')}>
-            <li><Link href="/shipping"><TruckIcon className="pdp-info-icon" aria-hidden="true" /><span><strong>{locale === 'ar' ? 'توصيل مجاني في رأس الخيمة' : 'Free delivery in Ras Al Khaimah'}</strong><small>{locale==='ar'?'يتم تأكيد الإجمالي النهائي عند إتمام الطلب.':'Your final total is confirmed at checkout.'}</small></span><ChevronRightIcon className="pdp-info-chevron rtl:rotate-180" aria-hidden="true" /></Link></li>
+            <li><Link href="/shipping"><Art name="rider" size={44} className="qc-art-directional" /><span><strong>{locale === 'ar' ? 'توصيل مجاني في رأس الخيمة' : 'Free delivery in Ras Al Khaimah'}</strong><small>{locale==='ar'?'يتم تأكيد الإجمالي النهائي عند إتمام الطلب.':'Your final total is confirmed at checkout.'}</small></span><ChevronRightIcon className="pdp-info-chevron rtl:rotate-180" aria-hidden="true" /></Link></li>
             {product.productType === 'general' && product.inStoreAvailable !== false && <li className="pdp-store-row"><InStoreAvailability stock={product.stock} locale={locale} /></li>}
-            <li><Link href="/returns"><ArrowReturnIcon className="pdp-info-icon" aria-hidden="true" /><span><strong>{u(locale, 'Returns & refunds')}</strong><small>{u(locale, 'How returns work for pharmacy items.')}</small></span><ChevronRightIcon className="pdp-info-chevron rtl:rotate-180" aria-hidden="true" /></Link></li>
+            <li><Link href="/returns"><Art name="returns" size={44} /><span><strong>{u(locale, 'Returns & refunds')}</strong><small>{u(locale, 'How returns work for pharmacy items.')}</small></span><ChevronRightIcon className="pdp-info-chevron rtl:rotate-180" aria-hidden="true" /></Link></li>
           </ul>
           {product.productType === 'general' && product.contentReviewed === true && <ProductReminder locale={locale} key={product._id} productId={product._id} stock={product.stock} />}
         </div>

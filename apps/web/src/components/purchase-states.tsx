@@ -1,5 +1,4 @@
 import Link from './app-link';
-import { Icon } from './storefront-icon';
 import { t, type Locale } from '../lib/i18n';
 
 /** Grey shapes in the size and place of the real cart, so nothing jumps when it arrives. */
@@ -33,7 +32,8 @@ export function CheckoutSkeleton({ locale }: { locale: Locale }) {
 export function EmptyCart({ locale, heading = 'h2' }: { locale: Locale; heading?: 'h1' | 'h2' }) {
   const Heading = heading;
   return <div className="cart-empty">
-    <span className="cart-empty-icon" aria-hidden="true"><Icon name="bag" /></span>
+    {/* eslint-disable-next-line @next/next/no-img-element -- static SVG scene */}
+    <img src="/design/art/empty-bag.svg" alt="" width={200} height={160} className="cart-empty-art" />
     <Heading>{t(locale, 'cartEmptyTitle')}</Heading>
     <p>{t(locale, 'cartEmptyBody')}</p>
     <div className="cart-empty-actions"><Link className="button" href="/products">{t(locale, 'cartStartShopping')}</Link><Link className="cart-empty-link" href="/offers">{t(locale, 'cartViewOffers')}</Link></div>

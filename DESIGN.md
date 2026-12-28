@@ -1,48 +1,82 @@
-# Al Mina Pharmacy · Al Mina Quick
+# Al Mina Pharmacy storefront design
 
-**The storefront design system (replaces Market Green and the first Quick Commerce Edition, 2026-11-24, at the owner's request).**
-Al Mina looks and behaves like the delivery apps its customers use every day. The visual language, tokens, components and flows are
-taken from the reference screens in `docs/design/references/checkout flow/` — Talabat (pharmacy listings, tiles, pill actions, cart),
-Tata 1mg (sections on grey, bill, savings strip, pay bar, sign-in), Zomato and Swiggy (address pill, bottom sheets, "Delivering to"),
-Blinkit (product grid). Al Mina keeps its own name, logo and catalogue; nothing of the reference brands' identity is used.
+How the customer storefront looks and behaves. Admin has its own system in `docs/design/admin/`; nothing here applies to it.
 
-## Documents
+**The feel:** a UAE delivery app that happens to be a pharmacy. White, quick and easy to scan, with colour and drawn objects wherever
+something means something to the shopper: paying, saving, delivery, help, an order going through. Screens that are only grey boxes, thin
+outline icons and text are the failure we are avoiding.
 
 | Document | Owns |
 |---|---|
-| [docs/design/tokens.md](docs/design/tokens.md) | Every token: colour, type, radius, space, elevation, motion, layers — with measured contrast |
-| [docs/design/components.md](docs/design/components.md) | Component anatomy and states: buttons, fields, chips, tiles, steppers, sheets, header, tabs, bill, pay bar |
-| [docs/design/page-patterns.md](docs/design/page-patterns.md) | Screen flows: home, listing, product, cart, checkout, account, content pages |
-| [docs/design/responsive.md](docs/design/responsive.md) | Breakpoints, safe areas, PWA, RTL and accessibility acceptance |
-| [docs/design/references.md](docs/design/references.md) | Which reference screen each pattern comes from, and what does not transfer |
+| [tokens.md](docs/design/tokens.md) | Colour, type, radius, space, elevation, motion, layers |
+| [components.md](docs/design/components.md) | Anatomy and states of each component |
+| [page-patterns.md](docs/design/page-patterns.md) | What is on each screen, in order |
+| [responsive.md](docs/design/responsive.md) | Widths, fixed bars, safe areas, Arabic, what to check |
 
-Code: tokens in `apps/web/src/app/(storefront)/storefront-tokens.css` (`--qc-*`), components in `storefront-system.css`.
-Admin follows `docs/design/admin/`.
+Code: tokens in `apps/web/src/app/(storefront)/storefront-tokens.css`, components in `storefront-system.css`, artwork in
+`apps/web/public/design/art/` through `components/storefront-art.tsx`. When a document and the shipped screen disagree, fix the document
+in the same change.
 
-## The system in one screen
+## What we take from each app
 
-- **Canvas.** White for browsing (home, listing, search). Purchase, product detail and account screens sit on grey `#F2F3F7` with white
-  sections; on phones the sections run edge to edge, separated by 8px grey bands (1mg).
-- **One action colour, used sparingly.** Coral `#DA3729` (darkened to 4.6:1 with white) fills purchase actions. Coral words
-  (`#C42F22`) are only for Change/Edit, steppers and the current tab. Every other link is ink, as in Talabat. No teal in the storefront.
-- **Savings are green, deals are lime.** Mint strip `#E3F9EC` with green `#1B7A3E` for "You save"; Talabat lime `#CFFF00` stickers
-  with ink text for "Save AED n".
-- **Everything you press is a pill.** Primary and secondary buttons, chips, steppers, and search are fully rounded
-  (Talabat). Fields are 12px, cards 16px, sheets 24px on top.
-- **Tiles.** White tile, square grey well, lime save sticker top-left, round white "+" on the photo's corner that turns into a
-  "− n +" pill. Name, pack, price and former price below.
-- **Bottom sheets.** Full width on phones with a dark round close floating above (Zomato); centred 480px dialogs from 600px.
-- **Pay bar.** Fixed on phones: total on the start side, a 52px coral pill on the end side.
-- **Type.** Manrope 500–800: 800 for headings and prices, 700 for labels and actions, 500 for body. Body 15px on phones, 16px desktop,
-  inputs always 16px.
-- **Motion.** Taps answer in 100ms (scale 0.97); sheets rise on an iOS drawer curve (300ms) and leave faster (200ms); the "+" grows
-  into the stepper; cart badges pop. Only transform and opacity animate; reduced motion removes movement and keeps a short fade on sheets.
+Reference screens: `docs/design/references/checkout flow/`. We take the idea, never the brand's name, logo, artwork or claims.
+
+| App | What we use |
+|---|---|
+| Talabat | Overall theme: pill actions, tiles with a round "+", lime deal stickers, coloured category tiles, plain "Deliver to" text |
+| Zomato | Savings band, scalloped bill, "Pay using" with a real picture of the method, bottom sheets, order-placed moment |
+| Tata 1mg | Sections on grey, ticket coupons with a dashed code, pay bar, sign-in |
+| Swiggy, Flipkart | Address rows, account shortcuts, order cards |
+| Life Pharmacy, Noon | Delivery band with a filling bar, image cards on colour |
+| Blinkit | Dense product grid |
+
+## Icons and artwork
+
+Three kinds, and each has one job:
+
+1. **Controls** are Phosphor regular glyphs (`storefront-icons.tsx`): chevrons, close, search, plus, minus, heart, share.
+2. **The current tab** is the same glyph, filled.
+3. **Meaning** is drawn artwork (`<Art name="…">`): cash, card, coupon, savings, pin, rider, returns, store, order, help and so on.
+
+- Never put an outline icon in a tinted square or circle. That combination is what makes a page look generated. Use a drawing with no box.
+- Sizes: 36 beside one line of text, 44 in a two-line row, 56 for a choice the shopper must make, 88 and up when it is the picture on a card.
+- A drawing is decoration: empty `alt`, and the words beside it say everything. Apart from rows of one list, do not show the same drawing twice in a view.
+- New drawings: 48×48 viewBox, light from the top left, three or four tones per material, one highlight, a soft contact shadow, no outlines,
+  no text, under 3 KB. Colours come from the set: coral, teal, green, gold, blue, violet, ink.
+- No card-network or wallet logos unless that method is live at checkout. No red cross on white (a protected emblem); use the Al Mina
+  flower or a white cross on teal.
+- In Arabic, mirror only drawings that face a way (`qc-art-directional`: the rider). Money, cards and maps are never mirrored.
+
+## Colour and depth
+
+- **Coral `#DA3729`** is the action: buttons, the chosen option, the current step. Coral words are for Change, Edit and the current tab. Other
+  links are ink.
+- **Green is money saved or a step completed. Lime is a deal sticker. Yellow is delivery progress. Blue is a regular price.**
+- **Tiles and cards carry colour.** Category tiles take five soft tints in turn; collection cards, coupons, savings, delivery progress and help
+  each have their own gradient (values in tokens.md). Product photos stay on the pale well so packs read true.
+- **One strong gradient per screenful.** It should be the thing worth noticing. Text on a gradient passes contrast at both ends.
+- **Shapes with a reason:** a coupon has ticket notches, a bill has a scalloped edge, a deal sticker sits in the card's corner. Do not add
+  shapes that stand for nothing.
+- Depth is a soft shadow under what floats or is chosen, not a border on everything.
+
+## Layout
+
+- Browsing is on white. Product, cart, checkout and account sit on grey `#F2F3F7` in white sections: edge to edge with 8px bands on phones,
+  rounded cards on desktop.
+- Everything you press is a pill, except tiles and choice cards. Fields 12px, cards 16px, large cards and sheets 24px.
+- One main action per region, and one fixed bar at the bottom at a time.
+- Manrope 500 to 800; Noto Sans Arabic. Headings and prices 800. Inputs are 16px.
+
+## Movement
+
+Taps answer in 100ms. Choosing something moves it slightly; adding pops the badge; a coupon or an order gets a real celebration. Only
+transform and opacity animate. Reduced motion keeps every state and removes the movement.
 
 ## Rules that do not bend
 
-- WCAG AA: 4.5:1 for text, 3:1 for control boundaries and focus; targets ≥ 44px (visual can be smaller with an extended hit area).
-- Real data only. No invented memberships, fees, delivery times, ratings, cashback or "free delivery" thresholds — the reference
-  apps' "pro", "Gold", "Care Plan", tips and service fees do not transfer.
-- Prices, stock, quotes, coupons, payments and orders keep their server owners. Design never changes a commerce decision.
-- One primary action per screen region; one fixed bottom region at a time.
-- English and Arabic both ship: logical properties, mirrored directional icons, isolated Latin/number runs.
+- Text contrast 4.5:1, controls and focus 3:1, touch targets 44px.
+- Real data only: no invented fees, delivery times, ratings, memberships, cashback or free-delivery thresholds.
+- Design never changes a price, stock, quote, coupon, payment or order decision. The server owns them.
+- English and Arabic ship together, with logical properties and isolated Latin and number runs.
+- Production CSP blocks inline styles: no `style=` in markup or artwork. No new icon library.
+- Edit the rule that is in force. Do not add another override below it.
