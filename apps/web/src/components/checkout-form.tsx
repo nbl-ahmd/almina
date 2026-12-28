@@ -35,6 +35,7 @@ import { primeAudio } from '../lib/ui/celebration';
 import Link from './app-link';
 import { customerInputSchema, deliveryDetailsMissing, checkoutDtoSchema, stripeCheckoutDtoSchema, quoteDtoSchema, type CheckoutInput, type Quote } from '@almina/contracts';
 import { Icon } from './storefront-icon';
+import { beforeRefreshEvent } from '../lib/load-part';
 import { noteWithInstructions, offeredInstructions, splitInstructions, type DeliveryInstruction } from '../lib/delivery-instructions';
 import { areaEvent, openDelivery, savedArea, savedPoint, savePoint } from '../lib/location/browser';
 import { browserEnvironment, guidanceFor, requestPosition, type Guidance } from '../lib/location/access';
@@ -383,6 +384,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   function keepForSignIn() {
     try { const current = intent(''); saveDraft(current.customer, current.customer.payment); } catch { /* Incomplete details are typed again. */ }
   }
+  // A refresh offered when the map could not load must not cost the typed address either.
+  useEffect(() => { const keep = () => keepForSignIn(); window.addEventListener(beforeRefreshEvent, keep); return () => window.removeEventListener(beforeRefreshEvent, keep); });
   function couponIssue(code: string) {
     if (code === 'COUPON_SIGN_IN_REQUIRED') setCouponSignedOut(true);
     return code === 'RATE_LIMITED' && couponCode ? couponRateLimited(locale) : couponError(code, locale);
