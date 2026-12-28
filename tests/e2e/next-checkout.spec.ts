@@ -141,8 +141,10 @@ for (const code of [1, 2, 3]) test(`GPS failure ${code} leaves the map picker av
   if (code === 1) await expect(page.locator('.checkout-location-status')).toContainText('choose Allow when asked');
   await expect(page.locator('input[name="maplink"]')).toHaveValue('');
   await expect(page.locator('.qc-choices + .checkout-location-status')).toHaveAttribute('data-tone', 'error');
+  // A failed try offers the one way round the pin: the pharmacy confirms the spot.
+  await page.getByRole('button', { name: 'I can’t set my location', exact: true }).click();
+  await expect(page.getByText('we’ll confirm the spot with you', { exact: false })).toBeVisible();
   await review(page);
-  // The written address is enough when the device gives no location.
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
 });
 test('GPS permission prompt timeout ignores late results and lets the customer review manually', async ({ page }) => {
@@ -159,8 +161,10 @@ test('GPS permission prompt timeout ignores late results and lets the customer r
   await expect(page.getByRole('button', { name: 'Review order', exact: true })).toBeDisabled();
   await page.clock.runFor(21000);
   await expect(page.getByText('Location timed out.', { exact: false })).toBeVisible();
+  // A failed try offers the one way round the pin: the pharmacy confirms the spot.
+  await page.getByRole('button', { name: 'I can’t set my location', exact: true }).click();
+  await expect(page.getByText('we’ll confirm the spot with you', { exact: false })).toBeVisible();
   await review(page);
-  // The written address is enough when the device gives no location.
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
   await page.evaluate(() => (window as unknown as { lateGps: () => void }).lateGps());
   await expect(page.locator('input[name="maplink"]')).toHaveValue('');
@@ -175,8 +179,10 @@ test('checkout works without browser geolocation support', async ({ page, reques
   await unpinned(page);
   await page.getByRole('button', { name: 'Use my current location', exact: true }).click();
   await expect(page.getByText('Location is unavailable in this browser.', { exact: false })).toBeVisible();
+  // A failed try offers the one way round the pin: the pharmacy confirms the spot.
+  await page.getByRole('button', { name: 'I can’t set my location', exact: true }).click();
+  await expect(page.getByText('we’ll confirm the spot with you', { exact: false })).toBeVisible();
   await review(page);
-  // The written address is enough when the device gives no location.
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
 });
 test('editing a detected delivery address clears its pin and requires review', async ({ page, context }) => {
@@ -206,6 +212,7 @@ for (const [status, code] of [[422, 'LOCATION_OUTSIDE_UAE'], [503, 'SERVICE_UNAV
   await expect(page.getByLabel('City / area', { exact: true })).toHaveValue(customer.city);
   const outside = code === 'LOCATION_OUTSIDE_UAE';
   await expect(page.locator('input[name="maplink"]')).toHaveValue(outside ? '' : /query=25\.789%2C55\.943/);
+  if (outside) await dropPin(page);
   await page.getByRole('button', { name: 'Review order', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
 });
@@ -391,8 +398,38 @@ for (const answer of ['yes', 'no'] as const) test(`after the order, a signed-in 
   }
 });
 
-test('a full written address is enough: no pin is needed, and staff are told to confirm the spot', async ({ page, request }) => {
+const pinMap = (page: Parameters<typeof nextCheckoutPage>[0]) => page.getByRole('dialog', { name: 'Is the pin on the right building?' });
+test('a missing pin opens the map itself, and the typed address stays as written', async ({ page }) => {
   await unpinned(page);
+  await review(page);
+  await expect(pinMap(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Zoom in here', exact: true }).click();
+  await pinMap(page).getByRole('button', { name: 'Confirm location', exact: true }).click();
+  await expect(pinMap(page)).toBeHidden();
+  await expect(page.getByText('Location set.', { exact: false })).toBeVisible();
+  await expect(page.locator('input[name="maplink"]')).toHaveValue(/query=25\./);
+  await expect(page.locator('input[name="address"]')).toHaveValue(customer.address);
+  await expect(page.locator('input[name="buildingname"]')).toHaveValue(customer.buildingname);
+  await review(page);
+  await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
+});
+
+test('the map does not open while other details are missing', async ({ page }) => {
+  await unpinned(page);
+  await page.locator('input[name="buildingname"]').fill('');
+  await review(page);
+  await expect(page.locator('#checkout-error-coordinates')).toBeVisible();
+  await expect(page.locator('#checkout-error-buildingname')).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+});
+
+test('a shopper who cannot set a pin can still order, and staff are told to confirm the spot', async ({ page, request }) => {
+  await unpinned(page);
+  const cannot = page.getByRole('button', { name: 'I can’t set my location', exact: true });
+  await expect(cannot).toHaveCount(0); // Not offered before a try.
+  await review(page);
+  await pinMap(page).getByRole('button', { name: 'Close delivery area', exact: true }).click();
+  await cannot.click();
   await review(page);
   const submitted = page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname === '/api/checkout');
   await page.getByRole('button', { name: 'Place order — AED 40.00', exact: true }).click();
@@ -406,14 +443,28 @@ test('a full written address is enough: no pin is needed, and staff are told to 
   await expect(page.getByRole('region', { name: 'Order summary', exact: true })).toContainText('No map pin');
 });
 
-test('when delivery areas need a pin, the shopper is asked for it where it is set', async ({ page }) => {
+test('when delivery areas need the spot there is no way round it', async ({ page }) => {
   await page.route('**/api/checkout/quote', route => route.fulfill({ status: 422, json: { error: { code: 'DELIVERY_LOCATION_REQUIRED' } } }));
   await unpinned(page);
   await review(page);
+  await pinMap(page).getByRole('button', { name: 'Close delivery area', exact: true }).click();
+  await page.getByRole('button', { name: 'I can’t set my location', exact: true }).click();
+  await review(page);
   await expect(page.locator('#checkout-error-coordinates')).toContainText('We need your spot on the map');
-  await expect(page.locator('[data-location-action]')).toBeFocused();
+  await expect(page.getByRole('button', { name: 'I can’t set my location', exact: true })).toHaveCount(0);
   await dropPin(page);
   await expect(page.locator('#checkout-error-coordinates')).toHaveCount(0);
+});
+
+test('a pin from the device asks to be checked on the map', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation'], { origin });
+  await context.setGeolocation({ latitude: 25.789, longitude: 55.943, accuracy: 10 });
+  await unpinned(page);
+  await page.getByRole('button', { name: 'Use my current location', exact: true }).click();
+  await page.getByRole('button', { name: 'Is the pin on the right building? Check on the map', exact: true }).click();
+  await pinMap(page).getByRole('button', { name: 'Confirm location', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Is the pin on the right building? Check on the map', exact: true })).toHaveCount(0);
+  await expect(page.locator('input[name="maplink"]')).toHaveValue(/25\.789/);
 });
 
 test('going back to the basket keeps the typed details and the pin; a newer saved spot wins', async ({ page }) => {

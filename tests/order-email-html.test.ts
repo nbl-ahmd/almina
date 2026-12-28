@@ -34,6 +34,8 @@ test('the staff alert adds customer, address, photos and totals, marks reminders
   // Unsafe links are dropped rather than rendered.
   const hostile = staffOrderEmail(emailOrder({ ...order, customer: { ...order.customer, maplink: 'javascript:alert(1)' } }), { adminOrigin: 'http://not-https' });
   assert.ok(!hostile.html.includes('javascript:') && !hostile.html.includes('http://not-https'));
+  // An address without a usable map link tells staff to ask, in both versions of the message.
+  assert.ok(hostile.html.includes('No map pin') && hostile.text.includes('No map pin'));
   assert.equal(staffOrderMessage({ ...order, orderId: 'OD7001' }, 'a@b.co').subject.startsWith('New order OD7001 · AED 250.00 · Al Ghubb'), true);
 });
 

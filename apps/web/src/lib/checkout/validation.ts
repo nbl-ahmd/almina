@@ -12,8 +12,6 @@ export function normalizeContactNumbers(data:Record<string,unknown>){
   return data;
 }
 export function detailError(field: DetailField, value: unknown, locale: Locale): string | undefined {
-  // A pin helps the rider but a full written address is enough. One left outside the UAE is still a mistake worth stopping for.
-  if (field === 'coordinates' && !value) return;
   if (field === 'buildingname' || field === 'coordinates') {
     if (!deliveryDetailsMissing({ [field]: value } as Parameters<typeof deliveryDetailsMissing>[0]).includes(field)) return;
   } else if (customerInputSchema.shape[field].safeParse(value).success) return;
