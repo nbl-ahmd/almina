@@ -55,7 +55,6 @@ const copy = (ar: boolean) => ({
   pinKept: ar ? 'لا يمكننا عرض اسم الشارع الآن. إذا كان الدبوس على مبناك، أكّد الموقع وسنستخدم العنوان الذي كتبته.' : 'We can’t show the street name right now. If the pin is on your building, confirm it and we’ll use the address you typed.',
   failed: ar ? 'تعذر قراءة هذا العنوان. حرّك الدبوس قليلاً أو أدخل منطقتك يدوياً.' : 'We could not read this address. Nudge the pin or enter your area manually.',
   retry: ar ? 'إعادة المحاولة' : 'Try again',
-  recenter: ar ? 'العودة إلى موقعي' : 'Go to my location',
   covered: (minutes?: number, fee?: number) => ar
     ? `نوصل إلى هنا${minutes ? ` · حوالي ${minutes} دقيقة` : ''}${fee ? ` · رسوم التوصيل ${(fee / 100).toFixed(2)} د.إ` : fee === 0 ? ' · توصيل مجاني' : ''}`
     : `We deliver here${minutes ? ` · about ${minutes} min` : ''}${fee ? ` · delivery AED ${(fee / 100).toFixed(2)}` : fee === 0 ? ' · free delivery' : ''}`,
@@ -276,8 +275,8 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
         </div>
         <div className="relative min-h-0 flex-1">
           <LocationPinMap start={start} target={target} locale={locale} onMoving={() => { setLookup(current => current.state === 'ok' ? { state: 'loading' } : current); }} onSettle={next => { latestCenter.current = next; setCenter(next); }} hint={{ title: c.hereTitle, detail: c.hereHint }} />
-          <button type="button" disabled={working} onClick={() => { void locate(false); }} aria-label={c.recenter}
-            className="absolute start-3 bottom-4 z-[700] grid size-11 place-items-center rounded-full border bg-white shadow-md">{working ? <ArrowPathIcon className="size-5 motion-safe:animate-spin" aria-hidden="true" /> : <Icon name="pin" />}</button>
+          <button type="button" disabled={working} onClick={() => { void locate(false); }}
+            className="absolute bottom-6 left-1/2 z-[700] inline-flex min-h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border bg-white px-4 text-sm font-semibold shadow-md">{working ? <ArrowPathIcon className="size-5 motion-safe:animate-spin" aria-hidden="true" /> : <CrosshairIcon className="size-5" aria-hidden="true" />}{c.useLocation}</button>
         </div>
         <div className="grid gap-3 border-t bg-white px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
           {guidancePanel}

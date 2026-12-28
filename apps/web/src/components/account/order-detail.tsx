@@ -77,7 +77,7 @@ function Detail({ orderId, orders, ordersFailed, setOrders, user, cloudName }: A
       <dl className="order-bill">
         {items !== null && order.totals.deliveryFeeMinor !== undefined ? <>
           <div><dt>{a('Items')}</dt><dd><CurrencyAmount value={items / 100} locale={locale} /></dd></div>
-          <div><dt>{a('Delivery')}</dt><dd><CurrencyAmount value={order.totals.deliveryFeeMinor / 100} locale={locale} /></dd></div>
+          <div><dt>{a('Delivery')}</dt><dd>{order.totals.deliveryFeeMinor ? <CurrencyAmount value={order.totals.deliveryFeeMinor / 100} locale={locale} /> : locale === 'ar' ? 'مجاني' : 'FREE'}</dd></div>
         </> : null}
         <div className="order-bill-total"><dt>{order.changes ? (locale === 'ar' ? 'الإجمالي الجديد' : 'New total') : a('Order total')}</dt><dd><CurrencyAmount value={order.totals.totalMinor / 100} locale={locale} /></dd></div>
         {order.totals.discountMinor ? <div className="order-bill-saving"><dt>{a('You saved')}</dt><dd><CurrencyAmount value={order.totals.discountMinor / 100} locale={locale} /></dd></div> : null}

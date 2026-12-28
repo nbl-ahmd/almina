@@ -585,3 +585,26 @@ test('a separate WhatsApp number from another country reaches the staff order pa
   await expect(summary.getByRole('link', { name: 'WhatsApp', exact: true })).toHaveAttribute('href', 'https://wa.me/447911123456');
   await expect(summary.getByRole('link', { name: 'Call', exact: true })).toHaveAttribute('href', 'tel:+971501234567');
 });
+
+for (const lang of ['en', 'ar']) test(`delivery reads as free and instructions reach staff in English (${lang})`, async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await prepare(page);
+  await page.locator('input[name="note"]').evaluate((field: HTMLInputElement) => { field.value = 'Blue gate'; });
+  if (lang === 'ar') {
+    // The draft keeps the typed details when the language changes.
+    await context.addCookies([{ name: 'almina_lang', value: 'ar', url: origin }]);
+    await page.reload();
+    await page.locator('input[name="note"]').evaluate((field: HTMLInputElement) => { field.value = 'Blue gate'; });
+    await page.locator('button[type="submit"]:visible').last().click();
+  }
+  const ar = lang === 'ar';
+  await expect(page.locator('.checkout-bill dd').filter({ hasText: ar ? 'مجاني' : 'FREE' })).toBeVisible();
+  const choices = page.getByRole('group', { name: ar ? 'تعليمات التوصيل (اختياري)' : 'Delivery instructions (optional)' });
+  await expect(choices.getByRole('button')).toHaveCount(2);
+  await choices.getByRole('button').first().click();
+  await expect(choices.getByRole('button').first()).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: `../adland/instructions-${lang}.png`, fullPage: true });
+  const submitted = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === '/api/checkout');
+  await page.locator('.checkout-mobile-action button').click();
+  expect((await submitted).postDataJSON().customer.note).toContain('Do not ring the bell | ');
+});
