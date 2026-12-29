@@ -194,7 +194,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: 'start', behavior: 'instant' });
     }
-  }, [error, reviewed]);
+    // Only when a message appears: editing a field drops the review, and must not pull the focus out of that field.
+  }, [error]);
   useEffect(() => { if (result) confirmation.current?.focus(); }, [result]);
   useEffect(() => {
     if (!reviewFocusRequest || stage !== 'payment') return;
@@ -373,6 +374,8 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   }
   function editDelivery(field: keyof typeof delivery, value: string) {
     setDelivery(previous => ({ ...previous, [field]: value }));
+    // The first letter of a missing street completes the place, which would otherwise fold these fields away mid-word.
+    setManualOpen(true);
     // Correcting the written street or area keeps the pin, which is what the rider follows. Another emirate is another place.
     if (field !== 'emirate' || value === delivery.emirate || !pinFilledEmirate.current) return;
     pinFilledEmirate.current = false;
@@ -414,6 +417,12 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
       // Everything else is filled in: show the map itself rather than only a message about it.
       if(next.coordinates&&Object.keys(next).length===1)askForPin();
       return false;}return true;
+  }
+  /** "Done" folds the contact fields into one line, but only once they can be used. */
+  function closeContact() {
+    const found=detailErrors(values(),locale),names=(['name','mobile','whatsapp','email'] as const).filter(name=>found[name]);
+    if(names.length){setFieldErrors(previous=>({...previous,...Object.fromEntries(names.map(name=>[name,found[name]]))}));focusDetails(names);return;}
+    readContact();setContactEditing(false);
   }
   function validateField(target: EventTarget) {
     if(!(target instanceof HTMLInputElement||target instanceof HTMLSelectElement))return;
@@ -562,6 +571,11 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
   const hasPlace=!!(coordinates&&delivery.address);
   const detailsFolded=hasPlace&&placeComplete&&!detailsOpen&&!fieldErrors.buildingname;
   const addressErrors=!!(fieldErrors.emirate||fieldErrors.city||fieldErrors.address);
+  // A section opened to show a mistake stays open. The first key pressed clears the message; folding then would hide the field
+  // being typed in, and a phone closes its keyboard.
+  if(contactErrors&&!contactEditing)setContactEditing(true);
+  if(addressErrors&&!manualOpen)setManualOpen(true);
+  if(fieldErrors.buildingname&&!detailsOpen)setDetailsOpen(true);
   // A pin set any way clears its message at once.
   const pinIssue=coordinates?undefined:fieldErrors.coordinates;
   // The delivery areas themselves need the spot, so there is no way round it.
@@ -661,9 +675,9 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
                 <Field><FieldLabel htmlFor={fieldIds.name}>{labels.name}</FieldLabel><Input id={fieldIds.name} name="name" defaultValue={attempt?.customer.name??draft?.name??account?.name} required maxLength={200} autoComplete="name" placeholder={t(locale,'checkoutNamePlaceholder')} {...fieldState('name')}/>{fieldIssue('name')}</Field>
                 <ContactNumbers id="checkout-numbers" ids={{mobile:fieldIds.mobile,whatsapp:fieldIds.whatsapp}} label={labels.mobile} locale={locale} value={numbers} disabled={working||!!attempt}
                   errors={{mobile:fieldErrors.mobile,whatsapp:fieldErrors.whatsapp}} errorIds={{mobile:'checkout-error-mobile',whatsapp:'checkout-error-whatsapp'}}
-                  onChange={next=>{setNumbers(next);setReviewed(null);setFieldErrors(previous=>{const rest={...previous};delete rest.mobile;delete rest.whatsapp;return rest;});}}/>
+                  onChange={next=>{setContactEditing(true);setNumbers(next);setReviewed(null);setFieldErrors(previous=>{const rest={...previous};delete rest.mobile;delete rest.whatsapp;return rest;});}}/>
                 <Field className="sm:col-span-2"><FieldLabel htmlFor={fieldIds.email}>{labels.email}</FieldLabel><Input id={fieldIds.email} name="email" defaultValue={attempt?.customer.email??account?.email??draft?.email} required type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" maxLength={254} autoComplete="email" placeholder={t(locale,'checkoutEmailPlaceholder')} {...fieldState('email')}/>{fieldIssue('email')}</Field>
-                {account&&contactEditing?<div className="sm:col-span-2"><Button type="button" variant="outline" onClick={()=>{readContact();setContactEditing(false);}}>{ar?'تم':'Done'}</Button></div>:null}
+                {contactReady&&contactEditing?<div className="sm:col-span-2">{/* Pressing Done must not leave the field first: its message would push this button out from under the press. */}<Button type="button" variant="outline" onMouseDown={event=>event.preventDefault()} onClick={closeContact}>{ar?'تم':'Done'}</Button></div>:null}
               </div>
               {stage === 'details' && couponCode && couponField}
             </section>
