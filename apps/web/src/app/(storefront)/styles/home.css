@@ -105,8 +105,11 @@
 
   :scope[dir="rtl"] .campaign-subject { transform: scaleX(-1); }
   .campaign-subject { align-self: end; inline-size: 100%; block-size: 100%; object-fit: cover; max-block-size: 240px; object-position: 54% bottom; }
+  @media (min-width: 600px) {
+    .campaign-subject { object-fit: contain; object-position: right bottom; }
+  }
   @media (min-width: 900px) {
-    .campaign-subject { object-fit: contain; max-block-size: 320px; }
+    .campaign-subject { object-position: 54% bottom; max-block-size: 320px; }
   }
 
   .compact-product-identity h3 { margin: 0 0 8px; font-size: var(--am-text-16); font-weight: 600; }
