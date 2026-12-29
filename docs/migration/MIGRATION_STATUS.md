@@ -4,6 +4,12 @@ Product, brand and sitemap reads no longer look up a category for every product;
 the API warms up before accepting visitors; shoppers using the map in the same second take turns. No data, index, contract or price change.
 See [storefront errors](STOREFRONT_ERRORS_2026-12-29.md).
 
+## 2026-12-29 — Storefront redesign (not deployed)
+
+A storefront modelled on delivery apps that keeps the live shop's product card and category structure: one token file, one stylesheet per part, small
+two-tone vectors, a rebuilt product page, a minimum-order bar in the cart, and design documents rewritten from nothing. Display only: no commerce, URL, API or data change. See
+[storefront redesign](STOREFRONT_ARTWORK_2026-12-29.md).
+
 ## 2026-12-28 — Products for pharmacy logins (not yet deployed)
 
 A pharmacy login can check stock, turn a product off for the whole shop, and turn back on a product that a pharmacy turned off. One additive

@@ -12,7 +12,8 @@ import { CustomerRewards } from './customer-rewards';
 import { CustomerAddressBook } from './customer-address-book';
 import { CustomerReminders } from './customer-reminders';
 import { accountRequest } from './customer-sign-in';
-import { ChatBubbleLeftRightIcon, HeartIcon, MapPinIcon, ShoppingBagIcon, ChevronRightIcon } from './storefront-icons';
+import { ChevronRightIcon } from './storefront-icons';
+import { ServiceIcon, type ServiceIconName } from './service-icon';
 import { CheckoutSkeleton } from './purchase-states';
 import { AccountGate, useAccountSession, type AccountState } from './account/account-session';
 import { OrderCard } from './account/order-card';
@@ -46,20 +47,20 @@ function AccountHome({ user, setUser, orders, ordersFailed, signOut, busy, messa
   const recent = (orders ?? []).slice(0, 3);
   const products = useOrderProducts(recent);
   if(editingContact)return <CustomerContactForm customer={user} onCancel={()=>setEditingContact(false)} onSaved={async contact=>{setUser(current=>current?{...current,...contact}:current);setEditingContact(false);}}/>;
-  const tiles = [
-    { href: '/account/orders', label: 'Orders', icon: ShoppingBagIcon },
-    { href: '/saved', label: 'Saved products', icon: HeartIcon },
-    { href: '#addresses', label: 'Addresses', icon: MapPinIcon },
-    { href: '/contact', label: 'Help', icon: ChatBubbleLeftRightIcon },
+  const tiles: { href: string; label: string; icon: ServiceIconName }[] = [
+    { href: '/account/orders', label: 'Orders', icon: 'orders' },
+    { href: '/saved', label: 'Saved products', icon: 'saved' },
+    { href: '#addresses', label: 'Addresses', icon: 'address' },
+    { href: '/contact', label: 'Help', icon: 'help' },
   ];
   return <div className="account-column">
     <header className="account-card account-profile">
       <span className="account-avatar" aria-hidden="true">{(user.name||user.email).slice(0, 1).toUpperCase()}</span>
       <div className="min-w-0"><h1 className="account-title">{a('Your Al Mina account')}</h1><p className="m-0 text-sm">{user.name} · <bdi dir="ltr">{formatPhone(user.mobile??'')}</bdi>{user.whatsapp?<> · WhatsApp <bdi dir="ltr">{formatPhone(user.whatsapp)}</bdi></>:null}</p><p className="m-0 break-all text-sm">{a('Signed in as ')}<bdi>{user.email}</bdi></p></div>
-      <Button type="button" variant="ghost" className="col-start-2 justify-self-start" onClick={()=>setEditingContact(true)}>{locale==='ar'?'تعديل تفاصيل التواصل':'Edit contact details'}</Button>
+      <Button type="button" variant="ghost" className="col-start-2 -ms-6 justify-self-start" onClick={()=>setEditingContact(true)}>{locale==='ar'?'تعديل تفاصيل التواصل':'Edit contact details'}</Button>
     </header>
     {message ? <p role="status" className="account-card text-sm">{a(message)}</p> : null}
-    <nav className="account-tiles" aria-label={a('Account shortcuts')}>{tiles.map(tile => { const Icon = tile.icon; const content = <><Icon aria-hidden="true" /><span>{a(tile.label)}</span></>; return tile.href.startsWith('#') ? <a key={tile.href} href={tile.href}>{content}</a> : <Link key={tile.href} href={tile.href}>{content}</Link>; })}</nav>
+    <nav className="account-tiles" aria-label={a('Account shortcuts')}>{tiles.map(tile => { const content = <><ServiceIcon name={tile.icon} /><span>{a(tile.label)}</span></>; return tile.href.startsWith('#') ? <a key={tile.href} href={tile.href}>{content}</a> : <Link key={tile.href} href={tile.href}>{content}</Link>; })}</nav>
 
     <section aria-labelledby="account-orders" className="account-orders">
       <div className="account-section-head"><h2 id="account-orders" className="account-heading">{a('Recent orders')}</h2>{recent.length ? <Link href="/account/orders">{a('View all orders')}<ChevronRightIcon className="size-4 rtl:rotate-180" aria-hidden="true" /></Link> : null}</div>

@@ -216,9 +216,7 @@ export const arabicShopCopy: Record<string, string> = {
   "slide": "شريحة",
   "Choose highlight": "اختر منتجاً مميزاً",
   "Product highlights": "منتجات مميزة",
-  "highlight": "منتج مميز",
-  "Pause slideshow": "إيقاف العرض مؤقتاً",
-  "Play slideshow": "تشغيل العرض"
+  "highlight": "منتج مميز"
 };
 export function shopText(locale: Locale, english: string): string {
   return locale === 'en' ? english : arabicShopCopy[english] ?? (arabicShopCopy[english.trim()] ? english.replace(english.trim(), arabicShopCopy[english.trim()]!) : english);

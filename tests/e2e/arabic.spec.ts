@@ -10,7 +10,9 @@ for (const locale of ['en', 'ar'] as const) {
     }, productId);
     await page.goto('/cart');
     await expect(page.getByText(locale === 'en' ? 'Add AED 22.50 more for free delivery' : 'أضف منتجات بقيمة 22.50 درهم أخرى للحصول على توصيل مجاني', { exact: true })).toBeVisible();
-    await expect(page.getByRole('progressbar', { name: locale === 'en' ? 'Progress towards free delivery' : 'التقدم نحو التوصيل المجاني' })).toHaveAttribute('value', '78');
+    const progress = page.getByRole('progressbar', { name: locale === 'en' ? 'Progress towards free delivery' : 'التقدم نحو التوصيل المجاني' });
+    await expect(progress).toBeVisible();
+    expect(await progress.evaluate((bar: HTMLProgressElement) => bar.position)).toBeCloseTo(.775, 3);
     expect(JSON.parse(await page.evaluate(() => localStorage.getItem('almina.delivery-area.v1')) || '{}').emirate).toBe('Ras al-Khaimah');
   });
 }
@@ -39,7 +41,7 @@ test('Arabic catalogue and PDP localize controls while retaining product identit
   await page.getByRole('button',{name:'الفلاتر',exact:true}).click();
   const filter = page.getByRole('search', { name: 'تصفية المنتجات' });
   await filter.getByRole('searchbox', { name: 'ابحث عن المنتجات' }).fill('Daily');
-  await filter.getByRole('button', { name: 'تطبيق الفلاتر' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'تطبيق الفلاتر' }).click();
   await expect(page).toHaveURL(/q=Daily/);
   await expect(page.getByRole('heading', { name: 'Daily Care', exact: true })).toBeVisible();
   await page.goto('/products/daily-care--PD0001');

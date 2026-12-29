@@ -4,7 +4,6 @@ import { Button } from './ui/button';
 import { NativeSelect } from './ui/native-select';
 import { Input } from './ui/input';
 import { Field, FieldLabel, FieldGroup } from './ui/field';
-
 import { t, emirateLabel, type Locale } from '../lib/i18n';
 import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react';
 import { loadPart } from '../lib/load-part';
@@ -16,6 +15,7 @@ import { approximateMeters, browserEnvironment, guidanceFor, requestPosition, ty
 import type { LocationPinMapProps, MapSettle, MapTarget } from './location-pin-map';
 import { Icon } from './storefront-icon';
 import { ArrowLeftIcon, ArrowPathIcon, ChevronRightIcon, CrosshairIcon, ExclamationTriangleIcon, MapIcon, MapPinIcon } from './storefront-icons';
+
 /** Where the map opens when the shopper's own spot is unknown: on land in the middle of their emirate. Never a spot to deliver to,
  *  so it cannot be confirmed until the shopper moves the map. */
 const emirateViews: Record<DeliveryArea['emirate'], { latitude: number; longitude: number; zoom: number }> = {
@@ -29,13 +29,12 @@ const metersApart = (a: { latitude: number; longitude: number }, b: { latitude: 
   const y = (a.latitude - b.latitude) * 111320, x = (a.longitude - b.longitude) * 111320 * Math.cos(a.latitude * Math.PI / 180);
   return Math.hypot(x, y);
 };
-const LocationPinMap = dynamic(loadPart<{ default: ComponentType<LocationPinMapProps> }>(() => import('./location-pin-map'), { default: MapLoadFailure }), { ssr: false, loading: () => <div className="h-full min-h-60 w-full animate-pulse bg-surface motion-reduce:animate-none" aria-hidden="true" /> });
+const LocationPinMap = dynamic(loadPart<{ default: ComponentType<LocationPinMapProps> }>(() => import('./location-pin-map'), { default: MapLoadFailure }), { ssr: false, loading: () => <div className="h-full min-h-60 w-full animate-pulse bg-well motion-reduce:animate-none" aria-hidden="true" /> });
 const copy = (ar: boolean) => ({
   useLocation: ar ? 'استخدام موقعي الحالي' : 'Use current location',
   finding: ar ? 'جارٍ تحديد موقعك…' : 'Finding your location…',
   chooseOnMap: ar ? 'اختيار الموقع على الخريطة' : 'Choose on map',
-  orManual: ar ? 'أو أدخل منطقتك' : 'or enter your area',
-  lede: ar ? 'نعرض لك خيارات التوصيل المتاحة في منطقتك.' : 'We show the delivery options available where you are.',
+  orManual: ar ? 'أو أدخل منطقتك' : 'Or enter your area',
   saved: ar ? 'موقع التوصيل الحالي' : 'Current delivery location',
   browse: ar ? 'التصفح أولاً' : 'Browse first',
   pinOnlyTitle: ar ? 'هل الدبوس على المبنى الصحيح؟' : 'Is the pin on the right building?',
@@ -247,27 +246,27 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
   }
   const sheetClass = view === 'map'
     ? 'delivery-map-sheet fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-hidden rounded-none border-0 bg-white p-0 text-ink open:flex'
-    // Zomato-style bottom sheet on phones (full width, floating close above), centred dialog from 600px. Sizing lives in storefront-system.css.
+    // Zomato-style bottom sheet on phones (full width, floating close above), centred dialog from 600px. Sizing lives in styles/overlays.css.
     : 'qc-sheet delivery-area-sheet';
   const canConfirm = placed && !!named && coverage?.status !== 'outside';
   /** One line at a time. Before the shopper has chosen a spot it says how to choose one, never the address of a place that is not theirs. */
   const advice = !placed && lookup.state !== 'outside'
     ? asking === 'asking' ? c.askingLocation : asking === 'failed' ? c.locationOff : lookup.state === 'zoom' ? c.zoomIn : c.move
     : lookup.state === 'loading' ? c.looking : lookup.state === 'outside' ? c.outside : written ? c.pinKept : lookup.state === 'busy' ? c.busy : lookup.state === 'failed' ? c.failed : lookup.state === 'zoom' ? c.zoomIn : c.move;
-  const guidancePanel = guidance ? <div role="alert" className="mb-4 grid gap-2 rounded-xl bg-tint p-3 text-sm text-ink">
-    <p className="m-0 flex items-start gap-2 font-semibold"><ExclamationTriangleIcon className="mt-0.5 size-5 shrink-0 text-pressed" aria-hidden="true" />{guidance.title}</p>
+  const guidancePanel = guidance ? <div role="alert" className="mb-4 grid gap-2 rounded-xl bg-action-soft p-3 text-sm text-ink">
+    <p className="m-0 flex items-start gap-2 font-semibold"><ExclamationTriangleIcon className="mt-0.5 size-5 shrink-0 text-action-press" aria-hidden="true" />{guidance.title}</p>
     <ol className="m-0 grid gap-1.5 ps-9 text-[13px] leading-5">{guidance.steps.map(step => <li key={step}>{step}</li>)}</ol>
   </div> : null;
   return <>
     <dialog ref={dialog} aria-labelledby="delivery-area-heading" onCancel={close} className={sheetClass}>
       {view !== 'map' ? <button type="button" className="qc-sheet-close" onClick={close} aria-label={t(locale,'areaClose')}><Icon name="close" /></button> : null}
       {view === 'details' ? <div className="qc-sheet-body grid gap-4">
-        <div className="flex items-center gap-2"><Button variant="ghost" size="icon" shape="pill" type="button" onClick={() => setView('map')} aria-label={c.back}><ArrowLeftIcon className="size-5 rtl:rotate-180" aria-hidden="true" /></Button>
+        <div className="flex items-center gap-2"><Button variant="ghost" size="icon" type="button" onClick={() => setView('map')} aria-label={c.back}><ArrowLeftIcon className="size-5 rtl:rotate-180" aria-hidden="true" /></Button>
           <h2 id="delivery-area-heading" className="m-0 min-w-0 flex-1 text-xl">{c.detailsTitle}</h2></div>
-        <div className="flex items-start gap-3 rounded-xl bg-surface p-3 text-sm"><span aria-hidden="true" className="mt-0.5 text-action-text"><Icon name="pin" /></span><span className="min-w-0"><strong className="block">{pending?.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{pending?.address}</span></span></div>
+        <div className="flex items-start gap-3 rounded-xl bg-well p-3 text-sm"><MapPinIcon className="qc-row-icon" aria-hidden="true" /><span className="min-w-0"><strong className="block">{pending?.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{pending?.address}</span></span></div>
         <p className="m-0 text-sm">{c.detailsLede}</p>
         <div role="radiogroup" aria-label={c.labelAs} className="flex gap-2">{(['Home', 'Work', 'Other'] as const).map(name => <button key={name} type="button" role="radio" aria-checked={draft.label === name} onClick={() => setDraft(current => ({ ...current, label: name }))}
-          className={`min-h-11 flex-1 rounded-full border px-3 text-sm font-medium ${draft.label === name ? 'border-action bg-tint text-action-text' : 'bg-white'}`}>{c.labels[name]}</button>)}</div>
+          className="min-h-11 flex-1 justify-center">{c.labels[name]}</button>)}</div>
         <FieldGroup>
           <Field><FieldLabel htmlFor="dl-building">{c.building}</FieldLabel><Input id="dl-building" value={draft.building} maxLength={200} autoComplete="off" onChange={event => setDraft(current => ({ ...current, building: event.target.value }))} /></Field>
           <Field><FieldLabel htmlFor="dl-flat">{c.flat}</FieldLabel><Input id="dl-flat" value={draft.flat} maxLength={200} autoComplete="off" onChange={event => setDraft(current => ({ ...current, flat: event.target.value }))} /></Field>
@@ -278,24 +277,24 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
           <Button variant="ghost" type="button" onClick={() => saveDetails(false)}>{c.skipDetails}</Button></div>
       </div> : view === 'map' ? <>
         <div className="flex items-center gap-2 bg-white px-1 py-2">
-          <Button variant="ghost" size="icon" shape="pill" type="button" onClick={() => { setView('choose'); setGuidance(null); }} aria-label={c.back}><ArrowLeftIcon className="size-5 rtl:rotate-180" aria-hidden="true" /></Button>
+          <Button variant="ghost" size="icon" type="button" onClick={() => { setView('choose'); setGuidance(null); }} aria-label={c.back}><ArrowLeftIcon className="size-5 rtl:rotate-180" aria-hidden="true" /></Button>
           <h2 id="delivery-area-heading" className="m-0 min-w-0 flex-1 truncate text-center text-base font-semibold">{wanted.pinOnly ? c.pinOnlyTitle : c.confirmTitle}</h2>
-          <Button variant="ghost" size="icon" shape="pill" type="button" onClick={close} aria-label={t(locale,'areaClose')}><Icon name="close" /></Button>
+          <Button variant="ghost" size="icon" type="button" onClick={close} aria-label={t(locale,'areaClose')}><Icon name="close" /></Button>
         </div>
         <div className="relative isolate min-h-0 flex-1">
           <LocationPinMap me={me} start={start} target={target} locale={locale} onMoving={() => { setLookup(current => current.state === 'ok' ? { state: 'loading' } : current); }} onSettle={next => { latestCenter.current = next; setCenter(next); }} hint={{ title: c.hereTitle, ...(placed ? {} : { detail: c.hereHint }) }} />
           <button type="button" disabled={working} onClick={() => { void locate(false); }}
-            className="absolute bottom-12 left-1/2 z-[700] inline-flex h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border bg-white px-4 text-sm font-semibold shadow-md">{working ? <ArrowPathIcon className="size-5 motion-safe:animate-spin" aria-hidden="true" /> : <CrosshairIcon className="size-5" aria-hidden="true" />}{c.useLocation}</button>
+            className="absolute bottom-12 left-1/2 z-[700] inline-flex h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-xl border-0 bg-white px-4 text-sm font-semibold shadow-md">{working ? <ArrowPathIcon className="size-5 motion-safe:animate-spin" aria-hidden="true" /> : <CrosshairIcon className="size-5" aria-hidden="true" />}{c.useLocation}</button>
         </div>
         <div className="delivery-map-panel"><div className="mx-auto grid w-full max-w-lg gap-3">
           {guidancePanel}
           <div role="status" className="flex min-h-14 items-center gap-3 text-sm">
-            <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-xl bg-surface text-action-text">{lookup.state === 'loading' ? <ArrowPathIcon className="size-5 motion-safe:animate-spin" /> : <MapPinIcon className="size-6" />}</span>
+            <MapPinIcon className={`qc-row-icon${lookup.state === 'loading' ? ' qc-pulse' : ''}`} aria-hidden="true" />
             <span className="min-w-0">{placed && lookup.state === 'ok' && lookup.result ? <><strong className="block text-base">{lookup.result.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{lookup.result.address}</span></> : advice}</span>
           </div>
           {placed && approximate && lookup.state !== 'zoom' ? <p role="status" className="m-0 text-[13px] text-muted">{c.approximate}</p> : null}
-          {placed && lookup.state === 'ok' && coverage?.status === 'serviceable' ? <p role="status" className="m-0 text-[13px] font-medium text-action-text">{c.covered(coverage.estimatedMinutes, coverage.deliveryFeeMinor)}</p> : null}
-          {placed && lookup.state === 'ok' && coverage?.freeDelivery?.inside && lookup.result?.emirate === coverage.freeDelivery.emirate ? <p role="status" className="m-0 text-[13px] font-medium text-action-text">{c.freeIn(coverage.freeDelivery.radiusKm)}</p> : null}
+          {placed && lookup.state === 'ok' && coverage?.status === 'serviceable' ? <p role="status" className="m-0 text-[13px] font-medium text-action-ink">{c.covered(coverage.estimatedMinutes, coverage.deliveryFeeMinor)}</p> : null}
+          {placed && lookup.state === 'ok' && coverage?.freeDelivery?.inside && lookup.result?.emirate === coverage.freeDelivery.emirate ? <p role="status" className="m-0 text-[13px] font-medium text-action-ink">{c.freeIn(coverage.freeDelivery.radiusKm)}</p> : null}
           {coverage?.status === 'outside' ? <p role="alert" className="m-0 text-[13px] font-medium text-error">{c.notCovered}</p> : null}
           {lookup.state === 'busy' || lookup.state === 'failed' ? <div className="flex flex-wrap gap-2">
             {lookup.state === 'busy' ? <Button variant="outline" type="button" onClick={() => setCenter(current => current ? { ...current } : current)}>{c.retry}</Button> : null}
@@ -309,25 +308,21 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
       </> : <div className="qc-sheet-body">
         <div aria-hidden="true" className="qc-sheet-grabber" />
         <h2 id="delivery-area-heading" className="qc-sheet-title">{t(locale,'areaHeading')}</h2>
-        <p className="mt-0 text-sm">{c.lede}</p>
-        {point ? <div className="qc-place qc-sheet-current"><MapPinIcon className="qc-place-icon" aria-hidden="true" /><span className="min-w-0"><span className="block text-xs text-muted">{c.saved}</span><strong className="block">{point.label ? `${c.labels[point.label]} · ` : ''}{point.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{[point.building, point.flat].filter(Boolean).join(', ')}{point.building || point.flat ? ' · ' : ''}{point.address}</span></span><Button type="button" variant="ghost" size="sm" onClick={()=>{setPending(point);setDraft({label:point.label??'Home',building:point.building??'',flat:point.flat??'',note:point.note??''});setView('details');}}>{ar?'تعديل':'Edit'}</Button></div> : null}
-        {book.length ? <div className="mb-4 grid gap-2" role="group" aria-label={c.myAddresses}>
-          <span className="text-xs font-semibold text-muted">{c.myAddresses}</span>
-          {book.map(item => <button key={item.id} type="button" onClick={() => chooseBookAddress(item)} className="flex min-h-12 w-full items-start gap-3 rounded-xl border bg-white p-3 text-start text-sm">
-            <span aria-hidden="true" className="mt-0.5 text-action-text"><Icon name="pin" /></span>
+        {point ? <div className="qc-place qc-sheet-current"><MapPinIcon className="qc-row-icon" aria-hidden="true" /><span className="min-w-0"><span className="block text-xs text-muted">{c.saved}</span><strong className="block">{point.label ? `${c.labels[point.label]} · ` : ''}{point.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{[point.building, point.flat].filter(Boolean).join(', ')}{point.building || point.flat ? ' · ' : ''}{point.address}</span></span><Button type="button" variant="ghost" size="sm" onClick={()=>{setPending(point);setDraft({label:point.label??'Home',building:point.building??'',flat:point.flat??'',note:point.note??''});setView('details');}}>{ar?'تعديل':'Edit'}</Button></div> : null}
+        {book.length ? <div className="qc-choices mb-2" role="group" aria-label={c.myAddresses}>
+          {book.map(item => <button key={item.id} type="button" onClick={() => chooseBookAddress(item)} className="qc-choice">
+            <MapPinIcon className="qc-row-icon" aria-hidden="true" />
             <span className="min-w-0"><strong className="block">{item.label}</strong><span className="line-clamp-2 text-[13px] text-muted">{item.address}</span></span></button>)}
         </div> : null}
         {/* Zomato "Add Address": two list rows rather than a stack of large buttons. */}
         <div className="qc-choices">
-          <button type="button" className="qc-choice" onClick={() => { void locate(true); }} disabled={working} aria-busy={working}>{working ? <ArrowPathIcon className="qc-choice-icon motion-safe:animate-spin" aria-hidden="true" /> : <CrosshairIcon className="qc-choice-icon" aria-hidden="true" />}<span className="qc-choice-text"><strong>{working ? t(locale,'areaFindingButton') : c.useLocation}</strong></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true" /></button>
-          <button type="button" className="qc-choice" onClick={chooseOnMap} disabled={working}><MapIcon className="qc-choice-icon" aria-hidden="true" /><span className="qc-choice-text"><strong>{c.chooseOnMap}</strong></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true" /></button>
+          <button type="button" className="qc-choice" onClick={() => { void locate(true); }} disabled={working} aria-busy={working}><CrosshairIcon className={`qc-row-icon${working ? " qc-pulse" : ""}`} aria-hidden="true" /><span className="qc-choice-text"><strong>{working ? t(locale,'areaFindingButton') : c.useLocation}</strong></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true" /></button>
+          <button type="button" className="qc-choice" onClick={chooseOnMap} disabled={working}><MapIcon className="qc-row-icon" aria-hidden="true" /><span className="qc-choice-text"><strong>{c.chooseOnMap}</strong></span><ChevronRightIcon className="qc-choice-chevron rtl:rotate-180" aria-hidden="true" /></button>
         </div>
         <div className="mt-3">{guidancePanel}{message ? <p role="status" className="my-3 text-sm">{message}</p> : null}</div>
-        <div className="my-4 flex items-center gap-3 text-xs text-muted" aria-hidden="true"><span className="h-px flex-1 bg-divider" />{c.orManual}<span className="h-px flex-1 bg-divider" /></div>
+        <h3 className="qc-sheet-subtitle">{c.orManual}</h3>
         <form onSubmit={submit}><FieldGroup className="grid gap-4"><Field><FieldLabel htmlFor="delivery-location-field-1">{t(locale,'areaEmirate')}</FieldLabel><NativeSelect id="delivery-location-field-1" value={emirate} onChange={event => setEmirate(event.target.value as DeliveryArea['emirate'])} autoComplete="address-level1" disabled={working}>{deliveryEmirates.map(value => <option key={value} value={value}>{emirateLabel(locale,value)}</option>)}</NativeSelect></Field><Field><FieldLabel htmlFor="delivery-location-field-2">{t(locale,'areaCity')}</FieldLabel><Input id="delivery-location-field-2" value={city} onChange={event => setCity(event.target.value)} maxLength={200} autoComplete="address-level2" required placeholder={t(locale,'areaExample')} disabled={working} /></Field><Button type="submit" variant="outline" disabled={working}>{t(locale,'areaSave')}</Button></FieldGroup></form>
-        {!area ? <button type="button" className="mt-3 min-h-11 w-full rounded-lg border-0 bg-transparent text-sm font-semibold underline underline-offset-4" onClick={() => { skipLocationPrompt(); close(); }}>{c.browse}</button> : null}
-        <p className="mt-4 mb-0 text-xs">{t(locale,'areaStored')}</p>
-        <details className="mt-2 text-xs"><summary className="cursor-pointer py-2">{t(locale,'areaData')}</summary><p>{t(locale,'areaPrivacy')}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">{t(locale,'areaAttribution')}</a>.</p></details>
+        {!area ? <button type="button" className="mt-3 min-h-11 w-full rounded-lg border-0 bg-transparent text-sm font-semibold" onClick={() => { skipLocationPrompt(); close(); }}>{c.browse}</button> : null}
       </div>}
     </dialog>
   </>;

@@ -44,7 +44,7 @@ export function PhoneField({ id, label, name, value, onChange, locale, disabled,
   return <Field data-invalid={!!error}>
     <FieldLabel htmlFor={id}>{label}</FieldLabel>
     <div className="flex min-w-0 gap-2" dir="ltr">
-      {uaeOnly ? <span className="flex min-h-12 shrink-0 items-center rounded-xl border bg-white px-3 text-sm font-medium tabular-nums">AE +971</span> : <div className="relative flex min-h-12 shrink-0 items-center gap-1 rounded-xl border bg-white px-3 text-sm font-medium focus-within:outline-2">
+      {uaeOnly ? <span className="flex min-h-12 shrink-0 items-center phone-code rounded-xl border bg-white px-3 text-sm font-medium tabular-nums">AE +971</span> : <div className="relative flex min-h-12 shrink-0 items-center gap-1 phone-code rounded-xl border bg-white px-3 text-sm font-medium focus-within:outline-2">
         <span aria-hidden="true" className="tabular-nums">{chosen ? `${chosen.iso} +${chosen.dial}` : '+…'}</span>
         <ChevronDownIcon className="size-4" aria-hidden="true" />
         <select className="absolute inset-0 size-full cursor-pointer opacity-0" aria-label={ar ? `رمز الدولة — ${label}` : `Country code for ${label}`}

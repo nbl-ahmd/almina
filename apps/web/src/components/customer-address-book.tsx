@@ -102,7 +102,7 @@ export function CustomerAddressBook() {
       {editing === null && !loading && items.length < limit ? <Button variant="outline" size="sm" type="button" disabled={busy} onClick={() => open()}>{a('Add address')}</Button> : null}</div>
     {editing === null ? feedback : null}
     {loading ? <AddressSkeleton label={a('Loading addresses…')} /> : items.length ? <ul className="address-list">{items.map(item => <li key={item.id} data-default={item.isDefault || undefined}>
-      <MapPinIcon className="address-icon" aria-hidden="true" />
+      <MapPinIcon className="qc-row-icon address-icon" aria-hidden="true" />
       <div className="address-text"><h3>{item.label}{item.isDefault ? <span className="address-default">{a('Default')}</span> : null}</h3>
         <address>{[item.buildingname, item.flatno, item.address, item.city, emirateLabel(locale, item.emirate)].filter(Boolean).join(ar ? '، ' : ', ')}</address>
         <p>{item.name} · <bdi dir="ltr">{formatPhone(item.mobile)}</bdi>{item.whatsapp ? <> · WhatsApp <bdi dir="ltr">{formatPhone(item.whatsapp)}</bdi></> : null}</p>

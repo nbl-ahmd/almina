@@ -1,4 +1,5 @@
-import { MapPinIcon, ChevronRightIcon } from './storefront-icons';
+import { ChevronRightIcon } from './storefront-icons';
+import { ServiceIcon } from './service-icon';
 import { branchMapsUrl, localBranches } from '../lib/local-seo';
 
 /** The shop Google receives in-store stock for (`GOOGLE_MERCHANT_STORE_CODE`, the Business Profile "Al Mina Pharmacy", Al Jazeera Al Hamra).
@@ -12,7 +13,7 @@ export function InStoreAvailability({ stock, locale }: { stock: number; locale: 
   const name = ar ? 'صيدلية الميناء' : 'Al Mina Pharmacy', area = ar ? shop.ar.area : shop.area;
   return <details className="pdp-store" data-in-store={available ? 'in-stock' : 'out-of-stock'}>
     <summary>
-      <MapPinIcon className="pdp-info-icon" aria-hidden="true" />
+      <ServiceIcon name="shop" />
       <span>
         <strong>{available ? (ar ? `متوفر في المتجر: ${name}، ${area}` : `In stock at ${name}, ${area}`) : (ar ? `غير متوفر حاليًا في ${name}، ${area}` : `Out of stock at ${name}, ${area}`)}</strong>
         <small>{ar ? 'اضغط لعرض العنوان وطريقة الوصول' : 'Tap for the shop address and directions'}</small>

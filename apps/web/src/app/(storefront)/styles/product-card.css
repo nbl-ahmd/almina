@@ -1,0 +1,242 @@
+/* Product card, price, tags, grid and loading cards. */
+@keyframes qc-heart { 0% { transform: scale(1); } 40% { transform: scale(1.16); } 100% { transform: scale(1); } }
+@keyframes qc-spin { to { transform: rotate(360deg); } }
+@keyframes qc-count { from { opacity: 0; transform: translateY(40%); } to { opacity: 1; transform: translateY(0); } }
+@scope (.storefront-shell) {
+
+  /* Grid: two cards on a phone, as many as fit from 900px. */
+  main:has(.product-grid) { min-block-size: 100vh; }
+  .product-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 323px) {
+    .product-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (min-width: 600px) {
+    .product-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  }
+  @media (min-width: 900px) {
+    .product-grid { gap: 16px; }
+    .product-grid:not(.qc-rail):not(.catalog-layout .product-grid) { grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); }
+  }
+  @media (min-width: 1200px) {
+    .product-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+
+  /* Loading: the card's outline and well, so nothing jumps when products arrive. */
+  .skeleton { border-radius: var(--am-round-small); }
+  .skeleton-card { padding: 6px; border: 1px solid var(--am-line); border-radius: var(--am-round-card); background: var(--am-card); }
+  .skeleton-image { aspect-ratio: 1; border-radius: var(--am-round); }
+  .skeleton-line { block-size: 16px; margin: 8px 2px 0; }
+
+  .product-pack { display: block; inline-size: 100%; block-size: 100%; object-fit: contain; }
+
+  .product-photo-fallback {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+    color: var(--am-muted);
+    font-size: var(--am-text-14);
+  }
+  :is(.product-photo-fallback, .product-image-fallback) svg { inline-size: 32px; block-size: 32px; color: var(--am-field); }
+
+  /* Card. An outlined white card, the photo in a grey well, and circles on the photo. The "+" sits on the photo's lower corner:
+     100cqi is the card's content width, which is also the height of the square photo. */
+  .product-card {
+    container-type: inline-size;
+    position: relative;
+    gap: 6px;
+    padding: 6px;
+    border: 1px solid var(--am-line);
+    border-radius: var(--am-round-card);
+    background: var(--am-card);
+  }
+  .product-card .product-media { border-radius: var(--am-round); background: var(--am-well); }
+  .product-card .product-pack { mix-blend-mode: multiply; transition: transform var(--am-time-base) var(--am-ease-out); }
+  .product-card :is(.product-photo-fallback, .product-image-fallback) > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .product-tile-media > .pointer-events-none { inset-block-start: 6px; inset-inline-start: 6px; }
+  .product-tile-media > .pointer-events-none > span:not(.save-sticker) { border-radius: var(--am-round-tag); background: var(--am-card); }
+
+  .product-card-identity { flex: 1 1 auto; align-content: start; gap: 2px; padding-inline: 2px; }
+  .product-card-identity :is(h2, h3) { margin: 0; font-size: var(--am-text-14); line-height: 1.3; font-weight: 600; letter-spacing: 0; }
+  .product-card-identity :is(h2, h3) a { color: var(--am-ink); }
+  .product-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+  .product-tile-meta { margin: 0; color: var(--am-muted); font-size: var(--am-text-13); font-weight: 500; line-height: 1.3; }
+  .product-tile-pack { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: -webkit-match-parent; text-align: match-parent; }
+
+  .product-card-purchase { margin-block-start: auto; padding: 2px 2px 4px; }
+  .product-card-buy-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-inline-size: 0; }
+  .product-card-buy-row > .product-price { gap: 0 6px; font-size: var(--am-text-15); line-height: 1.3; font-weight: 800; color: var(--am-price); }
+  .product-card-buy-row .product-price del { color: var(--am-muted); font-size: var(--am-text-12); font-weight: 500; }
+
+  /* The two circles: save at the top, add at the bottom. */
+  .product-card .save-heart { inline-size: 32px; block-size: 32px; min-block-size: 32px; margin: 6px; border-radius: 50%; background: var(--am-card); box-shadow: var(--am-lift-1); }
+  .product-card .save-heart svg { inline-size: 18px; block-size: 18px; }
+  .product-card .tile-controls .purchase-control-row { position: absolute; inset-inline-end: 12px; inset-block-start: calc(100cqi - 40px); z-index: 1; display: block; }
+  .product-card .tile-controls .status:not(:empty) { margin-block-start: 4px; color: var(--am-error); font-size: var(--am-text-12); }
+  .product-card :is(.add-to-cart[data-slot="button"], .tile-in-cart) {
+    position: relative;
+    display: grid;
+    place-items: center;
+    inline-size: 40px;
+    min-inline-size: 40px;
+    block-size: 40px;
+    min-block-size: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    box-shadow: var(--am-lift-2);
+    transition: transform var(--am-time-press) var(--am-ease-out), background-color var(--am-time-quick) var(--am-ease-out), color var(--am-time-quick) var(--am-ease-out);
+  }
+  .product-card :is(.save-heart, .add-to-cart, .tile-in-cart)::after { content: ""; position: absolute; inset: -6px; }
+  .product-card .add-to-cart[data-slot="button"] { color: var(--am-action-ink); background: var(--am-card); }
+  .product-card .add-to-cart :is(.icon, svg) { inline-size: 20px; block-size: 20px; }
+  .product-card .add-to-cart .add-label-compact { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .product-card .add-to-cart[aria-busy="true"] svg { animation: qc-spin 700ms linear infinite; }
+  .product-card .tile-in-cart { color: var(--am-on-action); background: var(--am-action); font-size: var(--am-text-15); font-weight: 800; font-variant-numeric: tabular-nums; text-decoration: none; }
+  .product-card .tile-in-cart > span { animation: qc-count var(--am-time-quick) var(--am-ease-out); }
+  .product-card :is(.save-heart, .add-to-cart[data-slot="button"], .tile-in-cart):active:not(:disabled) { transform: scale(.95); }
+
+  /* Out of stock: the photo fades, the "+" becomes a grey bag, and no saving is advertised. */
+  .product-card .add-to-cart[data-slot="button"]:disabled { color: var(--am-muted); background: var(--am-card); box-shadow: none; opacity: 1; }
+  .product-card .add-unavailable { display: inline-flex; }
+  .product-card:has(.add-to-cart:disabled) .product-pack { opacity: .45; filter: grayscale(1); }
+  .product-card:has(.add-to-cart:disabled) .save-sticker { display: none; }
+
+  @media (hover: hover) and (pointer: fine) {
+    .product-card:hover .product-pack { transform: scale(1.04); }
+    .product-card .add-to-cart[data-slot="button"]:hover:not(:disabled) { color: var(--am-on-action); background: var(--am-action); }
+  }
+  @media (min-width: 900px) {
+    .product-card { gap: 8px; padding: 8px; }
+    .product-card .tile-controls .purchase-control-row { inset-inline-end: 16px; }
+    .product-card-buy-row > .product-price { font-size: var(--am-text-16); }
+  }
+
+  .add-unavailable { display: none; }
+
+  .product-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; font-size: var(--am-text-18); font-weight: 700; }
+  .product-price-sale > span:first-child { color: var(--am-save); }
+
+  .product-image-fallback {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+    color: var(--am-muted);
+    font-size: var(--am-text-14);
+    overflow-wrap: normal;
+  }
+
+  .currency-visual { display: inline-flex; align-items: baseline; gap: .22em; white-space: nowrap; }
+  del .currency-visual { position: relative; }
+  del .currency-visual::after {
+    content: "";
+    position: absolute;
+    inset-inline: -1px;
+    inset-block-start: 52%;
+    border-block-start: 1.5px solid currentColor;
+    opacity: .8;
+    pointer-events: none;
+  }
+
+  .dirham-symbol {
+    display: inline-block;
+    flex: none;
+    inline-size: .83em;
+    block-size: .72em;
+    background: currentColor;
+    mask: url('/currency/dirham.svg') center / contain no-repeat;
+  }
+
+  .currency-amount { font-variant-numeric: tabular-nums; }
+
+  .product-places {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: -8px 0 -8px;
+    padding: 8px 12px 8px 0;
+    list-style: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    touch-action: pan-x pan-y;
+    mask-image: linear-gradient(to right, #000 calc(100% - 12px), transparent);
+  }
+  .product-places:dir(rtl) { padding: 8px 0 8px 12px; mask-image: linear-gradient(to left, #000 calc(100% - 12px), transparent); }
+  .product-places::-webkit-scrollbar { display: none; }
+  .product-places li { display: flex; flex: 0 1 auto; min-inline-size: 3.25rem; scroll-snap-align: start; }
+  .product-places li:first-child { flex-shrink: 0; min-inline-size: 0; max-inline-size: min(100%, 9.5rem); }
+  .product-places li:first-child:not(:only-child) { max-inline-size: min(calc(100% - 3.25rem - 4px), 9.5rem); }
+  .product-places li:first-child .product-place { background: var(--am-price-soft); color: var(--am-price); font-weight: 500; }
+
+  .product-place {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-inline-size: 100%;
+    block-size: 18px;
+    padding: 0 6px;
+    border-radius: var(--am-round-tag);
+    background: var(--am-extra-soft);
+    color: var(--am-extra);
+    font-size: var(--am-text-11);
+    line-height: 1;
+    font-weight: 500;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color 100ms var(--am-ease-out), transform 100ms var(--am-ease-out);
+  }
+  .product-place > span { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
+  .product-place::after { content: ""; position: absolute; inset-block: -8px; inset-inline: -2px; }
+  .product-place:active { transform: scale(.97); }
+  .product-place:focus-visible { outline: 2px solid var(--am-ink); outline-offset: 1px; }
+  .product-place:hover { text-decoration: none; }
+  @media (hover: hover) {
+    .product-place:hover { filter: brightness(.96); }
+  }
+
+  .tile-options {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 32px;
+    padding: 0 12px;
+    border-radius: var(--am-round-small);
+    color: var(--am-ink);
+    background: var(--am-well);
+    font-size: var(--am-text-13);
+    font-weight: 700;
+    transition: transform var(--am-time-press) var(--am-ease-out);
+  }
+  .tile-options::after { content: ""; position: absolute; inset: -6px 0; }
+  .tile-options:active { transform: scale(.97); }
+
+  .qc-add-items {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-block-size: 40px;
+    padding: 0 16px;
+    border-radius: var(--am-round-small);
+    color: var(--am-ink);
+    background: var(--am-card);
+    font-size: var(--am-text-14);
+    font-weight: 700;
+    white-space: nowrap;
+    transition: transform var(--am-time-press) var(--am-ease-out), background-color var(--am-time-quick) var(--am-ease-out);
+  }
+  .qc-add-items:active { transform: scale(.96); }
+  .qc-add-items .icon { inline-size: 18px; block-size: 18px; color: var(--am-action-ink); }
+
+  /* Money saved, with a small offer seal. */
+  .save-sticker { display: inline-flex; align-items: center; gap: 3px; padding: 3px 6px; border-radius: var(--am-round-tag); color: var(--am-ink); background: var(--am-deal); font-size: var(--am-text-11); line-height: 1.2; font-weight: 800; white-space: nowrap; }
+  .save-sticker > svg { flex: none; inline-size: 12px; block-size: 12px; }
+
+  .save-heart[aria-pressed="true"] > svg { animation: qc-heart 280ms var(--am-ease-out); color: var(--am-action); }
+}

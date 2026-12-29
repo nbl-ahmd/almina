@@ -5,6 +5,7 @@ import { Dialog } from 'radix-ui';
 import { Button } from './ui/button';
 import { AdjustmentsHorizontalIcon, XMarkIcon } from './storefront-icons';
 import type { Locale } from '../lib/i18n';
+import { shopText } from '../lib/i18n-storefront';
 
 function subscribe(callback: () => void) {
   const media = window.matchMedia('(width < 900px)');
@@ -58,8 +59,8 @@ export function CatalogFilterPanel({ children, summary, locale }: {
   return <div className="catalog-mobile-filters order-1 self-center" ref={setContainer}>
     <Dialog.Root open={open} onOpenChange={changeOpen}>
       <Dialog.Trigger asChild>
-        <button type="button" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border-0 bg-subtle px-2.5 py-0 text-xs! font-semibold! text-teal hover:bg-accent">
-          <AdjustmentsHorizontalIcon aria-hidden="true" className="size-4" />
+        <button type="button" className="shrink-0">
+          <AdjustmentsHorizontalIcon aria-hidden="true" className="size-5" />
           {label}
         </button>
       </Dialog.Trigger>
@@ -74,7 +75,7 @@ export function CatalogFilterPanel({ children, summary, locale }: {
           {children}
           <div className="filter-sheet-footer">
             <Button variant="outline" onClick={clearDraft}>{locale === 'ar' ? 'إعادة تعيين' : 'Reset'}</Button>
-            <Dialog.Close asChild><Button variant="ghost">{locale === 'ar' ? 'إلغاء' : 'Cancel'}</Button></Dialog.Close>
+            <Button className="flex-1" onClick={() => content.current?.querySelector('form')?.requestSubmit()}>{shopText(locale, 'Apply filters')}</Button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

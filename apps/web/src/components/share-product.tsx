@@ -31,11 +31,11 @@ export function ShareProduct({ name, url, locale = 'en' }: { name: string; url: 
     try { await navigator.clipboard.writeText(url); setStatus(ar ? 'تم نسخ الرابط' : 'Link copied'); }
     catch { setStatus(ar ? 'تعذّر النسخ. حدد الرابط وانسخه.' : 'Copying is blocked. Select the link and copy it.'); }
   }
-  const option = 'flex min-h-12 w-full items-center justify-start gap-3 rounded-xl border bg-white px-4 text-sm font-semibold no-underline';
+  const option = 'flex min-h-12 w-full items-center justify-start gap-3 rounded-xl bg-well px-4 text-sm font-semibold no-underline';
 
   return <span ref={setContainer}>
     <button ref={trigger} type="button" aria-label={ar ? `مشاركة ${name}` : `Share ${name}`} aria-haspopup="dialog" onClick={() => void share()}
-      className="grid size-11 place-items-center rounded-full border border-solid border-border bg-white p-0 text-teal hover:bg-accent">
+      className="grid size-11 place-items-center rounded-full border-0 bg-card p-0 text-ink hover:bg-action-soft">
       <ShareIcon aria-hidden="true" className="size-5" />
     </button>
     <Dialog.Root open={open} onOpenChange={value => { setOpen(value); if (!value) setStatus(''); }}>

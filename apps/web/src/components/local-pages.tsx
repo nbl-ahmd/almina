@@ -86,7 +86,7 @@ const Phone = ({ branch, className }: { branch: LocalBranch; className: string }
 
 function BranchCard({ branch, locale, link = true }: { branch: LocalBranch; locale: LocalLocale; link?: boolean }) {
   const title = `${branchName(branch, locale)}${locale === 'ar' ? '، ' : ', '}${branchArea(branch, locale)}`;
-  return <article className="rounded-2xl border bg-white p-5">
+  return <article className="rounded-2xl bg-well p-5">
     <h3 className="text-lg">{link ? <Link href={href(branchPath(branch), locale)}>{title}</Link> : title}</h3>
     <p className="mt-1 text-xs leading-6">{words[locale].branchOf}</p>
     <p className="mt-2 text-xs leading-6">{locale === 'ar' ? branch.ar.address : branch.address}</p>
@@ -95,7 +95,7 @@ function BranchCard({ branch, locale, link = true }: { branch: LocalBranch; loca
   </article>;
 }
 function FaqList({ items, locale }: { items: Faq[]; locale: LocalLocale }) {
-  return <section className="max-w-3xl"><h2 className="mb-4 text-2xl">{words[locale].questions}</h2>{items.map(item => <details key={item.q} className="border-b py-3"><summary className="cursor-pointer py-2 font-medium">{item.q}</summary><p className="mt-3 text-sm leading-7">{item.a}</p></details>)}</section>;
+  return <section className="max-w-3xl"><h2 className="mb-4 text-2xl">{words[locale].questions}</h2>{items.map(item => <details key={item.q} className="py-1"><summary className="cursor-pointer py-2 font-medium">{item.q}</summary><p className="mt-3 text-sm leading-7">{item.a}</p></details>)}</section>;
 }
 const faqData = (items: Faq[]) => faqNode(items.map(item => ({ question: item.q, answer: item.a })));
 const crumbs = (origin: string, locale: LocalLocale, ...rest: { name: string; path: string }[]) => breadcrumbData(origin,
@@ -127,7 +127,7 @@ export async function RasAlKhaimahPage({ locale = 'en' }: { locale?: LocalLocale
     <StructuredData data={faqData(faq)} />
     <section><h2 className="mb-4 text-2xl">{ar ? 'فروعنا' : 'Our branches'}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{localBranches.map(branch => <BranchCard key={branch.slug} branch={branch} locale={locale} />)}</div></section>
     <section><h2 className="mb-4 text-2xl">{ar ? 'المناطق التي نخدمها' : 'Areas we serve'}</h2>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{localAreas.map(area => <li key={area.slug} className="rounded-2xl border bg-white p-5"><Link className="font-medium" href={href(areaPath(area), locale)}>{areaCopy(area, locale).name}</Link><p className="mt-2 text-xs leading-6">{areaCopy(area, locale).lead}</p></li>)}</ul>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{localAreas.map(area => <li key={area.slug} className="rounded-2xl bg-well p-5"><Link className="font-medium" href={href(areaPath(area), locale)}>{areaCopy(area, locale).name}</Link><p className="mt-2 text-xs leading-6">{areaCopy(area, locale).lead}</p></li>)}</ul>
       {ar ? <p className="mt-4 text-sm leading-7"><Link href={href(hotelsPath, locale)}>الفنادق والمنتجعات</Link>: يمكن لضيوف المنتجعات الشاطئية والفنادق السؤال عن التوصيل. نستقبل الطلبات أيضًا من {otherAreasAr.join('، ')} والأحياء القريبة؛ اتصل بأحد الفروع للتأكد من التوصيل إلى عنوانك.</p>
         : <p className="mt-4 text-sm leading-7"><Link href={hotelsPath}>Hotels and resorts</Link>: guests at beach resorts and hotels can ask about delivery. We also receive orders from {otherAreas.join(', ')} and nearby neighbourhoods; call a branch to confirm service to your address.</p>}
     </section>
@@ -137,7 +137,7 @@ export async function RasAlKhaimahPage({ locale = 'en' }: { locale?: LocalLocale
       {/* Staff-written delivery details stay in the language staff wrote them in. */}
       {profile.deliveryNote ? <p className="text-sm leading-7">{profile.deliveryNote}</p> : null}
       {profile.deliveryAreas.length ? <ul className="pl-5 text-sm leading-7">{profile.deliveryAreas.map(area => <li key={area.name}>{area.name}{area.eta ? ' — ' + area.eta : ''}</li>)}</ul> : null}
-      <Link className="button rounded-full text-sm" href="/contact">{ar ? 'اسأل عن التوصيل' : 'Ask about delivery'}</Link></div>
+      <Link className="button text-sm" href="/contact">{ar ? 'اسأل عن التوصيل' : 'Ask about delivery'}</Link></div>
       <div>{profile.verified ? <><h2 className="mb-3 text-xl">{ar ? 'زُر صيدلية الميناء' : 'Visit Al Mina Pharmacy'}</h2><address className="mb-3 text-sm leading-7 not-italic">{profile.address}</address><p className="text-sm">{profile.openingHours}</p><p className="text-xs">{ar ? 'الترخيص: ' : 'Licence: '}{profile.licence}</p>{profile.whatsapp ? <a className="button button-secondary mt-3 text-sm" href={'https://wa.me/' + profile.whatsapp}>{ar ? 'راسل الصيدلية عبر واتساب' : 'WhatsApp the pharmacy'}</a> : null}</>
         : <><h2 className="mb-3 text-xl">{ar ? 'خطّط لزيارتك' : 'Plan your visit'}</h2><p className="text-sm leading-7">{ar ? 'اتصل بفرعك لمعرفة ساعات العمل الحالية قبل التوجه إليه، أو افتح صفحته على خرائط Google لمعرفة ساعات اليوم والاتجاهات.' : 'Call your branch for its current opening hours before travelling, or open its Google Maps listing for today’s hours and directions.'}</p></>}</div></section>
     <section><h2 className="mb-4 text-2xl">{ar ? 'اعثر على احتياجاتك اليومية' : 'Find your everyday care'}</h2><CategoryGrid categories={categories.slice(0, 8)} /></section>
@@ -165,10 +165,10 @@ export async function BranchPage({ slug, locale = 'en' }: { slug: string; locale
     <StructuredData data={ar ? arabicPage(origin, 'WebPage', title, branchPath(branch), { about: pharmacyRef(origin, branch) }) : localBranchData(origin, branch)} />
     <StructuredData data={crumbs(origin, locale, { name: title, path: branchPath(branch) })} />
     <StructuredData data={faqData(faq)} />
-    <section className="grid gap-6 md:grid-cols-2"><div className="rounded-2xl border bg-white p-5"><h2 className="mb-3 text-xl">{ar ? 'التواصل والاتجاهات' : 'Contact and directions'}</h2>
+    <section className="grid gap-6 md:grid-cols-2"><div className="rounded-2xl bg-well p-5"><h2 className="mb-3 text-xl">{ar ? 'التواصل والاتجاهات' : 'Contact and directions'}</h2>
       <address className="mb-2 text-sm leading-7 not-italic">{name}<br />{ar ? branch.ar.address : branch.address}</address>
       <Phone branch={branch} className="inline-flex min-h-11 items-center text-base font-medium" /><br />
-      <a className="button rounded-full text-sm" href={branchMapsUrl(branch)} target="_blank" rel="noopener noreferrer">{ar ? 'افتح في خرائط Google' : 'Open in Google Maps'}</a>
+      <a className="button text-sm" href={branchMapsUrl(branch)} target="_blank" rel="noopener noreferrer">{ar ? 'افتح في خرائط Google' : 'Open in Google Maps'}</a>
       <p className="mt-3 text-xs leading-6">{ar ? 'تتغير ساعات العمل؛ تعرض صفحة الفرع على خرائط Google ساعات اليوم.' : 'Opening hours change; the Google Maps listing shows today’s hours.'}</p></div>
       <div><h2 className="mb-3 text-xl">{ar ? 'المناطق التي يخدمها هذا الفرع' : 'Areas this branch serves'}</h2><ul className="ps-5 text-sm leading-7">{(ar ? branch.ar.serves : branch.serves).map(item => <li key={item}>{item}</li>)}</ul>
         <p className="mt-3 text-sm leading-7">{ar ? 'اتصل بالفرع للتأكد من التوصيل إلى عنوانك. تظهر رسوم التوصيل والمبلغ الإجمالي النهائي عند إتمام الطلب.' : 'Call the branch to confirm delivery to your address. Delivery charges and the final total are shown at checkout.'}</p></div></section>

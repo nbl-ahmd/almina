@@ -5,7 +5,7 @@ import { localName } from '../lib/catalog/taxonomy';
 import { ProductCard } from './product-card';
 import Link from './app-link';
 import { type Category, type Product } from '../lib/catalog/model';
-import { Icon } from './storefront-icon';
+import { Art } from './storefront-art';
 
 export async function StockState({ stock }: { stock: number }) {
   const locale = await getLocale();
@@ -15,7 +15,7 @@ export async function ProductGrid({ products, headingLevel = 2, variant: _varian
   const locale = await getLocale();
   void _variant;
   const Heading = headingLevel === 3 ? 'h3' : 'h2';
-  return products.length ? <div className="product-grid grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">{products.map((product,index)=><ProductCard key={product._id} product={product} headingLevel={headingLevel} eager={index<eagerCount} priority={eagerCount>0&&index===0} />)}</div> : <div className="empty-state rounded-2xl"><Icon name="search" /><Heading>{u(locale,"No products found.")}</Heading><p>{u(locale,"Try a different search or explore another category.")}</p><Link className="button button-secondary" href="/categories">{u(locale,"Browse categories")}</Link></div>;
+  return products.length ? <div className="product-grid grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 lg:grid-cols-4">{products.map((product,index)=><ProductCard key={product._id} product={product} headingLevel={headingLevel} eager={index<eagerCount} priority={eagerCount>0&&index===0} />)}</div> : <div className="empty-state rounded-2xl"><Art name="search" size={72} /><Heading>{u(locale,"No products found.")}</Heading><p>{u(locale,"Try a different search or explore another category.")}</p><Link className="button button-secondary" href="/categories">{u(locale,"Browse categories")}</Link></div>;
 }
 export async function CategoryGrid({ categories, rail = false, photos }: { categories: Category[]; rail?: boolean; photos?: Map<string,string> }) {
   const locale = await getLocale();

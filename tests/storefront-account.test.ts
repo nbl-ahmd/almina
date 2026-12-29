@@ -17,8 +17,8 @@ const order = (value: Partial<AccountOrder>): AccountOrder => ({ orderId: 'OD1',
 test('banner frames follow the screen width, and image sources switch at the same breakpoint as the frames', () => {
   assert.equal(heroArtwork.desktop.width / heroArtwork.desktop.height, 16 / 5);
   assert.equal(heroArtwork.mobile.width / heroArtwork.mobile.height, 2);
-  const css = source('app/(storefront)/storefront-system.css');
-  assert.ok(css.includes(`@media (min-width: ${bannerPhoneMaxWidth + 1}px) {\n  @scope (.storefront-shell) {\n    .qc-hero { aspect-ratio: 16 / 5; }`));
+  const css = source('app/(storefront)/styles/home.css');
+  assert.ok(css.includes(`@media (min-width: ${bannerPhoneMaxWidth + 1}px) {\n    .qc-hero { aspect-ratio: 16 / 5; }`));
   for (const file of ['components/hero-banner.tsx', 'components/home-sections.tsx', 'components/homepage.tsx']) assert.ok(!source(file).includes('<source media="(max-width: 767px)"'), file);
 });
 

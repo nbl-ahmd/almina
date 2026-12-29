@@ -1,0 +1,39 @@
+/* Al Mina storefront tokens: the only place a storefront value is defined. See docs/design/tokens.md. */
+.storefront-shell {
+  /* Surfaces */
+  --am-canvas: #f2f3f7; --am-card: #ffffff; --am-well: #f5f6f8; --am-line: #e8e9ed; --am-outline: #d4d5d9; --am-field: #8b8d97; --am-scrim: rgb(28 28 30 / 50%);
+  /* Words */
+  --am-ink: #1c1c1e; --am-body: #3d4152; --am-muted: #686b78; --am-on-action: #ffffff;
+  /* Action */
+  --am-action: #da3729; --am-action-hover: #c42f22; --am-action-press: #a8261b; --am-action-ink: #c42f22; --am-action-soft: #fff1ee;
+  /* Al Mina teal: category banner, delivery and care */
+  --am-teal: #0b6e6e; --am-teal-soft: #e4f4f3;
+  /* Money */
+  --am-price: #1f4e96; --am-price-soft: #ebf2fc; --am-extra: #5d4b8c; --am-extra-soft: #f3f0fb;
+  --am-save: #1b7a3e; --am-save-strong: #0e8045; --am-save-soft: #e3f9ec; --am-save-ink: #0f5a33; --am-deal: #cfff00; --am-offer: #8a5200; --am-offer-soft: #fff6da;
+  /* Notices */
+  --am-warn: #7a4a00; --am-warn-soft: #fff4d6; --am-error: #b3261e; --am-error-soft: #fdecea;
+  /* Pale fills for home tiles and the section backgrounds staff choose */
+  --am-tint-coral: #fff1ee; --am-tint-green: #e8f6ee; --am-tint-blue: #eaf2fd; --am-tint-yellow: #fff6da; --am-tint-purple: #f2edfb;
+  /* Flat colour inside the small two-colour vectors */
+  --am-fill-teal: #a5dcd8; --am-fill-coral: #ffb9ad; --am-fill-yellow: #ffd977; --am-fill-green: #a6e0b9; --am-fill-blue: #b4d0f7; --am-fill-purple: #d5c5f3;
+  --am-whatsapp: #25d366; --am-whatsapp-hover: #1da851;
+
+  /* Shape */
+  --am-round-tag: 4px; --am-round-small: 8px; --am-round: 12px; --am-round-card: 16px; --am-round-sheet: 24px; --am-round-full: 999px;
+  /* Space */
+  --am-band-mint: #c9f3d8; --am-band-lime: #e4f7d9; --am-band-gold: #fff0bd;
+  --am-gutter: 16px; --am-page-top: 16px; --am-gap-section: 32px;
+  /* Depth: only for things that float */
+  --am-lift-1: 0 1px 4px rgb(28 28 30 / 10%); --am-lift-2: 0 4px 12px rgb(28 28 30 / 8%); --am-lift-3: 0 12px 32px rgb(28 28 30 / 14%); --am-lift-bar: 0 -4px 16px rgb(28 28 30 / 8%);
+  /* Type */
+  --am-text-11: .6875rem; --am-text-12: .75rem; --am-text-13: .8125rem; --am-text-14: .875rem; --am-text-15: .9375rem; --am-text-16: 1rem;
+  --am-text-18: 1.125rem; --am-text-20: 1.25rem; --am-text-22: 1.375rem; --am-text-24: 1.5rem; --am-text-28: 1.75rem; --am-text-32: 2rem; --am-text-36: 2.25rem; --am-text-56: 3.5rem;
+  /* Movement */
+  --am-time-press: 160ms; --am-time-quick: 160ms; --am-time-base: 220ms; --am-time-sheet: 300ms; --am-time-leave: 200ms;
+  --am-ease-out: cubic-bezier(.23, 1, .32, 1); --am-ease-in-out: cubic-bezier(.77, 0, .175, 1); --am-ease-sheet: cubic-bezier(.32, .72, 0, 1);
+  /* Layers */
+  --am-layer-sticky: 20; --am-layer-popover: 30; --am-layer-modal: 50; --am-layer-toast: 60; --am-layer-skip: 70;
+}
+@media (min-width: 600px) { .storefront-shell { --am-gutter: 24px; } }
+@media (min-width: 900px) { .storefront-shell { --am-gutter: 32px; --am-page-top: 24px; --am-gap-section: 48px; } }

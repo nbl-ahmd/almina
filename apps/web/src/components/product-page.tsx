@@ -1,7 +1,8 @@
 import { AssistCard } from './assist-card';
 import { richTextToPlain } from '@almina/contracts/rich-text';
 import { CurrencyAmount } from './currency-amount';
-import { TruckIcon, ChevronRightIcon, ArrowReturnIcon, BanknotesIcon, CreditCardIcon } from './storefront-icons';
+import { ChevronRightIcon, OfferSealIcon, StarIcon } from './storefront-icons';
+import { ServiceIcon } from './service-icon';
 import { brandSlug } from '../lib/catalog/merchandising';
 import { ProductPurchaseDock } from './product-purchase-dock';
 import { GrowthActivity } from './growth-activity';
@@ -38,6 +39,7 @@ import { Icon } from './storefront-icon';
 import { AddToCart } from './cart-controls';
 import { productSignal } from '../lib/analytics/policy';
 import { productDescription, productTitle } from '../lib/seo-copy';
+
 /** The product page's content, shared by the storefront route and the cacheable twin (`shared`: no request is read, a failed read
  *  fails the render, and the query is empty because the twin never reads it). */
 export async function productMetadata(slug: string, query: Query) {
@@ -94,9 +96,9 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
   const productSchema={...structured,...(aggregateRatingData(reviews)??{}),...(reviews_.length?{review:reviews_}:{})};
   return <><RecordProductView id={product._id} /><StructuredData data={productSchema} />
     <StructuredData data={breadcrumbData(origin, [{ name: 'Home', path: '/' }, { name: u(locale,'Categories'), path: '/categories' }, ...trail.map(step => ({ name: step.name, path: step.path })), { name: product.name, path: productHref(product) }])} />
-    <div className="pdp-page pb-24 md:pb-0">
+    <div className="pdp-page">
       <Breadcrumb title={product.name} parents={[{ name: u(locale, 'Categories'), path: '/categories' }, ...trail]} />
-      <div className="product-detail mb-8 grid min-w-0 items-start gap-5 md:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] md:gap-10">
+      <div className="product-detail">
         <div className="product-visual min-w-0">
           <ProductGallery
             locale={locale}
@@ -117,9 +119,9 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
               <Link href={leaf.path}>{leaf.name}</Link>
             </div>
             <h1 className="wrap-anywhere" dir="auto">{product.name}</h1>
-            {pack && <p className="m-0 text-sm text-muted">{pack}</p>}
+            {pack && <p className="pdp-pack">{pack}</p>}
             {reviews?.ratingCount && reviews.average !== null ? (
-              <a className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold" href="#product-reviews">
+              <a className="pdp-rating" href="#product-reviews"><StarIcon weight="fill" aria-hidden="true" />
                 {locale === 'ar' ? `${reviews.average} من 5 · ${reviews.ratingCount} تقييم` : `${reviews.average} / 5 · ${reviews.ratingCount} reviews`}
               </a>
             ) : null}
@@ -127,10 +129,10 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
 
           <div className="pdp-price-row">
             <div className="pdp-price tabular-nums">
-              <p className="m-0 text-2xl font-bold md:text-3xl"><CurrencyAmount value={currentPrice} locale={locale} /></p>
+              <p className="pdp-price-now"><CurrencyAmount value={currentPrice} locale={locale} /></p>
               {saving > 0 && <>
-                <del className="text-sm text-muted"><CurrencyAmount value={product.price} locale={locale} /></del>
-                <span className="save-sticker">{locale === 'ar' ? `وفّر ${saving}%` : `Save ${saving}%`}</span>
+                <del><CurrencyAmount value={product.price} locale={locale} /></del>
+                <span className="save-sticker"><OfferSealIcon weight="fill" aria-hidden="true" />{locale === 'ar' ? `وفّر ${saving}%` : `Save ${saving}%`}</span>
               </>}
             </div>
             <StockState stock={product.stock} />
@@ -138,26 +140,25 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
           <ProductOptions product={product} variants={variants} />
           <ProductPurchaseDock>
             <div className="pdp-purchase">
-              <AddToCart locale={locale} signal={signal} key={product._id} id={product._id} name={product.name} stock={product.stock} quantityPicker />
+              <AddToCart locale={locale} signal={signal} key={product._id} id={product._id} name={product.name} stock={product.stock} unitPrice={currentPrice} quantityPicker />
             </div>
           </ProductPurchaseDock>
-          {payments && product.stock > 0 && <p className="pdp-pay-line"><BanknotesIcon aria-hidden="true" />{payments.card && <CreditCardIcon aria-hidden="true" />}{paymentLine(locale, payments.card)}</p>}
+          {payments && product.stock > 0 && <p className="pdp-pay-line"><ServiceIcon name="cash" />{payments.card && <ServiceIcon name="card" />}{paymentLine(locale, payments.card)}</p>}
           {product.warnings && <p className="product-purchase-warnings text-sm leading-relaxed">{richTextToPlain(product.warnings)}</p>}
           {product.summary && !repeatsName(product.name, product.summary) && <p className="product-summary my-4 text-sm leading-relaxed">{product.summary}</p>}
 
           {product.stock <= 0 && <div className="stock-assist"><AssistCard source="out_of_stock" term={product.name} /></div>}
 
-          {/* 1mg product page: delivery and returns as two quiet rows, each opening its policy. */}
+          {/* What comes with the order: delivery, the shop and returns, each row opening its details. */}
           <ul className="pdp-info-rows" aria-label={u(locale, 'Delivery & returns')}>
-            <li><Link href="/shipping"><TruckIcon className="pdp-info-icon" aria-hidden="true" /><span><strong>{locale === 'ar' ? 'توصيل مجاني في رأس الخيمة' : 'Free delivery in Ras Al Khaimah'}</strong><small>{locale==='ar'?'يتم تأكيد الإجمالي النهائي عند إتمام الطلب.':'Your final total is confirmed at checkout.'}</small></span><ChevronRightIcon className="pdp-info-chevron rtl:rotate-180" aria-hidden="true" /></Link></li>
+            <li><Link href="/shipping"><ServiceIcon name="delivery" /><span><strong>{locale === 'ar' ? 'توصيل مجاني في رأس الخيمة' : 'Free delivery in Ras Al Khaimah'}</strong><small>{locale==='ar'?'يتم تأكيد الإجمالي النهائي عند إتمام الطلب.':'Your final total is confirmed at checkout.'}</small></span><ChevronRightIcon className="pdp-info-chevron rtl:rotate-180" aria-hidden="true" /></Link></li>
             {product.productType === 'general' && product.inStoreAvailable !== false && <li className="pdp-store-row"><InStoreAvailability stock={product.stock} locale={locale} /></li>}
-            <li><Link href="/returns"><ArrowReturnIcon className="pdp-info-icon" aria-hidden="true" /><span><strong>{u(locale, 'Returns & refunds')}</strong><small>{u(locale, 'How returns work for pharmacy items.')}</small></span><ChevronRightIcon className="pdp-info-chevron rtl:rotate-180" aria-hidden="true" /></Link></li>
+            <li><Link href="/returns"><ServiceIcon name="returns" /><span><strong>{u(locale, 'Returns & refunds')}</strong><small>{u(locale, 'How returns work for pharmacy items.')}</small></span><ChevronRightIcon className="pdp-info-chevron rtl:rotate-180" aria-hidden="true" /></Link></li>
           </ul>
           {product.productType === 'general' && product.contentReviewed === true && <ProductReminder locale={locale} key={product._id} productId={product._id} stock={product.stock} />}
         </div>
       </div>
       <ProductInformation product={product} place={leaf} />
-      <div id="product-reviews" className="scroll-mt-6"><ProductReviews locale={locale} reviews={reviews} /></div>
       {suggested.length > 0 && <section className="pdp-related">
         <div className="section-heading">
           <h2>{u(locale, 'Similar products')}</h2>
@@ -165,6 +166,7 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
         </div>
         <ProductGrid headingLevel={3} products={suggested} />
       </section>}
+      <div id="product-reviews" className="scroll-mt-6"><ProductReviews locale={locale} reviews={reviews} /></div>
     </div>
     <GrowthActivity key={product._id} kind="product" product={signal} />
   </>;

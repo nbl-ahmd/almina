@@ -8,14 +8,15 @@ test('mobile filters keep draft changes local until apply and Back dismisses the
   const categoryRail = page.getByRole('navigation', { name: 'Browse categories', exact: true });
   const sort = page.getByRole('combobox', { name: 'Sort by', exact: true });
   const [filterBox, railBox, sortBox] = await Promise.all([trigger.boundingBox(), categoryRail.boundingBox(), sort.boundingBox()]);
-  expect(filterBox!.x + filterBox!.width).toBeLessThanOrEqual(railBox!.x);
-  expect(Math.abs(filterBox!.y + filterBox!.height / 2 - (railBox!.y + railBox!.height / 2))).toBeLessThan(2);
-  expect(sortBox!.y).toBeGreaterThanOrEqual(railBox!.y + railBox!.height);
+  // Category chips take their own row; Filters and sort share the row below, at opposite ends.
+  expect(filterBox!.y).toBeGreaterThanOrEqual(railBox!.y + railBox!.height);
+  expect(Math.abs(filterBox!.y + filterBox!.height / 2 - (sortBox!.y + sortBox!.height / 2))).toBeLessThan(2);
+  expect(filterBox!.x + filterBox!.width).toBeLessThanOrEqual(sortBox!.x);
   await trigger.click();
   await expect(page.locator('.mobile-nav')).toBeHidden();
   const dialog=page.getByRole('dialog',{name:'Filters',exact:true});
   await dialog.getByRole('spinbutton',{name:'From',exact:true}).fill('20');
-  await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+  await dialog.getByRole('button',{name:'Close filters',exact:true}).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('.mobile-nav')).toBeVisible();
   expect(new URL(page.url()).searchParams.get('minPrice')).toBe('5');

@@ -2,7 +2,7 @@
 
 **Superseded visual acceptance:** the user subsequently rejected the first implementation as blocky and over-underlined. The scoped findings below are historical review evidence, not acceptance of reference fidelity. See `MARKET_GREEN_REFERENCE_CORRECTION_2026-11-21.md` for the correction.
 
-This records the finished customer storefront as an extension of the approved Market Green / Coral Edition system. It does not revise that system. [PRODUCT.md](../../PRODUCT.md), [DESIGN.md](../../DESIGN.md) and [the supporting specification](../design/design-review.md) retain their existing authority and precedence. Admin and wholesale are outside this visual review.
+This records the finished customer storefront as an extension of the approved Market Green / Coral Edition system. It does not revise that system. [PRODUCT.md](../../PRODUCT.md), [DESIGN.md](../../DESIGN.md) and the supporting specification (`docs/design/design-review.md`, removed 2026-12-29; last version at commit 487df3e3) retain their existing authority and precedence. Admin and wholesale are outside this visual review.
 
 ## Evidence and disposition
 
@@ -57,7 +57,7 @@ Below 900px the labeled bottom navigation yields to cart/checkout task bars and 
 
 ## Reference translation
 
-The approved [reference mapping](../design/references.md) remains unchanged. Pharmily's search-first discovery/category/bottom-navigation anatomy appears in the phone shell. Medicare's campaign/shelf/collection rhythm appears in the desktop home composition. Electronics shopping informs gallery, choices, quantity and purchase handoff; blue pharmacy informs square pack wells and editable cart rows; muted teal informs neutral detail surfaces, summary separation and labeled payment options. Al Mina's mark, coral/forest/lime roles and fonts supply the identity. No fresh audit of Sephora, Glossier or Mobbin was performed, and reference prices, ratings or medical/service claims were not adopted as catalogue facts.
+The approved reference mapping (removed on 2026-12-29; see `docs/design/references.md` at 487df3e3) remains unchanged. Pharmily's search-first discovery/category/bottom-navigation anatomy appears in the phone shell. Medicare's campaign/shelf/collection rhythm appears in the desktop home composition. Electronics shopping informs gallery, choices, quantity and purchase handoff; blue pharmacy informs square pack wells and editable cart rows; muted teal informs neutral detail surfaces, summary separation and labeled payment options. Al Mina's mark, coral/forest/lime roles and fonts supply the identity. No fresh audit of Sephora, Glossier or Mobbin was performed, and reference prices, ratings or medical/service claims were not adopted as catalogue facts.
 
 ## Limits and drift left outside the system
 

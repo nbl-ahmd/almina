@@ -153,12 +153,15 @@ test('add to cart, authoritative price, stock limit and persistence work on desk
   await expect(page.locator('.pdp-purchase').getByRole('button', { name: 'Add to cart: Daily Care', exact: true })).toBeVisible();
   await page.goto('/cart');
   // Amounts show the dirham mark visually; the spoken alternative keeps the full AED value.
-  await expect(page.locator('.cart-unit-price .sr-only').first()).toHaveText('AED 20.00');
-  await expect(page.locator('.cart-unit-price').first()).toContainText('per item');
+  await expect(page.locator('.pf-line-total .sr-only').first()).toHaveText('AED 20.00');
+  // One of an item costs its own price, so the "per item" line appears only from two up.
+  await expect(page.locator('.cart-unit-price')).toHaveCount(0);
   for (let quantity = 2; quantity <= 4; quantity++) {
     await page.getByRole('button', { name: 'Increase Daily Care quantity' }).click();
     await expect(page.locator('.quantity')).toHaveText(String(quantity));
   }
+  await expect(page.locator('.cart-unit-price .sr-only').first()).toHaveText('AED 20.00');
+  await expect(page.locator('.cart-unit-price').first()).toContainText('per item');
   // The cart stops at the stock instead of letting the shopper ask for more and refusing.
   await expect(page.getByRole('button', { name: 'Increase Daily Care quantity' })).toBeDisabled();
   await expect(page.locator('.quantity')).toHaveText('4');
@@ -172,29 +175,22 @@ test('add to cart, authoritative price, stock limit and persistence work on desk
   await expect(page.locator('main')).toContainText('Ordering is not available in this preview.');
 });
 
-test('product tile stepper adds, respects stock, removes and stays in sync with the cart badge', async ({ page }) => {
+test('product tile adds once, then shows the amount in the cart and leads to the product page', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/products');
   const tile = page.locator('.product-card').filter({ has: page.getByRole('heading', { name: 'Daily Care', exact: true }) });
   await tile.getByRole('button', { name: 'Add to cart: Daily Care', exact: true }).click();
-  const increase = tile.getByRole('button', { name: 'Add one more Daily Care', exact: true });
-  await expect(increase).toBeVisible();
-  await expect(tile.locator('.tile-stepper output')).toHaveAttribute('aria-label', '1 in cart');
-  for (let count = 2; count <= 4; count++) {
-    await increase.click();
-    await expect(tile.locator('.tile-stepper output')).toHaveAttribute('aria-label', `${count} in cart`);
-  }
-  // Fixture stock is 4: the stepper stops there, and the badge agrees.
-  await expect(increase).toBeDisabled();
-  await expect(page.getByRole('link', { name: 'Your cart, 4 items', exact: true }).and(page.locator('.mobile-tab'))).toHaveCount(1);
+  const inCart = tile.getByRole('link', { name: 'Daily Care: 1 in cart. Change quantity', exact: true });
+  await expect(inCart).toBeVisible();
+  // Amounts are changed on the product page or in the cart, never on the tile.
+  await expect(tile.getByRole('button', { name: /^(Add to cart|Add one more|Remove one)/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Your cart, 1 item', exact: true }).and(page.locator('.mobile-tab'))).toHaveCount(1);
   await page.reload();
-  await expect(tile.locator('.tile-stepper output')).toHaveAttribute('aria-label', '4 in cart');
-  for (let count = 3; count >= 1; count--) {
-    await tile.getByRole('button', { name: 'Remove one Daily Care', exact: true }).click();
-    await expect(tile.locator('.tile-stepper output')).toHaveAttribute('aria-label', `${count} in cart`);
-  }
-  // At one, decreasing removes the product and the tile returns to "Add".
-  await tile.getByRole('button', { name: 'Remove one Daily Care', exact: true }).click();
+  await expect(inCart).toBeVisible();
+  await inCart.click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Daily Care', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Increase purchase quantity', exact: true })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('almina.cart.v1', '[]'));
+  await page.goto('/products');
   await expect(tile.getByRole('button', { name: 'Add to cart: Daily Care', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('almina.cart.v1'))).toBe('[]');
 });

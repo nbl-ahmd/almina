@@ -3,7 +3,7 @@ import { getLocale } from '../lib/server/i18n';
 import { shopText as u } from '../lib/i18n-storefront';
 import { cn } from 'cn';
 import Link from './app-link';
-import { ArrowRightIcon, ShoppingBagIcon } from './storefront-icons';
+import { ArrowRightIcon, OfferSealIcon, PhotoIcon } from './storefront-icons';
 import { getImageProps, type ImageLoaderProps } from 'next/image';
 import { storefrontImage } from '../lib/catalog/image-delivery';
 import { AddToCart } from './cart-controls';
@@ -20,7 +20,7 @@ export async function ProductPhoto({ product, eager = false, priority = false }:
   const src = productImage(product);
   if (src === '/product-placeholder.svg') {
     return <span className="product-photo-fallback">
-      <ShoppingBagIcon aria-hidden="true" />
+      <PhotoIcon aria-hidden="true" />
       <span>{locale === 'ar' ? 'الصورة غير متاحة' : 'Image unavailable'}</span>
     </span>;
   }
@@ -37,7 +37,7 @@ export async function ProductPhoto({ product, eager = false, priority = false }:
   return <>
     {/* eslint-disable-next-line @next/next/no-img-element -- props come from getImageProps, which builds the optimised srcSet */}
     <img {...props} data-product-photo="" alt={product.name} />
-    <span hidden data-photo-fallback="" className="product-pack product-image-fallback" role="img" aria-label={product.name}><ShoppingBagIcon aria-hidden="true" /><span>{label}</span></span>
+    <span hidden data-photo-fallback="" className="product-pack product-image-fallback" role="img" aria-label={product.name}><PhotoIcon aria-hidden="true" /><span>{label}</span></span>
   </>;
 }
 
@@ -70,16 +70,16 @@ export async function ProductCard({ product, headingLevel = 3, className, eager 
     className={cn('product-card relative flex min-w-0 flex-col gap-1', className)}
   >
     <div className="product-tile-media relative aspect-square shrink-0">
-      <Link href={productHref(product)} aria-label={locale === 'ar' ? `عرض ${product.name}` : `View ${product.name}`} className="product-media absolute inset-0 rounded-card bg-surface">
+      <Link href={productHref(product)} aria-label={locale === 'ar' ? `عرض ${product.name}` : `View ${product.name}`} className="product-media absolute inset-0 rounded-card bg-well">
         <div className="absolute inset-[11%] grid grid-rows-[minmax(0,1fr)] place-items-center">
           <ProductPhoto product={product} eager={eager} priority={priority} />
         </div>
       </Link>
       <div className="pointer-events-none absolute start-1 top-1 flex max-w-[calc(100%-52px)] flex-wrap items-start gap-1">
         {/* Availability badge only when it changes the decision; available stock is the default state. */}
-        {product.stock <= 0 ? <span className="rounded-badge bg-canvas px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-muted">{u(locale, 'Currently unavailable')}</span> : null}
+        {product.stock <= 0 ? <span className="rounded-tag bg-card px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-muted">{u(locale, 'Currently unavailable')}</span> : null}
         {/* Talabat-style deal sticker: the real saving in dirhams (sale price vs former price). */}
-        {saving > 0 && <span className="save-sticker" data-discount={discount > 0 ? discount : undefined}>{locale === 'ar' ? 'وفّر ' : 'Save '}<CurrencyAmount value={saving} locale={locale} /></span>}
+        {saving > 0 && <span className="save-sticker" data-discount={discount > 0 ? discount : undefined}><OfferSealIcon weight="fill" aria-hidden="true" /><span>{locale === 'ar' ? 'وفّر ' : 'Save '}<CurrencyAmount value={saving} locale={locale} /></span></span>}
       </div>
       <div className="absolute end-0 top-0">
         <SaveProduct id={product._id} name={product.name} locale={locale} iconOnly />
@@ -97,7 +97,7 @@ export async function ProductCard({ product, headingLevel = 3, className, eager 
     <div className="product-card-purchase mt-auto">
       <div className="product-card-buy-row">
         <ProductPrice product={product} />
-        {options ? <Link className="tile-options" href={productHref(product)}>{u(locale, 'Choose options')}</Link> : <AddToCart locale={locale} signal={productSignal(product, displayPrice(product))} id={product._id} stock={product.stock} name={product.name} compact initialInCart={(await cartQuantities()).get(product._id) ?? 0} />}
+        {options ? <Link className="tile-options" href={productHref(product)}>{u(locale, 'Choose options')}</Link> : <AddToCart locale={locale} signal={productSignal(product, displayPrice(product))} id={product._id} stock={product.stock} name={product.name} href={productHref(product)} compact initialInCart={(await cartQuantities()).get(product._id) ?? 0} />}
       </div>
     </div>
   </article>;

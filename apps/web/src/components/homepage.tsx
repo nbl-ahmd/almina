@@ -11,11 +11,8 @@ import { CategoryTile } from "./category-tile";
 import { localName, offeredCategories } from "../lib/catalog/taxonomy";
 import Image, { getImageProps } from "next/image";
 import Link from './app-link';
-import {
-  ChatBubbleLeftRightIcon,
-  ArrowRightIcon,
-  ChevronRightIcon,
-} from './storefront-icons';
+import { ArrowRightIcon, ChevronRightIcon } from './storefront-icons';
+import { PharmacyHelp } from './pharmacy-contact';
 import {
   ProductPhoto as Photo,
   ProductPrice as Price,
@@ -111,7 +108,7 @@ export async function HomeProductCarousel({ products }: { products: Product[] })
   return <section aria-label={u(locale,"Featured product highlights")}><SectionHeading title={u(locale,"In the spotlight")} description={u(locale,"A closer look at products from our current range.")} href="/categories" /><CampaignSlider locale={locale} label={u(locale,"Featured product highlights")} controlLabel={u(locale,"product")}>
     {slides.map(product => <article key={product._id} className="grid items-center gap-5 overflow-hidden rounded-2xl p-5 md:grid-cols-2 md:px-10 md:py-8">
       <Link href={productHref(product)} className="block h-44 rounded-2xl bg-white p-5 md:order-2 md:h-72" aria-label={locale === "en" ? `View ${product.name}` : `عرض ${product.name}`}><Photo product={product} /></Link>
-      <div className="min-w-0 md:order-1"><p className="mb-2 text-xs font-medium tracking-[0.08em] uppercase">{product.brand || product.familyBrand || product.category.name}</p><h3 className="mb-3 max-w-[24ch] text-2xl leading-[1.1] font-semibold tracking-[-0.03em] md:text-4xl">{product.familyName || product.name}</h3>{product.summary ? <p className="mb-4 line-clamp-2 max-w-[48ch] text-sm leading-6">{product.summary}</p> : null}<div className="mb-5 text-xl md:text-2xl"><Price product={product} /></div><Link href={productHref(product)} className="button min-h-11 rounded-full text-sm">{u(locale,"Explore product ")}<ArrowRightIcon className="rtl:rotate-180 size-4" /></Link></div>
+      <div className="min-w-0 md:order-1"><p className="mb-2 text-xs font-medium tracking-[0.08em] uppercase">{product.brand || product.familyBrand || product.category.name}</p><h3 className="mb-3 max-w-[24ch] text-2xl md:text-3xl">{product.familyName || product.name}</h3>{product.summary ? <p className="mb-4 line-clamp-2 max-w-[48ch] text-sm leading-6">{product.summary}</p> : null}<div className="mb-5 text-xl md:text-2xl"><Price product={product} /></div><Link href={productHref(product)} className="button min-h-11 text-sm">{u(locale,"Explore product ")}<ArrowRightIcon className="rtl:rotate-180 size-4" /></Link></div>
     </article>)}
   </CampaignSlider></section>;
 }
@@ -144,16 +141,8 @@ export async function HomeShelf({
 
 export async function HomeSupport() {
   const locale = await getLocale();
-  // 1mg-style help row: one quiet line to the pharmacy, not a dark campaign card.
-  return (
-    <section className="home-help" aria-label={u(locale,"Speak to Al Mina for product and order enquiries.")}>
-      <Link href="/contact" className="cart-help-row">
-        <ChatBubbleLeftRightIcon className="pdp-info-icon" aria-hidden="true" />
-        <span><strong>{locale === "en" ? "Questions about a product?" : "لديك سؤال عن منتج؟"}</strong><small>{u(locale,"Speak to Al Mina for product and order enquiries.")}</small></span>
-        <ChevronRightIcon className="pdp-info-chevron rtl:rotate-180" aria-hidden="true" />
-      </Link>
-    </section>
-  );
+  return <PharmacyHelp locale={locale} title={locale === 'ar' ? 'لديك سؤال عن منتج؟' : 'Questions about a product?'}
+    body={locale === 'ar' ? 'اسأل فريق الصيدلية عن المنتج أو الاستخدام أو التوصيل قبل أن تطلب.' : 'Ask the pharmacy team about a product, how to use it or delivery before you order.'} />;
 }
 
 export async function HomeBannerStrip({
@@ -225,7 +214,7 @@ export async function HomeCollectionTiles({
         >
           <div className="flex flex-col justify-between py-1">
             <div>
-              <h2 className="mb-2 text-xl leading-[1.1] font-semibold tracking-[-0.025em] md:text-2xl">
+              <h2 className="mb-2 text-xl md:text-2xl">
                 {u(locale,collection.title)}
               </h2>
               <p className="mb-3 max-w-[34ch] text-xs leading-5">
@@ -234,7 +223,7 @@ export async function HomeCollectionTiles({
             </div>
             <Link
               href={collection.href}
-              className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold transition-colors hover:text-white"
+              className="inline-flex min-h-11 w-fit items-center gap-1.5 rounded-xl bg-white px-4 text-xs font-semibold transition-colors hover:text-white"
             >{u(locale,"Shop collection ")}<ArrowRightIcon className="rtl:rotate-180 size-3.5" />
             </Link>
           </div>
@@ -283,6 +272,8 @@ export async function HomeBrandStrip({ brands, products, logos }: { brands: stri
 
 export async function HomeRoutine({ products }: { products: Product[] }) {
   const locale = await getLocale();
+  // A "cream cleanser" matches two steps; each product appears once.
+  const shown = new Set<string>();
   const steps = [
     { title: "Cleanse", pattern: /cleanser|cleansing|face wash/i },
     { title: "Moisturise", pattern: /moisturi|cream|lotion/i },
@@ -290,11 +281,14 @@ export async function HomeRoutine({ products }: { products: Product[] }) {
   ].flatMap((step) => {
     const product = products.find(
       (item) =>
+        !shown.has(item._id) &&
         step.pattern.test(item.name) &&
         item.stock > 0 &&
         productImage(item) !== "/product-placeholder.svg",
     );
-    return product ? [{ title: step.title, product }] : [];
+    if (!product) return [];
+    shown.add(product._id);
+    return [{ title: step.title, product }];
   });
   if (steps.length < 2) return null;
   return (
@@ -314,7 +308,7 @@ export async function HomeRoutine({ products }: { products: Product[] }) {
             <Link
               href={productHref(product)}
               aria-label={locale === "en" ? `View ${product.name}` : `عرض ${product.name}`}
-              className="block size-[72px] rounded-[14px] bg-white p-1.5"
+              className="block size-[72px] rounded-xl bg-white p-1.5"
             >
               <Photo product={product} />
             </Link>

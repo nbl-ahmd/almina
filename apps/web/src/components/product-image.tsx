@@ -1,5 +1,5 @@
 "use client";
-import { ShoppingBagIcon } from "./storefront-icons";
+import { PhotoIcon } from './storefront-icons';
 import { useState } from "react";
 import Image, { type ImageProps, type ImageLoaderProps } from "next/image";
 import { storefrontImage } from "../lib/catalog/image-delivery";
@@ -10,7 +10,7 @@ export function ProductImage({ cloudName, alt, locale = "en", ...props }: Props)
   const [failed, setFailed] = useState<ImageProps["src"] | null>(null);
   if (failed === props.src || props.src === "/product-placeholder.svg") {
     const label = locale === "ar" ? "الصورة غير متاحة" : "Image unavailable";
-    return <span className={`${props.className ?? ""} product-image-fallback`} role="img" aria-label={alt || label}><ShoppingBagIcon aria-hidden="true" /><span>{label}</span></span>;
+    return <span className={`${props.className ?? ""} product-image-fallback`} role="img" aria-label={alt || label}><PhotoIcon aria-hidden="true" /><span>{label}</span></span>;
   }
   const source = props.src;
   const direct = storefrontImage(source, cloudName, 640) !== null;

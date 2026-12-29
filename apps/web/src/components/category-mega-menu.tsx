@@ -47,7 +47,7 @@ export function CategoryMegaMenu({ menu, locale, container }: { menu: MegaMenu; 
     </Link>
   </li>;
   return <Popover.Root open={open} onOpenChange={next => { setOpen(next); if (next) load(); else window.clearTimeout(intent.current); }}>
-    <Popover.Trigger asChild><Button variant="ghost" className="min-h-12 rounded-full px-4" onPointerEnter={load} onFocus={load}><Squares2X2Icon />{text('Shop by category', 'تسوق حسب الفئة')}<ChevronDownIcon className="transition-transform duration-150 motion-reduce:transition-none [[data-state=open]>&]:rotate-180" /></Button></Popover.Trigger>
+    <Popover.Trigger asChild><Button variant="ghost" className="min-h-12 px-4" onPointerEnter={load} onFocus={load}><Squares2X2Icon />{text('Shop by category', 'تسوق حسب الفئة')}<ChevronDownIcon className="transition-transform duration-150 motion-reduce:transition-none [[data-state=open]>&]:rotate-180" /></Button></Popover.Trigger>
     <Popover.Portal container={container}>
       <Popover.Content side="bottom" align="start" sideOffset={1} collisionPadding={16} dir={ar ? 'rtl' : 'ltr'} aria-label={text('Shop by category', 'تسوق حسب الفئة')} className="storefront-mega-panel mega-menu z-40">
         <ul className="mega-column mega-mains" aria-label={text('Main categories', 'الفئات الرئيسية')}>
