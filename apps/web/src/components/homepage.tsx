@@ -108,7 +108,7 @@ export async function HomeProductCarousel({ products }: { products: Product[] })
   return <section aria-label={u(locale,"Featured product highlights")}><SectionHeading title={u(locale,"In the spotlight")} description={u(locale,"A closer look at products from our current range.")} href="/categories" /><CampaignSlider locale={locale} label={u(locale,"Featured product highlights")} controlLabel={u(locale,"product")}>
     {slides.map(product => <article key={product._id} className="grid items-center gap-5 overflow-hidden rounded-2xl p-5 md:grid-cols-2 md:px-10 md:py-8">
       <Link href={productHref(product)} className="block h-44 rounded-2xl bg-white p-5 md:order-2 md:h-72" aria-label={locale === "en" ? `View ${product.name}` : `عرض ${product.name}`}><Photo product={product} /></Link>
-      <div className="min-w-0 md:order-1"><p className="mb-2 text-xs font-medium tracking-[0.08em] uppercase">{product.brand || product.familyBrand || product.category.name}</p><h3 className="mb-3 max-w-[24ch] text-2xl leading-[1.1] font-semibold tracking-[-0.03em] md:text-4xl">{product.familyName || product.name}</h3>{product.summary ? <p className="mb-4 line-clamp-2 max-w-[48ch] text-sm leading-6">{product.summary}</p> : null}<div className="mb-5 text-xl md:text-2xl"><Price product={product} /></div><Link href={productHref(product)} className="button min-h-11 text-sm">{u(locale,"Explore product ")}<ArrowRightIcon className="rtl:rotate-180 size-4" /></Link></div>
+      <div className="min-w-0 md:order-1"><p className="mb-2 text-xs font-medium tracking-[0.08em] uppercase">{product.brand || product.familyBrand || product.category.name}</p><h3 className="mb-3 max-w-[24ch] text-2xl md:text-3xl">{product.familyName || product.name}</h3>{product.summary ? <p className="mb-4 line-clamp-2 max-w-[48ch] text-sm leading-6">{product.summary}</p> : null}<div className="mb-5 text-xl md:text-2xl"><Price product={product} /></div><Link href={productHref(product)} className="button min-h-11 text-sm">{u(locale,"Explore product ")}<ArrowRightIcon className="rtl:rotate-180 size-4" /></Link></div>
     </article>)}
   </CampaignSlider></section>;
 }
@@ -214,7 +214,7 @@ export async function HomeCollectionTiles({
         >
           <div className="flex flex-col justify-between py-1">
             <div>
-              <h2 className="mb-2 text-xl leading-[1.1] font-semibold tracking-[-0.025em] md:text-2xl">
+              <h2 className="mb-2 text-xl md:text-2xl">
                 {u(locale,collection.title)}
               </h2>
               <p className="mb-3 max-w-[34ch] text-xs leading-5">
@@ -308,7 +308,7 @@ export async function HomeRoutine({ products }: { products: Product[] }) {
             <Link
               href={productHref(product)}
               aria-label={locale === "en" ? `View ${product.name}` : `عرض ${product.name}`}
-              className="block size-[72px] rounded-[14px] bg-white p-1.5"
+              className="block size-[72px] rounded-xl bg-white p-1.5"
             >
               <Photo product={product} />
             </Link>

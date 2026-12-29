@@ -26,29 +26,36 @@ size or shadow that is not here does not belong in the storefront.
 | `extra`, `extra-soft` | `#5D4B8C`, `#F3F0FB` | A product's other category tags |
 | `offer`, `offer-soft` | `#8A5200`, `#FFF6DA` | Offers and vouchers |
 | `warn`, `warn-soft` | `#7A4A00`, `#FFF4D6` | A notice that needs attention |
+| `band-mint`, `band-lime`, `band-gold` | `#C9F3D8`, `#E4F7D9`, `#FFF0BD` | The savings band in the cart, nowhere else |
 | `error`, `error-soft` | `#B3261E`, `#FDECEA` | Something is wrong |
 | `tint-coral`, `-green`, `-blue`, `-yellow`, `-purple` | pale fills | Home tiles, and section backgrounds staff choose |
 | `fill-teal`, `-coral`, `-yellow`, `-green`, `-blue`, `-purple` | mid tones | The one filled area of a `ServiceIcon`; never text or a background |
 
 ## Type
 
-Manrope, with Noto Sans Arabic. Sizes are `text-11` to `text-32`.
+Manrope, with Noto Sans Arabic. Sizes are `text-11` to `text-32`. `text-36` and `text-56` are for large screens' campaign banners only.
 
 | Role | Phone | Desktop | Weight |
 |---|---|---|---|
-| Page title | 24 | 32 | 800 |
-| Product name on its page | 22 | 28 | 700 |
-| Section heading | 18 | 24 | 700 |
-| Price on the product page | 24 | 32 | 800 |
+| Page title | 28 | 32 | 800 |
+| Product name on its page | 22 | 28 | 800 |
+| Category banner title | 20 | 28 | 800 |
+| Section heading | 18 | 24 | 800 |
+| Heading inside a page column (product details, contact, policies) | 18 | 18–20 | 800 |
+| Heading on a category card | 15 | 18 | 700 |
+| Price on the product page | 24 | 28 | 800 |
 | Card name | 14 | 14 | 600 |
 | Card price | 15 | 16 | 800 |
-| Body | 15 | 16 | 500 |
+| Body | 15 | 15 | 500 |
 | Support | 13 | 13 | 500 |
-| Tag, tile label | 11 | 12 | 500–700 |
+| Category tile label | 11–12 | 13–14 | 600–700 |
+| Tag on a card | 11 | 11 | 500; the savings sticker is 800 |
 
 Fields are always 16px, so phones do not zoom in. Nothing is smaller than 11px.
 
 ## Shape, space and depth
+
+Gaps and padding are 4, 8, 12, 16, 24, 32, 40 or 48, written as plain values. Only the spaces that change with the screen have a token.
 
 | Token | Value | Use |
 |---|---|---|
@@ -58,7 +65,6 @@ Fields are always 16px, so phones do not zoom in. Nothing is smaller than 11px.
 | `round-card` | 16 | Cards, banners |
 | `round-sheet` | 24 | Top of a sheet |
 | `round-full` | 999 | Circles, counts, progress |
-| `space-1` to `space-12` | 4, 8, 12, 16, 24, 32, 40, 48 | Named by multiple of 4 |
 | `gutter` | 16, 24, 32 | Page edge at phone, tablet, desktop |
 | `gap-section` | 32, 48 | Between page sections |
 | `page-top` | 16, 24 | From the header to the first content |
@@ -74,4 +80,4 @@ Cards are flat. Only something that floats has a shadow.
 `time-press` 160ms, `time-quick` 160ms, `time-base` 220ms, `time-sheet` 300ms, `time-leave` 200ms. `ease-out` for arriving, `ease-in-out` for moving in place,
 `ease-sheet` for sheets.
 
-Layers, low to high: `layer-sticky`, `layer-popover`, `layer-scrim`, `layer-modal`, `layer-toast`, `layer-skip`.
+Layers, low to high: `layer-sticky`, `layer-popover`, `layer-modal`, `layer-toast`, `layer-skip`.

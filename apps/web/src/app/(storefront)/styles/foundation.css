@@ -6,6 +6,7 @@
 @import "./controls.css";
 
 @source "../";
+@source "../../(wholesale)";
 @source "../../../components/*.tsx";
 @source "../../../components/ui";
 

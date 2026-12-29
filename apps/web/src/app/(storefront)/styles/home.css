@@ -33,7 +33,6 @@
     .home-page .home-categories .category-tile { gap: 8px; scroll-snap-align: start; }
     .home-page .home-categories .category-media { padding: 8%; border-radius: var(--am-round-card); }
     .home-page .home-categories .category-label { font-size: var(--am-text-12); line-height: 1.25; }
-    .home-page .section-title, .home-page .section-heading h2 { font-size: var(--am-text-18); }
     .home-page .section-link { min-block-size: 40px; }
     .home-page .qc-rail { grid-auto-columns: minmax(160px, 44%); }
     .home-page .qc-brand-rail { grid-auto-columns: 76px; gap: 12px; }
@@ -71,7 +70,7 @@
     letter-spacing: -.025em;
   }
   @media (min-width: 900px) {
-    .campaign-copy h2 { font-size: 3.5rem; }
+    .campaign-copy h2 { font-size: var(--am-text-56); }
   }
   .campaign-copy p {
     margin: 0 0 12px;
@@ -342,7 +341,7 @@
   }
   .qc-hero-copy .qc-stretched { pointer-events: auto; }
   .qc-hero-title {
-    font-size: clamp(var(--am-text-18), .95rem + 1.6vw, 2.25rem);
+    font-size: clamp(var(--am-text-18), .95rem + 1.6vw, var(--am-text-36));
     font-weight: 800;
     line-height: 1.12;
     letter-spacing: -.02em;

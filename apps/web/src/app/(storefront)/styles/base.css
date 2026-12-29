@@ -1,7 +1,7 @@
 /* Page frame, headings, links and small shared pieces. */
 @keyframes qc-pulse { from { opacity: 1; } to { opacity: .55; } }
 @keyframes qc-icon-pulse { from { opacity: .4; } to { opacity: 1; } }
-body:has(.storefront-shell) { margin: 0; background: #ffffff; }
+body:has(.storefront-shell) { margin: 0; background: white; }
 .storefront-shell :is(.overflow-x-auto, .home-categories, .catalog-category-links), .compact-product-card { position: relative; }
 .checkout-location-status { border-color: var(--am-line); }
 .go-to-cart { text-decoration: none; }
@@ -93,7 +93,10 @@ html:has(.storefront-shell) { scroll-padding-block-start: 80px; }
 
   :is(h1, h2, h3, p) { margin-block-start: 0; }
   :is(h1, h2, h3, .loading-title) { font-weight: 700; text-wrap: balance; }
-  :is(h1, .loading-title) { font-size: clamp(1.75rem, 1.421rem + 1.348vw, 2.5rem); line-height: 1.2; letter-spacing: -.025em; }
+  :is(h1, .loading-title) { font-weight: 800; font-size: var(--am-text-28); line-height: 1.2; letter-spacing: -.025em; }
+  @media (min-width: 900px) {
+    :is(h1, .loading-title) { font-size: var(--am-text-32); }
+  }
   :is(h1, h2, h3, h4) { color: var(--am-ink); letter-spacing: -.015em; }
 
   :scope[dir="rtl"] :is(h1, h2, h3, .loading-title, button) { line-height: 1.6; }

@@ -57,7 +57,7 @@ function AccountHome({ user, setUser, orders, ordersFailed, signOut, busy, messa
     <header className="account-card account-profile">
       <span className="account-avatar" aria-hidden="true">{(user.name||user.email).slice(0, 1).toUpperCase()}</span>
       <div className="min-w-0"><h1 className="account-title">{a('Your Al Mina account')}</h1><p className="m-0 text-sm">{user.name} · <bdi dir="ltr">{formatPhone(user.mobile??'')}</bdi>{user.whatsapp?<> · WhatsApp <bdi dir="ltr">{formatPhone(user.whatsapp)}</bdi></>:null}</p><p className="m-0 break-all text-sm">{a('Signed in as ')}<bdi>{user.email}</bdi></p></div>
-      <Button type="button" variant="ghost" className="col-start-2 justify-self-start" onClick={()=>setEditingContact(true)}>{locale==='ar'?'تعديل تفاصيل التواصل':'Edit contact details'}</Button>
+      <Button type="button" variant="ghost" className="col-start-2 -ms-6 justify-self-start" onClick={()=>setEditingContact(true)}>{locale==='ar'?'تعديل تفاصيل التواصل':'Edit contact details'}</Button>
     </header>
     {message ? <p role="status" className="account-card text-sm">{a(message)}</p> : null}
     <nav className="account-tiles" aria-label={a('Account shortcuts')}>{tiles.map(tile => { const content = <><ServiceIcon name={tile.icon} /><span>{a(tile.label)}</span></>; return tile.href.startsWith('#') ? <a key={tile.href} href={tile.href}>{content}</a> : <Link key={tile.href} href={tile.href}>{content}</Link>; })}</nav>

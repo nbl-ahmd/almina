@@ -49,7 +49,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: var(--am-space-2);
+    gap: 8px;
     min-block-size: 48px;
     padding: 12px 24px;
     border: 1px solid var(--am-action);
@@ -242,7 +242,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: var(--am-space-2);
+    gap: 8px;
     min-block-size: 48px;
     padding: 12px 24px;
     border: 1px solid var(--am-action);
@@ -303,7 +303,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: var(--am-space-2);
+    gap: 8px;
     min-block-size: 48px;
     padding: 12px 24px;
     border: 1px solid var(--am-action);

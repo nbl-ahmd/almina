@@ -33,7 +33,7 @@ export function StorefrontMenu({categories,locale='en',mobile=false,mega}:{categ
  const drawer=<>
   <div className="menu-tiles">{tile('offer',t(locale,'linkOffers'),'/offers')}{tile('saved',ar?'المحفوظات':'Saved','/saved')}{tile('orders',ar?'طلباتي':'My orders','/account/orders')}{tile('help',t(locale,'linkContact'),'/contact')}</div>
   <h2>{ar?'تسوق حسب الفئة':'Shop by category'}</h2>
-  <div className="menu-rows">{categories.slice(0,12).map(category=>menuLink(category.name,category.href))}{menuLink(t(locale,'linkCategories'),'/categories')}{menuLink(t(locale,'linkAllProducts'),'/products')}</div>
+  <div className="menu-rows">{categories.slice(0,12).map(category=>menuLink(category.name,category.href))}{menuLink(ar?'جميع الفئات':'All categories','/categories')}{menuLink(t(locale,'linkAllProducts'),'/products')}</div>
   <h2>{ar?'العناية لكل يوم':'Care for every day'}</h2>
   <div className="menu-chips">{[...collections,{name:t(locale,'linkShopBrands'),href:'/brands'},{name:t(locale,'linkGuides'),href:'/health-guides'}].map(item=><Link key={item.href} className="qc-chip" href={item.href} onClick={()=>setOpen(false)}>{item.name}</Link>)}</div>
  </>;

@@ -121,11 +121,11 @@ export function CustomerSignIn({ nonce, onSignedIn, purpose='retail', checkout=f
   }
   if(profile)return <CustomerContactForm customer={profile} onSaved={async()=>{await onSignedIn();}} />;
   return <div className="customer-sign-in mx-auto w-full max-w-[440px] pb-3 sm:pt-2">
-    {checkout ? <CheckoutLink className="signin-back"><ArrowLeftIcon className="size-4 rtl:rotate-180" aria-hidden="true" />{a("Back to checkout")}</CheckoutLink> : <Link href="/products" className="signin-back"><ArrowLeftIcon className="size-4 rtl:rotate-180" aria-hidden="true" />{a("Back to shopping")}</Link>}
+    {checkout ? <CheckoutLink className="signin-back inline-flex items-center gap-2"><ArrowLeftIcon className="size-4 rtl:rotate-180" aria-hidden="true" />{a("Back to checkout")}</CheckoutLink> : <Link href="/products" className="signin-back inline-flex items-center gap-2"><ArrowLeftIcon className="size-4 rtl:rotate-180" aria-hidden="true" />{a("Back to shopping")}</Link>}
     <section aria-labelledby="sign-in-heading" className="m-0 overflow-hidden rounded-2xl bg-white ">
       <div className="px-5 pt-6 pb-5 sm:px-8 sm:pt-8">
         <div className="mb-6 text-center">
-          <h1 id="sign-in-heading" className="mb-2 text-[28px] font-semibold leading-tight tracking-[-0.025em]">{challenge ? a("Check your email") : purpose === 'wholesale' ? a("Business sign-in") : a("Welcome to Al Mina")}</h1>
+          <h1 id="sign-in-heading" className="mb-2">{challenge ? a("Check your email") : purpose === 'wholesale' ? a("Business sign-in") : a("Welcome to Al Mina")}</h1>
           <p className="m-0 text-sm leading-6">{challenge ? a("Enter your six-digit sign-in code.") : purpose === 'wholesale' ? a("Use the email address on your pharmacy invitation.") : optionsFailed || (options && !options.emailEnabled && !options.googleClientId) ? a("Continue as a guest") : a("Sign in or create your account.")}</p>
         </div>
         {!challenge && purpose === 'retail' && (options?.emailEnabled || options?.googleClientId) ? <ul className="signin-benefits" aria-label={a("With an account")}>

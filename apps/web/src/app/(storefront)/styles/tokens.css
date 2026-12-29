@@ -22,18 +22,18 @@
   /* Shape */
   --am-round-tag: 4px; --am-round-small: 8px; --am-round: 12px; --am-round-card: 16px; --am-round-sheet: 24px; --am-round-full: 999px;
   /* Space */
-  --am-space-1: 4px; --am-space-2: 8px; --am-space-3: 12px; --am-space-4: 16px; --am-space-6: 24px; --am-space-8: 32px; --am-space-10: 40px; --am-space-12: 48px;
+  --am-band-mint: #c9f3d8; --am-band-lime: #e4f7d9; --am-band-gold: #fff0bd;
   --am-gutter: 16px; --am-page-top: 16px; --am-gap-section: 32px;
   /* Depth: only for things that float */
   --am-lift-1: 0 1px 4px rgb(28 28 30 / 10%); --am-lift-2: 0 4px 12px rgb(28 28 30 / 8%); --am-lift-3: 0 12px 32px rgb(28 28 30 / 14%); --am-lift-bar: 0 -4px 16px rgb(28 28 30 / 8%);
   /* Type */
   --am-text-11: .6875rem; --am-text-12: .75rem; --am-text-13: .8125rem; --am-text-14: .875rem; --am-text-15: .9375rem; --am-text-16: 1rem;
-  --am-text-18: 1.125rem; --am-text-20: 1.25rem; --am-text-22: 1.375rem; --am-text-24: 1.5rem; --am-text-28: 1.75rem; --am-text-32: 2rem;
+  --am-text-18: 1.125rem; --am-text-20: 1.25rem; --am-text-22: 1.375rem; --am-text-24: 1.5rem; --am-text-28: 1.75rem; --am-text-32: 2rem; --am-text-36: 2.25rem; --am-text-56: 3.5rem;
   /* Movement */
   --am-time-press: 160ms; --am-time-quick: 160ms; --am-time-base: 220ms; --am-time-sheet: 300ms; --am-time-leave: 200ms;
   --am-ease-out: cubic-bezier(.23, 1, .32, 1); --am-ease-in-out: cubic-bezier(.77, 0, .175, 1); --am-ease-sheet: cubic-bezier(.32, .72, 0, 1);
   /* Layers */
-  --am-layer-sticky: 20; --am-layer-popover: 30; --am-layer-scrim: 40; --am-layer-modal: 50; --am-layer-toast: 60; --am-layer-skip: 70;
+  --am-layer-sticky: 20; --am-layer-popover: 30; --am-layer-modal: 50; --am-layer-toast: 60; --am-layer-skip: 70;
 }
 @media (min-width: 600px) { .storefront-shell { --am-gutter: 24px; } }
 @media (min-width: 900px) { .storefront-shell { --am-gutter: 32px; --am-page-top: 24px; --am-gap-section: 48px; } }
