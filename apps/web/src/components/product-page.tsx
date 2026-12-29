@@ -39,6 +39,7 @@ import { Icon } from './storefront-icon';
 import { AddToCart } from './cart-controls';
 import { productSignal } from '../lib/analytics/policy';
 import { productDescription, productTitle } from '../lib/seo-copy';
+import { savingPercent } from '../lib/catalog/saving-percent';
 
 /** The product page's content, shared by the storefront route and the cacheable twin (`shared`: no request is read, a failed read
  *  fails the render, and the query is empty because the twin never reads it). */
@@ -90,7 +91,7 @@ export async function ProductPage({ slug, query }: ProductPageProps) {
   const brand = product.brand || product.familyBrand;
   const pack = [...new Set([product.strength, product.packLabel, productOptionLabel(product)].filter((part): part is string => Boolean(part) && !repeatsName(product.name, part!)))].join(' · ');
   const suggested = related.filter(item => item._id !== product._id && (!product.familyKey || item.familyKey !== product.familyKey)).slice(0, 6);
-  const saving = product.price > currentPrice && product.price > 0 ? Math.round((product.price - currentPrice) / product.price * 100) : 0;
+  const saving = savingPercent(product.price, currentPrice);
   const structured=productData(origin, product, images,variants, Object.fromEntries(variants.map(member=>[member._id,productImages(member)])),shippingPolicy);
   const reviews_ = reviewListData(reviews);
   const productSchema={...structured,...(aggregateRatingData(reviews)??{}),...(reviews_.length?{review:reviews_}:{})};
