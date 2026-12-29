@@ -461,7 +461,7 @@ const ar: Record<MessageKey, string> = {
   cartDeliveryRow: 'التوصيل',
   cartAtCheckout: 'عند الدفع',
   cartVatRow: 'ضريبة القيمة المضافة والإجمالي النهائي',
-  cartMinimumOrder: 'أضف {short} أخرى لبلوغ الحد الأدنى للطلب {minimum}.',
+  cartMinimumOrder: 'أضف {short} أخرى لبلوغ الحد الأدنى للطلب {minimum}',
   cartMinimumProgress: 'التقدم نحو الحد الأدنى للطلب',
   cartSummaryNote: 'ستظهر رسوم التوصيل والإجمالي النهائي قبل تأكيد الطلب.',
   cartProceed: 'المتابعة إلى الدفع',

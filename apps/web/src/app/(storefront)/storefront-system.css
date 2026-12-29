@@ -866,6 +866,11 @@
   @media (hover: hover) and (pointer: fine) { .qc-help-actions a:hover { color: var(--qc-ink); background: var(--qc-line); } }
   .cart-after { display: grid; gap: 16px; }
   .cart-after > * { min-inline-size: 0; margin: 0 !important; padding: 16px; border-radius: var(--qc-r-lg); background: var(--qc-surface); }
+  @media (min-width: 900px) {
+    /* Room for one line: the question at the start, the two buttons at the end. */
+    :is(.home-page, .catalog-page, .cart-after) .qc-help { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px; padding: 24px; }
+    :is(.home-page, .catalog-page, .cart-after) .qc-help-actions a { min-inline-size: 144px; }
+  }
   .cart-after .qc-help h2 { font-size: var(--qc-fs-18); }
   .cart-after .qc-help-actions a { background: var(--qc-well); }
   .cart-after > section > :is(h2, .section-heading) , .cart-after .section-heading h2 { font-size: var(--qc-fs-18) !important; }
@@ -1824,7 +1829,7 @@ html:has(.storefront-shell) { scroll-padding-block-start: 80px; }
   .checkout-payment-section { margin: 0; padding: 0; background: transparent; }
   .checkout-payment-section > * { margin: 0; }
   .checkout-payment-section > * + * { margin-block-start: 16px; }
-  .checkout-payment-section > :is(.checkout-payment-choices, div, details, fieldset.checkout-offers, .coupon-field):not(:empty) { padding: 16px; border-radius: var(--qc-r-lg); background: var(--qc-surface); }
+  .checkout-payment-section > :is(fieldset, div, details):not(:empty) { padding: 16px; border-radius: var(--qc-r-lg); background: var(--qc-surface); }
   .checkout-payment-stage > .qc-place { margin: 0; padding: 16px; border-radius: var(--qc-r-lg); background: var(--qc-surface); }
   .checkout-payment-stage > :first-child { margin: 0; }
   .checkout-instruction { background: var(--qc-well); }
@@ -1838,7 +1843,7 @@ html:has(.storefront-shell) { scroll-padding-block-start: 80px; }
 @media (min-width: 1024px) {
   @scope (.storefront-shell) {
     .checkout-details-stage, .checkout-payment-stage { display: grid; }
-    .checkout-payment-section > :is(.checkout-payment-choices, div, details, fieldset.checkout-offers, .coupon-field):not(:empty) { padding: 24px; }
+    .checkout-payment-section > :is(fieldset, div, details):not(:empty) { padding: 24px; }
     .checkout-signin { padding-inline: 24px; }
   }
 }
@@ -1847,4 +1852,18 @@ html:has(.storefront-shell) { scroll-padding-block-start: 80px; }
   .nav-link { transition: background-color var(--qc-t-fast) var(--qc-ease-out); }
   .nav-link[aria-current="page"] { background: var(--qc-well); }
   @media (hover: hover) and (pointer: fine) { .nav-link:hover { background: var(--qc-well); } }
+}
+@scope (.storefront-shell) { .phone-code { border-color: var(--qc-control); } }
+@scope (.storefront-shell) {
+  .coupon-entry .coupon-apply { border: 0 !important; box-shadow: none !important; }
+  .catalog-mobile-filters > button { block-size: 40px; }
+}
+/* A legend normally sits on its fieldset's top edge; inside a card it belongs in the padding. */
+@scope (.storefront-shell) {
+  .checkout-payment-section > fieldset > legend { float: inline-start; inline-size: 100%; }
+  .checkout-payment-section > fieldset > legend + * { clear: both; }
+}
+@scope (.storefront-shell) {
+  @media (max-width: 1023px) { .checkout-payment-section > .sr-only + * { margin-block-start: 0; } }
+  .category-tile { align-content: start; justify-content: flex-start; }
 }
