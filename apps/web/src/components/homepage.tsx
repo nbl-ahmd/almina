@@ -272,6 +272,8 @@ export async function HomeBrandStrip({ brands, products, logos }: { brands: stri
 
 export async function HomeRoutine({ products }: { products: Product[] }) {
   const locale = await getLocale();
+  // A "cream cleanser" matches two steps; each product appears once.
+  const shown = new Set<string>();
   const steps = [
     { title: "Cleanse", pattern: /cleanser|cleansing|face wash/i },
     { title: "Moisturise", pattern: /moisturi|cream|lotion/i },
@@ -279,11 +281,14 @@ export async function HomeRoutine({ products }: { products: Product[] }) {
   ].flatMap((step) => {
     const product = products.find(
       (item) =>
+        !shown.has(item._id) &&
         step.pattern.test(item.name) &&
         item.stock > 0 &&
         productImage(item) !== "/product-placeholder.svg",
     );
-    return product ? [{ title: step.title, product }] : [];
+    if (!product) return [];
+    shown.add(product._id);
+    return [{ title: step.title, product }];
   });
   if (steps.length < 2) return null;
   return (

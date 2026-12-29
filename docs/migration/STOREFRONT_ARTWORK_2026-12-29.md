@@ -36,6 +36,19 @@ The owner looked at the version above and found it overdone. The design language
 - Motion follows one set of durations and curves; the overshoot on hearts and ticks is gone.
 - The category artwork read on the home page is strict for shared renders, so a page without photos is never stored.
 
+## Third pass, same day: closer to the live shop
+
+The owner liked the direction but wanted the live shop's product card and category structure back, small vectors, a better product page, and the old
+rules gone.
+
+- Product card and category browser follow measurements of the live shop: outlined cards, circle controls, side rail, section cards, circular subcategories.
+- Stylesheets were replaced by `styles/tokens.css` and one file per part. `DESIGN.md` and its four documents were written again from nothing.
+- Product page: edge-to-edge photo on phones, information rows with vectors, total in the fixed bar, "Read more", specification table, similar products
+  before reviews. The total in the bar is display only; the cart and checkout still price the order.
+- `ServiceIcon` (two-tone Phosphor) for delivery, returns, payment, branch, account and menu shortcuts.
+- One spacing rule from header to content fixes the empty cart touching the header.
+- Menu, category index, brands, search, no-results and guest checkout were tidied. The home skincare routine no longer shows one product for two steps.
+
 ## Rollback
 
 Revert the storefront commits on this branch. Nothing is stored.

@@ -1,50 +1,47 @@
-# Storefront pages
+# Pages
 
-Components: [components.md](components.md). Sections are divided by 32px on phones and 48px on desktop, never by a line.
+What each screen shows, from top to bottom. Parts are described in [components.md](components.md).
 
 ## Home
-Header with "Deliver to" and search → carousel → category photos (one swipeable row on phones) → shelves of products with "View all ›" →
-collection card → skincare routine → brands → help → footer. On phones a basket bar floats above the tabs once the cart has items. Home alone
-has the floating WhatsApp button. Carousel frames are 2:1 below 900px and 16:5 from 900px, whatever the artwork's size.
-
-## Listing, category, search
-Title and short description → Filters and category chips in one scrolling row → result count and sort → product grid → page buttons only when
-there is another page → help. Desktop has a filter column with no box around it. Empty results offer categories.
+Carousel, "Shop by care" photos in one row, product shelves with "View all", three collection cards, skincare routine, brands, help. The basket bar floats above
+the tabs once the cart has items. Only Home has the floating WhatsApp button.
 
 ## Categories
-`/categories` shows category photos. Once a main category exists it has a side rail (the current one has a `well` fill), a banner or name, and
-subcategory photos by section. A subcategory with nothing on sale is not offered. The desktop menu shows the same three levels.
+Rail beside the chosen main category: banner, then a card per section with its subcategories. Below: the index of every category, four collection shortcuts,
+other ways to shop, help. The desktop menu shows the same three levels.
+
+## Listing, search, offers
+Title and a short description (two lines on a phone, then "Read more"). Then the subcategory strip or category chips, Filters and sort on one row, applied filters,
+products, pages, help. Desktop keeps filters in a column at the side.
+
+Search adds one closed "Narrow these results" row. The searched words appear in the description and as one removable chip, nowhere else. With no results: ask the
+pharmacist, then "No products found." and a way to categories.
+
+## Brands
+Brand pages first, then every other brand beside its letter.
 
 ## Product
-Plain white. Adverts land here, so on a 412×839 phone the price and **Add to cart** sit above the cookie banner in both languages, and nothing opens
-by itself. Photo in a `well` (phones: `clamp(208px, 32svh, 340px)` high) with save and share at the top end, zoom at the bottom end, "1 / 4" at the
-bottom start. Then category, name (h1), price row with stock at the end, stepper and "Add to cart", one payment line naming only methods checkout
-offers, and information rows for delivery, returns and branch stock. Below: about, specifications, help, reviews, related products. Text that
-only repeats the name is hidden. A pay-bar style dock appears when the inline button scrolls away.
+Gallery and buying panel; on a phone price, amount and "Add to cart" are on the first screen, above the cookie notice, because adverts land here. Then about beside
+specifications and help, similar products, and reviews. Nothing opens by itself. A line that only repeats the name is left out. Payment names only methods
+checkout offers.
 
 ## Cart
-Grey page, white cards. Title, count and "Add items" → delivering-to row → lines → free-delivery progress → summary (savings band, bill,
-coupon) → help → more products. Under the minimum order, the progress bar sits above the checkout button on phones and in the summary on
-desktop, the button is off, and free delivery is not mentioned until the minimum is met.
+Title with "Add items", delivery place, lines, order progress, summary (savings, bill, coupon), help, more products. Below the minimum order the button is off and free
+delivery is not mentioned. An empty cart is the empty screen in a white card, 16px below the header, then more products.
 
 ## Checkout
-Grey page, one white card per step, 16px apart. On phones the store header, tabs and footer are hidden; the bar has back, "Checkout" and a green
-shield. Progress → your order → delivery address (the known place with "Change", or the two choice rows and the fields) → contact → review and
-payment: method, delivery instructions, coupon, offers opt-in, bill. Errors under each field. The pay bar names the action. The placed-order screen
-shows a tick, progress, number and total, items and next steps.
+Steps, your order, delivery address, contact; then review: method, instructions, coupon, bill. On a phone the shop's header, tabs and footer are hidden. The
+address is asked for once. After ordering: tick, number, total, what happens next.
 
-## Delivery sheet
-"Where are we delivering?" → current place → saved addresses → "Use current location" and "Choose on map" → "Or enter your area" with emirate and area →
-save. Nothing else: no storage note, no data-source fold. Map credit stays on the map itself, where its licence requires it.
+## Delivery place sheet
+Saved addresses, "Use current location", "Choose on map", or emirate and area. Nothing else. Map credit stays on the map, where its licence needs it.
 
 ## Account
-Grey page, white cards. Sign-in: title, reason, three benefits, email, "Continue", code step. Home: profile → four shortcuts → recent orders →
-rewards, addresses, reminders, preferences → sign out. Orders: search, status chips, order cards. Order: status with recorded times, items with
-rating, bill, buy again, help. Never claim delivery or an arrival time: the system records pending, confirmed, packed, dispatched, cancelled and
-refunded only.
+Signed out: back link, title, what an account gives, email, then guest checkout as a full-width quiet button when sign-in cannot be used. Signed in: profile, four vector
+shortcuts, latest orders, rewards, addresses, reminders, preferences, sign out. An order shows only recorded steps; we never promise an arrival time.
 
-## Content pages
-White page, 65-character measure, heading then sections. Contact and about use `well` cards with an icon.
+## Articles, policies, contact, about
+White page, 65-character lines. Contact details sit in `well` cards.
 
-## Shared rules
-One h1 per page, main landmark, skip link. One fixed bottom region at a time. Existing URLs, metadata and structured data do not change.
+## On every page
+One `h1`, a main landmark and a skip link. Addresses, page titles and structured data do not change with the design.

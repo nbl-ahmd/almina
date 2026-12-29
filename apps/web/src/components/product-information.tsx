@@ -2,9 +2,10 @@ import { getLocale } from '../lib/server/i18n';
 import { shopText as u } from '../lib/i18n-storefront';
 import Link from './app-link';
 import type { Product } from '../lib/catalog/model';
-import { Icon } from './storefront-icon';
+import { ChevronDownIcon } from './storefront-icons';
 import { RichText } from './rich-text';
 import { PharmacyHelp } from './pharmacy-contact';
+import { ReadMore } from './read-more';
 
 /** Catalogue text is often English inside the Arabic shop. The language of the text itself sets the direction of the whole block,
  *  so bullets, full stops and units stay on the correct side. */
@@ -24,35 +25,32 @@ export async function ProductInformation({ product, place }: { product: Product;
     ['Sold as', product.saleUnit], ['Form', product.productForm], ['Strength', product.strength],
     ['Manufacturer', product.manufacturer], ['GTIN', product.gtin], ['Product ID', product.product_id],
   ].filter((fact): fact is [string, string] => Boolean(fact[1]));
+  const about = product.description || u(locale,'Contact the pharmacy for more information about this product.');
   return <section className="product-info-panel" aria-label={u(locale,"Product details")}>
-    <nav className="mb-6 flex gap-2 scrollbar-none overflow-x-auto text-sm font-semibold whitespace-nowrap" aria-label={u(locale,"Product information sections")}>
-      <a className="inline-flex min-h-11 items-center" href="#product-description">{u(locale,"Overview")}</a>
-      {product.usage ? <a className="inline-flex min-h-11 items-center" href="#product-usage">{u(locale,"How to use")}</a> : null}
-      <a className="inline-flex min-h-11 items-center" href="#product-facts">{u(locale,"Specifications")}</a>
-    </nav>
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(240px,1fr)] lg:gap-12">
-      <div className="min-w-0 max-w-prose">
-        <div id="product-description" className="scroll-mt-6 pb-6">
-          <h2 className="mb-4 text-xl font-bold">{u(locale,"About this product")}</h2>
-          <Description text={product.description || u(locale,'Contact the pharmacy for more information about this product.')} />
-        </div>
-        {sections.map(([id, title, value]) => <details key={id} id={id} className="pdp-fold group scroll-mt-6">
-          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-base font-semibold [&::-webkit-details-marker]:hidden">
-            {u(locale,title)}<span className="group-open:hidden"><Icon name="plus" /></span><span className="hidden group-open:block"><Icon name="minus" /></span>
-          </summary>
-          <div className="pb-5"><Description text={value} /></div>
-        </details>)}
+    <div className="pdp-story">
+      <nav className="pdp-tabs" aria-label={u(locale,"Product information sections")}>
+        <a href="#product-description">{u(locale,"Overview")}</a>
+        {product.usage ? <a href="#product-usage">{u(locale,"How to use")}</a> : null}
+        <a href="#product-facts">{u(locale,"Specifications")}</a>
+      </nav>
+      <div id="product-description">
+        <h2>{u(locale,"About this product")}</h2>
+        {about.length > 360 ? <ReadMore locale={locale} about={u(locale,"About this product")}><Description text={about} /></ReadMore> : <Description text={about} />}
       </div>
-      <aside className="product-facts min-w-0 space-y-7">
-        <div id="product-facts" className="scroll-mt-6" aria-labelledby="product-specifications-title">
-          <h2 id="product-specifications-title" className="mb-4 text-lg font-bold">{u(locale,"Product specifications")}</h2>
-          <dl className="m-0 text-sm">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-4 py-2"><dt>{u(locale,"Category")}</dt><dd className="m-0 wrap-anywhere"><Link href={place.path}><bdi>{place.name}</bdi></Link></dd></div>
-            {facts.map(([label, value]) => <div key={label} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-4 py-2"><dt>{u(locale,label)}</dt><dd className="m-0 font-medium wrap-anywhere"><bdi>{value}</bdi></dd></div>)}
-          </dl>
-        </div>
-        <div id="product-support"><PharmacyHelp locale={locale} title={u(locale,"Need help choosing?")} body={u(locale,"Ask Al Mina Pharmacy about product details or use before you order.")} /></div>
-      </aside>
+      {sections.length ? <div className="pdp-folds">{sections.map(([id, title, value]) => <details key={id} id={id} className="pdp-fold">
+        <summary>{u(locale,title)}<ChevronDownIcon aria-hidden="true" /></summary>
+        <Description text={value} />
+      </details>)}</div> : null}
     </div>
+    <aside className="product-facts">
+      <div id="product-facts" aria-labelledby="product-specifications-title">
+        <h2 id="product-specifications-title">{u(locale,"Product specifications")}</h2>
+        <dl>
+          <div><dt>{u(locale,"Category")}</dt><dd><Link href={place.path}><bdi>{place.name}</bdi></Link></dd></div>
+          {facts.map(([label, value]) => <div key={label}><dt>{u(locale,label)}</dt><dd><bdi>{value}</bdi></dd></div>)}
+        </dl>
+      </div>
+      <div id="product-support"><PharmacyHelp locale={locale} title={u(locale,"Need help choosing?")} body={u(locale,"Ask Al Mina Pharmacy about product details or use before you order.")} /></div>
+    </aside>
   </section>;
 }

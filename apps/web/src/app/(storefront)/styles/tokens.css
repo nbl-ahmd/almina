@@ -15,6 +15,8 @@
   --am-warn: #7a4a00; --am-warn-soft: #fff4d6; --am-error: #b3261e; --am-error-soft: #fdecea;
   /* Pale fills for home tiles and the section backgrounds staff choose */
   --am-tint-coral: #fff1ee; --am-tint-green: #e8f6ee; --am-tint-blue: #eaf2fd; --am-tint-yellow: #fff6da; --am-tint-purple: #f2edfb;
+  /* Flat colour inside the small two-colour vectors */
+  --am-fill-teal: #a5dcd8; --am-fill-coral: #ffb9ad; --am-fill-yellow: #ffd977; --am-fill-green: #a6e0b9; --am-fill-blue: #b4d0f7; --am-fill-purple: #d5c5f3;
   --am-whatsapp: #25d366; --am-whatsapp-hover: #1da851;
 
   /* Shape */

@@ -1,9 +1,8 @@
 /* Account, addresses and orders. */
 @scope (.storefront-shell) {
 
-  .customer-sign-in { margin-block: 16px; }
   .customer-sign-in>section { overflow: visible; }
-  .customer-sign-in>section>div:first-child { padding: 16px 0 24px; }
+  .customer-sign-in>section>div:first-child { padding: 8px 0 24px; }
   .customer-sign-in>section>div:last-child { border: 0; padding: 8px 0; }
   .customer-sign-in p.rounded-xl { border: 0; border-radius: 0; padding: 0; background: transparent; }
   .customer-sign-in [role="alert"] {
@@ -64,7 +63,6 @@
   .account-page :is(section, article) { border: 0 !important; border-radius: var(--am-round-card) !important; background: var(--am-card) !important; }
   .account-page .customer-sign-in [data-slot="button"]:is(:not([data-variant]), [data-variant="default"]) { inline-size: 100%; }
   @media (max-width: 899px) {
-    :scope:has(.account-page) main { padding-block-start: 0 !important; }
     .account-page .customer-sign-in { margin-inline: auto; border-radius: var(--am-round-card) !important; }
   }
   .account-page .account-column :is(section, article) { margin-block-end: 0; }
@@ -409,11 +407,19 @@
     justify-content: center;
     min-block-size: 48px;
     margin-block-start: 12px;
+    padding: 8px 16px;
+    border-radius: var(--am-round);
     color: var(--am-ink);
-    font-size: var(--am-text-14);
+    background: var(--am-well);
+    font-size: var(--am-text-15);
     font-weight: 700;
     text-align: center;
     text-decoration: none;
+    transition: transform var(--am-time-press) var(--am-ease-out), background-color var(--am-time-quick) var(--am-ease-out);
+  }
+  .signin-guest:active { transform: scale(.97); }
+  @media (hover: hover) and (pointer: fine) {
+    .signin-guest:hover { background: var(--am-line); }
   }
 
   .account-note { margin: 2px 0 0; color: var(--am-muted); font-size: var(--am-text-13); line-height: 1.5; }

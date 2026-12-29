@@ -126,8 +126,9 @@
   }
   .cart-page .cart-item:has(.cart-availability) .pf-thumb { outline: 1.5px solid var(--am-error-soft); }
   @media (max-width: 899px) {
-    :scope:has(:is(.cart-page, .checkout-page, .pdp-page)) main { padding-block-start: 0 !important; }
-    .cart-page .cart-active-heading { margin: 0; padding-block: 8px; }
+    /* The product photo meets the header; every other page starts with the shared space. */
+    :scope:has(.pdp-page) main { padding-block-start: 0; }
+    .cart-page .cart-active-heading { margin: 0; padding-block: 0 8px; }
   }
   .cart-page .cart-item .quantity-control button { position: relative; inline-size: 36px; block-size: 36px; min-block-size: 36px; }
   .cart-page .cart-item .quantity-control button::after { content: ""; position: absolute; inset: -4px; }
@@ -508,10 +509,10 @@
 
   .qc-cart-bar {
     position: fixed;
-    inset-inline: 16px;
+    inset-inline: 24px;
     max-inline-size: 420px;
     margin-inline: auto;
-    inset-block-end: calc(72px + env(safe-area-inset-bottom));
+    inset-block-end: calc(80px + env(safe-area-inset-bottom));
     z-index: var(--am-layer-sticky);
     animation: qc-bar-in var(--am-time-base) var(--am-ease-out);
   }
@@ -551,17 +552,17 @@
   .qc-cart-bar-text { font-size: var(--am-text-14); font-weight: 700; }
   .qc-cart-bar-action { display: inline-flex; align-items: center; gap: 4px; font-size: var(--am-text-15); font-weight: 800; white-space: nowrap; }
   .qc-cart-bar-action svg { inline-size: 16px; block-size: 16px; }
-  :scope:has(.qc-cart-bar) main { padding-block-end: 88px; }
+  :scope:has(.qc-cart-bar) main { padding-block-end: 96px; }
   @media (min-width: 900px) {
     .qc-cart-bar { display: none; }
     :scope:has(.qc-cart-bar) main { padding-block-end: 0; }
   }
-  :scope:has(.qc-cart-bar) .qc-whatsapp { inset-block-end: calc(144px + env(safe-area-inset-bottom)); }
+  :scope:has(.qc-cart-bar) .qc-whatsapp { inset-block-end: calc(152px + env(safe-area-inset-bottom)); }
   @media (min-width: 900px) {
     :scope:has(.qc-cart-bar) .qc-whatsapp { right: 24px; inset-block-end: 24px; }
   }
   :scope:has(.qc-cart-bar) .consent-banner {
-    inset-block-end: calc(136px + env(safe-area-inset-bottom));
+    inset-block-end: calc(144px + env(safe-area-inset-bottom));
     border-radius: var(--am-round-card);
     inset-inline: 16px;
   }

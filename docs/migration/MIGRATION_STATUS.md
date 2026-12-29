@@ -1,8 +1,8 @@
 
 ## 2026-12-29 — Storefront redesign (not deployed)
 
-A calmer, photo-led storefront modelled on delivery apps: no section lines, one button and field shape, plain icons, a minimum-order bar in the
-cart, and design documents rewritten to match. Display only: no commerce, URL, API or data change. See
+A storefront modelled on delivery apps that keeps the live shop's product card and category structure: one token file, one stylesheet per part, small
+two-tone vectors, a rebuilt product page, a minimum-order bar in the cart, and design documents rewritten from nothing. Display only: no commerce, URL, API or data change. See
 [storefront redesign](STOREFRONT_ARTWORK_2026-12-29.md).
 
 ## 2026-12-28 — Products for pharmacy logins (not yet deployed)

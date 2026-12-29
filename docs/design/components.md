@@ -1,99 +1,100 @@
-# Storefront components
+# Components
 
-Tokens: [tokens.md](tokens.md). Icon, line and artwork rules: [DESIGN.md](../../DESIGN.md). Code: `storefront-system.css`.
+Values: [tokens.md](tokens.md). Principles: [DESIGN.md](../../DESIGN.md). The stylesheet named beside each group is the only one that styles it.
 
-## Actions
+## Buttons and links: `controls.css`
 
-Every button has the same 12px corners as the fields, so a button beside a field lines up with it.
-
-| Component | Anatomy | States |
+| Part | Looks like | When used |
 |---|---|---|
-| Primary button | 48px, `action` fill, white 700 label, optional 20px icon | hover `action-hover`; pressed `action-pressed` and scale .97; busy keeps its width and shows a spinner; disabled is faded |
-| Secondary button | 48px, white, 1px `line-strong` outline, ink label | hover `well`; pressed scale .97 |
-| Text action | Coral `action-text`, 700, no underline. Only for actions that change something (Change, Edit, Sign in) | hover `action-tint` fill |
-| Link | Ink, 600. Underlined only inside a sentence. "View all ›" is ink | hover changes the fill or colour, never adds a line |
-| Icon button | 44px press area, 12px corners, white over a photo, otherwise no fill | pressed scale .95 |
-| Sheet close | 44px ink circle above a phone sheet; 12px square inside the corner on wider screens | pressed scale .95 |
+| Main button | 48px, coral, white 700 label, 12px corners | darker on hover, .97 when pressed; busy keeps its width; disabled fades |
+| Quiet button | 48px, `well` on white or white on `well`, ink label | fill turns `line` on hover |
+| Outlined button | 48px, white, 1px `outline`: Try again, Browse | the same |
+| Circle button | white circle with `lift-1`, on a photo: heart 32px, add 40px, gallery 44px | .94 when pressed; a smaller circle keeps a 44px touch area |
+| Text action | coral, 700, no underline: Change, Edit, Sign in | only for something that changes or opens a step |
+| Link | ink, 600; underlined only inside a sentence | colour or fill changes, never a new line |
 
-## Inputs
+## Fields: `controls.css`
 
-| Component | Anatomy | States |
-|---|---|---|
-| Field | Label above (14px, 600), 48px box, 12px corners, 1px `control` outline, 16px text, 16px inside padding | hover darker outline; focus ink outline; invalid `danger` outline with the message directly under it. The first invalid field takes focus |
-| Select | The same box with our chevron. Where the browser supports it, the list is a white 16px card with a tick on the chosen row; elsewhere the system list opens | as Field; the list grows from the box in 160ms |
-| Search | 48px `well` box, magnifier at the start, coral 40px button inside the end | focus: white fill, ink outline |
-| Chip | 40px, 8px corners, `well` fill, no outline, 14px 600 | chosen: `action-tint` fill, coral label; pressed scale .97 |
-| Filter and sort | A chip with an icon, and a select drawn as a chip | as Chip and Select |
-| Checkbox, radio | 24px, white with a `control` outline; coral with a white tick when on | – |
-| Stepper | `well` box, 8px corners, coral − and +, ink count. 36px tall in the cart with a 44px press area; 48px on the product page beside "Add to cart" | count slides 160ms; − is faded at one, + at the stock limit |
+Label above, 48px box, 12px corners, 1px `field` outline, 16px text. Focus is an ink outline. An error outlines the box and puts its message directly
+underneath, and the first wrong field takes focus. A select is the same box with our chevron. Search is a `well` box with a coral 40px button inside its end.
+A chip is 40px, 8px corners, `well`; chosen is `action-soft` with coral words.
 
-## Commerce
+## Product card: `product-card.css`
 
-| Component | Anatomy |
+The live shop's card. White, 1px `line` outline, 16px corners, 6px inside padding.
+
+1. Square photo well, 12px corners. Lime "Save" tag with the offer seal at the top start, heart at the top end, add circle at the bottom end.
+2. Category tags in one line: its own category blue, the others violet. They scroll out of sight rather than wrap.
+3. Name, 14/600, up to three lines. Pack or brand, 13 `muted`.
+4. Price at the foot of the card, so prices line up along a row: blue, or green with the old price struck through.
+
+"+" adds one and becomes a coral circle with the number in the cart. That circle opens the product page, where the amount is changed. There is no
+stepper on a card. A sold-out card is faded, says so on the photo and has no "+".
+
+## Categories: `categories.css`
+
+| Part | Looks like |
 |---|---|
-| Product card | No outline and no box. Square 16px `well` with the photo; lime saving sticker top start, heart top end, white "+" bottom end. Below: category tags, name (14/600, two lines), pack, price |
-| "+" and count | One tap adds one. The "+" then becomes a coral square with the amount in the cart, which opens the product page. Amounts change on the product page or in the cart, never on the card |
-| Category tile | Square 16px `well` with a photo: the category's own, else one of its products. With neither, a plain care icon. Label below, 12px 600. Four to a row on phones |
-| Brand tile | The same square with a pack photo, or the brand's first letter |
-| Cart line | 72px photo, name, trash icon at the end; price, struck former price and saving sticker; stepper at the end. "Per item" shows only from two up |
-| Order progress | One sentence with a 24px icon and a 6px bar that fills. Coral while the basket is under the minimum order, green for free delivery. One at a time: the minimum first |
-| Bill | `well` slip with a scalloped lower edge; dashed rule above the total |
-| Savings band | Mint to gold, savings seal, "You save AED n on this order". The one gradient in the shop |
-| Coupon box and ticket | Field with "Apply" inside its end. Offers and applied codes are tickets with a punched notch and a dashed code |
-| Pay bar | One 56px coral button: total at the start, action and chevron at the end |
-| Payment choice | Drawn cash or card, method, one-line hint, radio mark. Chosen: coral outline and tint |
-| Delivery instruction | A chip with an icon (bell off, phone off, door) |
-| Checkout progress | Three labelled steps with number discs; done is green with a tick |
-| Basket bar | Phones, browsing pages: coral bar above the tabs with the item count and "View cart ›". Count only, never prices |
+| Rail | Main categories down the side on `well`: 96px with 44px circles on a phone, 200px with names beside photos on a desktop. The current one is white with coral words and a coral edge |
+| Banner | `teal-soft`, the main category's name and "View all products" |
+| Section card | Outlined card: section name, "View all", then its subcategories |
+| Subcategory | 72px circular photo with its name; three across on a phone, up to seven on a desktop |
+| Subcategory strip | The same circles in one row above a listing; the chosen one has a coral ring |
+| Index | Every section and subcategory as plain links under the browser |
 
-## Rows
+A category uses its own photo, then one of its products, then the care vector.
 
-A row is a 24px icon, a title (600), an optional second line (`muted`) and a chevron if it opens something. 48px or taller. No lines
-between rows, no tint behind the icon.
+## Vectors: `components/service-icon.tsx`, `base.css`
 
-- **Header address:** "Deliver to" over the place and a chevron, no box and no pin. The place shortens before it reaches the logo.
-- **Delivering to:** pin, "Delivering to **Home**", address, "Change".
-- **Choice:** "Use current location", "Choose on map". A saved address is the same row.
-- **Product information:** delivery, returns, stock at the branch.
+`ServiceIcon` is Phosphor duotone: ink lines and one flat fill (`fill-*`). On a `well` card it sits in a 40px white circle. Used for delivery, returns, shop,
+cash, card, offers, orders, saved, addresses, help, rewards and a category without a photo. The seal inside a "Save" tag is solid ink.
 
-## Help ("Questions about a product?")
+`Art` holds the few larger drawings: empty bag, saved heart, empty search, savings seal, coupon, cash, card, finished order. A screen shows one, except
+checkout's payment choice. Nothing else is drawn, and a vector never decorates a heading.
 
-`PharmacyHelp` in `pharmacy-contact.tsx`, used on home, listings, product pages and the cart. A `well` card with a question, one sentence, and two
-equal white buttons: WhatsApp and Call us. The buttons do the thing; they never lead to another page that offers the same two choices.
+## Product page: `product-page.css`
 
-## Carousel
-
-Swipe, or tap a dot. Dots sit under the picture: 6px, the current one ink, each with a 24px press area. No pause button: hovering, focusing or
-touching holds the slides, and choosing one stops them for good. Reduced motion never auto-plays.
-
-## Overlays
-
-| Component | Anatomy |
+| Part | Looks like |
 |---|---|
-| Bottom sheet | Phones: 24px top corners, grabber, scrolls inside, safe-area padding. From 600px: a centred 480px dialog |
-| Filter sheet | Fields, then one fixed footer with Reset and Apply filters. Close or swipe back to cancel. A drawer on wide screens |
-| Popover (search, menu) | White, 16px corners, `e-3`, grows from its trigger |
-| Desktop basket card | From 900px, bottom end: item count, three newest lines, **View cart**. Folds to a 56px tab and remembers it for the visit |
+| Gallery | Photo on `well`, edge to edge on a phone. Heart, share and zoom circles at the end side; "1 / 4" when there are several |
+| Buying panel | Brand and category, name, rating if there is one, price with "Save n%" and stock, amount and "Add to cart", payment line |
+| Information rows | One `well` card: delivery, branch stock, returns. Vector, title, one line, chevron |
+| Fixed bar | Phones: amount and "Add to cart" with the total at its end, once the inline button has left the screen |
+| About | First lines, then "Read more". Directions, ingredients and warnings are folds |
+| Specifications | Two columns on alternating `well` rows |
+| Reviews | Average, count and "My orders" in one `well` card, then the reviews |
 
-## Movement
+## Cart and checkout: `cart.css`, `checkout.css`
 
-Durations and curves are in [tokens.md](tokens.md). Shared helpers: `apps/web/src/lib/ui/celebration.ts`.
-
-| Moment | What happens |
+| Part | Looks like |
 |---|---|
-| Any press | Scale .97 (.95 for small icon buttons), 160ms |
-| Add to cart | "+" turns into the count (scale .9 and fade, 220ms); the count slides; the basket bar nudges with an 8ms haptic |
-| Order progress | The bar fills in 400ms; at the goal the icon becomes a tick |
-| Save product | The heart fills and grows a little (1.16), 280ms |
-| Sheets | Rise in 300ms, leave in 200ms |
-| Checkout steps | The next step rises 10px, 280ms |
-| Coupon accepted | Applied ticket appears, small confetti, two notes, haptic. Only for a newly accepted code |
-| Order placed | Green screen, tick draws, one confetti burst, three notes; the receipt follows at about 1.7s. Once per order |
+| Cart line | 72px photo, name, bin; price, old price, "Save" tag; compact amount control at the end |
+| Amount control | `well`, 8px corners, coral signs, ink number; 36px in the cart with a 44px touch area, 48px on the product page |
+| Order progress | One sentence and a 6px bar. Coral below the minimum order, green towards free delivery; one at a time |
+| Savings band | Mint to gold with the seal. The only gradient in the shop |
+| Bill | `well` slip with a scalloped edge, dashed line above the total |
+| Offer ticket | `offer-soft` with punched sides |
+| Payment choice | Drawn cash or card, name, one line, tick. Chosen: coral outline and tint |
+| Steps | Three numbered discs; done is green with a tick |
+| Pay bar | One 56px coral button: total at the start, action at the end |
 
-Only the last two celebrate. Reduced motion: no confetti and no movement; every state still shows.
+## Help: `PharmacyHelp`, `AssistCard`
 
-## Every component ships
+One `well` card: a question, a sentence, and white WhatsApp and Call buttons that do exactly that. A screen has one of them, never both.
 
-Default, hover (real pointers only), pressed, keyboard focus (2px ring), chosen, disabled, busy, error, and long content. Arabic and long names
-wrap; nothing is cut off on product, cart or checkout pages. Former prices are `<del>`. Add, quantity and saved-list errors are toasts; form errors
-and a cart that failed to load stay inline.
+## Empty screens
+
+A white card or page with space above, one drawing, a short bold title, one sentence, one coral button, and at most one text link.
+
+## Menu, sheets and dialogs: `header.css`, `overlays.css`
+
+- The phone menu opens with four vectors (offers, saved, orders, contact), then category rows, then collections as chips.
+- A sheet rises from the bottom on a phone with 24px top corners and a handle; from 600px it is a centred dialog.
+- Fixed bars and the WhatsApp button hide while a menu or sheet is open.
+- Carousel dots are 6px with a 24px touch area. There is no pause button: pointing, touching or focusing holds the slides.
+- Desktop shelf arrows are white circles halfway down the photo, clear of the heart and the "+".
+
+## States every part needs
+
+Default, hover (real pointer), pressed, keyboard focus, chosen, disabled, busy, error, very long text, Arabic. Old prices are `<del>`. Errors from adding or
+saving are toasts; form errors stay beside the field.

@@ -35,7 +35,7 @@ export function ShareProduct({ name, url, locale = 'en' }: { name: string; url: 
 
   return <span ref={setContainer}>
     <button ref={trigger} type="button" aria-label={ar ? `مشاركة ${name}` : `Share ${name}`} aria-haspopup="dialog" onClick={() => void share()}
-      className="grid size-11 place-items-center rounded-xl border-0 bg-white p-0 text-ink hover:bg-action-soft">
+      className="grid size-11 place-items-center rounded-full border-0 bg-card p-0 text-ink hover:bg-action-soft">
       <ShareIcon aria-hidden="true" className="size-5" />
     </button>
     <Dialog.Root open={open} onOpenChange={value => { setOpen(value); if (!value) setStatus(''); }}>

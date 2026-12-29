@@ -28,6 +28,7 @@ size or shadow that is not here does not belong in the storefront.
 | `warn`, `warn-soft` | `#7A4A00`, `#FFF4D6` | A notice that needs attention |
 | `error`, `error-soft` | `#B3261E`, `#FDECEA` | Something is wrong |
 | `tint-coral`, `-green`, `-blue`, `-yellow`, `-purple` | pale fills | Home tiles, and section backgrounds staff choose |
+| `fill-teal`, `-coral`, `-yellow`, `-green`, `-blue`, `-purple` | mid tones | The one filled area of a `ServiceIcon`; never text or a background |
 
 ## Type
 

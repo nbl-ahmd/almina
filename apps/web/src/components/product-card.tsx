@@ -3,7 +3,7 @@ import { getLocale } from '../lib/server/i18n';
 import { shopText as u } from '../lib/i18n-storefront';
 import { cn } from 'cn';
 import Link from './app-link';
-import { ArrowRightIcon, PhotoIcon } from './storefront-icons';
+import { ArrowRightIcon, OfferSealIcon, PhotoIcon } from './storefront-icons';
 import { getImageProps, type ImageLoaderProps } from 'next/image';
 import { storefrontImage } from '../lib/catalog/image-delivery';
 import { AddToCart } from './cart-controls';
@@ -79,7 +79,7 @@ export async function ProductCard({ product, headingLevel = 3, className, eager 
         {/* Availability badge only when it changes the decision; available stock is the default state. */}
         {product.stock <= 0 ? <span className="rounded-tag bg-card px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-muted">{u(locale, 'Currently unavailable')}</span> : null}
         {/* Talabat-style deal sticker: the real saving in dirhams (sale price vs former price). */}
-        {saving > 0 && <span className="save-sticker" data-discount={discount > 0 ? discount : undefined}>{locale === 'ar' ? 'وفّر ' : 'Save '}<CurrencyAmount value={saving} locale={locale} /></span>}
+        {saving > 0 && <span className="save-sticker" data-discount={discount > 0 ? discount : undefined}><OfferSealIcon weight="fill" aria-hidden="true" /><span>{locale === 'ar' ? 'وفّر ' : 'Save '}<CurrencyAmount value={saving} locale={locale} /></span></span>}
       </div>
       <div className="absolute end-0 top-0">
         <SaveProduct id={product._id} name={product.name} locale={locale} iconOnly />

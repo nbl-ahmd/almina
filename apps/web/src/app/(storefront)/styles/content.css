@@ -66,7 +66,7 @@
     .policy-contents { position: sticky; inset-block-start: 24px; max-block-size: calc(100dvh - 48px); overflow-y: auto; padding-block: 8px; }
   }
   @media (min-width: 900px) {
-    @supports selector(: : details-content) {
+    @supports selector(::details-content) {
       .policy-contents::details-content { content-visibility: visible; block-size: auto; }
       .policy-contents summary { pointer-events: none; }
       .policy-contents summary::after { display: none; }
@@ -203,12 +203,7 @@
     .brand-index .brand-tile-name { font-size: var(--am-text-14); line-height: 1.35; }
   }
 
-  .brand-letter h3 {
-    margin: 20px 0 8px;
-    color: var(--am-muted);
-    font-size: var(--am-text-16);
-    font-weight: 800;
-    text-align: -webkit-match-parent;
-    text-align: match-parent;
-  }
+  /* Each letter sits beside its brands, like a contact list, so short letters stay short. */
+  .brand-letter { display: grid; grid-template-columns: 32px minmax(0, 1fr); margin-block-start: 16px; scroll-margin-block-start: 88px; }
+  .brand-letter h3 { margin: 0; padding-block-start: 20px; color: var(--am-muted); font-size: var(--am-text-16); font-weight: 800; text-align: -webkit-match-parent; text-align: match-parent; }
 }

@@ -50,7 +50,7 @@ export function SaveProduct({ id, name, locale = 'en', iconOnly = false }: {
       aria-label={label}
       onClick={() => void toggle()}
       className={iconOnly
-        ? 'save-heart grid size-11 place-items-center rounded-xl border-0 bg-white p-0 text-ink hover:bg-action-soft'
+        ? 'save-heart grid size-11 place-items-center rounded-full border-0 bg-card p-0 text-ink hover:bg-action-soft'
         : 'save-heart flex min-h-11 items-center justify-center gap-2 rounded-xl border-0 bg-well px-3 py-2 text-sm font-medium'}
     >
       <HeartIcon aria-hidden="true" weight={saved ? 'fill' : 'regular'} className={iconOnly ? 'size-5' : 'size-4'} />

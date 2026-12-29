@@ -17,7 +17,6 @@
     :is(.home-page, main) .qc-section[data-bg]:not([data-bg="none"]) { margin-inline: 0; padding: 24px; border-radius: var(--am-round-sheet); }
   }
   @media (max-width: 599px) {
-    .home-page .home-hero { margin-inline: calc(var(--am-gutter) * -1); contain: paint; }
     .home-page .home-categories {
       display: grid;
       grid-auto-flow: column;
@@ -36,7 +35,7 @@
     .home-page .home-categories .category-label { font-size: var(--am-text-12); line-height: 1.25; }
     .home-page .section-title, .home-page .section-heading h2 { font-size: var(--am-text-18); }
     .home-page .section-link { min-block-size: 40px; }
-    .home-page .qc-rail { grid-auto-columns: minmax(136px, 38%); }
+    .home-page .qc-rail { grid-auto-columns: minmax(148px, 41%); }
     .home-page .qc-brand-rail { grid-auto-columns: 76px; gap: 12px; }
     .home-page .qc-brand-mark { inline-size: 76px; block-size: 76px; padding: 12px; }
     .home-page .qc-strip { border-radius: var(--am-round-small); }
@@ -209,9 +208,6 @@
   }
 
   .home-hero :is(img, a) { border-radius: var(--am-round-card); }
-  @media (max-width: 599px) {
-    .home-hero .qc-hero, .home-hero .fallback-campaign, .home-hero :is(img, a:not(.campaign-link)) { border-radius: 0; }
-  }
 
   .campaign-frame { flex: 0 0 100%; min-inline-size: 0; scroll-snap-align: start; display: flex; }
   .campaign-frame > * { flex: 1; min-block-size: 100%; }
@@ -442,7 +438,7 @@
   @media (min-width: 900px) {
     .qc-shelf-arrow {
       position: absolute;
-      inset-block-start: 40%;
+      inset-block-start: 72px; /* clear of the heart above and the add button below */
       z-index: 3;
       display: grid;
       place-items: center;
@@ -450,7 +446,7 @@
       block-size: 44px;
       padding: 0;
       border: 0;
-      border-radius: var(--am-round);
+      border-radius: 999px;
       color: var(--am-ink);
       background: var(--am-card);
       box-shadow: var(--am-lift-2);

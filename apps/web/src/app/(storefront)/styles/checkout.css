@@ -570,8 +570,6 @@
     .checkout-completion { max-inline-size: 560px !important; }
   }
   @media (max-width: 899px) {
-    :scope:has(.checkout-completion) main { padding-block-start: 0 !important; }
-    .checkout-completion { padding-block-start: 16px; }
   }
 
   .confirm-mark { display: block; inline-size: 72px; block-size: 72px; margin: 0 !important; background: none !important; }

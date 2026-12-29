@@ -46,6 +46,10 @@ export {
   Leaf as SparklesIcon,
   SquaresFour as Squares2X2Icon,
   Tag as TagIcon,
+  SealPercent as OfferSealIcon,
+  Ticket as TicketIcon,
+ 
+  Gift as GiftIcon,
   Truck as TruckIcon,
   ShareNetwork as ShareIcon,
   WhatsappLogo as WhatsAppIcon,
