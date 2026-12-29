@@ -11,7 +11,8 @@ import {queryHashInput} from '../apps/api/src/modules/search/query-normalizer';
 import {saveSearchContext,recordSearchEvent,verifiedSearchAttribution,searchAnalytics} from '../apps/api/src/modules/search/analytics';
 import {createCommerceService} from '../apps/api/src/modules/orders/commerce';
 import {SearchService} from '../apps/api/src/modules/search/search-service';
-import {searchConfiguration} from '../apps/api/src/modules/search/runtime';
+import {searchConfiguration,invalidateSearchConfiguration} from '../apps/api/src/modules/search/runtime';
+import {warmStorefront} from '../apps/api/src/modules/operations/warm-up';
 import {seedSynonyms} from '../apps/api/src/modules/search/synonyms';
 import {createApp} from '../apps/api/src/app';
 import {createLogger} from '@almina/config/logger';
@@ -173,4 +174,19 @@ test('offline embeddings are leased, bounded, retained safely and refreshed with
    assert.equal((await processSearchEmbeddings(db,env,{embed:async()=>{throw Error('Must not run');}})).leased,false);
   });
  } finally {await db.dropDatabase();await client.close();}
+});
+
+test('a slow or failed read of the search set-up keeps searches working, and a saved change is used at once',{skip:!uri},async()=>{
+ const client=await new MongoClient(uri!).connect(),real=client.db('search_kept_'+randomUUID().replaceAll('-',''));let failing=false;
+ const db=new Proxy(real,{get(target,key){if(key==='collection')return (name:string)=>{if(!failing)return target.collection(name);const slow=async()=>{throw Error('database slow');},cursor:Record<string,unknown>={toArray:slow};for(const step of ['limit','sort','skip'])cursor[step]=()=>cursor;return {find:()=>cursor,aggregate:()=>cursor};};const member=Reflect.get(target,key);return typeof member==='function'?member.bind(target):member;}}) as Db;
+ try{
+  await real.collection('categories').insertOne({_id:categoryId,name:'Personal Care'});await real.collection('products').insertMany(searchProducts);
+  assert.deepEqual({...await warmStorefront(db),durationMs:0},{ready:4,of:4,durationMs:0});
+  const first=await searchConfiguration(db);assert.ok(first.brands.length&&first.navigation!.length);
+  failing=true;const held=await searchConfiguration(db);assert.deepEqual(held.brands,first.brands);assert.deepEqual(held.navigation,[],'shortcuts that cannot be checked are left out');
+  invalidateSearchConfiguration(db);await assert.rejects(searchConfiguration(db));
+  assert.equal((await warmStorefront(db)).ready,2,'a warm-up that partly fails still finishes: the brand list and the spelling words already have a copy');
+  failing=false;await real.collection('products').insertOne({...searchProducts[0]!,_id:new ObjectId(),product_id:'NEWBRAND1',brand:'Newbrand'});
+  invalidateSearchConfiguration(db);assert.ok((await searchConfiguration(db)).brands.includes('Newbrand'));
+ }finally{await real.dropDatabase();await client.close();}
 });

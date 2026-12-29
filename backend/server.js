@@ -60,6 +60,11 @@ database.connect().then(async () => {
   stripeWorker = domain.stripeReconciler(app.locals.stripePayments, () => console.error('Stripe test reconciliation failed'), { local: localWrites });
   searchWorker = domain.searchEmbeddingWorker(() => database.getDb(), process.env, { local: localWrites });
   merchantWorker = domain.merchantSyncWorker(() => database.getDb(), process.env, { local: localWrites });
+  // The first shoppers after a release used to wait for connections to open, and some got an error or an empty search.
+  await domain.warmStorefront(database.getDb())
+    .then(report => console.info(JSON.stringify({ time: new Date().toISOString(), level: 'info', service: 'api', event: 'storefront_warmed', ...report })))
+    .catch(() => undefined);
+  if (app.locals.draining) return;
   server.listen(runtime.port, development ? '127.0.0.1' : undefined, () => console.log('Express API listening'));
 }).catch(async () => {
   if (!app.locals.draining) { console.error('API initialization failed'); process.exitCode = 1; }

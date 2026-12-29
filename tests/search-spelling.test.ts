@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import type { Db } from 'mongodb';
 import { searchQuerySchema, searchResponseSchema, searchSuggestionsSchema } from '@almina/contracts/search';
 import { buildVocabulary, catalogueVocabulary, emptyVocabulary } from '../apps/api/src/modules/search/vocabulary';
-import { correctSpelling, medicineNames } from '../apps/api/src/modules/search/spelling';
+import { correctSpelling, medicineNames, medicinesNamed } from '../apps/api/src/modules/search/spelling';
 import { translateArabic } from '../apps/api/src/modules/search/arabic';
 import { queryIntent, relaxationQueries } from '../apps/api/src/modules/search/query-intent';
 import { normalizeSearch, wordsInsideCode } from '../apps/api/src/modules/search/query-normalizer';
@@ -113,6 +113,26 @@ test('known words, numbers, codes and unstocked goods are left as typed', () => 
   assert.deepEqual(correctSpelling('anything', emptyVocabulary), { text: 'anything', changed: false, unknown: [] });
   assert.equal(wordsInsideCode('omega3'), 'omega 3');
   assert.equal(wordsInsideCode('PD1945'), undefined); assert.equal(wordsInsideCode('6291101234500'), undefined);
+});
+
+test('a medicine the shop does not list is never answered by typo matching', async () => {
+  for (const q of ['betaserc', 'Ultram', 'betaserc 24mg tablets', 'cerave betaserc']) {
+    const { asked, search } = shop({}); await search(q);
+    assert.ok(asked.length && asked.every(request => request.exactWords === true), q);
+  }
+  for (const q of ['whey protien', 'laroche sunscreen', 'cerave cream', 'betasept']) {
+    const { asked, search } = shop({}); await search(q);
+    assert.ok(asked.length && asked.every(request => !request.exactWords), q);
+  }
+  const listed = [...medicineNames].filter(name => vocabulary.words.has(name)); assert.ok(listed.length > 20);
+  for (const name of listed) { const { asked, search } = shop({ [name]: [candidate(0)] }); assert.equal((await search(name)).products.length, 1); assert.equal(asked[0]!.exactWords, false, name); }
+});
+
+test('suggestions for an unlisted medicine, whole or half typed, skip typo matching', async () => {
+  const exact = async (q: string) => { const seen: (boolean | undefined)[] = []; const { service } = shop({}, { suggest: async (_input, _rules, exactWords) => { seen.push(exactWords); return emptySuggestions(); } });
+    await service.suggest(searchQuerySchema.parse({ q })); return seen[0]; };
+  assert.deepEqual(await Promise.all(['betaserc', 'alphag', 'alphagan p', 'cera', 'laroche', 'whey protien'].map(exact)), [true, true, true, true, false, false]);
+  assert.deepEqual(medicinesNamed('alphag'), []); assert.deepEqual(medicinesNamed('alphag', true), ['alphagan']);
 });
 
 test('two equally likely words are left alone', () => {

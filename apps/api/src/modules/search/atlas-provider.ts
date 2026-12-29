@@ -58,7 +58,7 @@ export class AtlasSearchProvider implements SearchProvider{
  // Each step adds to the last while the answer is still thin (under three products), so a step that finds one or two products
  // never hides what the spelling-variant or fuzzy step would have found. Earlier steps keep the better ranking tier.
  const found=new Map<string,{row:Document;tier:number}>();
- for(const channel of (mode?[mode]:['strict','synonym','fuzzy'] as const)){
+ for(const channel of (mode?[mode]:request.exactWords?['strict','synonym'] as const:['strict','synonym','fuzzy'] as const)){
  const channelRows=await this.db.collection('products').aggregate<Document>([lexicalStage(this.env,request,channel),{$match:currentFilter(request.input,request.intent)},...visibleCategoryStages,{$limit:limits.candidates},{$project:{_id:1,score:{$meta:'searchScore'},highlights:{$meta:'searchHighlights'}}}],{maxTimeMS:this.time(request.deadline),allowDiskUse:false}).toArray();
  const channelTier=channel==='strict'?4:channel==='synonym'?5:6;
  for(const row of channelRows){const id=String(row._id);if(!found.has(id))found.set(id,{row,tier:channelTier});}
@@ -90,15 +90,15 @@ export class AtlasSearchProvider implements SearchProvider{
  if(request.intent.form&&normalizeSearch(String(p.productForm??''))!==request.intent.form)return [];
  return [{product:p,tier:7,semanticRank:index+1,vectorScore:row.score as number,matchedFields:['reviewed-semantic']}];});
  }
- async autocompleteProducts(input:SearchInput,rules:SearchRule[]=[]):Promise<Document[]>{
+ async autocompleteProducts(input:SearchInput,rules:SearchRule[]=[],exactWords=false):Promise<Document[]>{
  const text=normalizeSearch(input.q);if(text.length<2)return [];
- const rows=await this.db.collection('products').aggregate<Document>([{$search:{index:this.env.ATLAS_SEARCH_PRODUCT_INDEX,compound:{filter:atlasFilters(input,{concerns:[]}),should:['name','searchDocument.normalizedName','brand','familyBrand','searchDocument.aliases'].map(path=>({autocomplete:{path,query:text,tokenOrder:'sequential',...(text.length>=tuning.autocompleteFuzzyMinimumLength?{fuzzy:{maxEdits:1,prefixLength:tuning.fuzzyPrefixLength,maxExpansions:tuning.autocompleteMaxExpansions}}:{})}})),minimumShouldMatch:1}}},{$match:currentFilter(input,{concerns:[]})},...visibleCategoryStages,{$limit:24},{$project:{_id:1}}],{maxTimeMS:1000,allowDiskUse:false}).toArray();
+ const rows=await this.db.collection('products').aggregate<Document>([{$search:{index:this.env.ATLAS_SEARCH_PRODUCT_INDEX,compound:{filter:atlasFilters(input,{concerns:[]}),should:['name','searchDocument.normalizedName','brand','familyBrand','searchDocument.aliases'].map(path=>({autocomplete:{path,query:text,tokenOrder:'sequential',...(!exactWords&&text.length>=tuning.autocompleteFuzzyMinimumLength?{fuzzy:{maxEdits:1,prefixLength:tuning.fuzzyPrefixLength,maxExpansions:tuning.autocompleteMaxExpansions}}:{})}})),minimumShouldMatch:1}}},{$match:currentFilter(input,{concerns:[]})},...visibleCategoryStages,{$limit:24},{$project:{_id:1}}],{maxTimeMS:1000,allowDiskUse:false}).toArray();
  const products=await this.hydrate(rows.map(row=>String(row._id)),input,{concerns:[]}),byId=new Map(products.map(row=>[String(row._id),row]));
  const ordered=rows.flatMap(row=>{const p=byId.get(String(row._id));return p?[p]:[];});
  const hidden=new Set(rules.filter(r=>r.type==='hide').map(r=>r.productId));
  return ordered.filter(p=>!hidden.has(String(p._id))&&publicSearchProduct(p)!==null).slice(0,8);
  }
- async suggest(input:SearchInput,rules:SearchRule[]=[]){return groupedSuggestions(await this.autocompleteProducts(input,rules),normalizeSearch(input.q));}
+ async suggest(input:SearchInput,rules:SearchRule[]=[],exactWords=false){return groupedSuggestions(await this.autocompleteProducts(input,rules,exactWords),normalizeSearch(input.q));}
  async alternatives(source:Document,input:SearchInput){
  if(!semanticAllowed(source))return [];
  const category=source.category?._id;if(!category)return [];

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { MongoClient } from 'mongodb';
-import { adminHomeLayout, catalogueBrandNames, publicBrandNames, publishedHomeLayout, saveHomeLayout } from '../apps/api/src/modules/growth/home-layout';
+import { adminHomeLayout, catalogueBrandNames, publicBrandNames, publicBrands, publishedHomeLayout, saveHomeLayout } from '../apps/api/src/modules/growth/home-layout';
 
 const uri = process.env.COMMERCE_TEST_URI;
 test('homepage layouts save with revisions, publish per locale and fall back to the built-in homepage', { skip: !uri }, async () => {
@@ -59,6 +59,14 @@ test('homepage layouts save with revisions, publish per locale and fall back to 
     await db.collection('products').insertMany([{ brand: 'Shown', category: open }, { familyBrand: 'Family', category: open }, { brand: 'Draft', category: open, published: false },
       { brand: 'Trade', category: open, audience: 'wholesale' }, { brand: 'HiddenCategory', category: shut }, { brand: 'Archived', category: open, archivedAt: new Date() }]);
     assert.deepEqual(await publicBrandNames(db), ['Family', 'Shown']);
+    // A brand whose last product is hidden goes at once; only a failed read falls back to the last list.
+    let failing = false;
+    const flaky = new Proxy(db, { get: (target, key) => { if (key === 'collection' && failing) throw new Error('database slow'); const member = Reflect.get(target, key); return typeof member === 'function' ? member.bind(target) : member; } });
+    assert.deepEqual(await publicBrands(flaky), ['Family', 'Shown']);
+    await db.collection('products').updateOne({ familyBrand: 'Family' }, { $set: { disabled: true } });
+    assert.deepEqual(await publicBrands(flaky), ['Shown']);
+    failing = true;
+    assert.deepEqual(await publicBrands(flaky), ['Shown']);
   } finally {
     await db.dropDatabase(); await client.close();
   }

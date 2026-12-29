@@ -12,7 +12,7 @@ import { branchOrderFilter } from '../modules/orders/routing.js';
 import { orderFilter } from '../modules/orders/repository.js';
 import { placedOnly } from '../modules/orders/visibility.js';
 import { categoryArtwork } from '../modules/catalog/compatibility-reads.js';
-import { adminHomeLayout, catalogueBrandNames, publicBrandNames, publishedHomeLayout, saveHomeLayout } from '../modules/growth/home-layout.js';
+import { adminHomeLayout, catalogueBrandNames, publicBrands, publishedHomeLayout, saveHomeLayout } from '../modules/growth/home-layout.js';
 import { homeLayoutAdminSchema, homeLayoutSchema } from '@almina/contracts';
 import { appliedCouponSchema, couponCategoryTreeSchema, couponListQuerySchema, couponListSchema, couponRecordSchema, couponDeletedSchema, publicCouponListSchema } from '@almina/contracts';
 import { couponCategoryTree, listCoupons, listPublicCoupons, saveCoupon, deleteCoupon } from '../modules/coupons/service.js';
@@ -440,7 +440,7 @@ export function apiRoutes(getDb: GetDb, webOrigin: string | readonly string[], d
   router.get('/admin/growth/home-layout',async(req,res)=>{noBody(req);await identity(req,true);const query=validate(layoutQuery,req.query);send(res,homeLayoutAdminSchema,await adminHomeLayout(await getDb(),query.locale));});
   router.post('/admin/growth/home-layout',async(req,res)=>{const user=await identity(req,true);verifyBrowserMutation(req,origins);validate(emptyQuerySchema,req.query);send(res,homeLayoutAdminSchema,await saveHomeLayout(await getDb(),req.body,user.id));});
   router.all('/admin/growth/home-layout',(_req,res,next)=>{res.set('Allow','GET, HEAD, POST');next(new HttpError(405,'METHOD_NOT_ALLOWED'));});
-  read('/growth/brands',async(req,res)=>{validate(emptyQuerySchema,req.query);res.set('Cache-Control','public, max-age=60, stale-while-revalidate=120');send(res,growthZ.array(growthZ.string()).max(2000),await publicBrandNames(await getDb()));});
+  read('/growth/brands',async(req,res)=>{validate(emptyQuerySchema,req.query);res.set('Cache-Control','public, max-age=60, stale-while-revalidate=120');send(res,growthZ.array(growthZ.string()).max(2000),await publicBrands(await getDb()));});
   read('/admin/growth/brands',async(req,res)=>{await identity(req,true);validate(emptyQuerySchema,req.query);send(res,growthZ.array(growthZ.string()).max(2000),await catalogueBrandNames(await getDb()));});
   installMarketingRoutes(router,getDb,origins,identity);
   installDeviceRoutes(router,getDb,origins,identity);

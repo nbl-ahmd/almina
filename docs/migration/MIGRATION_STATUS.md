@@ -1,3 +1,8 @@
+## 2026-12-29 — Storefront errors after releases and slow queries (not deployed)
+
+Product, brand and sitemap reads no longer look up a category for every product; search keeps its last good set-up when a refresh is slow;
+the API warms up before accepting visitors; shoppers using the map in the same second take turns. No data, index, contract or price change.
+See [storefront errors](STOREFRONT_ERRORS_2026-12-29.md).
 
 ## 2026-12-29 — Storefront redesign (not deployed)
 
@@ -1357,7 +1362,12 @@ default branch, branch priorities and a deterministic fallback to administrators
 administrators can reassign with an audit trail. Additive and off until a mode is saved; outside-zone orders are a separate owner opt-in.
 See [branch order routing](BRANCH_ORDER_ROUTING_2026-12-06.md) for the design, rollout, rollback and the optional backfill.
 
-## 2026-12-29 — Search understands misspellings, joined names and Arabic (not deployed)
+## 2026-12-29 — Unlisted medicines no longer match lookalike products (not deployed)
+
+A search naming a known medicine the shop does not list skips Atlas typo matching, in results and suggestions, so `betaserc` no
+longer shows Betasept. No data, index or contract change. See [search spelling](SEARCH_SPELLING_2026-12-29.md).
+
+## 2026-12-29 — Search understands misspellings, joined names and Arabic (live)
 
 When the typed words find nothing solid, search corrects them against the shop's own current product, brand and category words,
 translates Arabic shopping words, and says what it searched instead. Known medicine names the shop does not list are

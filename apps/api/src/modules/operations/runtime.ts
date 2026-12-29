@@ -28,9 +28,10 @@ export function retainedRuntimeConfiguration(raw: Readonly<Record<string, string
   })) return invalid();
   if (trustProxy.length > 10 || new Set(trustProxy).size !== trustProxy.length || trustProxy.some(ip => !isIP(ip))) return invalid();
   return { development, origins, trustProxy: resolveProxyTrust(trustProxy, raw.RENDER === 'true', development), port: value.PORT, mongoUri: value.MONGODB_URI, commerceTelemetryEnabled: value.COMMERCE_TELEMETRY_ENABLED,
-    // Opening a connection can take seconds, and the wait for one includes it: keep a few open, and allow time for more.
+    // Opening a connection can take seconds, and the wait for one includes it: keep enough open for one page's reads,
+    // and allow time for more. The driver opens two at a time, so a burst cannot wait for new ones.
     // zlib (built into the driver) compresses what is sent to and read from Atlas; outbound bytes are billed by the host.
-    mongoOptions: { compressors: ['zlib' as const], monitorCommands: true, serverMonitoringMode: 'poll' as const, heartbeatFrequencyMS: 120000, serverSelectionTimeoutMS: 5000, connectTimeoutMS: 5000, maxPoolSize: 20, minPoolSize: 5, maxIdleTimeMS: 600000, waitQueueTimeoutMS: 6000, socketTimeoutMS: 15000 } };
+    mongoOptions: { compressors: ['zlib' as const], monitorCommands: true, serverMonitoringMode: 'poll' as const, heartbeatFrequencyMS: 120000, serverSelectionTimeoutMS: 5000, connectTimeoutMS: 5000, maxPoolSize: 20, minPoolSize: 10, maxIdleTimeMS: 600000, waitQueueTimeoutMS: 6000, socketTimeoutMS: 15000 } };
 }
 export function loadRetainedEnvironment(path: string, load: (path: string) => void = process.loadEnvFile): boolean {
   try { load(path); return true; }

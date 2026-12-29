@@ -80,7 +80,8 @@ test('database work is traced to the route that asked for it, through the real a
     for (const response of responses) assert.ok(response.ok, `${response.url} ${response.status}`);
     await db.collection('products').countDocuments();
     const routes = Object.fromEntries(meter.drain().routes.map((row: { route: string; count: number }) => [row.route, row.count]));
-    assert.equal(routes['GET /api/products'], 4, JSON.stringify(routes));
+    // Two reads a list: the visible categories, then the products in them.
+    assert.equal(routes['GET /api/products'], 8, JSON.stringify(routes));
     assert.equal(routes['GET /api/products/:id'], 3, JSON.stringify(routes));
     assert.equal(routes['POST /api/store/cart/add'], 1, 'work after the request body is read still belongs to the request');
     assert.equal(routes.worker, 1, 'work outside a request is background work');
