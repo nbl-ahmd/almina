@@ -7,6 +7,7 @@ import { familyFieldNames, familyProfile, sameFamilyIdentity, productBusinessIdS
 import { HttpError } from '../../errors.js';
 import { mainCategorySections } from './taxonomy.js';
 import { listedIn } from './placements.js';
+import { visibleCategoryIds } from './visible-categories.js';
 
 const mongo = z.string().regex(/^[a-f0-9]{24}$/i);
 const page = z.string().regex(/^\d{1,5}$/).transform(Number);
@@ -95,7 +96,11 @@ export async function retainedProductList(db: Db, query: Query, staff = false, c
     return execution.candidates.filter(candidate=>query.filter.disabled===undefined||candidate.product.disabled===query.filter.disabled).slice(query.offset,query.offset+query.limit).flatMap(candidate=>{const product=publicSearchProduct(candidate.product);return product?[product]:[];});
   }
   const sections=query.filter.mainCategory?await mainCategorySections(db,query.filter.mainCategory,staff):undefined;
-  return db.collection('products').aggregate([{ $match: match(query, staff, sections) }, ...categoryJoin(staff, query.disabledCategory),
+  // Shoppers: keep the products of visible categories first and attach the category to the one page that is shown. Looking it up for every
+  // product in the shop before sorting is what ran past the time limit.
+  const visible=staff?undefined:await visibleCategoryIds(db,query.disabledCategory==='true'?{disabled:true}:{});
+  const join=categoryJoin(staff,query.disabledCategory);
+  return db.collection('products').aggregate([{ $match: visible?{$and:[match(query, staff, sections),{category:{$in:visible}}]}:match(query, staff, sections) }, ...(visible?[]:join),
     ...(!query.groupFamilies && (query.sort === 'price-asc' || query.sort === 'price-desc') ? [{$set:{_familySortPrice:{$cond:[{$and:[{$eq:['$sale',true]},{$isNumber:'$salePrice'},{$gte:['$salePrice',0]},{$lte:['$salePrice','$price']}]},'$salePrice','$price']}}}] : []),
     ...(query.groupFamilies&&!staff?familyListingStages():[]),
     ...(!staff && query.sort === 'relevance' ? listingRankStages(query.q) : []),
@@ -103,7 +108,7 @@ export async function retainedProductList(db: Db, query: Query, staff = false, c
       : query.sort === 'price-desc' ? { _familySortPrice: -1, price: -1, _id: 1 }
       : query.sort === 'name' ? { name: 1, _id: 1 }
       : !staff ? listingRankSort : query.filter.sale ? { createdAt: -1, _id: 1 } : { stock: -1, _id: 1 } },
-    { $skip: query.offset }, { $limit: query.limit }, { $project: card && !staff ? cardProjection : compatibilityProductProjection }], options).toArray();
+    { $skip: query.offset }, { $limit: query.limit }, ...(visible?join:[]), { $project: card && !staff ? cardProjection : compatibilityProductProjection }], options).toArray();
 }
 export async function retainedProductDetail(db: Db, identifier: { id: string } | { productId: string }, staff = false) {
   const filter = 'id' in identifier ? { _id: new ObjectId(validate(mongo, identifier.id)) }

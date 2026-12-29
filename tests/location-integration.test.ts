@@ -76,6 +76,27 @@ test('provider rate rejection applies shared cooldown before another upstream at
     assert.equal(calls, 2);
   } finally { await db.dropDatabase(); await client.close(); }
 });
+test('shoppers in the same second wait for their turn, and a provider outage is not reported as asking too often', { skip: !uri }, async () => {
+  assert.match(uri!, /^mongodb:\/\/127\.0\.0\.1:\d+\/\?replicaSet=almina_test$/);
+  const client = await new MongoClient(uri!).connect();
+  const db = client.db(`almina_location_test_${randomUUID().replaceAll('-', '')}`);
+  const start = Date.now(); let now = start, down = false; const calls: number[] = [];
+  const options = { endpoint: 'https://geocoder.example.invalid/reverse', enabled: true, dailyLimit: 20, userAgent: 'AlMinaTest/1', now: () => now, wait: async (ms: number) => { now += ms; },
+    fetch: (async () => { calls.push(now); return down ? new Response('', { status: 403 }) : Response.json({ display_name: 'Synthetic street, Dubai, UAE', address: { country_code: 'ae', state: 'Dubai', city: 'Dubai' } }); }) as typeof fetch };
+  const service = createReverseLocationService(async () => db, options), warn = console.warn; console.warn = () => undefined;
+  try {
+    await service.lookup({ latitude: 25.1, longitude: 55.1 });
+    assert.equal((await service.lookup({ latitude: 25.2, longitude: 55.2 })).emirate, 'Dubai', 'the second shopper is answered, not refused');
+    assert.ok(calls[1]! - calls[0]! >= 1100, 'the provider is still asked at most once a second');
+    now += 2000; down = true;
+    await assert.rejects(service.lookup({ latitude: 25.3, longitude: 55.3 }), { code: 'SERVICE_UNAVAILABLE' });
+    now += 2000;
+    await assert.rejects(service.lookup({ latitude: 25.3, longitude: 55.3 }), { code: 'SERVICE_UNAVAILABLE' });
+    assert.equal(calls.length, 3, 'nothing is sent during the pause after a failure');
+    now += 10000; down = false;
+    assert.equal((await service.lookup({ latitude: 25.3, longitude: 55.3 })).emirate, 'Dubai');
+  } finally { console.warn = warn; await db.dropDatabase(); await client.close(); }
+});
 test('optional Geoapify adapter normalizes UAE results, caches safely and rejects outside countries', {skip:!uri},async()=>{
  assert.match(uri!,/^mongodb:\/\/127\.0\.0\.1:\d+\/\?replicaSet=almina_test$/);const client=await new MongoClient(uri!).connect(),db=client.db('almina_geoapify_'+randomUUID().replaceAll('-',''));let calls=0,now=Date.now(),outside=false;
  const service=createReverseLocationService(async()=>db,{provider:'geoapify',apiKey:'synthetic-key',endpoint:'https://geocoder.example.invalid/reverse',enabled:true,dailyLimit:10,userAgent:'Synthetic/1',now:()=>now,fetch:(async(url:string|URL|Request)=>{calls++;const parsed=new URL(String(url));assert.equal(parsed.searchParams.get('format'),'json');assert.equal(parsed.searchParams.get('apiKey'),'synthetic-key');return Response.json({results:[{formatted:'Synthetic verified street',country_code:outside?'om':'ae',state:'Ras al-Khaimah',state_code:'RK',suburb:'Synthetic neighbourhood'}]});}) as typeof fetch});

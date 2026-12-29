@@ -5,6 +5,7 @@ import { HttpError } from '../../errors.js';
 import { decodeCursor, encodeCursor, cursorScope } from '../../http/cursor.js';
 import { productProjection, categoryProjection, bannerProjection, productDto, categoryDto, bannerDto } from './dto.js';
 
+import { visibleCategoryIds } from './visible-categories.js';
 import { queryOptions, type GetDb } from '../../database.js';
 import { measureCatalogQuery, type CatalogQueryObserver } from './timing.js';
 export function productFilter(query: AdminProductQuery, admin: boolean): Filter<Document> {
@@ -44,13 +45,9 @@ export function createCatalogRepository(getDb: GetDb, observe?: CatalogQueryObse
           price: { $type: 'number', $gte: 0, $lte: Number.MAX_VALUE },
           stock: { $type: 'number', $gte: 0, $lte: Number.MAX_SAFE_INTEGER } } : {}),
       };
-      const docs = await measureCatalogQuery('sitemap', () => db.collection(query.kind).aggregate([
-        { $match: filter }, { $sort: { _id: -1 } },
-        ...(product ? [
-          { $lookup: { from: 'categories', localField: 'category', foreignField: '_id',
-            pipeline: [{ $match: { archivedAt: { $exists: false }, disabled: { $ne: true }, name: { $type: 'string', $ne: '' } } }, { $project: { _id: 1 } }], as: 'visibleCategory' } },
-          { $match: { 'visibleCategory.0': { $exists: true } } },
-        ] : [
+      const docs = await measureCatalogQuery('sitemap', async () => db.collection(query.kind).aggregate([
+        { $match: product ? { $and: [filter, { category: { $in: await visibleCategoryIds(db, { name: { $type: 'string', $ne: '' } }) } }] } : filter }, { $sort: { _id: -1 } },
+        ...(product ? [] : [
           // A category page with no shoppable products is a soft 404, so it is not submitted.
           { $lookup: { from: 'products', localField: '_id', foreignField: 'category',
             pipeline: [{ $match: { archivedAt: { $exists: false }, ...retailAudienceFilter, disabled: { $ne: true }, published: { $ne: false }, active: { $ne: false } } }, { $limit: 1 }, { $project: { _id: 1 } }], as: 'visibleProduct' } },
