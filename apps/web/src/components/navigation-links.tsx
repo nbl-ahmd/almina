@@ -22,7 +22,7 @@ export function NavigationLinks({ locale = 'en' }: { locale?: Locale }) {
     if (href === '/categories') return shopSections.some(section => pathname === section || pathname.startsWith(`${section}/`));
     return pathname === href || pathname.startsWith(`${href}/`);
   };
-  return <nav className="mobile-nav main-navigation fixed inset-x-0 bottom-0 z-40 flex gap-0.5 border-t px-2 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))] md:hidden" aria-label={t(locale, 'mainNavigationAria')}>{mobile.map(link => {
+  return <nav className="mobile-nav main-navigation fixed inset-x-0 bottom-0 z-40 flex gap-0.5 px-2 pt-1 pb-[calc(4px+env(safe-area-inset-bottom))] md:hidden" aria-label={t(locale, 'mainNavigationAria')}>{mobile.map(link => {
     const active = current(link.href);
     const Glyph = link.icon;
     const cart = link.href === '/cart';

@@ -71,7 +71,7 @@ export default async function CollectionPage({ params }: Props) {
       ) : (
         <div className="rounded-xl p-6">
           <h2 className="text-xl">This collection is being refreshed.</h2>
-          <Link href="/products" className="button rounded-full text-sm">
+          <Link href="/products" className="button text-sm">
             Explore all products
           </Link>
         </div>

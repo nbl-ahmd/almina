@@ -1,13 +1,12 @@
 /* Storefront design tokens (DESIGN.md, docs/design/tokens.md).
-   Values are sampled from the reference screens in docs/design/references/checkout flow (Tata 1mg, Talabat, Zomato, Swiggy,
-   Blinkit) and adjusted only where WCAG AA requires it. Scoped to the storefront surface; admin has its own system. */
+   Flat fills, one control radius, an 8-point grid. Scoped to the storefront surface; admin has its own system. */
 .storefront-shell {
   /* ── Surfaces ─────────────────────────────────────────── */
-  --qc-bg: #f2f3f7;            /* app canvas behind sections (1mg #EFEFEF / Zomato #F5F6FB) */
+  --qc-bg: #f2f3f7;            /* canvas behind the white cards of cart, checkout and account */
   --qc-surface: #ffffff;       /* sections, cards, sheets, bars */
-  --qc-well: #f5f6f8;          /* product image wells, inputs at rest, address pill */
-  --qc-line: #e8e9ed;          /* dividers, tile borders */
-  --qc-line-strong: #d4d5d9;   /* outlined buttons, quiet controls */
+  --qc-well: #f5f6f8;          /* photo tiles, search, quiet buttons */
+  --qc-line: #e8e9ed;          /* placeholder bars and unfilled progress; never a divider (DESIGN.md › Lines) */
+  --qc-line-strong: #d4d5d9;   /* outline of fields, unselected choices and secondary buttons */
   --qc-control: #8b8d97;       /* field and stepper boundaries (3:1 on white) */
   --qc-scrim: rgb(28 28 30 / 50%);
 
@@ -47,17 +46,17 @@
   --qc-danger-tint: #fdecea;
 
   /* ── Radius (by hierarchy) ────────────────────────────── */
-  --qc-r-xs: 6px;              /* stickers, badges */
-  --qc-r-sm: 8px;              /* inner buttons, thumbnails */
-  --qc-r-md: 12px;             /* buttons, fields, wells, tiles */
-  --qc-r-lg: 16px;             /* section cards */
+  --qc-r-xs: 4px;              /* stickers */
+  --qc-r-sm: 8px;              /* chips, steppers, small buttons, thumbnails */
+  --qc-r-md: 12px;             /* buttons, fields, search, pay bar */
+  --qc-r-lg: 16px;             /* cards, photo wells */
   --qc-r-xl: 24px;             /* bottom sheets (top corners) */
-  --qc-r-pill: 999px;          /* chips, steppers, address pill, search */
+  --qc-r-pill: 999px;          /* count badges, switches, progress bars, dots; nothing else */
 
-  /* ── Space (4pt grid) ─────────────────────────────────── */
-  --qc-s-1: 4px; --qc-s-2: 8px; --qc-s-3: 12px; --qc-s-4: 16px; --qc-s-5: 20px; --qc-s-6: 24px; --qc-s-8: 32px; --qc-s-10: 40px; --qc-s-12: 48px;
+  /* ── Space (8-point grid; 4 and 12 only inside a component) ── */
+  --qc-s-1: 4px; --qc-s-2: 8px; --qc-s-3: 12px; --qc-s-4: 16px; --qc-s-6: 24px; --qc-s-8: 32px; --qc-s-10: 40px; --qc-s-12: 48px;
   --qc-gutter: 16px;           /* page gutter on phones (24px ≥600, 32px ≥900) */
-  --qc-band: 8px;              /* grey band between phone sections */
+  --qc-section: 32px;          /* between sections (48px ≥900) */
 
   /* ── Elevation (one scale) ────────────────────────────── */
   --qc-e-1: 0 1px 2px rgb(28 28 30 / 6%);
@@ -73,7 +72,7 @@
   --qc-fs-16: 1rem; --qc-fs-18: 1.125rem; --qc-fs-20: 1.25rem; --qc-fs-24: 1.5rem; --qc-fs-28: 1.75rem; --qc-fs-32: 2rem;
 
   /* ── Motion ───────────────────────────────────────────── */
-  --qc-t-tap: 100ms; --qc-t-fast: 160ms; --qc-t-base: 220ms; --qc-t-sheet: 300ms; --qc-t-exit: 200ms;
+  --qc-t-tap: 160ms; --qc-t-fast: 160ms; --qc-t-base: 220ms; --qc-t-sheet: 300ms; --qc-t-exit: 200ms;
   --qc-ease-out: cubic-bezier(.23, 1, .32, 1);
   --qc-ease-in-out: cubic-bezier(.77, 0, .175, 1);
   --qc-ease-drawer: cubic-bezier(.32, .72, 0, 1);
@@ -105,4 +104,4 @@
   --sf-warning: var(--qc-warning); --sf-warning-tint: var(--qc-warning-tint); --sf-error: var(--qc-danger);
 }
 @media (min-width: 600px) { .storefront-shell { --qc-gutter: 24px; } }
-@media (min-width: 900px) { .storefront-shell { --qc-gutter: 32px; } }
+@media (min-width: 900px) { .storefront-shell { --qc-gutter: 32px; --qc-section: 48px; } }

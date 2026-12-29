@@ -49,7 +49,7 @@ export function ProductGallery({ images, name, cloudName, actions, locale = 'en'
           ref={zoomTrigger}
           type="button"
           aria-label={locale === 'ar' ? 'تكبير الصورة' : 'Zoom image'}
-          className="gallery-zoom absolute end-2 bottom-2 grid size-11 place-items-center rounded-full border-0 bg-white p-0 text-teal hover:bg-accent"
+          className="gallery-zoom absolute end-2 bottom-2 grid size-11 place-items-center rounded-xl border-0 bg-white p-0 text-teal hover:bg-accent"
           onPointerDown={event => event.stopPropagation()}
           onClick={() => setZoom(true)}
         >

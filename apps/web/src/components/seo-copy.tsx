@@ -7,7 +7,7 @@ function Inline({ text }: { text: string }) {
 /** Page copy written by staff, rendered as React elements (never HTML). */
 export function SeoCopy({ blocks, heading, className = '' }: { blocks: SeoBlock[]; heading?: string; className?: string }) {
   if (!blocks.length) return null;
-  return <section className={`category-seo-copy rounded-2xl border bg-white p-5 md:p-7 ${className}`}>
+  return <section className={`category-seo-copy ${className}`}>
     {heading ? <h2 className="mb-3 text-xl">{heading}</h2> : null}
     {blocks.map((block, index) => block.type === 'h' ? <h3 key={index} className="mb-2 mt-4 text-base font-semibold">{block.text}</h3>
       : block.type === 'ul' ? <ul key={index} className="my-3 max-w-prose list-disc ps-5 text-sm leading-7">{block.items.map((item, position) => <li key={position}><Inline text={item} /></li>)}</ul>

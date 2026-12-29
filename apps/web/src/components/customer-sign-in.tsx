@@ -11,8 +11,7 @@ import { signInPath } from '../lib/account/signin-path';
 import Script from 'next/script';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { track } from '../lib/analytics/client';
-import { ArrowLeftIcon, ArrowRightIcon, ArrowPathIcon, CheckCircleIcon, PencilSquareIcon } from './storefront-icons';
-import { Art } from './storefront-art';
+import { ArrowLeftIcon, ArrowRightIcon, ArrowPathIcon, CheckCircleIcon, PencilSquareIcon, MapPinIcon, RiderIcon, StarIcon } from './storefront-icons';
 import CheckoutLink from './checkout-link';
 import { consentCopy } from '../lib/account/consent-copy';
 import { policyPaths } from '../lib/policies';
@@ -122,19 +121,19 @@ export function CustomerSignIn({ nonce, onSignedIn, purpose='retail', checkout=f
   if(profile)return <CustomerContactForm customer={profile} onSaved={async()=>{await onSignedIn();}} />;
   return <div className="customer-sign-in mx-auto w-full max-w-[440px] pb-3 sm:pt-2">
     {checkout ? <CheckoutLink className="signin-back"><ArrowLeftIcon className="size-4 rtl:rotate-180" aria-hidden="true" />{a("Back to checkout")}</CheckoutLink> : <Link href="/products" className="signin-back"><ArrowLeftIcon className="size-4 rtl:rotate-180" aria-hidden="true" />{a("Back to shopping")}</Link>}
-    <section aria-labelledby="sign-in-heading" className="m-0 overflow-hidden rounded-2xl border bg-white ">
+    <section aria-labelledby="sign-in-heading" className="m-0 overflow-hidden rounded-2xl bg-white ">
       <div className="px-5 pt-6 pb-5 sm:px-8 sm:pt-8">
         <div className="mb-6 text-center">
           <h1 id="sign-in-heading" className="mb-2 text-[28px] font-semibold leading-tight tracking-[-0.025em]">{challenge ? a("Check your email") : purpose === 'wholesale' ? a("Business sign-in") : a("Welcome to Al Mina")}</h1>
           <p className="m-0 text-sm leading-6">{challenge ? a("Enter your six-digit sign-in code.") : purpose === 'wholesale' ? a("Use the email address on your pharmacy invitation.") : optionsFailed || (options && !options.emailEnabled && !options.googleClientId) ? a("Continue as a guest") : a("Sign in or create your account.")}</p>
         </div>
         {!challenge && purpose === 'retail' && (options?.emailEnabled || options?.googleClientId) ? <ul className="signin-benefits" aria-label={a("With an account")}>
-          <li><Art name="rider" size={44} className="qc-art-directional" /><span>{a("Follow every order")}</span></li>
-          <li><Art name="star" size={44} /><span>{a("Rate what you bought")}</span></li>
-          <li><Art name="pin" size={44} /><span>{a("Check out faster")}</span></li>
+          <li><RiderIcon className="qc-row-icon qc-row-icon-directional" aria-hidden="true" /><span>{a("Follow every order")}</span></li>
+          <li><StarIcon className="qc-row-icon" aria-hidden="true" /><span>{a("Rate what you bought")}</span></li>
+          <li><MapPinIcon className="qc-row-icon" aria-hidden="true" /><span>{a("Check out faster")}</span></li>
         </ul> : null}
         {challenge ? <div className="mb-6 flex min-w-0 items-center gap-2 rounded-xl py-2 ps-3 pe-1"><span className="min-w-0 flex-1 break-all text-sm font-medium">{email.trim()}</span><Button variant="ghost" size="icon" type="button" className="shrink-0" disabled={busy} onClick={changeEmail} aria-label={a("Change email")}><PencilSquareIcon className="size-4" /></Button></div> : null}
-        {!options && !optionsFailed ? <div role="status" className="grid min-h-40 content-center gap-3 text-sm"><div className="h-12 rounded-full motion-safe:animate-pulse" /><span className="text-center">{a("Loading sign-in options…")}</span></div> : null}
+        {!options && !optionsFailed ? <div role="status" className="grid min-h-40 content-center gap-3 text-sm"><div className="h-12 rounded-xl motion-safe:animate-pulse" /><span className="text-center">{a("Loading sign-in options…")}</span></div> : null}
         {optionsFailed ? <div role="alert" className="mb-4 rounded-xl p-4 text-sm"><p>{a("Sign-in is temporarily unavailable.")}</p><Button variant="outline" type="button" onClick={() => { setOptionsFailed(false); void loadOptions(); }}>{a("Try again")}</Button></div> : null}
         {!challenge && options?.googleClientId ? <>
           <GoogleSignIn clientId={options.googleClientId} nonce={nonce} busy={busy} onUnavailable={() => setGoogleFailed(true)} onCredential={credential => { void perform(async () => { await accountRequest('google', { idToken: credential }); await completeSignIn('google'); }); }} />

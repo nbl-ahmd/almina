@@ -10,7 +10,7 @@ export function CategoryIndex({ tree, locale }: { tree: CategoryTree; locale: Lo
   const groups = tree.mains.map(main => ({ main, sections: offeredSections(main.sections) })).filter(group => group.sections.length);
   if (!groups.length) return null;
   const heading = locale === 'ar' ? 'جميع الأقسام' : 'All categories';
-  return <section className="mt-8 rounded-2xl border bg-white p-5 md:p-7" aria-labelledby="category-index-heading">
+  return <section className="mt-8" aria-labelledby="category-index-heading">
     <h2 id="category-index-heading" className="mb-4 text-xl font-semibold">{heading}</h2>
     <div className="gap-8 sm:columns-2 lg:columns-4">
       {groups.map(({ main, sections }) => <div key={main._id} className="mb-6 break-inside-avoid">

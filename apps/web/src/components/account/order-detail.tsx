@@ -4,14 +4,16 @@ import { useAccountCopy } from '../account-locale';
 import Link from '../app-link';
 import { Button } from '../ui/button';
 import { CurrencyAmount } from '../currency-amount';
-import { ArrowLeftIcon, ChevronRightIcon, StarIcon } from '../storefront-icons';
-import { Art, orderArt } from '../storefront-art';
+import { ArrowLeftIcon, ChevronRightIcon, StarIcon, ArrowReturnIcon, ChatBubbleLeftRightIcon, PackageIcon, RiderIcon, ShieldCheckIcon, ShoppingBagIcon } from '../storefront-icons';
 import { canReorder, canReview, itemCount, orderDate, orderState, orderSteps, paymentLabels, ratingLabels, reviewStateLabels } from '../../lib/account/orders';
 import { AccountGate, useAccountSession, type AccountState } from './account-session';
 import { OrdersSkeleton } from './account-skeleton';
 import { BuyAgain, OrderStatusBadge, OrderThumb } from './order-parts';
 import { ReviewDialog, type ReviewTarget } from './review-dialog';
 import { useOrderProducts } from './use-order-products';
+
+/** Where the order stands: received, checked by the pharmacy, packed, on the way, or ended. */
+const statusIcons: Record<string, typeof PackageIcon> = { confirmed: ShieldCheckIcon, packed: PackageIcon, dispatched: RiderIcon, cancelled: ArrowReturnIcon, refunded: ArrowReturnIcon };
 
 function Detail({ orderId, orders, ordersFailed, setOrders, user, cloudName }: AccountState & { orderId: string; cloudName?: string | undefined }) {
   const { a, locale } = useAccountCopy();
@@ -22,6 +24,7 @@ function Detail({ orderId, orders, ordersFailed, setOrders, user, cloudName }: A
   if (ordersFailed) return <div className="account-column">{back}<div role="alert" className="account-card"><p className="m-0 text-sm">{a('Your purchase history is temporarily unavailable. Your account is still signed in.')}</p><Button variant="outline" type="button" className="mt-3" onClick={() => window.location.reload()}>{a('Try again')}</Button></div></div>;
   if (orders === null) return <div className="account-column">{back}<OrdersSkeleton label={a('Loading your orders…')} /></div>;
   if (!order) return <div className="account-column">{back}<div className="account-card"><h1 className="account-title">{a('Order not found')}</h1><p className="text-sm">{a('We could not find this order among the recent online orders for ')}<bdi>{user.email}</bdi></p><Link className="button text-sm" href="/contact">{a('Contact the pharmacy')}</Link></div></div>;
+  const StatusIcon = statusIcons[order.status] ?? ShoppingBagIcon;
   const state = orderState(order), steps = orderSteps(order), reviewable = canReview(order);
   const items = order.totals.lines.every(line => line.lineTotalMinor !== undefined) ? order.totals.lines.reduce((sum, line) => sum + line.lineTotalMinor!, 0) : null;
   return <div className="account-column">
@@ -31,7 +34,7 @@ function Detail({ orderId, orders, ordersFailed, setOrders, user, cloudName }: A
 
     <section className="account-card" aria-labelledby="order-progress">
       <h2 id="order-progress" className="sr-only">{a('Order status')}</h2>
-      <div className="order-now"><Art name={orderArt(order.status)} size={64} className={order.status === 'dispatched' ? 'qc-art-directional' : ''} /><div>
+      <div className="order-now"><StatusIcon className={`qc-row-icon${order.status === 'dispatched' ? ' qc-row-icon-directional' : ''}`} aria-hidden="true" /><div>
         <OrderStatusBadge order={order} />
         <p className="m-0 text-sm">{a(state.note)}</p>
       </div></div>
@@ -91,7 +94,7 @@ function Detail({ orderId, orders, ordersFailed, setOrders, user, cloudName }: A
     </section>
 
     <Link href="/contact" className="account-card account-help-row">
-      <Art name="chat" size={44} />
+      <ChatBubbleLeftRightIcon className="qc-row-icon" aria-hidden="true" />
       <span><strong>{a('Need help with this order?')}</strong><small>{a('Contact the pharmacy with your order number.')}</small></span>
       <ChevronRightIcon className="rtl:rotate-180" aria-hidden="true" />
     </Link>

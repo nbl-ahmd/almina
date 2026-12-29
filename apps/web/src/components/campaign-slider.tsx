@@ -5,11 +5,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 /** Scroll-snap carousel. With `autoplayMs` it advances on its own and loops, and it stands still while the shopper is
  *  hovering, focused or touching it, while the tab or the slider is out of view, and for people who ask for reduced motion.
- *  A visible pause button covers WCAG 2.2.2. */
+ *  Once the shopper moves it themselves (swipe, dot or arrow key) it stays where they put it: that is the way to stop it (WCAG 2.2.2). */
 export function CampaignSlider({children,locale='en',label="Product highlights",controlLabel="highlight",autoplayMs=0}:{children:ReactNode[];locale?:Locale;label?:string;controlLabel?:string;autoplayMs?:number}) {
   const count=children.length;
   const [active,setActive]=useState(0);
   const [playing,setPlaying]=useState(true);
+  const swiped=useRef(0);
   const [tick,setTick]=useState(0);
   const root=useRef<HTMLDivElement>(null);
   const track=useRef<HTMLDivElement>(null);
@@ -74,35 +75,28 @@ export function CampaignSlider({children,locale='en',label="Product highlights",
   const release=(key:'pointer'|'focus'|'touch')=>{hold.current[key]=false;setTick(value=>value+1);};
   return <div ref={root} className="campaign-carousel" role="region" aria-roledescription={u(locale,'carousel')} aria-label={label}
     onPointerEnter={event=>{if(event.pointerType==='mouse')hold.current.pointer=true;}} onPointerLeave={event=>{if(event.pointerType==='mouse')release('pointer');}}
-    onTouchStart={()=>{hold.current.touch=true;}} onTouchEnd={()=>release('touch')} onTouchCancel={()=>release('touch')}
+    onTouchStart={()=>{hold.current.touch=true;swiped.current=track.current?.scrollLeft??0;}} onTouchEnd={()=>{if(Math.abs((track.current?.scrollLeft??0)-swiped.current)>8)setPlaying(false);release('touch');}} onTouchCancel={()=>release('touch')}
     onFocus={()=>{hold.current.focus=true;}} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))release('focus');}}>
     <div ref={track} className="campaign-track" tabIndex={count>1?0:undefined} aria-label={label} aria-live={auto&&playing?'off':'polite'} onScroll={sync} onKeyDown={event=>{
       if(event.target!==event.currentTarget)return;
+      if(['ArrowRight','ArrowLeft','Home','End'].includes(event.key))setPlaying(false);
       if(event.key==='ArrowRight'||event.key==='ArrowLeft'){event.preventDefault();move(active+(event.key==='ArrowRight'?(locale==='ar'?-1:1):(locale==='ar'?1:-1)));}
       if(event.key==='Home'){event.preventDefault();move(0);}if(event.key==='End'){event.preventDefault();move(count-1);}
     }}>
       {children.map((child,index)=><div key={index} className="campaign-frame" role="group" aria-roledescription={u(locale,'slide')} aria-label={locale==='en'?`${index+1} of ${count}`:`${index+1} من ${count}`}>{child}</div>)}
     </div>
     {count > 1 && (
-      <div className="campaign-pagination flex flex-wrap items-center justify-center">
-        {auto ? <button type="button" className="grid size-11 min-h-11 shrink-0 place-items-center rounded-lg border-0 bg-transparent p-0 text-ink" aria-label={u(locale,playing?'Pause slideshow':'Play slideshow')} aria-pressed={!playing} onClick={()=>setPlaying(value=>!value)}>
-          <svg aria-hidden="true" viewBox="0 0 16 16" className="size-3.5 fill-current">{playing?<path d="M4 2h3v12H4zM9 2h3v12H9z"/>:<path d="M4 2l10 6-10 6z"/>}</svg>
-        </button> : null}
-        <div role="group" aria-label={u(locale, 'Choose highlight')} className="flex flex-wrap justify-center">
+      <div role="group" aria-label={u(locale, 'Choose highlight')} className="campaign-pagination">
         {children.map((_, index) => (
           <button
             key={index}
             data-slot="carousel-indicator"
             type="button"
-            className="group grid size-11 min-h-11 shrink-0 place-items-center rounded-lg border-0 bg-transparent p-0"
             aria-label={locale === 'en' ? `Show ${controlLabel} ${index + 1}` : `عرض ${u(locale, controlLabel)} ${index + 1}`}
             aria-pressed={active === index}
-            onClick={() => move(index)}
-          >
-            <span aria-hidden="true" className="h-1 w-2 rounded-full bg-control-border group-hover:bg-teal group-aria-pressed:w-5 group-aria-pressed:bg-teal" />
-          </button>
+            onClick={() => { setPlaying(false); move(index); }}
+          ><span aria-hidden="true" /></button>
         ))}
-        </div>
       </div>
     )}
   </div>;

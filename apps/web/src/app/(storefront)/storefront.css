@@ -34,15 +34,15 @@
   --color-success: var(--sf-success);
   --color-warning: var(--sf-warning);
   --color-error: var(--sf-error);
-  --radius-sticker: 6px;
-  --radius-badge: 6px;
+  --radius-sticker: 4px;
+  --radius-badge: 4px;
   --radius-control: 12px;
   --radius-well: 12px;
   --radius-card: 16px;
   --radius-tile: 16px;
-  --radius-sheet: 20px;
-  --radius-panel: 20px;
-  --radius-pay: 14px;
+  --radius-sheet: 24px;
+  --radius-panel: 16px;
+  --radius-pay: 12px;
   --color-ink: var(--color-text);
   --color-border: var(--color-divider);
   --color-subtle: var(--color-surface);
@@ -206,8 +206,4 @@ body:has(.storefront-shell) {
 @scope (.storefront-shell) {
   a:hover { text-decoration: none; }
   p>a:not([class]), p>a.font-medium { text-decoration: underline; }
-  .button, [data-slot="button"] { border-radius: 12px; }
-  .button:not(.button-secondary), [data-slot="button"]:is([data-variant="default"],[data-variant="accent"]) { border-radius: 999px; }
-  [data-slot="button"][data-size^="icon"] { border-radius: 50%; }
-  :is(input,select,textarea):not([type="checkbox"]):not([type="radio"]):not([data-slot="header-search-input"]) { border-radius: 12px; }
 }

@@ -1,6 +1,7 @@
 'use client';
 import { CheckIcon } from './storefront-icons';
 import { Art, type ArtName } from './storefront-art';
+import { ShieldCheckIcon } from './storefront-icons';
 import { t, type Locale } from '../lib/i18n';
 
 export function CheckoutProgress({ stage, locale }: { stage: 'details' | 'payment' | 'complete'; locale: Locale }) {
@@ -28,7 +29,7 @@ export function PaymentChoices({ locale, value, online, testMode, legacyCard, on
 }
 
 export function SecureCheckoutLabel({ locale }: { locale: Locale }) {
-  return <span className="inline-flex items-center gap-1.5 text-xs font-medium"><Art name="shield" size={24} />{locale === 'ar' ? 'إتمام الطلب بأمان' : 'Secure checkout'}</span>;
+  return <span className="inline-flex items-center gap-1.5 text-xs font-medium"><ShieldCheckIcon className="size-5" aria-hidden="true" />{locale === 'ar' ? 'إتمام الطلب بأمان' : 'Secure checkout'}</span>;
 }
 
 /** Zomato "Order placed": a green disc whose tick draws itself once. Reduced motion shows it complete. */

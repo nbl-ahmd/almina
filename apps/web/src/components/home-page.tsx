@@ -24,6 +24,7 @@ import {
   HomeSupport,
 } from "./homepage";
 import {
+  getCategoryArtwork,
   getBanners,
   getCategories,
   getProducts,
@@ -107,6 +108,7 @@ const homeReads = cache((preview: boolean) => {
     homeSections(preview),
     tolerant(getGrowthPages('brand', locale).then(result => result.items), []),
     customShelves(preview),
+    tolerant(isSharedRender().then(getCategoryArtwork), new Map<string, string>()),
   ]));
   // HomeContent awaits the same promise and reports a failure; see customShelves.
   reads.catch(() => {});
@@ -144,7 +146,7 @@ function categoryRank(name: string) {
 }
 async function HomeContent({ preview = false }: { preview?: boolean }) {
   const locale = await getLocale();
-  const [catalogue, settledCollections, campaigns, { layout, rest: sections }, brandPages, shelves] = await homeReads(preview);
+  const [catalogue, settledCollections, campaigns, { layout, rest: sections }, brandPages, shelves, categoryArtwork] = await homeReads(preview);
   const collectionResults = settledCollections.map((result) =>
     result.status === "fulfilled" ? result.value : [],
   );
@@ -208,8 +210,8 @@ async function HomeContent({ preview = false }: { preview?: boolean }) {
       ),
     }));
   const cloudName = getWebEnvironment().CLOUDINARY_CLOUD_NAME;
-  // Category cards: the admin's image first, else an in-stock product photo from that category, else an icon.
-  const categoryPhotos = new Map<string, string>();
+  // Category cards: the admin's image first, else an in-stock product photo from that category (the same source as the category page).
+  const categoryPhotos = new Map(categoryArtwork);
   for (const product of photoReady) if (!categoryPhotos.has(product.category._id)) categoryPhotos.set(product.category._id, productImage(product));
   // Only approved artwork hosts reach next/image; anything else is ignored rather than breaking the page.
   const brandLogos = new Map((brandPages ?? []).flatMap(page => { const logo = campaignImageUrl(page.image, cloudName); return logo ? [[page.slug, logo] as const] : []; }));
@@ -223,10 +225,10 @@ async function HomeContent({ preview = false }: { preview?: boolean }) {
     essentials: <>
       <HomeShelf title={u(locale,"Your everyday essentials")} description={u(locale,"Small essentials. A little more care, every day.")} products={shelf} href="/collections/daily-care" />
       {!all.length ? (
-        <section className="rounded-2xl border p-6">
+        <section className="rounded-2xl bg-surface p-6">
           <h2 className="text-xl">{u(locale,"The catalogue is taking a moment.")}</h2>
           <p className="text-sm">{u(locale,"You can try again or contact the pharmacy for product enquiries.")}</p>
-          <Link className="button rounded-full text-sm" href="/">{u(locale,"Try again")}</Link>
+          <Link className="button text-sm" href="/">{u(locale,"Try again")}</Link>
         </section>
       ) : null}
     </>,

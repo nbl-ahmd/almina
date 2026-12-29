@@ -1,18 +1,17 @@
 import { breakable } from './breakable';
 import Link from './app-link';
 import { ProductImage } from './product-image';
-import { ChevronRightIcon } from './storefront-icons';
-import { Art } from './storefront-art';
+import { CareIcon, ChevronRightIcon } from './storefront-icons';
 import { getWebEnvironment } from '../lib/server/env';
 import { mainPicture, sectionPicture, subcategoryPicture, uploadedPicture, type CategoryPhotos } from '../lib/server/category-pictures';
 import { localName, nodeHref, offeredSections, type CategoryTree, type MainNode, type SectionNode } from '../lib/catalog/taxonomy';
 import type { Locale } from '../lib/i18n';
 
-/** The round picture of a rail entry, tile or chip. Decorative: the name beside it is the accessible label. */
+/** The picture of a rail entry, tile or chip. Decorative: the name beside it is the accessible label. */
 export function CategoryMedia({ src, className }: { src: string | null | undefined; className: string }) {
   return <span className={className} aria-hidden="true">{src
     ? <ProductImage src={src} cloudName={getWebEnvironment().CLOUDINARY_CLOUD_NAME} alt="" width={96} height={96} sizes="96px" />
-    : <Art name="care" size={52} />}</span>;
+    : <CareIcon />}</span>;
 }
 function Tile({ href, name, src }: { href: string; name: string; src: string | null | undefined }) {
   return <li><Link href={href} className="subcategory-tile"><CategoryMedia src={src} className="subcategory-media" /><span className="subcategory-label">{breakable(name)}</span></Link></li>;
