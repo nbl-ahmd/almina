@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { MongoClient, ObjectId } from 'mongodb';
 import {
   retentionPolicy, saveRetentionPolicy, customerReminders, updateCustomerReminder,
-  restoreRecoveryCart, unsubscribeReminder, retentionWorker,
+  restoreRecoveryCart, unsubscribeReminder, retentionWorker, trackOptedInBasket, autoBasketId,
 } from '../apps/api/src/modules/growth/retention';
 
 const uri = process.env.COMMERCE_TEST_URI;
@@ -96,6 +96,43 @@ test('requested reminders are owner-scoped, one-shot and consent-driven on a dis
       }
       const extra = await db.collection('products').insertOne(general('Bulk overflow', 0));
       await assert.rejects(subscribe(owner, { operation: 'subscribe', kind: 'restock', consent: true, productId: String(extra.insertedId) }), { code: 'REMINDER_LIMIT' });
+    });
+
+    await t.test('automatic basket emails rest on email offer consent, skip medicines and stop on unsubscribe', async () => {
+      const care = await db.collection('products').insertOne(general('Basket care', 4));
+      const shopper = new ObjectId(), guest = new ObjectId();
+      await db.collection('customers').insertMany([
+        { _id: shopper, email: 'auto@example.invalid', emailHash: 'retention-auto', verifiedAt: new Date(), marketingEmail: true },
+        { _id: guest, email: 'nooffers@example.invalid', emailHash: 'retention-nooffers', verifiedAt: new Date() },
+      ]);
+      const basket = { items: [{ id: id(care), quantity: 1 }, { id: id(medicine), quantity: 1 }] };
+      assert.deepEqual(await trackOptedInBasket(db, String(guest), basket), { tracked: false });
+      assert.equal(await db.collection<{ _id: string }>('customer_reminders').countDocuments({ _id: autoBasketId(String(guest)) }), 0);
+      await assert.rejects(trackOptedInBasket(db, String(shopper), { items: [], extra: true }), { code: 'INVALID_REQUEST' });
+      const start = new Date();
+      assert.deepEqual(await trackOptedInBasket(db, String(shopper), basket, start), { tracked: true });
+      const row = await db.collection<{ _id: string; basis?: string; items?: unknown; dueAt?: Date }>('customer_reminders').findOne({ _id: autoBasketId(String(shopper)) });
+      assert.equal(row?.basis, 'marketing-email');
+      assert.deepEqual(row?.items, [{ id: id(care), quantity: 1 }]);
+      assert.ok(row?.dueAt && row.dueAt > start);
+      const sent: { to: string; requested?: boolean }[] = [];
+      const later = new Date(start.getTime() + 25 * 3600000);
+      const worker = retentionWorker(async () => db, { origin: 'http://localhost:3000', enabled: true, now: () => later, send: async message => { sent.push(message); } });
+      try {
+        await worker.tick();
+        while (!sent.some(message => message.to === 'auto@example.invalid') && (await db.collection<{ _id: string }>('customer_reminders').countDocuments({ state: 'waiting', nextCheckAt: { $lte: later } }))) await worker.tick();
+        assert.equal(sent.filter(message => message.to === 'auto@example.invalid').length, 1);
+        assert.equal(sent.find(message => message.to === 'auto@example.invalid')!.requested, false);
+      } finally { await worker.stop(); }
+      // A second basket within the week is not emailed again.
+      assert.deepEqual(await trackOptedInBasket(db, String(shopper), basket, new Date(later.getTime() + 3600000)), { tracked: false });
+      // Unsubscribing from the basket email also withdraws the offer-email choice and records why.
+      const token = 'B'.repeat(43);
+      await db.collection<{ _id: string }>('customer_reminders').updateOne({ _id: autoBasketId(String(shopper)) }, { $set: { unsubscribeHash: createHash('sha256').update(token).digest('hex') } });
+      await unsubscribeReminder(db, token);
+      assert.equal((await db.collection('customers').findOne({ _id: shopper }))?.marketingEmail, false);
+      assert.equal(await db.collection('customer_consents').countDocuments({ customerId: shopper, subject: 'email', granted: false, source: 'email-unsubscribe' }), 1);
+      assert.deepEqual(await trackOptedInBasket(db, String(shopper), basket), { tracked: false });
     });
 
     await t.test('basket recovery keeps consent, restores only in-stock items and unsubscribe wins', async () => {

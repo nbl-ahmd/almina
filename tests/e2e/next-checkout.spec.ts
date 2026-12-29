@@ -41,9 +41,9 @@ for (const width of [360, 390, 768, 1280]) test(`Next checkout at ${width}px con
 });
 test('checkout offers email and WhatsApp opt-ins unticked, and sends them only when ticked', async ({ page, request }) => {
   await prepare(page);
-  const email = page.getByRole('checkbox', { name: 'Email me price drops and offers', exact: true }), whatsapp = page.getByRole('checkbox', { name: 'WhatsApp me price drops and offers', exact: true });
+  const email = page.getByRole('checkbox', { name: 'Email me Al Mina Pharmacy deals', exact: true }), whatsapp = page.getByRole('checkbox', { name: 'WhatsApp me Al Mina Pharmacy deals', exact: true });
   await expect(email).not.toBeChecked(); await expect(whatsapp).not.toBeChecked();
-  await expect(page.getByText('Coupon codes, flash deals and restocks to +971 50 123 4567.', { exact: false })).toBeVisible();
+  await expect(page.getByText('Coupon codes, price drops and restocks on WhatsApp to +971 50 123 4567.', { exact: false })).toBeVisible();
   await whatsapp.check();
   const submitted = page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname === '/api/checkout');
   await page.getByRole('button', { name: 'Place order — AED 40.00', exact: true }).click();
@@ -385,10 +385,10 @@ for (const answer of ['yes', 'no'] as const) test(`after the order, a signed-in 
   await page.getByRole('button', { name: 'Review order', exact: true }).click();
   await page.getByRole('button', { name: 'Place order — AED 40.00', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Order received' })).toBeVisible();
-  const email = page.getByRole('checkbox', { name: 'Email me price drops and offers', exact: true }), agree = page.getByRole('button', { name: 'Keep me posted', exact: true });
+  const email = page.getByRole('checkbox', { name: 'Email me Al Mina Pharmacy deals', exact: true }), agree = page.getByRole('button', { name: 'Keep me posted', exact: true });
   // WhatsApp is already on, so only the missing channel is asked about, and agreeing needs a tick.
   await expect(email).not.toBeChecked(); await expect(agree).toBeDisabled();
-  await expect(page.getByRole('checkbox', { name: 'WhatsApp me price drops and offers', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'WhatsApp me Al Mina Pharmacy deals', exact: true })).toHaveCount(0);
   if (answer === 'yes') {
     await email.check(); await agree.click();
     await expect(page.getByText('You’re on the list.', { exact: false })).toBeVisible();

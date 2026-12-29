@@ -131,7 +131,7 @@
     gap: 8px;
     padding: 8px 16px;
     border: 0;
-    border-radius: var(--am-round-small);
+    border-radius: var(--am-round-pill);
     color: var(--am-ink);
     background: var(--am-well);
     font-size: var(--am-text-14);
@@ -485,7 +485,7 @@
     block-size: 44px;
     padding: 8px 16px;
     border: 0;
-    border-radius: var(--am-round-small);
+    border-radius: var(--am-round-pill);
     color: var(--am-ink);
     background: var(--am-well);
     font-size: var(--am-text-14);

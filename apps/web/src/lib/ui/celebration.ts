@@ -79,3 +79,33 @@ export function bump(element: Element | null, scale = 1.06) {
   if (!element || prefersReducedMotion()) return;
   try { element.animate([{ transform: 'scale(1)' }, { transform: `scale(${scale})` }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.23, 1, .32, 1)' }); } catch { /* Old browser. */ }
 }
+
+/** Add-to-cart feedback: a small copy of the product photo arcs from the button's card into the cart in the header (or the
+ *  bottom tab bar on a phone), then the cart bumps. Transform and opacity only, about half a second, and nothing at all with
+ *  reduced motion: the count change and the "Go to cart" button already say it worked. */
+export function flyToCart(from: Element | null) {
+  if (!from || typeof document === 'undefined' || prefersReducedMotion()) return;
+  const card = from.closest('article, .purchase-panel, .product-page, main');
+  const photo = card?.querySelector<HTMLImageElement>('.product-tile-media img, .gallery-stage img, img') ?? null;
+  const target = [...document.querySelectorAll<HTMLElement>('.header-cart a, a.mobile-tab[href="/cart"]')].find(element => { const r = element.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+  if (!photo || !target || !photo.currentSrc && !photo.src) return;
+  const start = photo.getBoundingClientRect(), end = target.getBoundingClientRect();
+  if (!start.width || !start.height) return;
+  const size = Math.min(72, Math.max(40, Math.min(start.width, start.height) * .5));
+  const fromX = start.left + start.width / 2 - size / 2, fromY = start.top + start.height / 2 - size / 2;
+  const dx = end.left + end.width / 2 - size / 2 - fromX, dy = end.top + end.height / 2 - size / 2 - fromY;
+  const flyer = document.createElement('img');
+  flyer.src = photo.currentSrc || photo.src; flyer.alt = ''; flyer.setAttribute('aria-hidden', 'true'); flyer.className = 'qc-fly';
+  flyer.style.left = `${fromX}px`; flyer.style.top = `${fromY}px`; flyer.style.width = `${size}px`; flyer.style.height = `${size}px`;
+  (document.querySelector('.storefront-shell') ?? document.body).appendChild(flyer);
+  try {
+    const lift = Math.min(-60, dy * .35);
+    const animation = flyer.animate([
+      { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+      { transform: `translate(${dx * .5}px, ${dy * .5 + lift}px) scale(.8)`, opacity: 1, offset: .5 },
+      { transform: `translate(${dx}px, ${dy}px) scale(.3)`, opacity: .2 },
+    ], { duration: 560, easing: 'cubic-bezier(.32, .72, 0, 1)', fill: 'forwards' });
+    animation.onfinish = () => { flyer.remove(); bump(target, 1.12); };
+    animation.oncancel = () => flyer.remove();
+  } catch { flyer.remove(); }
+}

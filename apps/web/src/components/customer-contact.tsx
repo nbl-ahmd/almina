@@ -4,8 +4,8 @@ import { accountRequest } from '../lib/account/request';
 import { track } from '../lib/analytics/client';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import { Field, FieldLabel, FieldDescription } from './ui/field';
-import { Checkbox } from './ui/checkbox';
+import { Field, FieldLabel } from './ui/field';
+import { OfferChoices } from './offer-choices';
 import { consentCopy } from '../lib/account/consent-copy';
 import { useAccountCopy } from './account-locale';
 import { detailError, normalizeContactNumbers } from '../lib/checkout/validation';
@@ -50,12 +50,8 @@ export function CustomerContactForm({ customer, onSaved, onCancel }: { onCancel?
     <form onSubmit={save} className="grid w-full gap-4" aria-busy={busy} onChange={()=>{setInvalid({});setError('');}}>
       <Field data-invalid={!!invalid.name}><FieldLabel htmlFor="profile-name">{ar?'الاسم الكامل':'Full name'}</FieldLabel><Input ref={nameInput} aria-invalid={!!invalid.name} aria-describedby={invalid.name?'profile-name-error':undefined} id="profile-name" name="name" defaultValue={customer.name} required maxLength={200} autoComplete="name" disabled={busy}/>{invalid.name?<p id="profile-name-error" role="alert" className="m-0 text-sm">{invalid.name}</p>:null}</Field>
       <ContactNumbers id="profile-numbers" ids={{mobile:'profile-mobile',whatsapp:'profile-whatsapp'}} value={numbers} onChange={next=>{setNumbers(next);setInvalid({});setError('');}} locale={locale} disabled={busy} errors={invalid}/>
-      {welcome?<fieldset className="m-0 grid gap-3 border-0 p-0">
-        <legend className="mb-1 p-0 text-sm font-semibold">{consent.optionalHeading}</legend>
-        <p className="m-0 text-xs leading-5">{consent.optionalLead}</p>
-        <Field orientation="horizontal" className="items-start"><Checkbox id="profile-marketing-email" className="mt-0.5" checked={marketingEmail} disabled={busy} onCheckedChange={value=>setMarketingEmail(value===true)} aria-describedby="profile-marketing-email-help"/><div className="grid gap-0.5"><FieldLabel htmlFor="profile-marketing-email" className="cursor-pointer">{consent.emailLabel}</FieldLabel><FieldDescription id="profile-marketing-email-help" className="text-xs">{consent.emailHelp}</FieldDescription></div></Field>
-        <Field orientation="horizontal" className="items-start"><Checkbox id="profile-marketing-whatsapp" className="mt-0.5" checked={marketingWhatsapp} disabled={busy} onCheckedChange={value=>setMarketingWhatsapp(value===true)} aria-describedby="profile-marketing-whatsapp-help"/><div className="grid gap-0.5"><FieldLabel htmlFor="profile-marketing-whatsapp" className="cursor-pointer">{consent.whatsappLabel}</FieldLabel><FieldDescription id="profile-marketing-whatsapp-help" className="text-xs">{consent.whatsappHelp(formatPhone(numbers.whatsapp ?? numbers.mobile))}</FieldDescription></div></Field>
-      </fieldset>:null}
+      {welcome?<OfferChoices id="profile-marketing" locale={locale} disabled={busy} ask={{email:true,whatsapp:true}} value={{email:marketingEmail,whatsapp:marketingWhatsapp}}
+        onChange={next=>{setMarketingEmail(next.email);setMarketingWhatsapp(next.whatsapp);}} whatsappHelp={consent.whatsappHelp(formatPhone(numbers.whatsapp ?? numbers.mobile))}/>:null}
       {error?<p role="alert" className="text-sm">{error}</p>:null}
       <Button type="submit" disabled={busy}>{busy?(ar?'جارٍ الحفظ…':'Saving…'):(ar?'حفظ ومتابعة':'Save and continue')}</Button>
       {onCancel?<Button type="button" variant="ghost" disabled={busy} onClick={onCancel}>{ar?'إلغاء':'Cancel'}</Button>:null}

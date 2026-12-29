@@ -5,7 +5,7 @@ import type { CommercePolicy } from '@almina/contracts';
 // never sees a promise that is missing from the page a shopper reads.
 export const policyLastUpdated = '2026-10-25';
 /** The privacy policy changes with what the site measures, so it carries its own date. */
-export const privacyLastUpdated = '2026-12-23';
+export const privacyLastUpdated = '2026-12-29';
 export const policyPaths = {
   returns: '/returns',
   shipping: '/shipping',

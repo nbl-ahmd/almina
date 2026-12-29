@@ -298,12 +298,16 @@
   .checkout-form :is(h2, h3, legend) { color: var(--am-ink); font-weight: 800; letter-spacing: -.01em; }
   .checkout-form-section h3 { font-size: var(--am-text-18); }
   .checkout-form-section { margin: 0; padding: 16px; border: 0; border-radius: var(--am-round-card); background: var(--am-card); }
+  /* The offer opt-ins are a card of their own under contact details. */
+  .checkout-form .checkout-offers { margin: 0; padding: 16px; border-radius: var(--am-round-card); background: var(--am-card); }
   @media (max-width: 899px) {
     .checkout-form-section { padding-block: 20px; padding: 16px; }
   }
   @media (min-width: 900px) {
     .checkout-form-section { padding-inline: 0; padding: 24px; }
+    .checkout-form .checkout-offers { padding: 24px; }
   }
+  .checkout-form .checkout-offers .offer-choices-heading { font-size: var(--am-text-18); }
   .checkout-form-heading { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   @media (min-width: 900px) {
     .checkout-form-heading { padding-inline: 0; padding-block-start: 0; }
@@ -329,7 +333,7 @@
     min-block-size: 48px;
     padding: 8px 16px 8px 12px;
     border: 0;
-    border-radius: var(--am-round-small);
+    border-radius: var(--am-round-pill);
     color: var(--am-ink);
     font: inherit;
     font-size: var(--am-text-14);

@@ -35,8 +35,8 @@ Two sources, in this order:
 **1. A card has an outline.** Something you can open or buy sits in a white card with a 1px `line` outline: products, category sections, highlights,
 help. Space separates one section of a page from the next; there are no rules, boxes or grey bands between sections.
 
-**2. Shape follows the job.** Buttons, fields, search and bars: 12px. Cards: 16px. Icon buttons on a photo (heart, add, count, share) and
-subcategory photos: circles. Tags: 4px. No other shapes.
+**2. Shape follows the job.** Buttons, fields, search and bars: 12px. Cards: 16px. Chips, filters, tabs and pack choices: pills. Icon buttons
+on a photo (heart, add, count, share) and subcategory photos: circles. Tags: 6px. No other shapes.
 
 **3. Colour has one meaning each.** Coral acts. Green means money saved or a step done. Lime marks a deal. Blue is a regular price and a product's own
 category. Teal is Al Mina's voice: category banners, delivery and care. Tints fill shapes; words stay ink.
@@ -64,7 +64,8 @@ category. Teal is Al Mina's voice: category banners, delivery and care. Tints fi
 
 - Every press answers: scale .97 in 160ms, ease-out. Under 300ms for everything except sheets. Leaving is quicker than arriving.
 - Only transform and opacity move, and nothing starts from zero size. Hover effects need a real pointer.
-- "+" becomes the count, prices and counts slide, progress fills, sheets rise. A placed order and an accepted coupon get a short celebration; nothing
+- "+" becomes the count, prices and counts slide, progress fills, sheets rise. While an item is being added the icon becomes three soft dots, never a
+  spinning arrow; once added, a small copy of the photo arcs into the cart (about half a second) and the cart bumps. Disclosures open to their height. A placed order and an accepted coupon get a short celebration; nothing
   used many times a visit does.
 - With reduced motion every state still shows, without the movement.
 

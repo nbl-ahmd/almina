@@ -1,6 +1,7 @@
 /* Product card, price, tags, grid and loading cards. */
 @keyframes qc-heart { 0% { transform: scale(1); } 40% { transform: scale(1.16); } 100% { transform: scale(1); } }
 @keyframes qc-spin { to { transform: rotate(360deg); } }
+@keyframes qc-dot { 0%, 80%, 100% { transform: translateY(0) scale(.7); opacity: .45; } 40% { transform: translateY(-3px) scale(1); opacity: 1; } }
 @keyframes qc-count { from { opacity: 0; transform: translateY(40%); } to { opacity: 1; transform: translateY(0); } }
 @scope (.storefront-shell) {
 
@@ -93,7 +94,18 @@
   .product-card .add-to-cart[data-slot="button"] { color: var(--am-action-ink); background: var(--am-card); }
   .product-card .add-to-cart :is(.icon, svg) { inline-size: 20px; block-size: 20px; }
   .product-card .add-to-cart .add-label-compact { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .product-card .add-to-cart[aria-busy="true"] svg { animation: qc-spin 700ms linear infinite; }
+  /* Adding: three soft dots in place of the icon, never a spinning arrow. Added: a tick pops in on "Go to cart". */
+  .add-dots { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-inline-size: 20px; }
+  .add-dots i { display: block; inline-size: 5px; block-size: 5px; border-radius: var(--am-round-full); background: currentColor; animation: qc-dot 900ms var(--am-ease-in-out) infinite; }
+  .add-dots i:nth-child(2) { animation-delay: 120ms; }
+  .add-dots i:nth-child(3) { animation-delay: 240ms; }
+  .add-done { display: inline-flex; }
+  .add-done :is(.icon, svg) { inline-size: 18px; block-size: 18px; animation: qc-check-in var(--am-time-base) var(--am-ease-out) both; }
+  .qc-fly { position: fixed; z-index: var(--am-layer-toast); border-radius: var(--am-round-full); background: var(--am-card); box-shadow: var(--am-lift-2); object-fit: contain; pointer-events: none; will-change: transform, opacity; }
+  @media (prefers-reduced-motion: reduce) {
+    .add-dots i, .add-done :is(.icon, svg) { animation: none; }
+    .add-dots i { opacity: .8; }
+  }
   .product-card .tile-in-cart { color: var(--am-on-action); background: var(--am-action); font-size: var(--am-text-15); font-weight: 800; font-variant-numeric: tabular-nums; text-decoration: none; }
   .product-card .tile-in-cart > span { animation: qc-count var(--am-time-quick) var(--am-ease-out); }
   .product-card :is(.save-heart, .add-to-cart[data-slot="button"], .tile-in-cart):active:not(:disabled) { transform: scale(.95); }
@@ -207,7 +219,7 @@
     align-items: center;
     min-block-size: 32px;
     padding: 0 12px;
-    border-radius: var(--am-round-small);
+    border-radius: var(--am-round-pill);
     color: var(--am-ink);
     background: var(--am-well);
     font-size: var(--am-text-13);
