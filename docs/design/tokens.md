@@ -1,18 +1,17 @@
 # Storefront tokens
 
-Source of truth: `apps/web/src/app/(storefront)/storefront-tokens.css`. Names are `--qc-<role>`. Colours were sampled from the
-reference screens (`docs/design/references/checkout flow/`) and changed only where AA required it. Contrast is WCAG relative luminance
-on opaque sRGB.
+Source of truth: `apps/web/src/app/(storefront)/storefront-tokens.css`. Names are `--qc-<role>`. Contrast is WCAG relative luminance on
+opaque sRGB.
 
 ## Colour
 
 | Token | Value | Sampled from / role |
 |---|---|---|
-| `bg` | #F2F3F7 | 1mg bands #EFEFEF, Zomato canvas #F5F6FB — app canvas behind sections |
+| `bg` | #F2F3F7 | Canvas behind the white cards of cart, checkout and account |
 | `surface` | #FFFFFF | Sections, tiles, sheets, bars |
-| `well` | #F5F6F8 | Product image wells, search, address pill |
-| `line` | #E8E9ED | Dividers, tile borders |
-| `line-strong` | #D4D5D9 | Secondary button and chip borders |
+| `well` | #F5F6F8 | Product and category photo tiles, search, quiet buttons |
+| `line` | #E8E9ED | Placeholder bars, unfilled progress. Not for dividers (DESIGN.md › Lines) |
+| `line-strong` | #D4D5D9 | Outline of fields, unselected choices and secondary buttons |
 | `control` | #8B8D97 | Field hover boundary (3.4:1 on white) |
 | `ink` | #1C1C1E | Headings, names, prices (1mg #333436, deepened) |
 | `ink-2` | #3D4152 | Body copy (Swiggy) |
@@ -33,19 +32,10 @@ on opaque sRGB.
 | `danger` / `danger-tint` | #B3261E / #FDECEA | Errors |
 | `scrim` | ink at 50% | Sheet backdrop |
 
-## Surfaces with colour
+## The one gradient
 
-| Surface | Value |
-|---|---|
-| Savings band | 100deg, #C9F3D8 → #E4F7D9 55% → #FFF0BD, words in `save-ink` |
-| Coupon row / coupon ticket | 100deg, #FFE7D6 → #FFF4D8 / white → #FFF0DF |
-| Delivery progress | 100deg, #FFF3CF → #FFF9E8 |
-| Help row | 100deg, #DFF5F2 → #EEF9F3 → #FFF3E2 |
-| Chosen payment | 100deg, `action-tint` → white, `action` border, coral shadow at 12% |
-| Category tiles, in turn | coral #FFECE7→#FFD6CC, teal #E6F6F4→#C4EBE6, blue #E9F1FF→#CBDEFC, gold #FFF5D9→#FFE6A6, violet #F3EDFF→#DDD0FB |
-| Collection cards, in turn | coral #FFEAE4→#FFCFC3, blue #E4F0FF→#BFD9FB, green #E2F6EE→#B9E6D3 |
-
-Gradients flip direction in Arabic. The tints staff pick for homepage sections are the `--qc-section-*` tokens.
+Savings band: 100deg, #C9F3D8 → #E4F7D9 55% → #FFF0BD, words in `save-ink`. It flips direction in Arabic. Everything else is a flat fill. The tints
+staff pick for homepage sections are the `--qc-section-*` tokens.
 
 ## Type (Manrope; Noto Sans Arabic for Arabic)
 
@@ -67,20 +57,21 @@ Inputs are always 16px. Arabic line height ≥ 1.6, natural tracking.
 
 | Group | Values |
 |---|---|
-| Radius | `xs` 6 (stickers) · `sm` 8 · `md` 12 (fields, wells, tiles' inner) · `lg` 16 (cards, tiles) · `xl` 24 (sheet tops) · `pill` (buttons, chips, steppers, search, address) |
-| Space | 4-point grid: 4, 8, 12, 16, 20, 24, 32, 40, 48. Gutter 16 / 24 (≥600) / 32 (≥900). Band 8 |
-| Elevation | `e-1` 0 1 2 ink 6% (resting icon buttons) · `e-2` 0 4 12 ink 8% (floating add, stepper, focused search) · `e-3` 0 12 32 ink 14% (sheets, menus) · `e-bar` 0 −4 16 ink 8% (bottom bars) |
+| Radius | `xs` 4 (stickers) · `sm` 8 (chips, steppers, small buttons, thumbnails) · `md` 12 (buttons, fields, search, pay bar) · `lg` 16 (cards, photo wells) · `xl` 24 (sheet tops) · `pill` (count badges, switches, progress bars, dots only) |
+| Space | 8-point grid: 8, 16, 24, 32, 40, 48. Half steps inside a component: 4 between a pair of texts, 12 as padding in a small control. Gutter 16 / 24 (≥600) / 32 (≥900). Section gap 32 / 48 (≥900) |
+| Control heights | 48 (buttons, fields, search) · 40 (chips, small buttons) · 32 (compact stepper, with a 44px press area) · 56 (pay bar) |
+| Elevation | `e-1` 0 1 2 ink 6% · `e-2` 0 4 12 ink 8% (the "+" on a photo, floating bars) · `e-3` 0 12 32 ink 14% (sheets, menus) · `e-bar` 0 −4 16 ink 8% (bottom bars) |
 | Layers | sticky 20 · popover 30 · scrim 40 · modal 50 · toast 60 · skip link 70 |
 
 ## Motion
 
 | Token | Value | Use |
 |---|---|---|
-| `t-tap` | 100ms | Press scale (0.97 buttons, 0.94–0.96 tabs/chips, 0.85–0.88 small icon buttons) |
+| `t-tap` | 160ms | Press scale: .97 for buttons and chips, .99 for wide cards, .92 for icon buttons |
 | `t-fast` | 160ms | Colour, popovers, count change |
-| `t-base` | 220ms | Stepper grow-in, pay bar, dialogs |
+| `t-base` | 220ms | "+" to count, floating bars, dialogs |
 | `t-sheet` / `t-exit` | 300ms / 200ms | Sheets in / out |
 | `ease-out` | cubic-bezier(.23,1,.32,1) | Entries and responses |
 | `ease-drawer` | cubic-bezier(.32,.72,0,1) | Sheets (iOS drawer) |
 
-Only `transform` and `opacity` animate. Hover effects only on fine pointers. `prefers-reduced-motion` removes movement; sheets and their scrim keep a 160ms opacity fade.
+Only `transform` and `opacity` animate, plus the fill of a native `<progress>`. Hover effects only on fine pointers. `prefers-reduced-motion` removes movement; sheets and their scrim keep a 160ms opacity fade.

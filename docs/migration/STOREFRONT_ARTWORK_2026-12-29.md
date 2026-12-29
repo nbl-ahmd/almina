@@ -1,4 +1,4 @@
-# Storefront artwork and colour, 29 December 2026
+# Storefront redesign, 29 December 2026
 
 Not deployed. Display only: no price, stock, quote, coupon, payment, order, URL, API or database change.
 
@@ -20,6 +20,21 @@ in the folder and disagreed with the shipped shop. So everything the shop drew i
   products without a photo show a faded Al Mina bag instead of "Image unavailable" under the "+" button.
 - `DESIGN.md` and its documents were rewritten and shortened. Removed because superseded: `design-review.md`, `references.md`,
   `directions.png`, five early reference images and one old critique. All remain in Git at 487df3e3.
+
+## Second pass, same day: calmer
+
+The owner looked at the version above and found it overdone. The design language was rewritten from about 100 screen sets of delivery apps
+(Talabat, Deliveroo, Keeta, Swiggy, Zomato, Blinkit, Uber Eats, Instacart, Snoonu; Noon and Smiles are not in that library).
+
+- Space instead of lines, one 12px corner for buttons and fields, an 8-point grid, photos for categories.
+- Drawings only for savings, coupons, cash and card, and empty or finished screens. 18 of the 27 files were removed; the rest of the interface
+  uses the Phosphor icons already installed.
+- Product cards lose the stepper: "+" adds one, then shows the count and opens the product page.
+- New minimum-order bar in the cart. It uses the published minimum and the same check that already disabled checkout; checkout still decides.
+- The carousel has no pause button. Hover, focus and touch hold it, and choosing a slide stops it.
+- The delivery sheet no longer shows the storage note or the "location data" fold. OpenStreetMap credit remains on the map.
+- Motion follows one set of durations and curves; the overshoot on hearts and ticks is gone.
+- The category artwork read on the home page is strict for shared renders, so a page without photos is never stored.
 
 ## Rollback
 

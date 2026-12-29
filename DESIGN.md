@@ -2,9 +2,8 @@
 
 How the customer storefront looks and behaves. Admin has its own system in `docs/design/admin/`; nothing here applies to it.
 
-**The feel:** a UAE delivery app that happens to be a pharmacy. White, quick and easy to scan, with colour and drawn objects wherever
-something means something to the shopper: paying, saving, delivery, help, an order going through. Screens that are only grey boxes, thin
-outline icons and text are the failure we are avoiding.
+**The feel:** a UAE delivery app that happens to be a pharmacy. White, calm and quick. Product photos bring the colour; the interface stays
+flat and gets out of the way. Order comes from space, size and weight, so a screen should still make sense with every line removed.
 
 | Document | Owns |
 |---|---|
@@ -13,70 +12,85 @@ outline icons and text are the failure we are avoiding.
 | [page-patterns.md](docs/design/page-patterns.md) | What is on each screen, in order |
 | [responsive.md](docs/design/responsive.md) | Widths, fixed bars, safe areas, Arabic, what to check |
 
-Code: tokens in `apps/web/src/app/(storefront)/storefront-tokens.css`, components in `storefront-system.css`, artwork in
-`apps/web/public/design/art/` through `components/storefront-art.tsx`. When a document and the shipped screen disagree, fix the document
-in the same change.
+Code: tokens in `apps/web/src/app/(storefront)/storefront-tokens.css`, components in `storefront-system.css`. When a document and the
+shipped screen disagree, fix the document in the same change.
 
 ## What we take from each app
 
-Reference screens: `docs/design/references/checkout flow/`. We take the idea, never the brand's name, logo, artwork or claims.
+Studied 29 December 2026 in the [Vibecode design library](https://www.vibecodeapp.com/design-library/apps) (about 100 screen sets). We take the
+idea, never the brand's name, logo, artwork or claims, and never ship a library image.
 
 | App | What we use |
 |---|---|
-| Talabat | Overall theme: pill actions, tiles with a round "+", lime deal stickers, coloured category tiles, plain "Deliver to" text |
-| Zomato | Savings band, scalloped bill, "Pay using" with a real picture of the method, bottom sheets, order-placed moment |
-| Tata 1mg | Sections on grey, ticket coupons with a dashed code, pay bar, sign-in |
-| Swiggy, Flipkart | Address rows, account shortcuts, order cards |
-| Life Pharmacy, Noon | Delivery band with a filling bar, image cards on colour |
-| Blinkit | Dense product grid |
+| Talabat, Snoonu | White pages, sections divided by space and a bold heading, category photos on pale tiles, lime deal sticker |
+| Swiggy, Zomato, Blinkit | 12px buttons that match the fields, borderless white cards on grey for cart and checkout, compact steppers, savings band, scalloped offer mark |
+| Uber Eats | Borderless product card with a small "+", quiet help and detail rows |
+| Instacart, Deliveroo | A thin bar showing what is left to reach the minimum order or free delivery |
+| Talabat, Keeta | Outlined fields that turn ink on focus, map and one button in the location sheet |
 
-## Icons and artwork
+## Lines
 
-Three kinds, and each has one job:
+Space separates; lines do not. A line is allowed only as:
 
-1. **Controls** are Phosphor regular glyphs (`storefront-icons.tsx`): chevrons, close, search, plus, minus, heart, share.
-2. **The current tab** is the same glyph, filled.
-3. **Meaning** is drawn artwork (`<Art name="…">`): cash, card, coupon, savings, pin, rider, returns, store, order, help and so on.
+1. the outline of a field, an unselected choice or a secondary button;
+2. the dashed rule above a bill's total, or around a coupon code.
 
-- Never put an outline icon in a tinted square or circle. That combination is what makes a page look generated. Use a drawing with no box.
-- Sizes: 36 beside one line of text, 44 in a two-line row, 56 for a choice the shopper must make, 88 and up when it is the picture on a card.
-- A drawing is decoration: empty `alt`, and the words beside it say everything. Apart from rows of one list, do not show the same drawing twice in a view.
-- New drawings: 48×48 viewBox, light from the top left, three or four tones per material, one highlight, a soft contact shadow, no outlines,
-  no text, under 3 KB. Colours come from the set: coral, teal, green, gold, blue, violet, ink.
-- No card-network or wallet logos unless that method is live at checkout. No red cross on white (a protected emblem); use the Al Mina
-  flower or a white cross on teal.
-- In Arabic, mirror only drawings that face a way (`qc-art-directional`: the rider). Money, cards and maps are never mirrored.
+Nothing else gets one: not sections, list rows, cards, headers, sheets, tabs or bars. If two things run together, add space or put one on
+`well`. A bar that floats over scrolling content uses a shadow.
 
-## Colour and depth
+## Shape
 
-- **Coral `#DA3729`** is the action: buttons, the chosen option, the current step. Coral words are for Change, Edit and the current tab. Other
-  links are ink.
-- **Green is money saved or a step completed. Lime is a deal sticker. Yellow is delivery progress. Blue is a regular price.**
-- **Tiles and cards carry colour.** Category tiles take five soft tints in turn; collection cards, coupons, savings, delivery progress and help
-  each have their own gradient (values in tokens.md). Product photos stay on the pale well so packs read true.
-- **One strong gradient per screenful.** It should be the thing worth noticing. Text on a gradient passes contrast at both ends.
-- **Shapes with a reason:** a coupon has ticket notches, a bill has a scalloped edge, a deal sticker sits in the card's corner. Do not add
-  shapes that stand for nothing.
-- Depth is a soft shadow under what floats or is chosen, not a border on everything.
+- **Buttons, fields, selects, search and pay bars share one radius, 12px**, and one height, 48px.
+- Chips, steppers, small buttons and thumbnails 8px. Cards and product wells 16px. Sheet tops 24px. Stickers 4px.
+- Full circles are for avatars, radio marks, count badges and the WhatsApp button. Nothing else is a pill.
+
+## Icons and pictures
+
+- **Phosphor** is the icon library (`storefront-icons.tsx`): regular weight in ink, filled for the current tab. One colour, no box or tint behind
+  it, 20px beside text and 24px alone.
+- **Photos** carry categories, products and brands. A category without a photo of its own uses one of its products; with neither, it shows a plain
+  tile with an icon, never a drawing.
+- **Drawn artwork** (`<Art name="…">`) is for a few places only: the savings seal, offers and coupons, the cash and card choice, and empty or
+  finished states. Delivery, location, help, account and information rows use icons.
+- No card-network or wallet logos unless that method is live at checkout. No red cross on white (a protected emblem).
+
+## Colour
+
+- **Flat fills.** No gradient behind a tile, card, row or button. The one exception is the savings band.
+- **Coral `#DA3729`** is the action: the main button, the chosen option, stepper signs. Coral words are for Change, Edit and the current tab.
+  Other links are ink.
+- **Green is money saved or a step completed. Lime is a deal sticker. Blue is a regular price.**
+- One coral button per region. If everything is coral, nothing is.
 
 ## Layout
 
-- Browsing is on white. Product, cart, checkout and account sit on grey `#F2F3F7` in white sections: edge to edge with 8px bands on phones,
-  rounded cards on desktop.
-- Everything you press is a pill, except tiles and choice cards. Fields 12px, cards 16px, large cards and sheets 24px.
-- One main action per region, and one fixed bar at the bottom at a time.
-- Manrope 500 to 800; Noto Sans Arabic. Headings and prices 800. Inputs are 16px.
+- **8-point grid.** Gaps, padding and control heights are multiples of 8. 4 is for text pairs and 12 for padding inside a small control; no
+  other values.
+- Browsing, product pages and sheets are plain white. Cart, checkout and account sit on `bg` with borderless white cards, inset from the
+  screen edge.
+- 32px between sections on phones, 48px on desktop; 16px from a heading to its content. More space above a heading than below it.
+- Three levels per screen: a page or section title (800), the thing itself (600–700), support text (`muted`). Do not add a fourth.
+- One fixed bar at the bottom at a time.
+- Manrope 500 to 800; Noto Sans Arabic. Inputs are 16px.
+
+## Words
+
+- Say it once. No fine print that repeats the label above it, no "how this works" folds beside a simple choice.
+- A row needs a second line only when that line changes what the shopper does.
 
 ## Movement
 
-Taps answer in 100ms. Choosing something moves it slightly; adding pops the badge; a coupon or an order gets a real celebration. Only
-transform and opacity animate. Reduced motion keeps every state and removes the movement.
+- Every press answers: scale .97 in 160ms, `ease-out`. Counts slide, "+" turns into the count, progress bars fill, sheets rise.
+- Under 300ms, except sheets. Leaving is faster than arriving. Only transform and opacity move. Nothing starts from scale 0.
+- Hover changes a fill, never underlines a row, and only where there is a real pointer.
+- A coupon or an order gets a celebration; frequent actions do not. Reduced motion keeps every state and drops the movement.
 
 ## Rules that do not bend
 
-- Text contrast 4.5:1, controls and focus 3:1, touch targets 44px.
-- Real data only: no invented fees, delivery times, ratings, memberships, cashback or free-delivery thresholds.
+- Text contrast 4.5:1, controls and focus 3:1, touch targets 44px. A control may look smaller than 44px if the area around it still presses. The
+  carousel dots are the one exception, at 24px, because swiping does the same job.
+- Real data only: no invented fees, delivery times, ratings, response times, memberships or thresholds.
 - Design never changes a price, stock, quote, coupon, payment or order decision. The server owns them.
 - English and Arabic ship together, with logical properties and isolated Latin and number runs.
-- Production CSP blocks inline styles: no `style=` in markup or artwork. No new icon library.
+- Production CSP blocks inline styles: no `style=` in markup or artwork.
 - Edit the rule that is in force. Do not add another override below it.

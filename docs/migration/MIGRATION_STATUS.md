@@ -1,8 +1,9 @@
 
-## 2026-12-29 — Storefront artwork and colour (not deployed)
+## 2026-12-29 — Storefront redesign (not deployed)
 
-Drawn artwork, coloured tiles, ticket coupons and a richer cart and checkout, with the design documents rewritten to match. Display only: no
-commerce, URL, API or data change. See [storefront artwork](STOREFRONT_ARTWORK_2026-12-29.md).
+A calmer, photo-led storefront modelled on delivery apps: no section lines, one button and field shape, plain icons, a minimum-order bar in the
+cart, and design documents rewritten to match. Display only: no commerce, URL, API or data change. See
+[storefront redesign](STOREFRONT_ARTWORK_2026-12-29.md).
 
 ## 2026-12-28 — Products for pharmacy logins (not yet deployed)
 
