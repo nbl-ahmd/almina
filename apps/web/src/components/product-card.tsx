@@ -14,6 +14,7 @@ import { productPlaceChips } from '../lib/catalog/taxonomy';
 import { getWebEnvironment } from '../lib/server/env';
 import { cartQuantities } from '../lib/server/cart-quantities';
 import { displayPrice, productHref, productOptionLabel, type Product } from '../lib/catalog/model';
+import { savingPercent } from '../lib/catalog/saving-percent';
 
 export async function ProductPhoto({ product, eager = false, priority = false }: { product: Product; eager?: boolean; priority?: boolean }) {
   const locale = await getLocale();
@@ -63,7 +64,7 @@ export async function ProductCard({ product, headingLevel = 3, className, eager 
   const pack = productOptionLabel(product) || product.packLabel;
   const saving = product.sale ? Math.max(0, product.price - displayPrice(product)) : 0;
   const places = productPlaceChips(await getCategoryTree(), product, locale);
-  const discount = product.price > 0 ? Math.floor(saving / product.price * 100 + 1e-8) : 0;
+  const discount = saving > 0 ? savingPercent(product.price, displayPrice(product)) : 0;
 
   return <article
     data-product-id={product._id}
