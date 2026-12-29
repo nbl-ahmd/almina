@@ -1,4 +1,5 @@
 import { test, expect, reset, state, customer, productId, commerceOrigin, nextCheckoutPage, checkoutOrigin, dropPin, login, adminOrigin } from './fixtures';
+import type { Locator, Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const localRequire = createRequire(process.cwd() + '/apps/web/package.json');
@@ -665,4 +666,57 @@ test('a file dropped once by a weak connection is fetched again', async ({ page 
   await review(page);
   await expect(pinMap(page).getByRole('application')).toBeVisible();
   expect(dropped.size).toBeGreaterThan(0);
+});
+
+/** Presses one key at a time without tapping the field again, as on a phone. A field that is hidden or replaced closes the keyboard. */
+async function typeOn(page: Page, field: Locator, text: string) {
+  for (const key of text) {
+    await page.keyboard.press(key);
+    await expect(field, `after "${key}"`).toBeFocused();
+    await expect(field, `after "${key}"`).toBeVisible();
+  }
+}
+async function memberCheckout(page: Page, { mobile = '0501234567', address = 'Al Ghubb, Ras Al Khaimah, UAE' } = {}) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.context().addCookies([{ name: 'almina_customer', value: 'a'.repeat(43), url: origin }]);
+  await page.route('**/api/customer/me', route => route.fulfill({ json: { data: { id: 'c1', email: 'member@example.test', name: 'Member Name', mobile } } }));
+  await page.route('**/api/customer/addresses', route => route.fulfill({ json: { data: [{ id: 'a1', label: 'Home', name: 'Member Name', mobile, emirate: 'Ras al-Khaimah', city: 'Al Ghubb',
+    address, buildingname: 'Villa 4', flatno: '', note: '', maplink: '', isDefault: true, coordinates: { latitude: 25.79, longitude: 55.94 } }] } }));
+  await page.goto(origin + '/checkout?guest=1');
+  await page.evaluate(id => localStorage.setItem('almina.cart.v1', JSON.stringify([{ id, quantity: 2 }])), productId);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Review order', exact: true })).toBeEnabled();
+}
+test('correcting a refused mobile number keeps the field open and focused on every digit', async ({ page }) => {
+  await memberCheckout(page, { mobile: '0721' });
+  await expect(page.getByText('Member Name', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Review order', exact: true }).click();
+  const mobile = page.locator('[data-phone-for="mobile"]');
+  await expect(mobile).toBeFocused();
+  await expect(mobile).toHaveAttribute('aria-invalid', 'true');
+  await mobile.press('ControlOrMeta+a');
+  await typeOn(page, mobile, '0501234567');
+  await expect(mobile).toHaveValue('0501234567');
+  await page.getByRole('button', { name: 'Review order', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Place order — AED 40.00', exact: true })).toBeVisible();
+});
+test('Done keeps the contact fields open until the number can be used', async ({ page }) => {
+  await memberCheckout(page);
+  const mobile = page.locator('[data-phone-for="mobile"]'), done = page.getByRole('button', { name: 'Done', exact: true });
+  await page.locator('.pf-contact').getByRole('button', { name: 'Edit', exact: true }).click();
+  await mobile.fill('0501');
+  await done.click();
+  await expect(mobile).toBeFocused();
+  await typeOn(page, mobile, '234567');
+  await done.click();
+  await expect(mobile).toBeHidden();
+  await expect(page.locator('.pf-contact')).toContainText('+971 50 123 4567');
+});
+test('typing a missing street does not fold the address away', async ({ page }) => {
+  await memberCheckout(page, { address: '' });
+  await page.getByRole('button', { name: 'Review order', exact: true }).click();
+  const street = page.locator('[name="address"]');
+  await expect(street).toBeFocused();
+  await typeOn(page, street, 'Road');
+  await expect(street).toHaveValue('Road');
 });
