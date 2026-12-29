@@ -1,8 +1,5 @@
-import '../app/(storefront)/storefront.css';
-import '../app/(storefront)/storefront-pages.css';
-import '../app/(storefront)/purchase-flow.css';
-import '../app/(storefront)/storefront-chrome.css';
-import '../app/(storefront)/storefront-system.css';
+import '../app/(storefront)/styles/foundation.css';
+import '../app/(storefront)/styles/shop.css';
 import { storefrontFontVariables } from '../lib/storefront-fonts';
 import { getLocale } from '../lib/server/i18n';
 import { Navigation, Footer } from './navigation';

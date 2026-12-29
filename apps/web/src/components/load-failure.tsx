@@ -11,7 +11,7 @@ const copy = (ar: boolean) => ({
 /** Fills the space of a map that could not be downloaded. */
 export function MapLoadFailure({ locale = 'en' }: { locale?: 'en' | 'ar' }) {
   const c = copy(locale === 'ar');
-  return <div role="alert" className="grid h-full min-h-60 w-full content-center justify-items-center gap-3 bg-surface p-6 text-center text-sm">
+  return <div role="alert" className="grid h-full min-h-60 w-full content-center justify-items-center gap-3 bg-well p-6 text-center text-sm">
     <strong className="text-base">{c.title}</strong><span className="max-w-xs">{c.text}</span>
     <Button type="button" onClick={refreshPage}>{c.refresh}</Button>
   </div>;

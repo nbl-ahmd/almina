@@ -1,0 +1,10 @@
+/* Every part of the shop, one file each. */
+@import "./header.css";
+@import "./home.css";
+@import "./product-card.css";
+@import "./categories.css";
+@import "./product-page.css";
+@import "./cart.css";
+@import "./overlays.css";
+@import "./checkout.css";
+@import "./account.css";

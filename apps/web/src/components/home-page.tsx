@@ -225,7 +225,7 @@ async function HomeContent({ preview = false }: { preview?: boolean }) {
     essentials: <>
       <HomeShelf title={u(locale,"Your everyday essentials")} description={u(locale,"Small essentials. A little more care, every day.")} products={shelf} href="/collections/daily-care" />
       {!all.length ? (
-        <section className="rounded-2xl bg-surface p-6">
+        <section className="rounded-2xl bg-well p-6">
           <h2 className="text-xl">{u(locale,"The catalogue is taking a moment.")}</h2>
           <p className="text-sm">{u(locale,"You can try again or contact the pharmacy for product enquiries.")}</p>
           <Link className="button text-sm" href="/">{u(locale,"Try again")}</Link>

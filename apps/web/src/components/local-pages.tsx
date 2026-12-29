@@ -86,7 +86,7 @@ const Phone = ({ branch, className }: { branch: LocalBranch; className: string }
 
 function BranchCard({ branch, locale, link = true }: { branch: LocalBranch; locale: LocalLocale; link?: boolean }) {
   const title = `${branchName(branch, locale)}${locale === 'ar' ? '، ' : ', '}${branchArea(branch, locale)}`;
-  return <article className="rounded-2xl bg-surface p-5">
+  return <article className="rounded-2xl bg-well p-5">
     <h3 className="text-lg">{link ? <Link href={href(branchPath(branch), locale)}>{title}</Link> : title}</h3>
     <p className="mt-1 text-xs leading-6">{words[locale].branchOf}</p>
     <p className="mt-2 text-xs leading-6">{locale === 'ar' ? branch.ar.address : branch.address}</p>
@@ -127,7 +127,7 @@ export async function RasAlKhaimahPage({ locale = 'en' }: { locale?: LocalLocale
     <StructuredData data={faqData(faq)} />
     <section><h2 className="mb-4 text-2xl">{ar ? 'فروعنا' : 'Our branches'}</h2><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{localBranches.map(branch => <BranchCard key={branch.slug} branch={branch} locale={locale} />)}</div></section>
     <section><h2 className="mb-4 text-2xl">{ar ? 'المناطق التي نخدمها' : 'Areas we serve'}</h2>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{localAreas.map(area => <li key={area.slug} className="rounded-2xl bg-surface p-5"><Link className="font-medium" href={href(areaPath(area), locale)}>{areaCopy(area, locale).name}</Link><p className="mt-2 text-xs leading-6">{areaCopy(area, locale).lead}</p></li>)}</ul>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{localAreas.map(area => <li key={area.slug} className="rounded-2xl bg-well p-5"><Link className="font-medium" href={href(areaPath(area), locale)}>{areaCopy(area, locale).name}</Link><p className="mt-2 text-xs leading-6">{areaCopy(area, locale).lead}</p></li>)}</ul>
       {ar ? <p className="mt-4 text-sm leading-7"><Link href={href(hotelsPath, locale)}>الفنادق والمنتجعات</Link>: يمكن لضيوف المنتجعات الشاطئية والفنادق السؤال عن التوصيل. نستقبل الطلبات أيضًا من {otherAreasAr.join('، ')} والأحياء القريبة؛ اتصل بأحد الفروع للتأكد من التوصيل إلى عنوانك.</p>
         : <p className="mt-4 text-sm leading-7"><Link href={hotelsPath}>Hotels and resorts</Link>: guests at beach resorts and hotels can ask about delivery. We also receive orders from {otherAreas.join(', ')} and nearby neighbourhoods; call a branch to confirm service to your address.</p>}
     </section>
@@ -165,7 +165,7 @@ export async function BranchPage({ slug, locale = 'en' }: { slug: string; locale
     <StructuredData data={ar ? arabicPage(origin, 'WebPage', title, branchPath(branch), { about: pharmacyRef(origin, branch) }) : localBranchData(origin, branch)} />
     <StructuredData data={crumbs(origin, locale, { name: title, path: branchPath(branch) })} />
     <StructuredData data={faqData(faq)} />
-    <section className="grid gap-6 md:grid-cols-2"><div className="rounded-2xl bg-surface p-5"><h2 className="mb-3 text-xl">{ar ? 'التواصل والاتجاهات' : 'Contact and directions'}</h2>
+    <section className="grid gap-6 md:grid-cols-2"><div className="rounded-2xl bg-well p-5"><h2 className="mb-3 text-xl">{ar ? 'التواصل والاتجاهات' : 'Contact and directions'}</h2>
       <address className="mb-2 text-sm leading-7 not-italic">{name}<br />{ar ? branch.ar.address : branch.address}</address>
       <Phone branch={branch} className="inline-flex min-h-11 items-center text-base font-medium" /><br />
       <a className="button text-sm" href={branchMapsUrl(branch)} target="_blank" rel="noopener noreferrer">{ar ? 'افتح في خرائط Google' : 'Open in Google Maps'}</a>

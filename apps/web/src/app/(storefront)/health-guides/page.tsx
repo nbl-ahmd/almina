@@ -1,4 +1,4 @@
-import '../content-pages.css';
+import '../styles/content.css';
 import Link from '../../../components/app-link';
 import { growthPagePath } from '@almina/contracts';
 import { getGrowthPages } from '../../../lib/server/growth';

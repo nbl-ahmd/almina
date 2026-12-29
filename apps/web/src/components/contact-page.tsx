@@ -1,5 +1,5 @@
 import { EnvelopeIcon, MapPinIcon, PhoneIcon, RiderIcon } from './storefront-icons';
-import '../app/(storefront)/content-pages.css';
+import '../app/(storefront)/styles/content.css';
 import Link from './app-link';
 import { Breadcrumb } from './storefront';
 import { StorefrontIntro } from './storefront-intro';

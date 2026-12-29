@@ -1,4 +1,4 @@
-import '../app/(storefront)/content-pages.css';
+import '../app/(storefront)/styles/content.css';
 import Link from './app-link';
 import { knownGrowthBrands } from './growth-landing';
 import { StorefrontIntro } from './storefront-intro';

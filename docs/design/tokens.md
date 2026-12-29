@@ -1,77 +1,76 @@
-# Storefront tokens
+# Tokens
 
-Source of truth: `apps/web/src/app/(storefront)/storefront-tokens.css`. Names are `--qc-<role>`. Contrast is WCAG relative luminance on
-opaque sRGB.
+Every value lives in `apps/web/src/app/(storefront)/styles/tokens.css` under the `--am-` prefix. There is one name per value and no aliases. A colour,
+size or shadow that is not here does not belong in the storefront.
 
 ## Colour
 
-| Token | Value | Sampled from / role |
+| Token | Value | Use |
 |---|---|---|
-| `bg` | #F2F3F7 | Canvas behind the white cards of cart, checkout and account |
-| `surface` | #FFFFFF | Sections, tiles, sheets, bars |
-| `well` | #F5F6F8 | Product and category photo tiles, search, quiet buttons |
-| `line` | #E8E9ED | Placeholder bars, unfilled progress. Not for dividers (DESIGN.md › Lines) |
-| `line-strong` | #D4D5D9 | Outline of fields, unselected choices and secondary buttons |
-| `control` | #8B8D97 | Field hover boundary (3.4:1 on white) |
-| `ink` | #1C1C1E | Headings, names, prices (1mg #333436, deepened) |
-| `ink-2` | #3D4152 | Body copy (Swiggy) |
-| `muted` | #686B78 | Secondary text — 5.3:1 on white, 4.8:1 on `bg` |
-| `action` | #DA3729 | 1mg action coral #FF5443 at 4.6:1 with white — all purchase fills |
-| `action-hover` / `action-pressed` | #C42F22 / #A8261B | Fill states |
-| `action-text` | #C42F22 | Coral words — 5.6:1 on white, 5.2:1 on `bg` |
-| `action-tint` | #FFF1EE | Selected chips and choice cards |
-| `brand` | #FF5443 | Pins and icons only — never under white text (3.2:1) |
-| `price` / `price-tint` | #1F4E96 / #EBF2FC | Regular price on cards; the product's own category tag (owner's request, 3 Dec) — over 6:1 |
-| `extra` / `extra-tint` | #5D4B8C / #F3F0FB | A product card's extra category tags (owner's request, 3 Dec) — over 6:1 |
-| `save` / `save-tint` | #1B7A3E / #E3F9EC | 1mg "₹288 saved" strip — 4.9:1 |
-| `save-ink` | #0F5A33 | Words on the savings band; 6.8:1 or better at both ends |
-| `save-strong` | #0E8045 | Zomato pay green — completed steps, 5.0:1 with white |
-| `deal` | #CFFF00 | Talabat "Save 33%" lime — always with `ink` text (14.6:1) |
-| `info` / `info-tint` | #0B6E6E / #E4F4F3 | Al Mina teal — delivery info, focus ring |
-| `warning` / `warning-tint` | #7A4A00 / #FFF4D6 | 1mg yellow notices |
-| `danger` / `danger-tint` | #B3261E / #FDECEA | Errors |
-| `scrim` | ink at 50% | Sheet backdrop |
+| `canvas` | `#F2F3F7` | Page behind the cards of cart, checkout and account |
+| `card` | `#FFFFFF` | Pages, cards, sheets, bars |
+| `well` | `#F5F6F8` | Behind product photos, search, quiet buttons |
+| `line` | `#E8E9ED` | Card outline, unfilled progress |
+| `outline` | `#D4D5D9` | Secondary buttons, unselected choices |
+| `field` | `#8B8D97` | Field and checkbox outline (3:1 on white) |
+| `ink` | `#1C1C1E` | Headings, names, prices, icons |
+| `body` | `#3D4152` | Paragraphs |
+| `muted` | `#686B78` | Supporting text (4.8:1 or better) |
+| `action`, `-hover`, `-press` | `#DA3729`, `#C42F22`, `#A8261B` | The main button; white text on it is 4.6:1 |
+| `action-ink` | `#C42F22` | Coral words and signs |
+| `action-soft` | `#FFF1EE` | Chosen option |
+| `teal`, `teal-soft` | `#0B6E6E`, `#E4F4F3` | Category banner, delivery and care vectors |
+| `save`, `save-strong`, `save-soft`, `save-ink` | `#1B7A3E`, `#0E8045`, `#E3F9EC`, `#0F5A33` | Money saved, step completed |
+| `deal` | `#CFFF00` | "Save" tag, with ink words |
+| `price`, `price-soft` | `#1F4E96`, `#EBF2FC` | Regular price; a product's own category tag |
+| `extra`, `extra-soft` | `#5D4B8C`, `#F3F0FB` | A product's other category tags |
+| `offer`, `offer-soft` | `#8A5200`, `#FFF6DA` | Offers and vouchers |
+| `warn`, `warn-soft` | `#7A4A00`, `#FFF4D6` | A notice that needs attention |
+| `error`, `error-soft` | `#B3261E`, `#FDECEA` | Something is wrong |
+| `tint-coral`, `-green`, `-blue`, `-yellow`, `-purple` | pale fills | Home tiles, and section backgrounds staff choose |
 
-## The one gradient
+## Type
 
-Savings band: 100deg, #C9F3D8 → #E4F7D9 55% → #FFF0BD, words in `save-ink`. It flips direction in Arabic. Everything else is a flat fill. The tints
-staff pick for homepage sections are the `--qc-section-*` tokens.
-
-## Type (Manrope; Noto Sans Arabic for Arabic)
+Manrope, with Noto Sans Arabic. Sizes are `text-11` to `text-32`.
 
 | Role | Phone | Desktop | Weight |
 |---|---|---|---|
-| Page title (h1) | 24 | 32 | 800 |
-| Section title | 20 | 24 | 800 |
-| Sheet / card title | 18–20 | 20 | 800 |
-| Product name (tile) | 14 | 15 | 600 |
-| Price (tile) | 15 | 16 | 800, tabular |
+| Page title | 24 | 32 | 800 |
+| Product name on its page | 22 | 28 | 700 |
+| Section heading | 18 | 24 | 700 |
+| Price on the product page | 24 | 32 | 800 |
+| Card name | 14 | 14 | 600 |
+| Card price | 15 | 16 | 800 |
 | Body | 15 | 16 | 500 |
-| Label, button | 14–16 | 15–16 | 700 |
-| Support | 12–13 | 13 | 500–600 |
-| Sticker / micro | 11 | 11 | 800 |
+| Support | 13 | 13 | 500 |
+| Tag, tile label | 11 | 12 | 500–700 |
 
-Inputs are always 16px. Arabic line height ≥ 1.6, natural tracking.
+Fields are always 16px, so phones do not zoom in. Nothing is smaller than 11px.
 
-## Radius, space, elevation, layers
-
-| Group | Values |
-|---|---|
-| Radius | `xs` 4 (stickers) · `sm` 8 (chips, steppers, small buttons, thumbnails) · `md` 12 (buttons, fields, search, pay bar) · `lg` 16 (cards, photo wells) · `xl` 24 (sheet tops) · `pill` (count badges, switches, progress bars, dots only) |
-| Space | 8-point grid: 8, 16, 24, 32, 40, 48. Half steps inside a component: 4 between a pair of texts, 12 as padding in a small control. Gutter 16 / 24 (≥600) / 32 (≥900). Section gap 32 / 48 (≥900) |
-| Control heights | 48 (buttons, fields, search) · 40 (chips, small buttons) · 32 (compact stepper, with a 44px press area) · 56 (pay bar) |
-| Elevation | `e-1` 0 1 2 ink 6% · `e-2` 0 4 12 ink 8% (the "+" on a photo, floating bars) · `e-3` 0 12 32 ink 14% (sheets, menus) · `e-bar` 0 −4 16 ink 8% (bottom bars) |
-| Layers | sticky 20 · popover 30 · scrim 40 · modal 50 · toast 60 · skip link 70 |
-
-## Motion
+## Shape, space and depth
 
 | Token | Value | Use |
 |---|---|---|
-| `t-tap` | 160ms | Press scale: .97 for buttons and chips, .99 for wide cards, .92 for icon buttons |
-| `t-fast` | 160ms | Colour, popovers, count change |
-| `t-base` | 220ms | "+" to count, floating bars, dialogs |
-| `t-sheet` / `t-exit` | 300ms / 200ms | Sheets in / out |
-| `ease-out` | cubic-bezier(.23,1,.32,1) | Entries and responses |
-| `ease-drawer` | cubic-bezier(.32,.72,0,1) | Sheets (iOS drawer) |
+| `round-tag` | 4 | Tags |
+| `round-small` | 8 | Chips, thumbnails, quantity control |
+| `round` | 12 | Buttons, fields, search, bars, photo wells in cards |
+| `round-card` | 16 | Cards, banners |
+| `round-sheet` | 24 | Top of a sheet |
+| `round-full` | 999 | Circles, counts, progress |
+| `space-1` to `space-12` | 4, 8, 12, 16, 24, 32, 40, 48 | Named by multiple of 4 |
+| `gutter` | 16, 24, 32 | Page edge at phone, tablet, desktop |
+| `gap-section` | 32, 48 | Between page sections |
+| `page-top` | 16, 24 | From the header to the first content |
+| `lift-1` | faint | Circles on a photo |
+| `lift-2` | soft | Popovers, raised buttons |
+| `lift-3` | clear | Dialogs, sheets |
+| `lift-bar` | upward | Fixed bottom bars |
 
-Only `transform` and `opacity` animate, plus the fill of a native `<progress>`. Hover effects only on fine pointers. `prefers-reduced-motion` removes movement; sheets and their scrim keep a 160ms opacity fade.
+Cards are flat. Only something that floats has a shadow.
+
+## Movement and layers
+
+`time-press` 160ms, `time-quick` 160ms, `time-base` 220ms, `time-sheet` 300ms, `time-leave` 200ms. `ease-out` for arriving, `ease-in-out` for moving in place,
+`ease-sheet` for sheets.
+
+Layers, low to high: `layer-sticky`, `layer-popover`, `layer-scrim`, `layer-modal`, `layer-toast`, `layer-skip`.

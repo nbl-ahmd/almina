@@ -29,7 +29,7 @@ const metersApart = (a: { latitude: number; longitude: number }, b: { latitude: 
   const y = (a.latitude - b.latitude) * 111320, x = (a.longitude - b.longitude) * 111320 * Math.cos(a.latitude * Math.PI / 180);
   return Math.hypot(x, y);
 };
-const LocationPinMap = dynamic(loadPart<{ default: ComponentType<LocationPinMapProps> }>(() => import('./location-pin-map'), { default: MapLoadFailure }), { ssr: false, loading: () => <div className="h-full min-h-60 w-full animate-pulse bg-surface motion-reduce:animate-none" aria-hidden="true" /> });
+const LocationPinMap = dynamic(loadPart<{ default: ComponentType<LocationPinMapProps> }>(() => import('./location-pin-map'), { default: MapLoadFailure }), { ssr: false, loading: () => <div className="h-full min-h-60 w-full animate-pulse bg-well motion-reduce:animate-none" aria-hidden="true" /> });
 const copy = (ar: boolean) => ({
   useLocation: ar ? 'استخدام موقعي الحالي' : 'Use current location',
   finding: ar ? 'جارٍ تحديد موقعك…' : 'Finding your location…',
@@ -246,15 +246,15 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
   }
   const sheetClass = view === 'map'
     ? 'delivery-map-sheet fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-hidden rounded-none border-0 bg-white p-0 text-ink open:flex'
-    // Zomato-style bottom sheet on phones (full width, floating close above), centred dialog from 600px. Sizing lives in storefront-system.css.
+    // Zomato-style bottom sheet on phones (full width, floating close above), centred dialog from 600px. Sizing lives in styles/overlays.css.
     : 'qc-sheet delivery-area-sheet';
   const canConfirm = placed && !!named && coverage?.status !== 'outside';
   /** One line at a time. Before the shopper has chosen a spot it says how to choose one, never the address of a place that is not theirs. */
   const advice = !placed && lookup.state !== 'outside'
     ? asking === 'asking' ? c.askingLocation : asking === 'failed' ? c.locationOff : lookup.state === 'zoom' ? c.zoomIn : c.move
     : lookup.state === 'loading' ? c.looking : lookup.state === 'outside' ? c.outside : written ? c.pinKept : lookup.state === 'busy' ? c.busy : lookup.state === 'failed' ? c.failed : lookup.state === 'zoom' ? c.zoomIn : c.move;
-  const guidancePanel = guidance ? <div role="alert" className="mb-4 grid gap-2 rounded-xl bg-tint p-3 text-sm text-ink">
-    <p className="m-0 flex items-start gap-2 font-semibold"><ExclamationTriangleIcon className="mt-0.5 size-5 shrink-0 text-pressed" aria-hidden="true" />{guidance.title}</p>
+  const guidancePanel = guidance ? <div role="alert" className="mb-4 grid gap-2 rounded-xl bg-action-soft p-3 text-sm text-ink">
+    <p className="m-0 flex items-start gap-2 font-semibold"><ExclamationTriangleIcon className="mt-0.5 size-5 shrink-0 text-action-press" aria-hidden="true" />{guidance.title}</p>
     <ol className="m-0 grid gap-1.5 ps-9 text-[13px] leading-5">{guidance.steps.map(step => <li key={step}>{step}</li>)}</ol>
   </div> : null;
   return <>
@@ -263,7 +263,7 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
       {view === 'details' ? <div className="qc-sheet-body grid gap-4">
         <div className="flex items-center gap-2"><Button variant="ghost" size="icon" type="button" onClick={() => setView('map')} aria-label={c.back}><ArrowLeftIcon className="size-5 rtl:rotate-180" aria-hidden="true" /></Button>
           <h2 id="delivery-area-heading" className="m-0 min-w-0 flex-1 text-xl">{c.detailsTitle}</h2></div>
-        <div className="flex items-start gap-3 rounded-xl bg-surface p-3 text-sm"><MapPinIcon className="qc-row-icon" aria-hidden="true" /><span className="min-w-0"><strong className="block">{pending?.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{pending?.address}</span></span></div>
+        <div className="flex items-start gap-3 rounded-xl bg-well p-3 text-sm"><MapPinIcon className="qc-row-icon" aria-hidden="true" /><span className="min-w-0"><strong className="block">{pending?.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{pending?.address}</span></span></div>
         <p className="m-0 text-sm">{c.detailsLede}</p>
         <div role="radiogroup" aria-label={c.labelAs} className="flex gap-2">{(['Home', 'Work', 'Other'] as const).map(name => <button key={name} type="button" role="radio" aria-checked={draft.label === name} onClick={() => setDraft(current => ({ ...current, label: name }))}
           className="min-h-11 flex-1 justify-center">{c.labels[name]}</button>)}</div>
@@ -293,8 +293,8 @@ export default function DeliverySheet({ locale = 'en', openSignal, wanted = {} }
             <span className="min-w-0">{placed && lookup.state === 'ok' && lookup.result ? <><strong className="block text-base">{lookup.result.city}</strong><span className="line-clamp-2 text-[13px] text-muted">{lookup.result.address}</span></> : advice}</span>
           </div>
           {placed && approximate && lookup.state !== 'zoom' ? <p role="status" className="m-0 text-[13px] text-muted">{c.approximate}</p> : null}
-          {placed && lookup.state === 'ok' && coverage?.status === 'serviceable' ? <p role="status" className="m-0 text-[13px] font-medium text-action-text">{c.covered(coverage.estimatedMinutes, coverage.deliveryFeeMinor)}</p> : null}
-          {placed && lookup.state === 'ok' && coverage?.freeDelivery?.inside && lookup.result?.emirate === coverage.freeDelivery.emirate ? <p role="status" className="m-0 text-[13px] font-medium text-action-text">{c.freeIn(coverage.freeDelivery.radiusKm)}</p> : null}
+          {placed && lookup.state === 'ok' && coverage?.status === 'serviceable' ? <p role="status" className="m-0 text-[13px] font-medium text-action-ink">{c.covered(coverage.estimatedMinutes, coverage.deliveryFeeMinor)}</p> : null}
+          {placed && lookup.state === 'ok' && coverage?.freeDelivery?.inside && lookup.result?.emirate === coverage.freeDelivery.emirate ? <p role="status" className="m-0 text-[13px] font-medium text-action-ink">{c.freeIn(coverage.freeDelivery.radiusKm)}</p> : null}
           {coverage?.status === 'outside' ? <p role="alert" className="m-0 text-[13px] font-medium text-error">{c.notCovered}</p> : null}
           {lookup.state === 'busy' || lookup.state === 'failed' ? <div className="flex flex-wrap gap-2">
             {lookup.state === 'busy' ? <Button variant="outline" type="button" onClick={() => setCenter(current => current ? { ...current } : current)}>{c.retry}</Button> : null}

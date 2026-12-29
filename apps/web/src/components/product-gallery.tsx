@@ -31,7 +31,7 @@ export function ProductGallery({ images, name, cloudName, actions, locale = 'en'
   if (!images.length) return <div className="gallery-image product-image-fallback">{locale === 'ar' ? 'الصورة غير متاحة' : 'Image unavailable'}</div>;
 
   return <div className={images.length > 1 ? "gallery grid gap-2 md:grid-cols-[64px_minmax(0,1fr)]" : "gallery w-full"} ref={setContainer}>
-    <div className="gallery-stage relative isolate overflow-hidden rounded-2xl bg-subtle [touch-action:pan-y_pinch-zoom] md:col-start-2 md:row-start-1" onPointerDown={event => { start.current = { x: event.clientX, y: event.clientY }; }} onPointerCancel={() => { start.current = null; }} onPointerUp={event => {
+    <div className="gallery-stage relative isolate overflow-hidden rounded-2xl bg-well [touch-action:pan-y_pinch-zoom] md:col-start-2 md:row-start-1" onPointerDown={event => { start.current = { x: event.clientX, y: event.clientY }; }} onPointerCancel={() => { start.current = null; }} onPointerUp={event => {
       const origin = start.current;
       start.current = null;
       if (!origin || images.length < 2) return;
@@ -49,7 +49,7 @@ export function ProductGallery({ images, name, cloudName, actions, locale = 'en'
           ref={zoomTrigger}
           type="button"
           aria-label={locale === 'ar' ? 'تكبير الصورة' : 'Zoom image'}
-          className="gallery-zoom absolute end-2 bottom-2 grid size-11 place-items-center rounded-xl border-0 bg-white p-0 text-teal hover:bg-accent"
+          className="gallery-zoom absolute end-2 bottom-2 grid size-11 place-items-center rounded-xl border-0 bg-white p-0 text-ink hover:bg-action-soft"
           onPointerDown={event => event.stopPropagation()}
           onClick={() => setZoom(true)}
         >

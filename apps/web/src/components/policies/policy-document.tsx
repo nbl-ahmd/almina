@@ -1,4 +1,4 @@
-import '../../app/(storefront)/content-pages.css';
+import '../../app/(storefront)/styles/content.css';
 import type { ReactNode } from 'react';
 import type { Locale } from '../../lib/i18n';
 import { businessContact } from '../../lib/policies';

@@ -70,14 +70,14 @@ export async function ProductCard({ product, headingLevel = 3, className, eager 
     className={cn('product-card relative flex min-w-0 flex-col gap-1', className)}
   >
     <div className="product-tile-media relative aspect-square shrink-0">
-      <Link href={productHref(product)} aria-label={locale === 'ar' ? `عرض ${product.name}` : `View ${product.name}`} className="product-media absolute inset-0 rounded-card bg-surface">
+      <Link href={productHref(product)} aria-label={locale === 'ar' ? `عرض ${product.name}` : `View ${product.name}`} className="product-media absolute inset-0 rounded-card bg-well">
         <div className="absolute inset-[11%] grid grid-rows-[minmax(0,1fr)] place-items-center">
           <ProductPhoto product={product} eager={eager} priority={priority} />
         </div>
       </Link>
       <div className="pointer-events-none absolute start-1 top-1 flex max-w-[calc(100%-52px)] flex-wrap items-start gap-1">
         {/* Availability badge only when it changes the decision; available stock is the default state. */}
-        {product.stock <= 0 ? <span className="rounded-badge bg-canvas px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-muted">{u(locale, 'Currently unavailable')}</span> : null}
+        {product.stock <= 0 ? <span className="rounded-tag bg-card px-1.5 py-0.5 text-[11px] leading-tight font-semibold text-muted">{u(locale, 'Currently unavailable')}</span> : null}
         {/* Talabat-style deal sticker: the real saving in dirhams (sale price vs former price). */}
         {saving > 0 && <span className="save-sticker" data-discount={discount > 0 ? discount : undefined}>{locale === 'ar' ? 'وفّر ' : 'Save '}<CurrencyAmount value={saving} locale={locale} /></span>}
       </div>

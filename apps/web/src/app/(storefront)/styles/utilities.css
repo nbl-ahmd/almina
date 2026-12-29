@@ -1,0 +1,4 @@
+/* The native scope keeps these utilities from restyling the staff console. */
+@scope (.storefront-shell) {
+  @tailwind utilities source(none);
+}

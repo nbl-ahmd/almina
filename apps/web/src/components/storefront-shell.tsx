@@ -14,12 +14,8 @@ import { getWebEnvironment } from '../lib/server/env';
 import { getPharmacyProfile } from '../lib/server/growth';
 import type { Locale } from '../lib/i18n';
 import { isRtl } from '../lib/i18n';
-import '../app/(storefront)/storefront.css';
-import '../app/(storefront)/storefront-pages.css';
-import '../app/(storefront)/purchase-flow.css';
-import '../app/(storefront)/storefront-chrome.css';
-import '../app/(storefront)/storefront-system.css';
-import '../app/(storefront)/home-sections.css';
+import '../app/(storefront)/styles/foundation.css';
+import '../app/(storefront)/styles/shop.css';
 import { storefrontFontVariables } from '../lib/storefront-fonts';
 /** The storefront chrome shared by the per-request layout and the cacheable public layout.
  *  `session` is the customer-session hint ('0' guest, '1' signed in); the public layout omits it because a shared page cannot know.
