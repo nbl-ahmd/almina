@@ -26,13 +26,14 @@
   .product-options :is(a,span[aria-disabled]) {
     min-block-size: 44px;
     border: 0;
-    border-radius: var(--am-round-small);
+    border-radius: var(--am-round);
     color: var(--am-ink);
     background: var(--am-well);
     font-weight: 600;
     transition: background-color var(--am-time-quick) var(--am-ease-out), transform var(--am-time-press) var(--am-ease-out);
   }
   .product-options a:active { transform: scale(.97); }
+  .product-options fieldset :is(a,span[aria-disabled]) { border-radius: var(--am-round-pill); }
   .product-options a[aria-current="page"] {
     color: var(--am-action-ink);
     background: var(--am-action-soft);
@@ -288,7 +289,7 @@
   .product-info-panel { display: grid; gap: 32px; }
   .pdp-story { display: grid; gap: 24px; min-inline-size: 0; }
   .pdp-tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
-  .pdp-tabs a { display: inline-flex; flex: none; align-items: center; min-block-size: 44px; padding-inline: 16px; border-radius: var(--am-round-small); color: var(--am-ink); background: var(--am-well); font-size: var(--am-text-14); font-weight: 600; text-decoration: none; transition: transform var(--am-time-press) var(--am-ease-out), background-color var(--am-time-quick) var(--am-ease-out); }
+  .pdp-tabs a { display: inline-flex; flex: none; align-items: center; min-block-size: 44px; padding-inline: 16px; border-radius: var(--am-round-pill); color: var(--am-ink); background: var(--am-well); font-size: var(--am-text-14); font-weight: 600; text-decoration: none; transition: transform var(--am-time-press) var(--am-ease-out), background-color var(--am-time-quick) var(--am-ease-out); }
   .pdp-tabs a:active { transform: scale(.97); }
   .pdp-folds { display: grid; gap: 8px; }
   .pdp-fold { border-radius: var(--am-round); background: var(--am-well); }

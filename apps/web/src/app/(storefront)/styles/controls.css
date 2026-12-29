@@ -1,4 +1,5 @@
 /* Buttons, fields, choices, chips. */
+@keyframes qc-check-in { from { opacity: 0; transform: scale(.6) rotate(-12deg); } to { opacity: 1; transform: none; } }
 @scope (.storefront-shell) {
 
   :is(a, button, input, select, textarea, [tabindex]):focus-visible {
@@ -280,7 +281,7 @@
     min-block-size: 40px;
     padding: 8px 16px;
     border: 0;
-    border-radius: var(--am-round-small);
+    border-radius: var(--am-round-pill);
     color: var(--am-ink);
     background: var(--am-well);
     font-size: var(--am-text-14);
@@ -359,5 +360,45 @@
     font-size: var(--am-text-13);
     font-weight: 600;
     line-height: 1.4;
+  }
+
+  /* Offer opt-ins: one large row per channel. Empty until tapped; a chosen row turns green ("done"). */
+  .offer-choices { display: grid; gap: 8px; min-inline-size: 0; margin: 24px 0 0; padding: 0; border: 0; }
+  .offer-choices-heading { float: inline-start; inline-size: 100%; margin: 0; padding: 0; color: var(--am-ink); font-size: var(--am-text-16); font-weight: 600; }
+  .offer-choices-lead { margin: 0 0 4px; color: var(--am-muted); font-size: var(--am-text-13); line-height: 1.45; }
+  .offer-choices-rows { display: grid; gap: 8px; }
+  .offer-choice {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-block-size: 64px;
+    padding: 12px 16px;
+    border: 1px solid var(--am-line);
+    border-radius: var(--am-round);
+    background: var(--am-card);
+    cursor: pointer;
+    transition: border-color var(--am-time-quick) var(--am-ease-out), background-color var(--am-time-quick) var(--am-ease-out), transform var(--am-time-press) var(--am-ease-out);
+  }
+  .offer-choice:active { transform: scale(.98); }
+  @media (hover: hover) and (pointer: fine) { .offer-choice:hover { border-color: var(--am-outline); } }
+  .offer-choice[data-checked="true"] { border-color: var(--am-save-strong); background: var(--am-save-soft); }
+  .offer-choice:has(:focus-visible) { outline: 2px solid var(--am-ink); outline-offset: 2px; }
+  .offer-choice:has(:focus-visible) [data-slot="checkbox"]:focus-visible { outline: none; box-shadow: none; }
+  .offer-choices:disabled .offer-choice { cursor: default; opacity: .6; }
+  .offer-choice-icon { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border-radius: var(--am-round-full); color: var(--am-teal); background: var(--am-teal-soft); }
+  .offer-choice-icon svg { inline-size: 22px; block-size: 22px; }
+  .offer-choice[data-channel="whatsapp"] .offer-choice-icon { color: var(--am-save-strong); background: var(--am-save-soft); }
+  .offer-choice[data-channel="whatsapp"][data-checked="true"] .offer-choice-icon { background: var(--am-card); }
+  .offer-choice-text { display: grid; gap: 2px; min-inline-size: 0; }
+  .offer-choice-text strong { color: var(--am-ink); font-size: var(--am-text-15); font-weight: 600; line-height: 1.35; }
+  .offer-choice-text small { color: var(--am-body); font-size: var(--am-text-13); line-height: 1.45; }
+  .offer-choice [data-slot="checkbox"].offer-choice-box { border-radius: var(--am-round-small); }
+  .offer-choice [data-slot="checkbox"][data-state="checked"] { color: var(--am-on-action); background: var(--am-save-strong); border-color: var(--am-save-strong); }
+  .offer-choice [data-slot="checkbox-indicator"] { animation: qc-check-in var(--am-time-base) var(--am-ease-out); }
+  @media (prefers-reduced-motion: reduce) {
+    .offer-choice { transition: none; }
+    .offer-choice:active { transform: none; }
+    .offer-choice [data-slot="checkbox-indicator"] { animation: none; }
   }
 }

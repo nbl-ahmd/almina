@@ -95,14 +95,14 @@ test('email verification uses the real gateway, HttpOnly session, reload and log
  await page.getByLabel('Six-digit code',{exact:true}).fill(deliveredCode);await page.getByRole('button',{name:'Verify & sign in',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Your contact details',exact:true})).toBeVisible();
  // Both offers are opt-in: unticked until the shopper chooses. WhatsApp names the number it will use.
- const email=page.getByRole('checkbox',{name:'Email me price drops and offers',exact:true}),whatsapp=page.getByRole('checkbox',{name:'WhatsApp me price drops and offers',exact:true});
+ const email=page.getByRole('checkbox',{name:'Email me Al Mina Pharmacy deals',exact:true}),whatsapp=page.getByRole('checkbox',{name:'WhatsApp me Al Mina Pharmacy deals',exact:true});
  await expect(email).not.toBeChecked();await expect(whatsapp).not.toBeChecked();
  await page.getByLabel('Full name',{exact:true}).fill('Synthetic Shopper');await page.getByLabel('Mobile number',{exact:true}).fill('0501234567');
- await expect(page.getByText('Coupon codes, flash deals and restocks to +971 50 123 4567.',{exact:false})).toBeVisible();
+ await expect(page.getByText('Coupon codes, price drops and restocks on WhatsApp to +971 50 123 4567.',{exact:false})).toBeVisible();
  await whatsapp.check();await page.getByRole('button',{name:'Save and continue',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Your Al Mina account',exact:true})).toBeVisible();
  // Settings show the saved choices and change them.
- const settingsEmail=page.getByRole('checkbox',{name:'Email me price drops and offers',exact:true}),settingsWhatsapp=page.getByRole('checkbox',{name:'WhatsApp me price drops and offers',exact:true});
+ const settingsEmail=page.getByRole('checkbox',{name:'Email me Al Mina Pharmacy deals',exact:true}),settingsWhatsapp=page.getByRole('checkbox',{name:'WhatsApp me Al Mina Pharmacy deals',exact:true});
  await expect(settingsWhatsapp).toBeChecked();await expect(settingsEmail).not.toBeChecked();
  await settingsEmail.check();await expect(page.getByText('Preferences saved.',{exact:true})).toBeVisible();
  await page.reload();await expect(settingsEmail).toBeChecked();await expect(settingsWhatsapp).toBeChecked();

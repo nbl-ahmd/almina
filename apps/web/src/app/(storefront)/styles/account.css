@@ -286,7 +286,7 @@
     min-block-size: 40px;
     padding: 0 16px;
     border: 0;
-    border-radius: var(--am-round-small);
+    border-radius: var(--am-round-pill);
     color: var(--am-ink);
     background: var(--am-card);
     font-size: var(--am-text-14);

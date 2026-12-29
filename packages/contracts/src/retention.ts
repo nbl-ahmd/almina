@@ -20,6 +20,10 @@ export const reminderInputSchema = z.discriminatedUnion('operation', [
   if (value.kind === 'cart' ? !value.items || value.productId || value.days : !value.productId || value.items || (value.kind === 'replenishment' ? !value.days : value.days !== undefined))
     context.addIssue({ code: 'custom', message: 'Choose a product or a cart and a valid reminder interval.' });
 });
+/** A signed-in shopper's current basket, sent by the browser after the basket changes. The server only acts on it when that shopper has
+ *  already chosen Al Mina offers by email; for everyone else it is dropped. An empty list cancels a waiting basket email. */
+export const basketSignalSchema = z.object({ items: z.array(z.object({ id, quantity: z.number().int().min(1).max(99) }).strict()).max(30) }).strict();
+export const basketSignalDtoSchema = z.object({ tracked: z.boolean() }).strict();
 export const reminderDtoSchema = z.object({
   id: z.string(), kind: z.enum(reminderKinds), productName: z.string(),
   state: z.enum(['waiting', 'processing', 'sending', 'sent', 'uncertain', 'cancelled', 'expired']),

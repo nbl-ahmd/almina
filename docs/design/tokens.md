@@ -59,8 +59,9 @@ Gaps and padding are 4, 8, 12, 16, 24, 32, 40 or 48, written as plain values. On
 
 | Token | Value | Use |
 |---|---|---|
-| `round-tag` | 4 | Tags |
-| `round-small` | 8 | Chips, thumbnails, quantity control |
+| `round-tag` | 6 | Tags |
+| `round-small` | 8 | Thumbnails, quantity control |
+| `round-pill` | 999 | Chips, filters, tabs, pack choices |
 | `round` | 12 | Buttons, fields, search, bars, photo wells in cards |
 | `round-card` | 16 | Cards, banners |
 | `round-sheet` | 24 | Top of a sheet |

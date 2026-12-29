@@ -30,6 +30,7 @@ export const arabicShopCopy: Record<string, string> = {
   "Choose options": "اختر الخيارات",
   "Add to cart": "أضف إلى السلة",
   "Checking…": "جارٍ التحقق…",
+  "Adding…": "جارٍ الإضافة…",
   "Added to cart.": "تمت الإضافة إلى السلة.",
   "Your cart changed. Please try again.": "تغيّرت سلتك. يرجى المحاولة مرة أخرى.",
   "Unable to save your cart in this browser.": "تعذّر حفظ سلتك في هذا المتصفح.",

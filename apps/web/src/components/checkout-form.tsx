@@ -24,8 +24,8 @@ import { formatPhone } from '@almina/contracts/phone';
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, LockClosedIcon, ArrowLeftIcon, ArrowPathIcon, CheckCircleIcon, ExclamationTriangleIcon, BellSlashIcon, CrosshairIcon, DoorIcon, MapIcon, MapPinIcon, PhoneSlashIcon, RiderIcon, ShieldCheckIcon, UserCircleIcon } from './storefront-icons';
 import { NativeSelect } from './ui/native-select';
 import { Field, FieldLabel, FieldDescription } from './ui/field';
-import { Checkbox } from './ui/checkbox';
 import { consentCopy } from '../lib/account/consent-copy';
+import { OfferChoices } from './offer-choices';
 import { emirateLabel } from '../lib/i18n';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { CheckoutSkeleton, EmptyCart } from './purchase-states';
@@ -681,6 +681,10 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
               </div>
               {stage === 'details' && couponCode && couponField}
             </section>
+            {/* Offer opt-ins sit right under the contact details the shopper just typed, where everyone passes, not at the end of payment. */}
+            <OfferChoices id="checkout-offers" className="checkout-offers" locale={locale} value={optIn} onChange={setOptIn} disabled={working||!!attempt}
+              ask={{email:!account?.marketingEmail,whatsapp:!account?.marketingWhatsapp}} lead={consent.checkoutLead}
+              whatsappHelp={consent.checkoutWhatsappHelp(formatPhone(numbers.whatsapp??(numbers.mobile||account?.whatsapp||account?.mobile||'')))}/>
           </div>
           <div className="checkout-payment-stage">
             <div className="mb-5 flex items-center justify-between gap-3 lg:hidden"><h2 ref={stage==='payment'?stepHeading:undefined} tabIndex={-1} className="m-0 scroll-mt-24 text-xl font-semibold outline-none">{ar?'المراجعة والدفع':'Review & payment'}</h2><button type="button" disabled={working||!!attempt} className="pf-link-button" onClick={()=>focusDetails()}>{ar?'رجوع':'Back'}</button></div>
@@ -691,12 +695,6 @@ export function CheckoutForm({ locale = 'en', stripeMode='off',stripeTestMode=tr
                 <div className="checkout-instructions">{offered.map(item=>{const on=instructions.includes(item.id);const Glyph=instructionIcons[item.id];return <button key={item.id} type="button" className="checkout-instruction" aria-pressed={on} onClick={()=>setInstructions(current=>on?current.filter(id=>id!==item.id):[...current,item.id])}><Glyph aria-hidden="true"/><span>{ar?item.ar:item.en}</span></button>;})}</div></div>:null}
               {stage === 'payment' && couponField}
               {selectedPayment!=='stripe'&&!couponCode?<details className="checkout-optional mt-5"><summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium">{ar?'هل لديك قسيمة مكافآت؟':'Have a reward voucher?'}<ChevronDownIcon className="size-4" aria-hidden="true"/></summary><Field className="py-3"><FieldLabel htmlFor="checkout-form-field-12">{t(locale,'checkoutVoucher')}</FieldLabel><div className="flex gap-2"><Input id="checkout-form-field-12" value={voucherCode} maxLength={27} placeholder="AM-…" onChange={event=>setVoucherCode(event.target.value.toUpperCase())} autoComplete="off"/><Button type="submit" variant="outline" disabled={working||!!attempt}>{ar?'تطبيق':'Apply'}</Button></div><FieldDescription>{t(locale,'checkoutVoucherHint')}</FieldDescription></Field></details>:null}
-              {(()=>{const offerEmail=!account?.marketingEmail,offerWhatsapp=!account?.marketingWhatsapp;const mobile=formatPhone(reviewed?.customer.whatsapp??reviewed?.customer.mobile??'');if(!offerEmail&&!offerWhatsapp)return null;return <fieldset className="checkout-offers mt-5 grid gap-3 border-0 p-0" disabled={working||!!attempt}>
-                <legend className="float-left mb-1 w-full p-0 text-sm font-semibold">{consent.optionalHeading}</legend>
-                <p className="m-0 text-xs leading-5">{consent.checkoutLead}</p>
-                {offerEmail?<Field orientation="horizontal" className="items-start"><Checkbox id="checkout-offers-email" className="mt-0.5" checked={optIn.email} onCheckedChange={value=>setOptIn(current=>({...current,email:value===true}))} aria-describedby="checkout-offers-email-help"/><div className="grid gap-0.5"><FieldLabel htmlFor="checkout-offers-email" className="cursor-pointer">{consent.emailLabel}</FieldLabel><FieldDescription id="checkout-offers-email-help" className="text-xs">{consent.emailHelp}</FieldDescription></div></Field>:null}
-                {offerWhatsapp?<Field orientation="horizontal" className="items-start"><Checkbox id="checkout-offers-whatsapp" className="mt-0.5" checked={optIn.whatsapp} onCheckedChange={value=>setOptIn(current=>({...current,whatsapp:value===true}))} aria-describedby="checkout-offers-whatsapp-help"/><div className="grid gap-0.5"><FieldLabel htmlFor="checkout-offers-whatsapp" className="cursor-pointer">{consent.whatsappLabel}</FieldLabel><FieldDescription id="checkout-offers-whatsapp-help" className="text-xs">{consent.checkoutWhatsappHelp(mobile)}</FieldDescription></div></Field>:null}
-              </fieldset>;})()}
             </section>
           </div>
         </fieldset>

@@ -5,7 +5,8 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { ObjectId, type Db, type Document } from 'mongodb';
 import nodemailer from 'nodemailer';
 import { usesResend, resendReady, sendApplicationEmail, EmailBudgetExceeded, type EmailKind } from '../notifications/provider.js';
-import { reminderInputSchema, retentionPolicySchema, type RetentionPolicy } from '@almina/contracts';
+import { basketSignalSchema, marketingConsentVersion, reminderInputSchema, retentionPolicySchema, type RetentionPolicy } from '@almina/contracts';
+import { recordConsent } from './consent.js';
 import { HttpError } from '../../errors.js';
 import { customerOrderFilter } from './ownership.js';
 
@@ -84,6 +85,38 @@ export async function updateCustomerReminder(db: Db, customerId: string, raw: un
   }); } finally { await session.endSession(); }
   return customerReminders(db, customerId);
 }
+/** Automatic basket email for a signed-in shopper who chose Al Mina offers by email. UAE law treats an abandoned-basket email as
+ *  direct marketing, which needs prior opt-in consent, so this rests on that consent: without it nothing is stored. One row per
+ *  shopper (`<id>:cart:auto`), at most one basket email a week, cancelled by an order, an emptied basket or a withdrawn opt-in,
+ *  and only general products ever appear in it (never medicines). */
+export const autoBasketId = (customerId: string) => `${customerId}:cart:auto`;
+export async function trackOptedInBasket(db: Db, customerId: string, raw: unknown, now = new Date()) {
+  const input = basketSignalSchema.safeParse(raw);
+  if (!input.success || new Set(input.data.items.map(item => item.id)).size !== input.data.items.length) throw new HttpError(400, 'INVALID_REQUEST');
+  const owner = new ObjectId(customerId), reminders = db.collection<RecordWithKey>('customer_reminders'), id = autoBasketId(customerId);
+  const cancel = async () => { await reminders.updateOne({ _id: id, state: 'waiting' }, { $set: { state: 'cancelled', updatedAt: now }, $inc: { revision: 1 } }, query); return { tracked: false }; };
+  const customer = await db.collection('customers').findOne({ _id: owner, disabled: { $ne: true } }, { ...query, projection: { marketingEmail: 1, verifiedAt: 1 } });
+  if (!customer) throw new HttpError(401, 'UNAUTHORIZED');
+  if (customer.marketingEmail !== true || !(customer.verifiedAt instanceof Date) || !input.data.items.length) return cancel();
+  const policy = await retentionPolicy(db);
+  if (!reminderEnabled(policy, 'cart') || !retentionProviderReady()) return cancel();
+  const eligible = new Set((await generalProducts(db, input.data.items.map(item => item.id))).map(product => String(product._id)));
+  const items = input.data.items.filter(item => eligible.has(item.id));
+  if (!items.length) return cancel();
+  const existing = await reminders.findOne({ _id: id }, { ...query, projection: { state: 1, sentAt: 1 } });
+  if (existing && ['processing', 'sending', 'uncertain'].includes(existing.state)) return { tracked: true };
+  if (existing?.state === 'sent' && existing.sentAt instanceof Date && now.getTime() - existing.sentAt.getTime() < 7 * day) return { tracked: false };
+  const dueAt = new Date(now.getTime() + policy.cartDelayHours * 3600000);
+  try {
+    await reminders.updateOne({ _id: id, state: { $nin: ['processing', 'sending', 'uncertain'] } }, {
+      $set: { customerId: owner, kind: 'cart', basis: 'marketing-email', productName: 'Your saved basket', items, baselineMinor: 0, state: 'waiting',
+        consentVersion: marketingConsentVersion, consentedAt: now, dueAt, nextCheckAt: dueAt, updatedAt: now, expiresAt: new Date(now.getTime() + 7 * day),
+        unsubscribeHash: hash(randomBytes(32).toString('base64url')) },
+      $setOnInsert: { createdAt: now }, $inc: { revision: 1 }, $unset: { leaseUntil: '', leaseToken: '', sentAt: '' },
+    }, { upsert: true, ...query });
+  } catch (error) { if (error && typeof error === 'object' && 'code' in error && error.code === 11000) return { tracked: true }; throw error; }
+  return { tracked: true };
+}
 export async function restoreRecoveryCart(db: Db, customerId: string, raw: unknown) {
   const id = raw && typeof raw === 'object' && 'id' in raw && typeof raw.id === 'string' ? raw.id : '';
   if (!id || id.length > 100 || Object.keys(raw as object).some(key => key !== 'id')) throw new HttpError(400, 'INVALID_REQUEST');
@@ -94,11 +127,17 @@ export async function restoreRecoveryCart(db: Db, customerId: string, raw: unkno
 }
 export async function unsubscribeReminder(db: Db, token: string) {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) throw new HttpError(400, 'INVALID_REQUEST');
-  await db.collection('customer_reminders').updateOne({ unsubscribeHash: hash(token) }, { $set: { state: 'cancelled', updatedAt: new Date() }, $inc: { revision: 1 } }, query);
+  const now = new Date();
+  const row = await db.collection<RecordWithKey>('customer_reminders').findOneAndUpdate({ unsubscribeHash: hash(token) }, { $set: { state: 'cancelled', updatedAt: now }, $inc: { revision: 1 } }, { ...query, projection: { basis: 1, customerId: 1 } });
+  // A basket email sent because the shopper chose offer emails: "unsubscribe" withdraws that choice too, so no other offer email follows.
+  if (row?.basis === 'marketing-email' && row.customerId instanceof ObjectId) {
+    const withdrawn = await db.collection('customers').updateOne({ _id: row.customerId, marketingEmail: true }, { $set: { marketingEmail: false, marketingEmailUpdatedAt: now, consentUpdatedAt: now } }, query);
+    if (withdrawn.modifiedCount) await recordConsent(db, [{ customerId: row.customerId, subject: 'email', granted: false, source: 'email-unsubscribe', version: marketingConsentVersion, at: now }]);
+  }
   return { cancelled: true };
 }
 
-type Delivery = { to: string; kind: string; accountUrl: string; unsubscribeUrl: string; messageId: string };
+type Delivery = { to: string; kind: string; accountUrl: string; unsubscribeUrl: string; messageId: string; requested?: boolean };
 async function sendReminder(message: Delivery, db: Db) {
   if (usesResend()) { await sendApplicationEmail(db, { kind: message.kind as EmailKind, to: message.to, eventId: message.messageId,
     variables: { ACCOUNT_URL: message.accountUrl, CANCEL_URL: message.unsubscribeUrl } }); return; }
@@ -106,8 +145,10 @@ async function sendReminder(message: Delivery, db: Db) {
     auth: { user: process.env.CUSTOMER_EMAIL_USER, pass: process.env.CUSTOMER_EMAIL_PASSWORD }, tls: { rejectUnauthorized: true, minVersion: 'TLSv1.2' },
     connectionTimeout: 4000, greetingTimeout: 4000, socketTimeout: 8000, disableFileAccess: true, disableUrlAccess: true, logger: false, debug: false });
   try { await transport.sendMail({ from: process.env.CUSTOMER_EMAIL_USER, to: message.to, messageId: message.messageId,
-    subject: 'Your requested Al Mina reminder',
-    text: `A ${message.kind === 'cart' ? 'saved basket' : message.kind.replace('-', ' ')} reminder you requested is ready. View your account to check current products, prices and availability: ${message.accountUrl}\n\nYou are receiving this because you requested this reminder. Cancel it: ${message.unsubscribeUrl}\n\nAl Mina Pharmacy, Ras Al Khaimah.`,
+    subject: message.requested === false ? 'Your Al Mina basket is saved' : 'Your requested Al Mina reminder',
+    text: message.requested === false
+      ? `You left items in your Al Mina Pharmacy basket. Restore it from your account to check current prices and availability: ${message.accountUrl}\n\nYou are receiving this because you chose to get Al Mina Pharmacy offers by email. Unsubscribe: ${message.unsubscribeUrl}\n\nAl Mina Pharmacy, Ras Al Khaimah.`
+      : `A ${message.kind === 'cart' ? 'saved basket' : message.kind.replace('-', ' ')} reminder you requested is ready. View your account to check current products, prices and availability: ${message.accountUrl}\n\nYou are receiving this because you requested this reminder. Cancel it: ${message.unsubscribeUrl}\n\nAl Mina Pharmacy, Ras Al Khaimah.`,
   }); } finally { transport.close(); }
 }
 
@@ -130,9 +171,10 @@ export function retentionWorker(getDb: () => Promise<Db>, options: { local?: Loc
     const wait = () => reminders.updateOne(predicate, { $set: { state: 'waiting' }, $unset: { leaseToken: '', leaseUntil: '' } }, query);
     try {
       if (!reminderEnabled(policy, row.kind) || row.dueAt > now) { await wait(); return true; }
-      const customer = await db.collection('customers').findOne({ _id: row.customerId, disabled: { $ne: true }, verifiedAt: { $type: 'date' } }, { ...query, projection: { email: 1 } });
+      const customer = await db.collection('customers').findOne({ _id: row.customerId, disabled: { $ne: true }, verifiedAt: { $type: 'date' } }, { ...query, projection: { email: 1, marketingEmail: 1 } });
       const products = await generalProducts(db, row.items.map((item: { id: string }) => item.id));
-      if (!customer || products.length !== row.items.length) { await reminders.updateOne(predicate, { $set: { state: 'cancelled' } }, query); return true; }
+      const consentGone = row.basis === 'marketing-email' && customer?.marketingEmail !== true;
+      if (!customer || consentGone || products.length !== row.items.length) { await reminders.updateOne(predicate, { $set: { state: 'cancelled' } }, query); return true; }
       const purchased = await db.collection('orders').findOne({ ...customerOrderFilter(String(customer.email)), createdAt: { $gte: row.consentedAt }, status: { $nin: ['cancelled', 'refunded'] },
         ...(row.kind === 'replenishment' ? { 'totals.lines.productId': { $in: row.items.map((item: { id: string }) => item.id) } } : {}) }, { ...query, projection: { _id: 1 } });
       if (purchased && ['cart', 'replenishment'].includes(row.kind)) { await reminders.updateOne(predicate, { $set: { state: 'cancelled' } }, query); return true; }
@@ -143,7 +185,7 @@ export function retentionWorker(getDb: () => Promise<Db>, options: { local?: Loc
       if (!claimed.modifiedCount) return true; // Consent was cancelled or replaced while evaluating.
       try {
         await (options.send ?? (message => sendReminder(message, db)))({ to: String(customer.email), kind: row.kind, accountUrl: new URL('/account#reminders', origin).href,
-          unsubscribeUrl: new URL('/unsubscribe?token=' + token, origin).href, messageId: `<${hash(row._id + ':' + row.revision)}@alminapharmacy.com>` });
+          unsubscribeUrl: new URL('/unsubscribe?token=' + token, origin).href, messageId: `<${hash(row._id + ':' + row.revision)}@alminapharmacy.com>`, requested: row.basis !== 'marketing-email' });
         await reminders.updateOne({ _id: row._id, state: 'sending', leaseToken }, { $set: { state: 'sent', sentAt: now }, $unset: { leaseToken: '', leaseUntil: '' } }, query);
       } catch (error) {
         if (error instanceof EmailBudgetExceeded) { await reminders.updateOne({ _id: row._id, state: 'sending', leaseToken }, { $set: { state: 'waiting' }, $unset: { leaseToken: '', leaseUntil: '' } }, query); return true; }

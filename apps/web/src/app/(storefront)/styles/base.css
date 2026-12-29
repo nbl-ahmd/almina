@@ -28,7 +28,7 @@ body:has(.storefront-shell) { margin: 0; background: white; }
 .missing-search input { flex: 1; min-inline-size: 0; min-block-size: 48px; padding: 0 16px; font: inherit; }
 .missing-links h2, .missing-store h2 { margin: 0 0 10px; font-size: var(--am-text-18); }
 .missing-links ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.missing-links a { display: inline-flex; align-items: center; min-block-size: 44px; padding: 0 16px; border-radius: var(--am-round-small); background: var(--am-well); font-weight: 600; text-decoration: none; }
+.missing-links a { display: inline-flex; align-items: center; min-block-size: 44px; padding: 0 16px; border-radius: var(--am-round-pill); background: var(--am-well); font-weight: 600; text-decoration: none; }
 .missing-store p { margin: 0 0 6px; }
 .search-assist, .stock-assist { margin-block: 16px; }
 .qc-confetti { position: fixed; inset: 0; z-index: 80; overflow: hidden; pointer-events: none; }
@@ -111,6 +111,12 @@ html:has(.storefront-shell) { scroll-padding-block-start: 80px; }
   .qc-row-icon-directional:dir(rtl) { transform: scaleX(-1); }
   @media (prefers-reduced-motion: no-preference) {
     .qc-pulse { animation: qc-icon-pulse 700ms var(--am-ease-in-out) infinite alternate; }
+  }
+  /* Disclosures (filters, voucher, "Read more") open and close smoothly where the browser can animate to "auto". */
+  @supports (interpolate-size: allow-keywords) {
+    :scope { interpolate-size: allow-keywords; }
+    details::details-content { block-size: 0; overflow-y: clip; transition: block-size var(--am-time-base) var(--am-ease-out), content-visibility var(--am-time-base) allow-discrete; }
+    details[open]::details-content { block-size: auto; }
   }
 
   .error-notice { color: var(--am-error); }

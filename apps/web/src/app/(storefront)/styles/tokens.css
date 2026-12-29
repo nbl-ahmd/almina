@@ -20,7 +20,7 @@
   --am-whatsapp: #25d366; --am-whatsapp-hover: #1da851;
 
   /* Shape */
-  --am-round-tag: 4px; --am-round-small: 8px; --am-round: 12px; --am-round-card: 16px; --am-round-sheet: 24px; --am-round-full: 999px;
+  --am-round-tag: 6px; --am-round-small: 8px; --am-round: 12px; --am-round-card: 16px; --am-round-sheet: 24px; --am-round-full: 999px; --am-round-pill: 999px;
   /* Space */
   --am-band-mint: #c9f3d8; --am-band-lime: #e4f7d9; --am-band-gold: #fff0bd;
   --am-gutter: 16px; --am-page-top: 16px; --am-gap-section: 32px;
