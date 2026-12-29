@@ -32,3 +32,23 @@ test('Next rejects exhausted stock after review without a partial order or stale
   const result = await state(request); expect(result.orders).toHaveLength(0); expect(result.receipts).toBe(0); expect(result.stock).toBe(0);
   expect(await page.evaluate(() => sessionStorage.getItem('almina.checkout.pending.v1'))).toBeNull();
 });
+
+test('a basket under the minimum order shows how far it is, and filling it lets the shopper check out', async ({ page, request }) => {
+  expect((await request.post(commerceOrigin + '/__fixture/price', { data: { salePrice: 4 } })).status()).toBe(204);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(checkoutOrigin + '/cart');
+  await page.evaluate(id => { localStorage.clear(); localStorage.setItem('almina.cart.v1', JSON.stringify([{ id, quantity: 1 }])); }, productId);
+  await page.reload();
+  // The published minimum is AED 10. One bar at a time: free delivery waits until the minimum is met.
+  const bar = page.getByRole('progressbar', { name: 'Progress towards the minimum order', exact: true });
+  await expect(bar).toHaveCount(1);
+  await expect(bar).toHaveJSProperty('value', 400); await expect(bar).toHaveJSProperty('max', 1000);
+  await expect(page.locator('.cart-mobile-bar')).toContainText('Add AED 6.00 more to reach the AED 10.00 minimum order.');
+  await expect(page.locator('.order-progress:visible')).toHaveCount(1);
+  for (const quantity of [2, 3]) {
+    await page.getByRole('button', { name: 'Increase Synthetic care product quantity' }).click();
+    await expect(page.getByRole('status', { name: `Quantity for Synthetic care product: ${quantity}` })).toHaveText(String(quantity));
+  }
+  await expect(bar).toHaveCount(0);
+  await expect(page.locator('.cart-mobile-bar').getByRole('link', { name: /Proceed to checkout/ })).toBeVisible();
+});

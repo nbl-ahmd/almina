@@ -7,6 +7,8 @@ for(const width of [390,495,1508])test(`homepage review changes preserve shoppin
  const second=hero.getByRole('button',{name:'Show promotion 2',exact:true});await second.click();await expect(second).toHaveAttribute('aria-pressed','true');
  await expect(hero.getByRole('heading',{name:'Skincare essentials',exact:true})).toBeInViewport();
  const track=hero.locator('.campaign-track');await track.focus();await page.keyboard.press('End');await expect(hero.getByRole('button',{name:'Show promotion 3',exact:true})).toHaveAttribute('aria-pressed','true');
+ // Choosing a slide stops the slides for good, so there is no separate pause button.
+ await expect(hero.getByRole('button',{name:/pause|play/i})).toHaveCount(0);
  await expect(page.locator('.home-benefits')).toHaveCount(0);
  await expect(page.locator('.product-card .dirham-symbol').first()).toBeVisible();
  expect(await page.locator('.home-categories').evaluate(e=>getComputedStyle(e).scrollbarWidth)).toBe('none');

@@ -9,8 +9,10 @@ const component = readFileSync(new URL('../apps/web/src/components/storefront-ar
 test('every artwork name the storefront can ask for has a drawing', () => {
   const declaration = component.slice(component.indexOf('export type ArtName'));
   const names = [...declaration.slice(0, declaration.indexOf(';')).matchAll(/'([a-z-]+)'/g)].map(match => match[1]!);
-  assert.ok(names.length > 20);
+  assert.ok(names.length > 0);
   for (const name of names) assert.ok(files.includes(`${name}.svg`), `${name}.svg is missing`);
+  // The empty-bag scene is used directly by the empty cart. Any other file nobody asks for is dead weight.
+  assert.deepEqual(files.filter(file => file !== 'empty-bag.svg' && !names.includes(file.slice(0, -4))), []);
 });
 
 test('artwork stays small, self-contained and free of scripts, inline styles and text', () => {

@@ -36,7 +36,7 @@ test('Arabic filters keep price labels, decimal entry and inline validation read
  const lower=form.getByRole('spinbutton',{name:'من',exact:true}),upper=form.getByRole('spinbutton',{name:'إلى',exact:true});
  await expect(lower).toHaveAttribute('placeholder','أدنى');await expect(upper).toHaveAttribute('placeholder','أقصى');
  await expect(page.locator('.storefront-shell')).toHaveAttribute('dir','rtl');
- await lower.fill('20');await upper.fill('10');await form.getByRole('button',{name:'تطبيق الفلاتر',exact:true}).click();
+ await lower.fill('20');await upper.fill('10');await page.getByRole('dialog').getByRole('button',{name:'تطبيق الفلاتر',exact:true}).click();
  expect(await upper.evaluate((element:HTMLInputElement)=>element.validationMessage)).toContain('السعر');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:test.info().outputPath('filters-ar-390.png')});

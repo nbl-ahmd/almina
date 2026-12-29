@@ -78,6 +78,8 @@ try {
     ...clean, APP_ENV: 'development', NODE_ENV: 'development', WEB_ORIGIN: 'http://127.0.0.1:4760',
     API_ORIGIN: 'http://127.0.0.1:4770', LEGACY_API_ORIGIN: 'http://127.0.0.1:4770', CHECKOUT_ENABLED: 'true',
     NEXT_TELEMETRY_DISABLED: '1', ALMINA_LOCAL_DEMO: '1', COMMERCE_TELEMETRY_ENABLED: 'false',
+    // Shows product photos hosted on Cloudinary: only the public account name, never a key.
+    ...(process.env.CLOUDINARY_CLOUD_NAME ? { CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME } : {}),
     ...(process.env.ANDROID_APP_ENABLED === 'true' ? { ANDROID_APP_ENABLED: 'true' } : {}) });
   for (const child of [api, web]) child.once('exit', () => { if (!stopping) { process.exitCode = 1; void stop(); } });
   console.log(`Local demo: http://127.0.0.1:4760 — demo-admin / ${demoPassword}; demo-staff uses the same synthetic password.`);

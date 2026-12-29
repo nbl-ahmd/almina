@@ -138,9 +138,10 @@ app.post('/__fixture/recovery', async (_req, res, next) => {
   } catch (error) { next(error); }
 });
 app.post('/__fixture/delay', (_req, res) => { delayNext = true; res.sendStatus(204); });
-app.post('/__fixture/price', async (_req, res, next) => {
+/** Changes the test product's price; AED 19 unless the test asks for another. */
+app.post('/__fixture/price', express.json(), async (req, res, next) => {
   try {
-    await db.collection('products').updateOne({ _id: new ObjectId('bbbbbbbbbbbbbbbbbbbbbbbb') }, { $set: { salePrice: 19 } });
+    await db.collection('products').updateOne({ _id: new ObjectId('bbbbbbbbbbbbbbbbbbbbbbbb') }, { $set: { salePrice: typeof req.body?.salePrice === 'number' ? req.body.salePrice : 19 } });
     res.sendStatus(204);
   } catch (error) { next(error); }
 });
