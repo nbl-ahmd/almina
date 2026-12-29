@@ -35,7 +35,7 @@
     .home-page .home-categories .category-label { font-size: var(--am-text-12); line-height: 1.25; }
     .home-page .section-title, .home-page .section-heading h2 { font-size: var(--am-text-18); }
     .home-page .section-link { min-block-size: 40px; }
-    .home-page .qc-rail { grid-auto-columns: minmax(148px, 41%); }
+    .home-page .qc-rail { grid-auto-columns: minmax(160px, 44%); }
     .home-page .qc-brand-rail { grid-auto-columns: 76px; gap: 12px; }
     .home-page .qc-brand-mark { inline-size: 76px; block-size: 76px; padding: 12px; }
     .home-page .qc-strip { border-radius: var(--am-round-small); }
@@ -239,7 +239,7 @@
     display: grid !important;
     grid-auto-flow: column;
     grid-template-columns: none !important;
-    grid-auto-columns: minmax(144px, 40%);
+    grid-auto-columns: minmax(160px, 44%);
     gap: 12px !important;
     overflow-x: auto;
     overscroll-behavior-x: contain;

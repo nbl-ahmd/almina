@@ -48,7 +48,6 @@ export {
   Tag as TagIcon,
   SealPercent as OfferSealIcon,
   Ticket as TicketIcon,
- 
   Gift as GiftIcon,
   Truck as TruckIcon,
   ShareNetwork as ShareIcon,

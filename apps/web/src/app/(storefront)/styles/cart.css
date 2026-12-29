@@ -70,7 +70,7 @@
       display: grid !important;
       grid-auto-flow: column;
       grid-template-columns: none !important;
-      grid-auto-columns: minmax(144px, 42%);
+      grid-auto-columns: minmax(160px, 46%);
       overflow-x: auto;
       scroll-snap-type: x mandatory;
       scrollbar-width: none;

@@ -318,7 +318,7 @@
 
   @media (max-width: 899px) {
     .pdp-page > .breadcrumb { margin: 0; padding-block: 8px; }
-    .pdp-page .product-grid { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(152px, 42%); margin-inline: calc(var(--am-gutter) * -1); padding-inline: var(--am-gutter); overflow-x: auto; scroll-padding-inline: var(--am-gutter); scroll-snap-type: x mandatory; scrollbar-width: none; }
+    .pdp-page .product-grid { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(160px, 44%); margin-inline: calc(var(--am-gutter) * -1); padding-inline: var(--am-gutter); overflow-x: auto; scroll-padding-inline: var(--am-gutter); scroll-snap-type: x mandatory; scrollbar-width: none; }
     .pdp-page .product-grid > * { scroll-snap-align: start; }
   }
   @media (hover: hover) and (pointer: fine) {

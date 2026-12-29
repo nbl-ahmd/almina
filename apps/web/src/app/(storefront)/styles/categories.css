@@ -112,7 +112,7 @@
   @media (max-width: 899px) {
     .catalog-layout > * { grid-column: 1; }
     .catalog-layout > :is(.catalog-filters, .catalog-mobile-filters, .catalog-results) { grid-row: 2; align-self: start; }
-    .catalog-layout > :is(.catalog-filters, .catalog-mobile-filters) { position: relative; z-index: 1; justify-self: start; }
+    .catalog-layout > :is(.catalog-filters, .catalog-mobile-filters) { position: relative; inset: auto; z-index: 1; justify-self: start; }
     .catalog-layout .catalog-toolbar { justify-content: flex-end; }
     .catalog-count { display: none; }
     .catalog-layout > * > .subcategory-chips, .catalog-layout > .catalog-category-links { margin-inline: calc(var(--am-gutter) * -1); padding-inline: var(--am-gutter); }
@@ -223,6 +223,7 @@
   }
   .category-tile {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     justify-items: center;
     gap: 8px;
     min-inline-size: 0;
