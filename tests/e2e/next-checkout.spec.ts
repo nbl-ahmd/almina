@@ -455,7 +455,7 @@ for (const lang of ['en', 'ar']) test(`the pin is drawn on the spot that is save
   await expect.poll(async () => { const map = (await surface.boundingBox())!, tip = (await pin.boundingBox())!;
     return Math.max(Math.abs(map.x + map.width / 2 - (tip.x + tip.width / 2)), Math.abs(map.y + map.height / 2 - (tip.y + tip.height))); }).toBeLessThanOrEqual(1.5);
   // The "my location" button and the zoom buttons keep to their own sides.
-  const mine = (await page.locator('.delivery-map-sheet button.rounded-full.shadow-md').boundingBox())!, zoom = (await page.locator('.leaflet-control-zoom').boundingBox())!;
+  const mine = (await page.locator('.delivery-map-sheet').getByRole('button', { name: lang === 'ar' ? /موقعي/ : /current location/i }).boundingBox())!, zoom = (await page.locator('.leaflet-control-zoom').boundingBox())!;
   expect(mine.height).toBeGreaterThanOrEqual(44);
   expect(mine.x + mine.width <= zoom.x || zoom.x + zoom.width <= mine.x).toBe(true);
 });
@@ -609,7 +609,11 @@ for (const lang of ['en', 'ar']) test(`delivery reads as free and instructions r
   if (lang === 'ar') { await context.addCookies([{ name: 'almina_lang', value: 'ar', url: origin }]); await page.reload(); }
   else await page.getByRole('button', { name: 'Back', exact: true }).click();
   const note = page.locator('input[name="note"]');
-  if (!await note.isVisible()) await page.locator('.checkout-unfold').first().click();
+  // The saved details can still be loading after a reload, so open the fold only while it is there.
+  await expect(async () => {
+    if (!await note.isVisible()) await page.locator('.checkout-unfold').first().click({ timeout: 1000 });
+    await expect(note).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await note.fill('Blue gate');
   await page.locator('button[type="submit"]:visible').last().click();
   const ar = lang === 'ar';

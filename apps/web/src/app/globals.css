@@ -5,7 +5,7 @@ img, video, iframe, input, select, textarea, fieldset { max-inline-size: 100%; }
 img, video { block-size: auto; }
 svg:not([width]):not([height]):not(.admin-app *) { inline-size: 1.25em; block-size: 1.25em; vertical-align: middle; }
 button, input, select, textarea { font: inherit; }
-button:not(.admin-app *):has(svg), button:not(.admin-app *)[aria-label] { min-block-size: 24px; }
+:where(button:not(.admin-app *):has(svg), button:not(.admin-app *)[aria-label]) { min-block-size: 24px; }
 /* Retained screens still use this selected-state fallback. Storefront controls own their states. */
 button[aria-pressed="true"]:not(:where(.storefront-shell *, .admin-app *)), [data-slot="checkbox"][aria-checked="true"]:not(.admin-app *) { outline: 1px solid currentColor; }
 :is(button, a, input, select, textarea, [tabindex]):not(.admin-app *):focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }

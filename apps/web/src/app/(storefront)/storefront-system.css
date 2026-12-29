@@ -1792,7 +1792,7 @@ html:has(.storefront-shell) { scroll-padding-block-start: 80px; }
   .subcategory-chip { flex-basis: 84px; }
 
   /* Sort: the same select, sized like the filter button beside it. */
-  .catalog-toolbar select[name="sort"] { inline-size: auto; min-block-size: 40px !important; padding-block: 8px !important; border-color: transparent; border-radius: var(--qc-r-sm) !important; background-color: var(--qc-well) !important; font-size: var(--qc-fs-14) !important; font-weight: 600; }
+  .catalog-toolbar select[name="sort"] { inline-size: auto; min-block-size: 44px !important; padding-block: 8px !important; border-color: transparent; border-radius: var(--qc-r-sm) !important; background-color: var(--qc-well) !important; font-size: var(--qc-fs-14) !important; font-weight: 600; }
 
   /* Feature cards on the home page: the whole card answers to the pointer, quietly. */
   .home-collection > a img { transition: transform var(--qc-t-base) var(--qc-ease-out); }
@@ -1866,4 +1866,13 @@ html:has(.storefront-shell) { scroll-padding-block-start: 80px; }
 @scope (.storefront-shell) {
   @media (max-width: 1023px) { .checkout-payment-section > .sr-only + * { margin-block-start: 0; } }
   .category-tile { align-content: start; justify-content: flex-start; }
+}
+/* Press areas: compact controls keep their drawn size and take presses 44px and more across. */
+@scope (.storefront-shell) {
+  :is([data-slot="search-submit"], [data-slot="delivery-selector"] button, button[data-slot="delivery-selector"], .delivery-selector, .section-link, .section-heading > a, .qc-chip, .catalog-category-links a, .catalog-mobile-filters > button, .qc-add-items) { position: relative; }
+  :is([data-slot="search-submit"], .section-link, .section-heading > a, .qc-chip, .catalog-category-links a, .catalog-mobile-filters > button, .qc-add-items, .coupon-entry .coupon-apply)::after { content: ""; position: absolute; inset: -4px 0; }
+  [data-slot="search-submit"]::after { inset: -4px; }
+  .delivery-selector::after { content: ""; position: absolute; inset: -8px 0; }
+  .qc-chip.qc-chip-applied::after { inset: -6px 0 !important; }
+  .header-search form input { min-block-size: 48px !important; margin-block: -4px; }
 }
